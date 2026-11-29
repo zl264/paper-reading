@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="VAR：Next-Scale 视觉自回归生成：原理、详细结构、训练推理与代码精读。"><title>VAR：Next-Scale 视觉自回归生成｜深度精读</title><style>
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VAR：Next-Scale 视觉自回归生成｜深度精读</title><style>
 :root {
   --page: #ffffff;
   --ink: #2f302d;
@@ -668,7 +668,7 @@ a:hover {
   }
 }
 
-  
+
 
     .doc-page { --code-bg: #151922; }
     .doc-block h3 { margin: 32px 0 10px; color: var(--ink); font-size: 19px; line-height: 1.45; }
@@ -712,14 +712,14 @@ a:hover {
       .code-block { break-inside: avoid; }
       .math-scroll { overflow: visible; }
     }
-  
-.doc-page{max-width:1520px}.doc-block h3{margin:32px 0 10px;color:var(--ink);font-size:19px;line-height:1.45}.lead{font-size:17px;line-height:1.85}.reading-note{margin-top:20px;color:var(--muted);font-size:14px}.paper-nav,.paper-meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:17px;font-size:13px}.paper-nav a,.paper-meta a,.paper-meta span{padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:#526071}.paper-meta a{color:var(--accent)}.math-scroll{width:fit-content;max-width:100%;margin:15px 0 20px;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;border-radius:0 10px 10px 0}.math{width:max-content;padding:13px 16px;color:#27364a;font-family:"Cambria Math","STIX Two Math",Cambria,serif;font-size:17px;line-height:1.75;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0 24px;overflow:hidden;border:1px solid #242b38;border-radius:14px;background:#151922}.code-block pre{max-width:100%;max-height:660px;margin:0;padding:48px 20px 20px;overflow:auto;color:#e5e7eb;font-size:13px;line-height:1.65;tab-size:4}.code-block code{font-family:"Cascadia Code","SFMono-Regular",Consolas,monospace}.code-label{position:absolute;top:12px;left:18px;max-width:calc(100% - 100px);overflow:hidden;color:#9aa4b2;font-size:12px;text-overflow:ellipsis;white-space:nowrap}.copy-code{position:absolute;top:8px;right:9px;padding:4px 9px;border:1px solid #3a4352;border-radius:7px;background:#202633;color:#cbd5e1;font:inherit;font-size:12px;cursor:pointer}.doc-warning{margin:22px 0;padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;color:#5b4b2f}.table-frame,.table-scroll{width:100%;max-width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:#fff}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.45}.doc-data-table th,.doc-data-table td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.doc-data-table th{background:var(--soft);color:#566173}.diagram-frame{padding:18px}.figure-svg{display:block;width:100%;height:auto;min-width:620px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}.svg-title{fill:#2f302d;font-size:16px;font-weight:600}.svg-label{fill:#2f302d;font-size:14px}.svg-small{fill:#5c6470;font-size:12px}.figure-caption{margin-top:9px;color:var(--muted);font-size:14px}.figure-caption strong,.figure-caption span{display:block}.file-ref{display:inline-block;margin:-8px 0 20px;color:#526d8c;font-size:13px;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0!important}.checklist li{position:relative;padding-left:25px}.checklist li::before{content:"✓";position:absolute;left:0;color:#0f766e}.doc-sources li{margin:10px 0;overflow-wrap:anywhere}
-@media(max-width:700px){.code-block pre{font-size:12px}.math{font-size:15px}.lead{font-size:16px}}
+
+.doc-page{max-width:1520px}.doc-block h3{margin:30px 0 10px;color:var(--ink);font-size:19px;line-height:1.45}.lead{font-size:17px;line-height:1.85}.reading-note{margin-top:20px;color:var(--muted);font-size:14px}.paper-nav,.paper-meta{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px;font-size:13px}.paper-nav a,.paper-meta a,.paper-meta span{padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:#526071}.paper-meta a{color:var(--accent)}.math-scroll{width:fit-content;max-width:100%;margin:15px 0 20px;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;border-radius:0 10px 10px 0}.math{width:max-content;padding:13px 16px;color:#27364a;font-family:"Cambria Math","STIX Two Math",Cambria,serif;font-size:17px;line-height:1.75;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0 24px;overflow:hidden;border:1px solid #242b38;border-radius:14px;background:#151922}.code-block pre{max-width:100%;max-height:680px;margin:0;padding:48px 20px 20px;overflow:auto;color:#e5e7eb;font-size:13px;line-height:1.65;tab-size:4}.code-block code{font-family:"Cascadia Code",Consolas,monospace}.code-label{position:absolute;top:12px;left:18px;max-width:calc(100% - 100px);overflow:hidden;color:#9aa4b2;font-size:12px;text-overflow:ellipsis;white-space:nowrap}.copy-code{position:absolute;top:8px;right:9px;padding:4px 9px;border:1px solid #3a4352;border-radius:7px;background:#202633;color:#cbd5e1;font:inherit;font-size:12px;cursor:pointer}.doc-warning{margin:22px 0;padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;color:#5b4b2f}.table-frame,.table-scroll{width:100%;max-width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:#fff}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.45}.doc-data-table th,.doc-data-table td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.doc-data-table th{background:var(--soft);color:#566173}.diagram-frame{padding:18px}.figure-svg{display:block;width:100%;height:auto;min-width:620px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}.svg-title{fill:#2f302d;font-size:16px;font-weight:600}.svg-small{fill:#5c6470;font-size:12px}.figure-caption{margin-top:9px;color:var(--muted);font-size:14px}.figure-caption strong,.figure-caption span{display:block}.file-ref{display:inline-block;margin:-8px 0 20px;color:#526d8c;font-size:13px;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0!important}.checklist li{position:relative;padding-left:25px;margin:8px 0}.checklist li::before{content:"✓";position:absolute;left:0;color:#0f766e}.doc-sources li{margin:10px 0;overflow-wrap:anywhere}.toc-rail{padding:28px 16px 36px;scrollbar-width:thin;scrollbar-color:#d5d9e1 transparent}.toc-title{padding:0 12px 16px;margin-bottom:8px;border-bottom:1px solid var(--line);font-size:14px;line-height:1.45}.toc-rail a{display:block;padding:8px 11px 8px 15px;border-left:2px solid transparent;border-radius:0 7px 7px 0;font-size:12.5px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:1180px){.doc-page{width:100%;margin-left:0;padding:40px 22px 60px}.toc-rail{display:none}}
 @media print{.toc-rail,.copy-code{display:none!important}.doc-page{width:100%;margin:0;padding:24px;max-width:none}.code-block,.table-frame,.diagram-frame{break-inside:avoid}}
-</style></head><body data-toc="var 深度精读"><nav class="toc-rail" aria-label="文档目录"></nav><main class="doc-page"><header class="doc-title" id="top">
+</style></head><body data-toc="VAR：Next-Scale 视觉自回归生成"><nav class="toc-rail"></nav><main class="doc-page"><header class="doc-title" id="top">
   <h1>VAR：不再逐像素猜，而是一次预测“更清楚的一层”</h1>
   <p class="doc-subtitle">Visual Autoregressive Modeling：从 next-token 的问题，到多尺度残差量化、块级因果注意力、AdaLN 和逐尺度生成；逐文件读懂官方实现。</p>
-  <p class="reading-note">本文逐节阅读 Tian 等人的 <a href="https://arxiv.org/abs/2404.02905">Visual Autoregressive Modeling: Scalable Image Generation via Next-Scale Prediction</a>，并静态核对官方 <a href="https://github.com/FoundationVision/VAR">FoundationVision/VAR</a> 的 VQVAE、量化器、VAR Transformer 与推理实现。本文未运行模型训练或生成，论文指标不写作本地实测。</p>
+  <p class="reading-note">本文逐节阅读 Tian 等人的 <a href="https://arxiv.org/abs/2404.02905">Visual Autoregressive Modeling: Scalable Image Generation via Next-Scale Prediction</a>，并静态核对官方 <a href="https://github.com/FoundationVision/VAR/tree/78b95394fc5896192e3a003e4b295f8ea743c48f">FoundationVision/VAR 提交 78b9539</a> 的 VQVAE、量化器、VAR Transformer、训练器与推理实现。本文未运行模型训练或生成，论文指标不写作本地实测。</p>
   <div class="paper-nav"><a href="../index.html">← 论文精读首页</a><a href="../categories/generative-foundations.html">所属分类：生成模型与基础架构</a></div>
 </header>
 
@@ -728,9 +728,7 @@ a:hover {
   <p>普通图像自回归模型像“从左到右、从上到下逐个填像素”。VAR 更像画画：先给出一个很粗糙的缩略图，再预测更高分辨率的版本，重复若干次，直到得到最终细节。</p>
   <p>因此它的自回归单位不是单个 token，而是<strong>某个尺度下的一整张 token map</strong>。同一个尺度的所有位置可以并行预测，条件则来自之前更粗的尺度。这就是 next-scale prediction，而不是把“next-token”简单换个名字。</p>
   <div class="doc-note"><p><strong>一句话区分：</strong>VQGAN 常按 raster 顺序逐 token 生成；VAR 按由粗到细的尺度生成，每次并行预测当前尺度的整张 token map。二者都依赖离散表示，但概率分解与推理顺序不同。</p></div>
-</section>
-
-<section class="doc-block" id="why-next-token">
+</section><section class="doc-block" id="why-next-token">
   <h2>2. 为什么普通 next-token 图像生成不合适</h2>
   <p>图像经过 VQ tokenizer 后是二维网格，再展平成一维序列才能做传统自回归。论文指出这样会产生几个问题：</p>
   <ul>
@@ -740,50 +738,53 @@ a:hover {
     <li><strong>逐步生成昂贵：</strong>n×n latent 需要 n² 个自回归步骤，注意力成本也随序列快速增长。</li>
   </ul>
   <p>VAR 把问题改为：第 k 步预测第 k 个尺度的整张 token map r_k，只允许它读取更早的粗尺度。这既保留二维空间结构，也减少串行步骤数。</p>
-</section>
-
-<section class="doc-block" id="formulation">
+</section><section class="doc-block" id="formulation">
   <h2>3. Next-scale 概率公式：自回归发生在尺度上</h2>
   <p>令 R=(r₁,…,r_K) 是 K 个逐渐变细的离散 token maps，第 k 个尺度大小为 h_k×w_k：</p>
   <div class="math-scroll"><div class="math">p(r₁,…,r_K)=∏<sub>k=1</sub><sup>K</sup> p(r<sub>k</sub> | r₁,…,r<sub>k−1</sub>)<span class="equation-number">(1)</span></div></div>
   <p>每个 r_k 内包含 h_k·w_k 个 token，每个 token 属于共享词表 [V]。训练时第 k 个尺度的所有 token 并行预测，注意力 mask 只让它读取当前及更早尺度；推理时逐尺度采样，KV cache 可复用历史。</p>
   <p>这里“并行”指同一尺度内，不是把所有尺度同时独立生成。尺度之间仍有条件依赖，这也是它区别于一次性全图生成的地方。</p>
-</section>
-
-<section class="doc-block" id="tokenizer">
-  <h2>4. 多尺度 tokenizer：不是把同一图重复量化十次</h2>
-  <p>VAR 使用 VQGAN 风格编码器/解码器，但将量化改为<strong>多尺度残差量化</strong>。算法的关键是：每个尺度先插值到该尺度，选码后把码本表示上采样回最大 latent 网格，再从剩余特征中减去这部分。</p>
-  <div class="math-scroll"><div class="math">r_k=Q(interpolate(f,h_k,w_k))，&nbsp;&nbsp; f ← f−φ_k(interpolate(lookup(Z,r_k)))<span class="equation-number">(2)</span></div></div>
-  <p>这样后面的尺度学习前面尚未表示的细节，而不是重复表示同一份内容。所有尺度共享码本 Z；额外的 φ_k 卷积帮助把上采样码本表示融合回 latent。</p>
-  <p>官方默认尺度为 <code>(1,2,3,4,5,6,8,10,13,16)</code>，共 10 个尺度，码本 V=4096。解码时把各尺度贡献相加，再由 decoder 重建图片。</p>
-  <div class="code-block"><span class="code-label">官方源码节选 · models/quant.py 的残差量化</span><pre><code>f_rest = f_no_grad.clone()
+</section><section class="doc-block" id="tokenizer">
+  <h2>4. 多尺度残差量化：离散索引与连续重建怎样交替</h2>
+  <p>官方 VQVAE 的 Encoder 用四级 channel_mult=(1,1,2,2,4)，每级两层 residual block，前三级后有 stride-2 下采样，最深层还有空间 self-attention。256×256 RGB 图像因此变为 16×16 的连续特征，z_channels=32。quant_conv/post_quant_conv 都是 3×3 卷积，保持 [B,32,16,16]，并不直接把像素分成 4096 类。</p>
+  <p>多尺度量化的输入是整幅连续特征 f，不是 Transformer 的 token embedding。每个尺度产生整数索引 r_k∈{0,…,V−1}<sup>[B,h<sub>k</sub>,w<sub>k</sub>]</sup>，码本查询得到向量 z_k，再上采样回最终 16×16。默认尺度为 (1,2,3,4,5,6,8,10,13,16)，共享码本 V=4096。</p>
+  <div class="math-scroll"><div class="math">r<sub>k</sub>=Q(area(f<sub>rest</sub>,h<sub>k</sub>,w<sub>k</sub>))；&nbsp; f̂←f̂+φ<sub>k</sub>(bicubic(lookup(Z,r<sub>k</sub>)))；&nbsp; f<sub>rest</sub>←f−f̂<span class="equation-number">(2)</span></div></div>
+  <p>“残差”是尚未被前面尺度解释的连续特征，不是 ResNet 的跳连。若在每个尺度独立量化原图而不减去已重建部分，就失去 VAR 的 coarse-to-fine 信息分解。最后一个尺度已和最终网格相同，因此官方不再做插值。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · models/quant.py：最近邻与残差更新</span><pre><code>f_rest = f_BChw.detach().clone()
 f_hat = torch.zeros_like(f_rest)
 for si,pn in enumerate(self.v_patch_nums):
     rest_NC = F.interpolate(f_rest,size=(pn,pn),mode='area') \
         .permute(0,2,3,1).reshape(-1,C)
-    d = torch.sum(rest_NC.square(),dim=1,keepdim=True) \
-      + torch.sum(self.embedding.weight.data.square(),dim=1) \
-      - 2 * rest_NC @ self.embedding.weight.data.T
+    d = rest_NC.square().sum(1,keepdim=True) \
+      + self.embedding.weight.data.square().sum(1) \
+      - 2*rest_NC@self.embedding.weight.data.T
     idx_N = torch.argmin(d,dim=1)
     h = self.embedding(idx_N.view(B,pn,pn)).permute(0,3,1,2)
     h = F.interpolate(h,size=(H,W),mode='bicubic')
     h = self.quant_resi[si/(len(self.v_patch_nums)-1)](h)
-    f_hat = f_hat + h
-    f_rest -= h</code></pre></div>
-  <p>官方实现还包含可选 z-normalization、码本使用统计和共享/部分共享的 quant_resi 卷积。它们是具体实现配置，不能只根据论文公式忽略。</p>
-</section>
+    f_hat = f_hat+h
+    f_rest = f_rest-h</code></pre></div>
+  <p>最近邻采用 ||x−e||²=||x||²+||e||²−2xᵀe，不必显式生成每个位置到每个码向量的距离立方体。取 argmin 不可导，官方用 f̂=f+(f̂−f).detach() 实现 straight-through：前向使用量化结果，反向给 encoder 输入传恒等梯度。</p>
+  <p>官方训练量化的 mean_vq_loss 在各尺度累加 codebook 与 commitment MSE 后平均；可选 using_znorm 改用归一化内积选码。quant_resi=0.5 时 φ(x)=0.5conv(x)+0.5x，share_quant_resi=4 表示按尺度位置选四个部分共享卷积，不是十个完全独立的卷积。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · quant.py：梯度捷径与 φ 卷积</span><pre><code>f_hat = (f_hat.data-f_no_grad).add_(f_BChw)
+# forward 数值=f_hat，backward 对原 f_BChw 是恒等。
 
-<section class="doc-block" id="transformer">
-  <h2>5. VAR Transformer：类别条件、位置/层级信息与 AdaLN</h2>
+class Phi(nn.Conv2d):
+    def forward(self,h):
+        return h*(1-self.resi_ratio)+super().forward(h)*self.resi_ratio
+# PhiPartiallyShared 以尺度位置到 ticks 的最近距离选择共享卷积。</code></pre></div>
+  <p>论文 tokenizer 在 OpenImages 上训练，使用重建、感知、对抗与量化等复合损失。16 倍空间压缩让后续 Transformer 不必在 256×256 像素网格上直接生成，但码本/decoder 的信息损失也成为后续生成质量的上限。</p>
+</section><section class="doc-block" id="transformer">
+  <h2>5. VAR Transformer：类别、位置、层级和条件调制</h2>
   <p>官方 <code>models/var.py</code> 将码本 embedding 经 <code>word_embed</code> 映射到 Transformer 宽度，并加入绝对位置 embedding 与 level embedding。类别标签既作为起始 token，也作为 AdaLN 条件。</p>
-  <p>Transformer block 是带自适应归一化的 self-attention + MLP，Q/K 可选归一化稳定训练。最后通过 <code>head_nm</code> 和线性 head 输出每个位置的 V=4096 类 logits。</p>
+  <p>Transformer block 是带自适应归一化的 self-attention + MLP，Q/K 可选归一化稳定训练。类别向量经 Linear(D,6C) 产生两个残差分支的 scale、shift 与 gate，先执行 (1+scale)⊙LN(x)+shift，再对 attention/MLP 输出乘 gate 后加回。最后通过 <code>head_nm</code> 和线性 head 输出每个位置的 V=4096 类 logits。</p>
   <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>组件</th><th>作用</th><th>输入/输出</th></tr></thead><tbody>
     <tr><td>word_embed</td><td>把 tokenizer embedding 投影到主干宽度</td><td>Cvae → C</td></tr>
     <tr><td>class_emb</td><td>类别起始 token 与 AdaLN 条件</td><td>label → C</td></tr>
     <tr><td>pos_1LC / lvl_embed</td><td>区分空间位置和尺度层级</td><td>与 token 序列相加</td></tr>
     <tr><td>AdaLNSelfAttn blocks</td><td>在允许的历史尺度内交互</td><td>[B,L,C] → [B,L,C]</td></tr>
     <tr><td>head</td><td>预测码本类别</td><td>[B,L,C] → [B,L,V]</td></tr>
-  </tbody></table></div>
+  </tbody></table></div><p>论文模型宽度 w=64d、head 数 h=d、drop-path 比例 dr=0.1d/24；d 是深度。self-attention 输入 [B,L,C]，QKV 重排为 [B,L,3,H,C/H]。Q/V 有可学习 bias，K bias 固定为零；attn_l2_norm 时 Q/K 单位归一化，Q 再乘有上限的可学习尺度。最终 head_nm 再做一次条件 LayerNorm，Linear(C,V) 输出 [B,L,4096]。</p>
   <div class="table-scroll diagram-frame"><svg class="figure-svg" viewBox="0 0 1080 430" role="img" aria-label="VAR 的多尺度残差量化与逐尺度自回归生成">
   <text x="24" y="24" class="svg-title">第一阶段：多尺度残差量化 tokenizer</text>
   <rect x="20" y="48" width="160" height="75" rx="12" fill="#eef5ff" stroke="#257de0"/><text x="100" y="77" text-anchor="middle" class="svg-title">输入图片</text><text x="100" y="102" text-anchor="middle" class="svg-small">卷积 Encoder</text>
@@ -803,13 +804,15 @@ for si,pn in enumerate(self.v_patch_nums):
   <rect x="892" y="219" width="165" height="78" rx="12" fill="#eef5ff" stroke="#257de0"/><text x="974" y="249" text-anchor="middle" class="svg-title">下一尺度</text><text x="974" y="274" text-anchor="middle" class="svg-small">直到最终解码</text>
   <rect x="225" y="349" width="630" height="58" rx="12" fill="#f7f8fa" stroke="#aab4c0"/><text x="540" y="375" text-anchor="middle" class="svg-title">自回归单位是整张尺度图，不是单个像素 token</text><text x="540" y="397" text-anchor="middle" class="svg-small">尺度之间串行；同尺度内部并行；残差量化保留逐层细节</text>
 </svg></div>
-</section>
-
-<section class="doc-block" id="mask">
-  <h2>6. 块级因果 mask：为什么同尺度可以并行</h2>
+<div class="code-block"><span class="code-label">官方源码节选 · basic_var.py：AdaLN 六路调制</span><pre><code>gamma1,gamma2,scale1,scale2,shift1,shift2 = \
+    self.ada_lin(cond_BD).view(-1,1,6,C).unbind(2)
+x = x+drop_path(attn((1+scale1)*LN(x)+shift1,attn_bias)*gamma1)
+x = x+drop_path(ffn((1+scale2)*LN(x)+shift2)*gamma2)
+# head 前再用 cond 产生 scale/shift；class token 不是直接变成图片。</code></pre></div></section><section class="doc-block" id="mask">
+  <h2>6. 块级因果 mask：同尺度并行为何不会偷看未来</h2>
   <p>官方为每个 token 记录所属尺度 lvl，再构造注意力偏置：</p>
   <div class="math-scroll"><div class="math">mask<sub>ij</sub>=0 若 level<sub>i</sub>≥level<sub>j</sub>，否则 −∞<span class="equation-number">(3)</span></div></div>
-  <p>因此当前尺度的 query 可以读取同尺度与更早尺度的 key/value，但不能读取更细尺度的未来。与普通逐 token causal mask 相比，它把因果边界放在整个尺度块上。</p>
+  <p>mask 第一维是 query i、第二维是 key j；level_i≥level_j 才可读，即当前与更早尺度。同一尺度的输入来自过去尺度的部分重建，而不是当前待预测真实索引，所以允许同尺度交互不等于标签泄漏。与普通逐 token causal mask 相比，它把因果边界放在整个尺度块上。</p>
   <div class="code-block"><span class="code-label">官方源码节选 · 构造块级注意力 mask</span><pre><code>d = torch.cat([
     torch.full((pn*pn,),i) for i,pn in enumerate(self.patch_nums)
 ]).view(1,self.L,1)
@@ -818,27 +821,36 @@ attn_bias_for_masking = torch.where(d >= dT,0.,-torch.inf)
 attn_bias_for_masking = attn_bias_for_masking.reshape(1,1,self.L,self.L)
 self.register_buffer('attn_bias_for_masking',attn_bias_for_masking.contiguous())</code></pre></div>
   <p>训练时这层 mask 让整段 token 能并行计算；推理时 KV cache 已保存过去尺度，不必重复读取/遮蔽未来，因为未来尚未生成。</p>
-</section>
-
-<section class="doc-block" id="training">
-  <h2>7. 训练：先 tokenizer，再 Transformer</h2>
-  <p>第一阶段 tokenizer 使用图像重建、特征/量化、感知与对抗等复合损失，学习多尺度离散表示。第二阶段固定 tokenizer，把图片编码为多尺度索引，再以 teacher forcing 训练 next-scale 交叉熵。</p>
-  <p>官方 <code>VAR.forward</code> 对类别标签做条件 dropout，用额外的 null class 表示无条件类别；这对后续 CFG 很重要。训练 target 是各尺度真实离散索引，输入则是由先前尺度构造的 token 表示。</p>
-  <div class="code-block"><span class="code-label">官方源码节选 · 条件 dropout 与 Transformer 前向</span><pre><code>label_B = torch.where(
-    torch.rand(B,device=label_B.device) < self.cond_drop_rate,
-    self.num_classes,label_B)
+<p>训练一次并行处理全部位置，但推理按尺度调用网络，并把已见尺度的 K/V 拼接缓存，因此 attn_bias=None。缓存只包含已生成历史，不需要构造未来位置的 −∞。如果把训练 mask 错用到 cache 推理，query 长与 key 长不同会直接暴露形状问题。</p></section><section class="doc-block" id="training">
+  <h2>7. 训练输入与标签：680 个目标为什么只用 679 个历史输入</h2>
+  <p>默认十个尺度的位置总数 L=1²+2²+3²+4²+5²+6²+8²+10²+13²+16²=680。VAR.forward 的 x_BLCv_wo_first_l 长度是 L−1=679；前面加入类别 start token 后，网络输出为 [B,680,4096]，与全部真实索引 gt_BL 的 680 个目标一一对应。</p>
+  <p>idxBl_to_var_input 按真实历史尺度构造输入：把 r_1…r_k 的码本向量上采样到 16×16，经 φ 累加成 f̂，再 area downsample 到下一尺度并展平。类别 start token 对应预测 r_1；由 r_1 重建并下采样到 2×2 的四个位置对应预测 r_2。它绝不是把当前真实 r_2 embedding 输入后让网络照抄。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · quant.py 与 trainer.py：部分重建和交叉熵对齐</span><pre><code>for si in range(K-1):
+    h = embedding(gt_ms_idx_Bl[si]).transpose(1,2).view(B,C,pn,pn)
+    h = interpolate(h,size=(16,16),mode='bicubic')
+    f_hat.add_(quant_resi[si/(K-1)](h))
+    next_pn = v_patch_nums[si+1]
+    next_scales.append(interpolate(f_hat,size=(next_pn,next_pn),
+        mode='area').view(B,C,-1).transpose(1,2))
+x_wo_first = torch.cat(next_scales,dim=1)  # [B,679,32]
+logits = var(label_B,x_wo_first)           # [B,680,4096]
+loss = cross_entropy(logits.view(-1,4096),
+                     torch.cat(gt_idx_Bl,dim=1).view(-1))</code></pre></div>
+  <p>训练历史来自真实编码，推理历史来自已采样索引，因此 exposure bias 仍存在；但输入都表示此前尺度的部分重建，信息结构一致。trainer 将 loss_weight 设为 1/L 并等权平均，同时单独记录最后尺度的 loss 与准确率，避免粗尺度的简单预测掩盖最细尺度的困难。</p>
+  <h3>7.1 条件 dropout、null class 与冻结边界</h3>
+  <p>官方 VAR.forward 以 cond_drop_rate=0.1 将部分标签替换为额外的第 1000 号 null class。class_emb 因此有 1001 个类别，而不是把 0 号真实类别兼作无条件标签。标签向量既构造起始 token，又作为所有 AdaLN 层的条件。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · var.py：条件 dropout 与位置/层级嵌入</span><pre><code>label_B = torch.where(torch.rand(B,device=label_B.device)&lt;0.1,
+                      self.num_classes,label_B)
 sos = cond_BD = self.class_emb(label_B)
-x_BLC = torch.cat((sos,self.word_embed(x_BLCv_wo_first_l.float())),dim=1)
-x_BLC += self.lvl_embed(self.lvl_1L[:,:ed].expand(B,-1)) + self.pos_1LC[:,:ed]
-attn_bias = self.attn_bias_for_masking[:,:,:ed,:ed]
+x_BLC = torch.cat((sos.unsqueeze(1).expand(B,1,-1)+pos_start,
+                   self.word_embed(x_BLCv_wo_first_l.float())),dim=1)
+x_BLC += lvl_embed(lvl_1L)+pos_1LC
 for block in self.blocks:
-    x_BLC = block(x=x_BLC,cond_BD=cond_BD_or_gss,attn_bias=attn_bias)
+    x_BLC = block(x_BLC,cond_BD=cond_BD,attn_bias=attn_bias)
 return self.get_logits(x_BLC.float(),cond_BD)</code></pre></div>
-  <p>论文的训练设置包括 AdamW、按模型规模调整 batch/epoch、类别条件和 QK normalization；不同深度对应不同宽度与 head 数。不能把一个 VAR-d16 的配置当成所有 VAR 模型配置。</p>
-</section>
-
-<section class="doc-block" id="inference">
-  <h2>8. 推理：逐尺度采样、CFG、KV cache 与解码</h2>
+  <p>官方 VQVAE 默认 test_mode=True：模型 eval 且全部参数 requires_grad=False，第二阶段只训练 VAR。论文 Transformer 用 ImageNet，AdamW β=(0.9,0.95)、weight decay 0.05、每 256 batch 基础学习率 1e−4，batch 768–1024、200–350 epochs 依模型规模变化；不能把某个 d16 配置当成所有模型的固定配置。</p>
+<h3>7.2 训练时的未来信息、条件丢弃与损失权重</h3><p>块级 mask 对训练 loss 很关键：若第 k 个尺度能读更细尺度，模型可直接从未来真实信息降低 loss，却不能在推理时获得这些信息。反过来，如果把同尺度所有 key 都禁止，输入中由历史部分重建得到的同尺度位置也无法共享空间信息，官方块级 mask 的意义就被削弱。</p><p>cond_drop_rate 只改变类别条件，不随机改变 gt_BL。即使标签被替换为 null class，图像仍编码成真实目标索引，因此模型同时学到有条件与无条件数据分布。若连目标索引一起置零，训练就不是 classifier-free guidance 的条件丢弃，而是在破坏监督。</p><p>trainer 还按尺度记录 acc 和 loss，最后 16×16 尺度的 256 个位置比 1×1 粗尺度多得多，但 loss_weight 是按全部 L 个位置等权平均，不是每个尺度先平均再等权。若希望各尺度等权，需要另加权重，不能声称与官方默认相同。</p></section><section class="doc-block" id="inference">
+  <h2>8. 推理：逐尺度采样、时变 CFG、KV cache 与解码</h2>
   <p>官方 <code>autoregressive_infer_cfg</code> 的流程是：</p>
   <ol>
     <li>从类别标签构造起始 token 与 cond；标签为空时可采样类别，负标签对应 null class。</li>
@@ -859,18 +871,35 @@ return self.get_logits(x_BLC.float(),cond_BD)</code></pre></div>
     h_BChw = self.vae_quant_proxy[0].embedding(idx_Bl)
     f_hat,next_token_map = self.vae_quant_proxy[0].get_next_autoregressive_input(
         si,len(self.patch_nums),f_hat,h_BChw)</code></pre></div>
-  <p>注意该实现中的 CFG 权重随尺度进度 ratio 变化，而不是固定常数。代码默认 top-k/top-p、温度/平滑选项也有具体接口，不能只写“从 softmax 采样”代替全部细节。</p>
-</section>
-
-<section class="doc-block" id="worked-example">
-  <h2>9. 一个具体例子：从 1×1 轮廓到 16×16 latent</h2>
+  <p>注意该实现中的 CFG 权重随尺度进度 ratio 变化，而不是固定常数。代码默认 top-k/top-p，more_smooth 的 Gumbel soft embedding 只用于可视化，不用于 FID/IS 评测。CFG 对 logits 做外推而非对概率做平均，首尺度 ratio=0 时等于纯条件 logits，后续逐渐增强。</p><div class="code-block"><span class="code-label">官方源码节选 · basic_var.py：推理 KV cache 的拼接</span><pre><code>if self.caching:
+    if self.cached_k is None:
+        self.cached_k,self.cached_v = k,v
+    else:
+        k = self.cached_k = torch.cat((self.cached_k,k),dim=dim_cat)
+        v = self.cached_v = torch.cat((self.cached_v,v),dim=dim_cat)
+# 新一轮 x 只含当前尺度；key/value 覆盖此前全部尺度。</code></pre></div>
+<h3>8.1 为什么 CFG 在同一尺度所有位置并行，而尺度间不能跳过</h3><p>当前尺度的 logits 形状为 [2B,h_k²,V]，前 B 条件、后 B 无条件可一次矩阵计算；采样后得到 B×h_k² 索引。由于下一尺度的输入依赖当前尺度的采样结果，必须完成码本查询、f̂ 累加和 area 下采样后才能前进。提前用真实 r_k 替代采样结果会让推理变成 teacher forcing，而不是生成。</p><p>当 cfg 为 1.5 时，第一阶段 t=0，没有额外外推；最后一个阶段 t=1.5，合并为 2.5·conditional−1.5·unconditional。若错误地所有阶段固定 t=1.5，最早的全局 token 也会受更强引导，可能改变整幅图的语义与结构。</p><p>top-k/top-p 只对合并后的 logits 起作用，不能分别对两条分支采样再平均索引；离散索引没有线性插值语义。采样结果再查共享码本，当前尺度的新增贡献进入 f̂，最终由同一个 decoder 输出 RGB。这条顺序决定了复现时的随机数、缓存和形状都必须在尺度循环内处理。</p></section><section class="doc-block" id="worked-example">
+  <h2>9. 一个完整数值例子：680 个目标、10 次调用与最后解码</h2>
   <p>以默认 10 尺度为例，最开始只有 1×1 的全局 token，之后依次变成 2×2、3×3、4×4、5×5、6×6、8×8、10×10、13×13、16×16。每一步输出当前尺度的全部索引，不是逐位置走完 256 次才得到最后 latent。</p>
   <p>如果最终图像是 256×256，tokenizer 的空间下采样为 16 倍，最终 latent 正是 16×16。Transformer 因此只需 10 个尺度阶段；每个阶段内部并行预测当前 token map。</p>
   <p>重建时，各尺度 embedding 经上采样、残差卷积并累加为 f_hat，再由 decoder 回到 256×256。这个例子可以帮助我们检查：<strong>最终 latent 尺寸由 tokenizer 决定，尺度列表决定生成阶段数，码本大小决定分类头类别数。</strong></p>
-</section>
-
-<section class="doc-block" id="limitations">
-  <h2>10. 局限、成本与常见误解</h2>
+<p>更具体地，B=2 时初始 next_token_map 为 [4,1,C]：前 B 是真实类别，后 B 是 null class。第 1 尺度输出 [4,1,4096]，CFG 合并回 [2,1,4096]，采样索引 [2,1]，查码本得 [2,1,32]，重排为 [2,32,1,1]。经上采样、φ、累加并 area 到 2×2 后，下一输入是 [2,4,32]，经 word_embed 并重复条件 batch 得到 [4,4,C]。</p><p>最后 16×16 阶段输出 256 个索引；十个尺度都已采样后，f_hat 是 [2,32,16,16]，经 post_quant_conv 与 Decoder 还原为 [2,3,256,256]。这条链清楚区分了分类 logits、码本向量、连续 f̂ 和 RGB 输出四种对象。</p><h3>9.1 最小残差量化：两层为什么不是重复编码</h3><p>用一个一维连续特征演示。设原始特征 f=1.0，码本只有 {0.0,0.6}，第一层先量化得 0.6，则残差为 0.4。第二层若看到原特征 1.0，仍可能选 0.6，导致两层重复；若看到残差 0.4，可以选择 0.6 并允许 φ 卷积学习比例，使两层累计更接近 1.0。真实模型中不同尺度的网格、卷积与共享码本让这一思想扩展到二维特征，而不仅是对标量求和。</p><p>相反，VQ-VAE 通常只对最终网格做一次最近邻量化；VAR 每一层都在补充前面没有表达的残差。码本查询本身不存储真实图像 ID，生成模型的任务是根据类别和历史尺度估计这些离散索引的分布。</p><div class="code-block"><span class="code-label">教学实现 · 非官方源码：可运行的最小残差量化</span><pre><code>import torch
+codebook=torch.tensor([0.,.6])
+def quantize_nearest(x):
+    distances=(x[...,None]-codebook).square()
+    idx=distances.argmin(-1)
+    return idx,codebook[idx]
+f=torch.tensor([1.])
+f_rest=f.clone(); f_hat=torch.zeros_like(f)
+for scale in (1,2):
+    # 示例直接在该尺度量化残差；真实 VAR 先 area 到对应二维网格。
+    idx,value=quantize_nearest(f_rest)
+    contribution=value/(scale)  # 用简化 phi 表示可学习卷积的贡献
+    f_hat=f_hat+contribution
+    f_rest=f_rest-contribution
+    print(scale,idx.item(),f_hat.item(),f_rest.item())
+# 输出强调索引、贡献与累计重建是不同对象。</code></pre></div><p>上面的 contribution 仅用于演示，不能冒充官方 quant_resi；官方会 bicubic 上采样、做 3×3 卷积并在最大特征网格累加。若复现时每层只保存索引而不执行上采样/卷积，后续 f̂ 和 decoder 输入就与论文不同。</p></section><section class="doc-block" id="limitations">
+  <h2>10. 复杂度、局限与常见误解</h2>
   <ul>
     <li><strong>不是完全并行生成：</strong>同尺度并行，但尺度之间仍串行，误差会传递到更细尺度。</li>
     <li><strong>tokenizer 是信息上限：</strong>多尺度量化损失的细节无法由后续 Transformer 保证恢复。</li>
@@ -878,10 +907,27 @@ return self.get_logits(x_BLC.float(),cond_BD)</code></pre></div>
     <li><strong>注意力成本仍存在：</strong>尺度数减少串行步骤，但 token 总量和注意力仍影响显存与时延。</li>
     <li><strong>后续 Infinity/视频工作不等于原 VAR：</strong>官方 README 中有后续项目链接，本文不将后续功能混入原论文。</li>
   </ul>
-</section>
-
-<section class="doc-block" id="reproduction">
-  <h2>11. 复现与单元测试清单</h2>
+<p>串行阶段数由 n² 降为 K，不代表注意力总成本为 O(K)：训练仍要计算完整 L=680 的成对注意力，推理当前尺度也要访问全部 KV cache。论文的约 20 倍加速、FID 1.73 与 IS 350.2 是特定 ImageNet 256 协议下的结果，不是本文实测，也不证明 VAR 在所有文本生成视频任务上优于扩散。</p><p>Scaling law 中的幂律是在论文模型与数据范围内观察到的拟合关系，不应理解成无限增加深度就必然改善任意生成指标。后续文本到图像、视频 VAR 或 Infinity 需要新的 tokenizer、条件与训练，不能把这些能力归给原始类别条件 VAR。</p></section><section class="doc-block" id="debugging">
+  <h2>11. 失败调试与数值测试：先隔离 tokenizer，再查生成器</h2>
+  <p>调试按三级隔离：先测原图经 tokenizer 的重建，定位码本/decoder；再用真实索引构造 teacher-forcing 输入，检查 680 个目标与 mask；最后自由采样检查 KV cache、top-k/top-p 和 CFG。直接用最终图片判断会把表示错误、训练错误和采样错误混在一起。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：mask、尺度与 CFG 的独立测试</span><pre><code>import torch
+patch_nums=(1,2,3,4,5,6,8,10,13,16)
+L=sum(p*p for p in patch_nums)
+assert (L,L-1)==(680,679)
+levels=torch.cat([torch.full((p*p,),i) for i,p in enumerate(patch_nums)])
+bias=torch.where(levels[:,None]&gt;=levels[None,:],0.,-torch.inf)
+assert torch.isfinite(bias[0,0]) and torch.isneginf(bias[0,-1])
+assert torch.isfinite(bias[-1,:]).all()
+cond=torch.tensor([[1.,3.]]); uncond=torch.tensor([[0.,1.]])
+for si in (0,9):
+    t=1.5*(si/9)
+    merged=(1+t)*cond-t*uncond
+    if si==0: assert torch.equal(merged,cond)
+# 交换条件/null batch 后，这个条件方向就不再正确。</code></pre></div>
+  <p>还应做未来泄漏测试：固定早期 token，只把未来尺度的输入改成极大常数；当前尺度输出若改变，mask 方向或后端调用就错了。注意推理中未来 token 尚未存在，测试应在训练模式使用固定 dropout 的玩具 attention 上完成。</p>
+  <p>常见失败包括：把 16×16 latent 误当 680×680 图；忘记 word_embed 把 32 维映射到 C；用原始真实索引而不是部分重建构造下一输入；交换条件/null 两路；忘记当前采样索引经 quant_resi 累加后才生成下一尺度。每项都能在小张量上提前断言，不必先训练完整模型。</p>
+<p>重建测试还要分“全真实多尺度索引”和“模型采样索引”两条：前者正常而后者异常，优先检查 Transformer/采样；前者就异常，优先检查 VAE、码本、上采样与 φ。训练验证 loss 高但采样看起来好也不能简单判定收敛，因为随机挑选样本可能掩盖长尾类别或最细尺度失败。</p><p>推理后端上，FlashAttention、xFormers 和普通 scaled_dot_product_attention 的输入布局、支持 dtype 和 mask 接口并不完全相同。比较结果时要固定 QK normalization、softmax scale 与 dropout，并分别记录输出误差与 KV 累积误差；不要把后端的数值差异误判成 VAR 概率模型改变。</p></section><section class="doc-block" id="reproduction">
+  <h2>12. 复现与单元测试清单</h2>
   <ul class="checklist">
     <li>检查 tokenizer 的尺度列表、共享码本、最终 latent H/W 与图片分辨率。</li>
     <li>验证残差量化中 f_rest 每步减少的是已重建贡献，而非原始特征被重复量化。</li>
@@ -890,38 +936,88 @@ return self.get_logits(x_BLC.float(),cond_BD)</code></pre></div>
     <li>推理时检查采样索引范围、KV cache、码本查询和 f_hat 累加。</li>
     <li>分别评估 tokenizer 重建、生成质量、阶段数、模型调用次数与实际延迟。</li>
   </ul>
-</section>
-
-<section class="doc-block" id="teacher-input">
-  <h2>附录 A：训练输入为什么不是简单把真实索引 embedding 拼起来</h2>
-  <p>这是阅读 VAR 源码时最容易跳过、但非常关键的一点：next-scale 的输入需要与“已经生成到某个尺度”的信息状态一致。官方量化器的 <code>idxBl_to_var_input</code> 会读取前面尺度的真实索引，查询码本、上采样、通过残差卷积并累加，形成当前 latent 状态的近似，再把它变换到下一尺度的 token 表示。</p>
-  <p>因此训练不是“把真实 r_k 的 embedding 直接喂给网络，让它预测另一个 r_k”这么简单。输入应该代表 r_&lt;k 的已重建信息，输出才是第 k 尺度的新增索引。这样训练时的信息结构与推理时逐尺度生成保持一致，减少 teacher forcing 与 rollout 的分布差异。</p>
-  <p>可以把它理解为：第 k 步不是从空白开始重画，而是看到之前所有粗尺度已经画出的内容，再决定这一层应该补哪些细节。官方 <code>get_next_autoregressive_input</code> 在推理中做对应的累加与下一尺度构造，两个函数应一起阅读。</p>
-</section>
-
-<section class="doc-block" id="cfg-detail">
-  <h2>附录 B：类别条件 dropout、null class 与 CFG 两路顺序</h2>
-  <p>为了让同一个模型同时支持类别条件与无条件生成，训练时一部分标签会被替换为额外 null class。推理时把真实类别和 null class 各复制成一路，分别计算 logits，再按 CFG 公式合并。这里不是复制图片或改变码本，而是复制 Transformer 的条件输入。</p>
-  <p>官方实现把两路沿 batch 维拼成 [2B,...]，前 B 个对应真实类别，后 B 个对应 null class。CFG 合并必须保持这个顺序；若交换两路，条件方向就会反转。其强度 t 还随当前尺度进度 ratio 增长，因此早期粗结构与后期细节可能受到不同程度的条件引导。</p>
-  <p>采样完成后，索引再通过码本变成连续 embedding，进入残差重建路径。CFG 改变的是离散索引的预测分布，不是直接对最终像素做插值。这个区别有助于理解为什么 CFG、top-k/top-p 与码本使用会共同影响生成结果。</p>
-</section>
-
-<section class="doc-block" id="debug-example">
-  <h2>附录 C：从小例子逐步定位实现错误</h2>
-  <p>如果输出图像完全不合理，先不要直接训练大模型。可以用固定类别和固定随机种子，检查 1×1 到 2×2 的前两个阶段：第一阶段的 logits 是否为有限值，采样索引是否落在 [0,V)，码本查询形状是否为 [B,l,Cvae]，f_hat 的空间尺寸是否与最终 latent 一致。</p>
-  <p>接着检查注意力：人为在未来尺度放入一个明显不同的 token，若当前尺度输出改变，说明 mask 可能泄漏未来。再检查 CFG：交换两路后输出应按预期反向改变，若没变化，可能条件 dropout 或 batch 拼接错误。</p>
-  <p>最后才评估完整 16×16 latent 的重建与采样。将 tokenizer 单独重建、固定真实索引的 Transformer 评价、自由采样三者分开，才能定位问题来自量化、条件预测还是采样器，而不是仅凭生成图猜测。</p>
-</section>
-
-<section class="doc-block doc-sources" id="sources">
-  <h2>12. 原文与官方实现</h2>
+<li>核对源码固定提交、VAE checkpoint、模型深度/宽度、训练数据、CFG/top-k/top-p 与评价样本数。</li><li>分别保存 tokenizer 重建、teacher-forcing 验证和自由采样的指标，避免只报告 FID 而不知道错误来自哪里。</li></section><section class="doc-block" id="implementation-checks">
+  <h2>14. 源码调用链与实现检查：从文件入口到真实张量</h2>
+  <p>官方训练入口是 train.py：build_everything 构造数据、VQVAE、VAR、优化器和 VARTrainer，train_one_ep 调整学习率、梯度累计与 progressive training，最后 trainer.train_step 才执行真正前向。复现时不能只实例化 models/var.py，因为输入索引的构造、VAE 冻结和损失归一化都在 trainer.py。</p>
+  <p>第一阶段若自行训练 VQVAE，入口是 models/vqvae.py 与 quant.py；官方提供的 var 训练则加载固定 vae_ch160v4096z32.pth。train.py 中 V=4096、Cvae=32、ch=160、share_quant_resi=4 是明确硬编码；不要因论文架构概述只写 ch=128 就认为运行配置相同。加载 checkpoint 前还应检查权重哈希和来源，不自动执行未知脚本。</p>
+  <p>VAR.forward 里 pos_1LC 是每个尺度的学习式二维网格展平，lvl_embed 标识尺度，二者与 word_embed 相加。类别向量还进入所有 block 的 AdaLN 和最终 head_nm。因此“删掉 class token 只留下文本 embedding”并不构成兼容改造，必须同时处理条件调制和无条件分支。</p>
+  <p>推理时 autoregressive_infer_cfg 在每个 block 开启 kv_caching(True)，结束必须关闭，否则下一次生成会保留上一次的 K/V。缓存设备、dtype 和 head 布局取决于 flash/xformers/普通 PyTorch 后端，三者 QKV 维度排列不同；在调用处打印形状比猜测 cache 维度更可靠。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：端到端形状断言骨架</span><pre><code>patch_nums=(1,2,3)
+C_vae,C_model,V=32,64,16
+B=2
+# 真实工程调用固定 tokenizer 的 img_to_idxBl 和 idxBl_to_var_input。
+gt=[torch.zeros(B,p*p,dtype=torch.long) for p in patch_nums]
+target=torch.cat(gt,dim=1)
+assert target.shape==(B,14)
+history=torch.randn(B,target.shape[1]-1,C_vae)
+projected=torch.nn.Linear(C_vae,C_model)(history)
+start=torch.randn(B,1,C_model)
+logits=torch.nn.Linear(C_model,V)(torch.cat([start,projected],dim=1))
+assert logits.shape==(B,14,V)
+# 真实模型还需检查 mask、条件、cache 和各尺度码本重建。</code></pre></div>
+  <p>在生成阶段，top-k=0/top-p=0 表示不做相应截断，不能误读成“候选数为零”；top-p>0 时先排序、累计概率，再保留阈值内的候选并归一化。温度、Gumbel 随机数与固定 g_seed 共同决定索引。比较两版生成结果时要固定这些采样设置，而不只是比较 Transformer 权重。</p>
+  <p>模型参数量公式 N(d)=18dw²=73728d³ 来自 self-attention 4w²、FFN 8w²、AdaLN 6w² 的近似求和，不含所有 VAE、embedding 和分类头的完整参数。它用于论文规模趋势分析，不能拿它当显存计算公式，也不能把 512 分辨率共享 AdaLN 的版本混进同一公式。</p>
+  <p>评价上，训练交叉熵低代表离散索引预测较好，FID/IS 则衡量生成分布；精度/召回、推理时间、模型调用次数又是不同维度。报告结果时应同时保留模型规模、CFG、采样策略、checkpoint 与参考数据，避免用一个 FID 数字替代全部生成质量。</p>
+</section><section class="doc-block doc-sources" id="sources">
+  <h2>15. 原文与官方实现</h2>
   <ul class="source-links">
     <li><a href="https://arxiv.org/abs/2404.02905">Visual Autoregressive Modeling: Scalable Image Generation via Next-Scale Prediction</a>，重点为 §3.1–3.2、算法 1/2 与实现细节。</li>
-    <li><a href="https://github.com/FoundationVision/VAR">FoundationVision/VAR 官方实现与模型下载说明</a>。</li>
-    <li>源码定位：<a href="https://github.com/FoundationVision/VAR/blob/main/models/vqvae.py">VQVAE</a>、<a href="https://github.com/FoundationVision/VAR/blob/main/models/quant.py">多尺度量化器</a>、<a href="https://github.com/FoundationVision/VAR/blob/main/models/var.py">VAR Transformer、mask 与推理</a>。</li>
+    <li><a href="https://github.com/FoundationVision/VAR/tree/78b95394fc5896192e3a003e4b295f8ea743c48f">FoundationVision/VAR 固定提交与模型下载说明</a>。</li>
+    <li>源码定位：<a href="https://github.com/FoundationVision/VAR/blob/78b95394fc5896192e3a003e4b295f8ea743c48f/models/vqvae.py">VQVAE</a>、<a href="https://github.com/FoundationVision/VAR/blob/78b95394fc5896192e3a003e4b295f8ea743c48f/models/quant.py">多尺度量化器</a>、<a href="https://github.com/FoundationVision/VAR/blob/78b95394fc5896192e3a003e4b295f8ea743c48f/models/var.py">VAR Transformer</a>、<a href="https://github.com/FoundationVision/VAR/blob/78b95394fc5896192e3a003e4b295f8ea743c48f/models/basic_var.py">AdaLN 与注意力</a>、<a href="https://github.com/FoundationVision/VAR/blob/78b95394fc5896192e3a003e4b295f8ea743c48f/trainer.py">训练器</a>。</li>
   </ul>
   <p>本文已阅读原论文与官方实现；未运行训练或生成，不声称复现论文指标。</p>
-</section>
-<section class="doc-block no-toc"><h2>继续阅读</h2><div class="paper-nav"><a href="../index.html">论文精读首页</a><a href="../categories/generative-foundations.html">所属分类</a><a href="index.html">基础论文精读索引</a></div></section></main>
-<script>(()=>{const nav=document.querySelector('.toc-rail');const ts=[...document.querySelectorAll('section[id]')].filter(x=>!x.classList.contains('no-toc')&&x.querySelector('h2'));const title=document.createElement('div');title.className='toc-title';title.textContent=document.body.dataset.toc||'论文深度精读';const links=ts.map(t=>{const a=document.createElement('a');a.href='#'+t.id;a.dataset.target=t.id;a.textContent=t.querySelector('h2').textContent.trim();return a});if(nav)nav.replaceChildren(title,...links);const active=id=>links.forEach(a=>a.classList.toggle('active',a.dataset.target===id));if(ts[0])active(ts[0].id);if('IntersectionObserver'in window){const o=new IntersectionObserver(es=>{const v=es.filter(e=>e.isIntersecting).sort((a,b)=>Math.abs(a.boundingClientRect.top)-Math.abs(b.boundingClientRect.top))[0];if(v)active(v.target.id)},{rootMargin:'-12% 0px -68% 0px',threshold:.01});ts.forEach(t=>o.observe(t))}const fallback=t=>{const a=document.createElement('textarea');a.value=t;a.style.position='fixed';a.style.opacity='0';document.body.appendChild(a);a.select();document.execCommand('copy');a.remove()};document.querySelectorAll('.code-block').forEach(b=>{const c=b.querySelector('pre code');if(!c)return;const btn=document.createElement('button');btn.type='button';btn.className='copy-code';btn.textContent='复制';b.appendChild(btn);btn.addEventListener('click',async()=>{try{if(navigator.clipboard&&window.isSecureContext)await navigator.clipboard.writeText(c.innerText);else fallback(c.innerText);btn.textContent='已复制'}catch(_){try{fallback(c.innerText);btn.textContent='已复制'}catch(_){btn.textContent='复制失败'}}setTimeout(()=>btn.textContent='复制',1600)})});})();</script>
+</section></main>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const nav = document.querySelector('.toc-rail');
+  const targets = [...document.querySelectorAll('section[id]')].filter(
+    section => !section.classList.contains('no-toc') && section.querySelector(':scope > h2')
+  );
+  const title = document.createElement('div');
+  title.className = 'toc-title';
+  title.textContent = document.body.dataset.toc || '本文目录';
+  const links = targets.map(target => {
+    const a = document.createElement('a');
+    a.href = '#' + target.id;
+    a.dataset.target = target.id;
+    a.textContent = target.querySelector(':scope > h2').textContent.trim();
+    a.title = a.textContent;
+    a.setAttribute('aria-label', a.textContent);
+    return a;
+  });
+  if (nav) nav.replaceChildren(title, ...links);
+  const setActive = id => links.forEach(a => a.classList.toggle('active', a.dataset.target === id));
+  if (targets[0]) setActive(targets[0].id);
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries.filter(e => e.isIntersecting).sort(
+        (a,b) => Math.abs(a.boundingClientRect.top)-Math.abs(b.boundingClientRect.top))[0];
+      if (visible) setActive(visible.target.id);
+    }, {rootMargin:'-12% 0px -68% 0px',threshold:.01});
+    targets.forEach(t => observer.observe(t));
+  }
+  const fallback = text => {
+    const area = document.createElement('textarea');
+    area.value = text; area.style.position='fixed'; area.style.opacity='0';
+    document.body.appendChild(area); area.select(); document.execCommand('copy'); area.remove();
+  };
+  document.querySelectorAll('.code-block').forEach(block => {
+    const code = block.querySelector('pre code'); if (!code) return;
+    const button = document.createElement('button');
+    button.type='button'; button.className='copy-code'; button.textContent='复制';
+    block.appendChild(button);
+    button.addEventListener('click', async () => {
+      try {
+        if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(code.innerText);
+        else fallback(code.innerText);
+        button.textContent='已复制';
+      } catch (_) {
+        try { fallback(code.innerText); button.textContent='已复制'; }
+        catch (_) { button.textContent='复制失败'; }
+      }
+      setTimeout(() => button.textContent='复制',1600);
+    });
+  });
+});
+</script>
 </body></html>

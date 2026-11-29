@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DragVideo：用拖拽点控制视频内容｜论文深度精读</title><style>
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DragVideo：拖拽式视频编辑与点追踪｜深度精读</title><style>
 :root {
   --page: #ffffff;
   --ink: #2f302d;
@@ -668,7 +668,7 @@ a:hover {
   }
 }
 
-  
+
 
     .doc-page { --code-bg: #151922; }
     .doc-block h3 { margin: 32px 0 10px; color: var(--ink); font-size: 19px; line-height: 1.45; }
@@ -712,24 +712,464 @@ a:hover {
       .code-block { break-inside: avoid; }
       .math-scroll { overflow: visible; }
     }
-   .doc-page{max-width:1520px}.doc-block h3{margin:28px 0 10px;font-size:19px}.reading-note{color:var(--muted);font-size:14px}.lead{font-size:17px}.paper-nav{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;font-size:13px}.math-scroll{width:fit-content;max-width:100%;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;margin:14px 0}.math{padding:13px 16px;width:max-content;font-family:"Cambria Math",Cambria,serif;font-size:17px;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0;background:#151922;border-radius:14px;overflow:hidden}.code-block pre{padding:47px 20px 20px;overflow:auto;max-width:100%;color:#e5e7eb;font-size:13px;line-height:1.65}.code-label{position:absolute;top:12px;left:18px;color:#9aa4b2;font-size:12px}.copy-code{position:absolute;right:9px;top:8px;background:#202633;color:#cbd5e1;border:1px solid #3a4352;border-radius:7px;padding:4px 9px;font-size:12px;cursor:pointer}.table-frame{width:100%;overflow:auto;border:1px solid var(--line);border-radius:14px}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px}.doc-data-table th,.doc-data-table td{padding:11px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}.doc-data-table th{background:var(--soft)}.doc-warning{padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;margin:20px 0}.diagram-frame{padding:18px;overflow:auto;border:1px solid var(--line);border-radius:14px}.figure-svg{width:100%;min-width:650px;height:auto}.svg-title{font-size:16px;font-weight:600;fill:#2f302d}.svg-small{font-size:12px;fill:#5c6470}.figure-caption{color:var(--muted);font-size:14px}.file-ref{font-size:13px;color:#526d8c;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0}.checklist li{padding-left:23px;position:relative;margin:8px 0}.checklist li:before{content:'✓';position:absolute;left:0;color:#0f766e}@media print{.toc-rail,.copy-code{display:none}.doc-page{margin:0;width:100%;max-width:none}}</style></head><body><nav class="toc-rail"></nav><main class="doc-page"><header class="doc-title" id="top"><h1>DragVideo：用拖拽点控制视频内容</h1><p class="doc-subtitle">DragVideo 将点拖拽编辑从静态图像扩展到视频。</p><p class="reading-note">依据 <a href="https://arxiv.org/abs/2312.02216">arXiv:2312.02216</a> 原文与公开资料阅读。本页代码为解释机制的教学实现/伪代码，未标为官方源码；未执行模型训练或推理。</p><div class="paper-nav"><a href="../index.html">论文精读首页</a><a href="../categories/video-generation.html">所属分类：视频生成与时空一致性</a></div></header>
-<section class="doc-block" id="problem"><h2>1. 任务与核心问题</h2><p>DragVideo 将点拖拽编辑从静态图像扩展到视频。</p><p>点轨迹传播、运动监督、时序一致性与视频扩散编辑。。视频模型不仅需要图像质量，还要处理时序、内容和条件的同步；不能把单帧指标当成完整视频能力。</p><div class="doc-note"><p><strong>范围提醒：</strong>原论文与后续版本可能采用不同骨干、训练数据或推理配置。本页聚焦标题对应工作，不将后续功能混入原始方法。</p></div></section>
-<section class="doc-block" id="principle"><h2>2. 原理与条件建模</h2><p>DragVideo 将点拖拽编辑从静态图像扩展到视频。 点轨迹传播、运动监督、时序一致性与视频扩散编辑。。可将条件视频生成概括为：</p><div class="math-scroll"><div class="math">x<sub>1:T</sub> ∼ p<sub>θ</sub>(x<sub>1:T</sub> | c<sub>content</sub>,c<sub>motion</sub>,h<sub>history</sub>)<span class="equation-number">(1)</span></div></div><p>其中 content、motion 与 history 的具体形式依方法不同。需要明确它是否逐帧自回归、是否同时生成整段、是否使用外部几何或历史，以及训练与推理时这些信息是否相同。</p></section>
-<section class="doc-block" id="architecture"><h2>3. 详细结构与数据流</h2><p>点轨迹传播、运动监督、时序一致性与视频扩散编辑。。实现时先把输入视频转换为 latent/token，再经过时间或跨视角交互，最后通过相应解码器输出帧。每一阶段的帧数、空间分辨率和条件来源必须一致。</p><div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>组件</th><th>输入</th><th>输出与检查点</th></tr></thead><tbody><tr><td>编码/压缩</td><td>RGB、文本、参考图或历史</td><td>视频 latent/token；空间和时间压缩率</td></tr><tr><td>时空/条件交互</td><td>noisy token、条件、mask/cache</td><td>交换时间与内容信息，避免未来泄漏</td></tr><tr><td>预测与解码</td><td>去噪状态或下一帧分布</td><td>噪声/速度/token，再经 VAE 或像素头</td></tr></tbody></table></div><div class="diagram-frame"><svg class="figure-svg" viewBox="0 0 1000 250" role="img" aria-label="DragVideo：用拖拽点控制视频内容 的数据流"><rect x="20" y="70" width="225" height="85" rx="12" fill="#eef5ff" stroke="#257de0"/><text x="132" y="107" text-anchor="middle" class="svg-title">视频 / 文本 / 控制条件</text><text x="132" y="134" text-anchor="middle" class="svg-small">输入与历史状态</text><path d="M245 112 H375" stroke="#788493"/><rect x="380" y="70" width="250" height="85" rx="12" fill="#eefaf6" stroke="#00a887"/><text x="505" y="107" text-anchor="middle" class="svg-title">时空生成与条件融合</text><text x="505" y="134" text-anchor="middle" class="svg-small">DragVideo</text><path d="M630 112 H755" stroke="#788493"/><rect x="760" y="70" width="220" height="85" rx="12" fill="#fffaf0" stroke="#d28e05"/><text x="870" y="107" text-anchor="middle" class="svg-title">输出视频 / 评价</text><text x="870" y="134" text-anchor="middle" class="svg-small">质量、同步、时延</text></svg></div></section>
-<section class="doc-block" id="implementation"><h2>4. 具体实现：核心计算代码</h2><p>下面的代码突出论文机制的输入、状态和输出，不是完整官方训练框架。真实实现还需模型权重、VAE/tokenizer、条件预处理、分布式训练与评估。</p><div class="code-block"><span class="code-label">教学实现 / 伪代码 · 非官方源码</span><pre><code># 教学伪代码 · 非官方源码：拖拽轨迹监督
-for frame in video_latent_frames:
-    for handle,target in zip(handle_points,trajectory_targets):
-        feature_patch = crop_feature(frame,handle)
-        loss += motion_supervision(feature_patch,target)
-# 用跟踪器传播 handle 位置，防止只在第一帧移动物体；
-# 需同时保留未编辑区域与视频时序一致性。</code></pre></div></section>
-<section class="doc-block" id="training"><h2>5. 训练与推理算法</h2><ol><li>构造同步的视频、文本/运动/历史条件，先验证时间对齐。</li><li>根据方法训练扩散、token 或自回归目标；区分 teacher forcing 与模型自身历史。</li><li>推理按同一控制接口输入，逐段或整段采样；注意条件切换、随机种子和缓存更新。</li><li>输出前分别检查画面质量、时序一致性、条件遵循和实际延迟。</li></ol><div class="code-block"><span class="code-label">教学检查 · 非官方源码</span><pre><code># 最小训练/推理检查
-assert video.shape[time_dim] == condition.shape[time_dim]
-assert torch.isfinite(loss)
+
+.doc-page{max-width:1520px}.doc-block h3{margin:30px 0 10px;color:var(--ink);font-size:19px;line-height:1.45}.lead{font-size:17px;line-height:1.85}.reading-note{margin-top:20px;color:var(--muted);font-size:14px}.paper-nav,.paper-meta{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px;font-size:13px}.paper-nav a,.paper-meta a,.paper-meta span{padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:#526071}.paper-meta a{color:var(--accent)}.math-scroll{width:fit-content;max-width:100%;margin:15px 0 20px;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;border-radius:0 10px 10px 0}.math{width:max-content;padding:13px 16px;color:#27364a;font-family:"Cambria Math","STIX Two Math",Cambria,serif;font-size:17px;line-height:1.75;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0 24px;overflow:hidden;border:1px solid #242b38;border-radius:14px;background:#151922}.code-block pre{max-width:100%;max-height:680px;margin:0;padding:48px 20px 20px;overflow:auto;color:#e5e7eb;font-size:13px;line-height:1.65;tab-size:4}.code-block code{font-family:"Cascadia Code",Consolas,monospace}.code-label{position:absolute;top:12px;left:18px;max-width:calc(100% - 100px);overflow:hidden;color:#9aa4b2;font-size:12px;text-overflow:ellipsis;white-space:nowrap}.copy-code{position:absolute;top:8px;right:9px;padding:4px 9px;border:1px solid #3a4352;border-radius:7px;background:#202633;color:#cbd5e1;font:inherit;font-size:12px;cursor:pointer}.doc-warning{margin:22px 0;padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;color:#5b4b2f}.table-frame,.table-scroll{width:100%;max-width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:#fff}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.45}.doc-data-table th,.doc-data-table td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.doc-data-table th{background:var(--soft);color:#566173}.diagram-frame{padding:18px}.figure-svg{display:block;width:100%;height:auto;min-width:620px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}.svg-title{fill:#2f302d;font-size:16px;font-weight:600}.svg-small{fill:#5c6470;font-size:12px}.figure-caption{margin-top:9px;color:var(--muted);font-size:14px}.figure-caption strong,.figure-caption span{display:block}.file-ref{display:inline-block;margin:-8px 0 20px;color:#526d8c;font-size:13px;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0!important}.checklist li{position:relative;padding-left:25px;margin:8px 0}.checklist li::before{content:"✓";position:absolute;left:0;color:#0f766e}.doc-sources li{margin:10px 0;overflow-wrap:anywhere}.toc-rail{padding:28px 16px 36px;scrollbar-width:thin;scrollbar-color:#d5d9e1 transparent}.toc-title{padding:0 12px 16px;margin-bottom:8px;border-bottom:1px solid var(--line);font-size:14px;line-height:1.45}.toc-rail a{display:block;padding:8px 11px 8px 15px;border-left:2px solid transparent;border-radius:0 7px 7px 0;font-size:12.5px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:1180px){.doc-page{width:100%;margin-left:0;padding:40px 22px 60px}.toc-rail{display:none}}
+@media print{.toc-rail,.copy-code{display:none!important}.doc-page{width:100%;margin:0;padding:24px;max-width:none}.code-block,.table-frame,.diagram-frame{break-inside:avoid}}
+</style></head><body data-toc="DragVideo：拖拽式视频编辑与点追踪"><nav class="toc-rail"></nav><main class="doc-page"><header class="doc-title" id="top">
+  <h1>DragVideo：让“点拖拽”穿过整段视频，而不是逐帧各拉各的</h1>
+  <p class="doc-subtitle">从 PIPs/TAM 指令传播、AnimateDiff 特征上的视频级运动监督与嵌入点追踪，到 sample-specific LoRA、DDIM 反演及原视频 K/V 引导的 MSA 去噪；逐函数核对官方实现，并直面遮挡、漂移与复现差异。</p>
+  <p class="reading-note">本文实际精读 Deng、Wang、Zhang、Tai、Tang 的 <a href="https://arxiv.org/abs/2312.02216">arXiv:2312.02216v3</a>（2024-07-22），并静态阅读项目页所链接的官方 <a href="https://github.com/RickySkywalker/DragVideo-Official">RickySkywalker/DragVideo-Official</a> <code>release</code> 分支固定提交 <a href="https://github.com/RickySkywalker/DragVideo-Official/tree/1d71f79af2e5ffc93565d224831f80349a22e34e"><code>1d71f79af2e5ffc93565d224831f80349a22e34e</code></a>。源码 ZIP 完整性检查通过；本文<strong>未执行安装脚本、未加载权重、未训练、未运行编辑或推理</strong>，论文效果与耗时均非本地实测。项目页/README 虽仍写“The code will release soon”，仓库实际上已含代码，应以固定提交文件树而非这句旧文案判断。</p>
+  <div class="paper-nav"><a href="../index.html">← 论文精读首页</a><a href="../categories/video-generation.html">所属分类：视频生成与时空一致性</a></div>
+</header>
+
+<div class="table-scroll diagram-frame">
+<svg class="figure-svg" viewBox="0 0 1200 1040" role="img" aria-labelledby="dv-svg-title dv-svg-desc">
+<title id="dv-svg-title">DragVideo 从单样本 LoRA、点与掩码传播到视频潜变量编辑和 MSA 去噪的完整数据流</title>
+<desc id="dv-svg-desc">输入视频经 VAE 编码，单独训练该样本的 LoRA。PIPs 追踪操作点，Track Anything 传播掩码，首尾帧的拖拽向量插值为中间帧目标。DDIM 反演得到高噪视频 latent，冻结的 AnimateDiff U-Net 提取上采样块特征，通过运动监督与嵌入点追踪迭代更新 latent。最后拼接原视频与编辑视频状态，原分支提供 Key 和 Value，编辑分支提供 Query，经去噪和 VAE 解码得到编辑视频。</desc>
+<defs><style>
+.dv-wire{fill:none;stroke:#617084;stroke-width:1.8}.dv-flow{fill:none;stroke:#257de0;stroke-width:2}.dv-control{fill:none;stroke:#c56b2b;stroke-width:2;stroke-dasharray:6 5}.dv-note{font-size:13px;fill:#4e5a68}.dv-mono{font:12px Consolas,monospace;fill:#455366}.dv-head{font-size:16px;font-weight:600;fill:#263345}
+</style></defs>
+<rect x="8" y="8" width="1184" height="1024" rx="18" fill="#fbfcfe" stroke="#d9e0e9"/>
+<text x="600" y="38" text-anchor="middle" class="dv-head">DragVideo：编辑的是高噪视频 latent，不是把每帧 RGB 像素平移</text>
+<rect x="28" y="70" width="188" height="92" rx="12" fill="#eef5ff" stroke="#257de0"/>
+<text x="122" y="98" text-anchor="middle" class="dv-head">输入视频 X</text><text x="122" y="123" text-anchor="middle" class="dv-note">[B,F,H,W,3]，uint8</text><text x="122" y="146" text-anchor="middle" class="dv-mono">示例：1×16×512²×3</text>
+<rect x="28" y="200" width="188" height="100" rx="12" fill="#fff5ed" stroke="#d57939"/>
+<text x="122" y="228" text-anchor="middle" class="dv-head">用户标注</text><text x="122" y="253" text-anchor="middle" class="dv-note">首/末帧 handle→target</text><text x="122" y="277" text-anchor="middle" class="dv-note">首帧可编辑 mask</text>
+<path d="M122 162 V200" class="dv-wire"/>
+<rect x="274" y="66" width="280" height="146" rx="13" fill="#f2effb" stroke="#7965b5"/>
+<text x="414" y="94" text-anchor="middle" class="dv-head">① Sample-specific LoRA 训练</text><text x="414" y="121" text-anchor="middle" class="dv-note">X → VAE E → z₀ [B,4,F,H/8,W/8]</text><text x="414" y="146" text-anchor="middle" class="dv-note">随机 t、ε；预测 ε；rank=16</text><text x="414" y="171" text-anchor="middle" class="dv-note">只更新 LoRA，冻结 U-Net / VAE / CLIP</text><text x="414" y="195" text-anchor="middle" class="dv-mono">LoRATrainHelper.train</text>
+<path d="M216 116 H274" class="dv-flow"/>
+<rect x="274" y="250" width="280" height="138" rx="13" fill="#fff7ed" stroke="#d57939"/>
+<text x="414" y="278" text-anchor="middle" class="dv-head">② 指令传播（发生在 RGB）</text><text x="414" y="305" text-anchor="middle" class="dv-note">PIPs：pᵢ,ⱼ，含可见度引导续轨</text><text x="414" y="329" text-anchor="middle" class="dv-note">TAM / SAM+XMem：Mᵢ</text><text x="414" y="353" text-anchor="middle" class="dv-note">tᵢ,ⱼ=pᵢ,ⱼ+首尾拖拽向量插值</text><text x="414" y="378" text-anchor="middle" class="dv-mono">track_utils.tracking / ui_utils.propagate</text>
+<path d="M216 250 H274" class="dv-control"/><path d="M122 300 V416 H554 V388" class="dv-control"/>
+<rect x="612" y="66" width="250" height="146" rx="13" fill="#eef5ff" stroke="#257de0"/>
+<text x="737" y="94" text-anchor="middle" class="dv-head">③ DDIM Inversion</text><text x="737" y="121" text-anchor="middle" class="dv-note">z₀ → 固定起点的高噪 zₜ</text><text x="737" y="146" text-anchor="middle" class="dv-note">text embedding 作条件</text><text x="737" y="171" text-anchor="middle" class="dv-note">默认 UI：scale=1 ⇒ 无 CFG 外推</text><text x="737" y="195" text-anchor="middle" class="dv-mono">_add_noise_DDIMInversion</text>
+<path d="M554 139 H612" class="dv-flow"/><text x="581" y="126" text-anchor="middle" class="dv-note">z₀</text>
+<rect x="612" y="250" width="250" height="138" rx="13" fill="#eefaf6" stroke="#079474"/>
+<text x="737" y="278" text-anchor="middle" class="dv-head">④ 读冻结 U-Net 特征</text><text x="737" y="305" text-anchor="middle" class="dv-note">get_features：收集 up-block 输出</text><text x="737" y="329" text-anchor="middle" class="dv-note">默认 idx=[2]，逐帧双线性至 256²</text><text x="737" y="353" text-anchor="middle" class="dv-note">F(zₜ)：[B,C,F,256,256]</text><text x="737" y="378" text-anchor="middle" class="dv-note">点坐标由 (x,y) 换成 (row,col)</text>
+<path d="M737 212 V250" class="dv-flow"/><path d="M554 319 H612" class="dv-control"/>
+<rect x="920" y="214" width="250" height="218" rx="13" fill="#eefaf6" stroke="#079474"/>
+<text x="1045" y="242" text-anchor="middle" class="dv-head">⑤ 视频级 latent 优化</text><text x="1045" y="269" text-anchor="middle" class="dv-note">源 patch detach；目标处双线性采样</text><text x="1045" y="294" text-anchor="middle" class="dv-note">L1 运动监督 + λ·mask 外正则</text><text x="1045" y="319" text-anchor="middle" class="dv-note">Adam 只更新 ẑₜ，U-Net 不更新</text><text x="1045" y="344" text-anchor="middle" class="dv-note">每步在最近邻方窗内重定位 p</text><text x="1045" y="369" text-anchor="middle" class="dv-note">全部点距离＜1 可提前停止</text><text x="1045" y="398" text-anchor="middle" class="dv-mono">drag_batch_update → perform_drag</text><text x="1045" y="419" text-anchor="middle" class="dv-mono">point_tracking；默认 40 次</text>
+<path d="M862 319 H920" class="dv-flow"/><path d="M1045 432 V466 H737 V388" class="dv-wire"/><text x="890" y="457" text-anchor="middle" class="dv-note">重新提特征；追踪参考固定为初始 F₀</text>
+<rect x="64" y="510" width="1072" height="242" rx="14" fill="#f8f9fc" stroke="#9faec0"/>
+<text x="600" y="540" text-anchor="middle" class="dv-head">⑥ 双分支 Mutual Self-Attention 去噪：编辑状态的 Q 查询原状态同层的 K,V</text>
+<rect x="96" y="574" width="235" height="94" rx="11" fill="#eef5ff" stroke="#257de0"/><text x="213" y="603" text-anchor="middle" class="dv-head">原反演 latent zₜ</text><text x="213" y="628" text-anchor="middle" class="dv-note">clone 保留，不经 drag</text><text x="213" y="652" text-anchor="middle" class="dv-mono">original_latents</text>
+<rect x="96" y="682" width="235" height="48" rx="11" fill="#eefaf6" stroke="#079474"/><text x="213" y="712" text-anchor="middle" class="dv-head">编辑 latent ẑₜ</text>
+<rect x="408" y="574" width="342" height="156" rx="11" fill="#fff" stroke="#708096"/><text x="579" y="602" text-anchor="middle" class="dv-head">拼 batch：[zₜ, ẑₜ]，再复制成无/有条件</text><text x="579" y="631" text-anchor="middle" class="dv-note">Q̂ 来自原+编辑查询；K,V 固定取原分支</text><text x="579" y="658" text-anchor="middle" class="dv-note">self-attention 才改写；cross-attention 不改写</text><text x="579" y="685" text-anchor="middle" class="dv-note">默认 start_layer=10；含 LoRA 时 K,V 也有 LoRA</text><text x="579" y="711" text-anchor="middle" class="dv-mono">MutualSelfAttentionControl.forward</text>
+<path d="M331 621 H408" class="dv-flow"/><path d="M331 706 H408" class="dv-flow"/>
+<rect x="828" y="574" width="266" height="156" rx="11" fill="#fffaf0" stroke="#c59022"/><text x="961" y="603" text-anchor="middle" class="dv-head">⑦ scheduler 去噪与输出</text><text x="961" y="630" text-anchor="middle" class="dv-note">只保留 UI 的编辑分支 [1]</text><text x="961" y="655" text-anchor="middle" class="dv-note">latent ÷ 0.18215 → 逐帧 VAE D</text><text x="961" y="681" text-anchor="middle" class="dv-note">[B,3,F,H,W] → uint8 视频</text><text x="961" y="708" text-anchor="middle" class="dv-mono">_remove_noise → _decode_latents</text><path d="M750 652 H828" class="dv-flow"/>
+<rect x="64" y="794" width="1072" height="186" rx="13" fill="#fffaf0" stroke="#d8b66c"/>
+<text x="92" y="825" class="dv-head">两种“点追踪”不可混为一谈</text><text x="92" y="856" class="dv-note">编辑前：PIPs 在原始 RGB 中把首帧操作点追到各帧，提供每一帧的监督位置；可见度仅用于选择续轨锚点，并不丢弃被遮挡的监督。</text><text x="92" y="887" class="dv-note">优化中：在 U-Net 特征中，以初始点的特征为模板，于当前 p 的 (2r′+1)² 邻域找最小 L1；默认 r′=3 即 7×7，源码没有边界保护。</text><text x="92" y="918" class="dv-note">形状数值例：16 帧、512² RGB → [1,4,16,64,64] latent；F 重采样为 [B,C,F,256,256]；C 依所选 SD/AnimateDiff 层而定。</text><text x="92" y="951" class="dv-note">依据：arXiv:2312.02216v3 与官方 release 分支固定提交 1d71f79af2e5ffc93565d224831f80349a22e34e；图与中文注释为本文原创整理。</text>
+</svg></div>
+<p class="figure-caption"><strong>图 1：DragVideo 的七阶段数据流与梯度边界。</strong><span>箭头所指不是单个“拖拽网络”，而是单样本适配、RGB 指令传播、固定噪声层的 latent 迭代和双分支去噪。图中 512×512、16 帧是便于跟踪形状的具体例子，不代表所有 UI 默认长度。</span></p>
+
+<section class="doc-block" id="task-and-evidence">
+  <h2>1. 任务、输入输出与证据边界：不是用文本“大致描述一次变形”</h2>
+  <p>DragVideo 解决的是<strong>对已有视频施加局部、点级、可跨帧延续的结构编辑</strong>。例如把嘴闭合、把袖子缩短、把楼的窗户扩大。文本模型可能理解“闭嘴”，却同时改变人物身份、背景或光照；逐帧调用图像 DragDiffusion 又可能每帧找到不同形状，形成闪烁。DragVideo 将“点应到哪里”“哪些区域可动”“原身份怎样回来”拆成不同模块，而不是试图让一个 prompt 同时承担三件事。</p>
+  <p>用户侧输入至少包含视频 X、首帧与末帧的 handle/target 点对，以及可编辑区域 mask。handle 是附着在对象上的操作点，target 是希望该点到达的位置，不是光流终点真值。官方 UI 还接收 prompt、个性化模型路径、LoRA 步数/rank/学习率、latent 学习率、λ、inversion strength、每次处理的帧数与关键帧采样率。输出是与预处理帧序列对应的编辑视频；<code>run_drag</code> 只把双分支解码结果索引 <code>[1]</code> 拼起来，原视频分支充当参考而非第二条输出。</p>
+  <p>可以把它类比为“给整段黏土动画钉上若干控制钉，并让雕塑师参照原片重塑”：PIPs 告诉钉子随原对象运动到哪里，运动监督逐小步拉 latent，LoRA 记住这部片子的材料与人物，MSA 则在最后清理时不断对照原片。但类比会失效于两点：控制钉不是物理骨骼，不保证真实三维变形；latent 中的“拉动”也不等于可逆的像素搬运，遮挡后露出的区域必须由扩散先验补全。</p>
+  <div class="doc-warning"><strong>源码与论文并非逐字同构。</strong>本文优先展示真正存在的官方函数。涉及优化器、默认学习率、特征层、CFG、帧块处理及中间帧 target 生成时，会同时给出论文陈述与固定提交实现，不用 DragGAN 的常见写法覆盖这些差异。</div>
+</section>
+
+<section class="doc-block" id="backbone-and-shapes">
+  <h2>2. AnimateDiff 视频 latent：为什么必须有像素对应与时间建模</h2>
+  <p>论文第 3.1 节选择 AnimateDiff，不是因为它天然支持拖拽，而是因为它的视频 latent 保留空间对应，U-Net 中间特征又带有位置与语义信息。Stable Diffusion 的 VAE 将每帧 RGB 独立编码为 4 通道 latent；重排成 <code>[B,4,F,h,w]</code> 后，AnimateDiff 的 motion module 在空间 U-Net 基础上引入时间注意力，使一段视频在去噪时能够交换帧间信息。DragVideo 的适用前提是所用视频扩散 latent 仍具有这样的像素级信息，而不是任意黑盒视频生成器都能直接套用。</p>
+  <p>官方 <code>motion_module.py</code> 在 Temporal 模式将 <code>(b f) d c</code> 重排为 <code>(b d) f c</code>：空间位置 d 被当作批维，时间 f 成为 attention token 维。这意味着同一空间位置可以读取不同帧，而非把视频简单拼成大图。位置编码作用在这一时间序列上；之后再还原到 <code>(b f) d c</code>。空间 self-attention 与未来要讲的 MSA 是另一条路径，不能混为“时间注意力就是 MSA”。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>阶段</th><th>输入</th><th>输出 / 本文数值例</th><th>梯度与用途</th></tr></thead><tbody>
+    <tr><td>预处理</td><td>X：[B,F,H,W,3]，uint8</td><td>[B,F,H,W,3]，归一化到约 [−1,1]</td><td>无梯度；官方先转 B F C H W，再归一化并转回</td></tr>
+    <tr><td>VAE encode</td><td>(B·F),3,H,W</td><td>z₀：[B,4,F,H/8,W/8]；例 [1,4,16,64,64]</td><td>VAE 冻结，posterior sample 乘 scaling factor</td></tr>
+    <tr><td>DDIM inversion</td><td>z₀、prompt embedding、scheduler</td><td>固定反演终点的 zₜ，与 z₀ 同形</td><td><code>no_grad</code>；获得可编辑高噪起点</td></tr>
+    <tr><td>特征提取</td><td>zₜ、t、条件 embedding</td><td>F：[B,C,F,256,256]</td><td>U-Net 权重冻结，但计算图需对 ẑₜ 可导</td></tr>
+    <tr><td>潜变量更新</td><td>F、每帧点对、mask</td><td>ẑₜ：[B,4,f,64,64]</td><td>Adam 更新 latent；源码按帧块串行优化</td></tr>
+    <tr><td>MSA + 去噪</td><td>[zₜ,ẑₜ] 与文本条件</td><td>去噪 ẑ₀，再逐帧 VAE decode</td><td><code>no_grad</code>；得到 [B,3,F,H,W] → uint8</td></tr>
+  </tbody></table></div>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/RickySkywalker/DragVideo-Official/blob/1d71f79af2e5ffc93565d224831f80349a22e34e/DragVideo/utils/function_utils.py#L42-L59">DragVideo/utils/function_utils.py:42–59</a> · 视频编码及维序</span><pre><code>def encode_video(video, vae, video_len, device):
+    pixel_val = rearrange(video.to(device),
+                          "b f h w c -> (b f) c h w")
+    latents = vae.encode(pixel_val).latent_dist.sample()
+    latents = rearrange(latents,
+                        "(b f) c h w -> b c f h w", f=video_len)
+    return latents * vae.config.scaling_factor</code></pre></div>
+  <p>这里有两个容易写错的细节。其一，VAE 并不联合压缩 16 帧，而是先展开成 <code>B·F</code> 张图；时间建模由 U-Net motion module 承担。其二，官方 latent 布局是通道在前、帧维在第 2 轴，与输入 <code>b f h w c</code> 完全不同。所有点、mask、特征切片必须跟随这次重排，否则会误把帧当通道。</p>
+</section>
+
+<section class="doc-block" id="lora-objective">
+  <h2>3. Sample-specific LoRA：先记住“这条视频”，再允许编辑</h2>
+  <p>LoRA（Low-Rank Adaptation，低秩适配）在这里不是训练一个通用拖拽编辑器，而是<strong>每来一条样本就重新适配一次</strong>。论文式（1）写为：</p>
+  <div class="math-scroll"><div class="math">L<sub>LoRA</sub>(z,Δθ) = E‖ε − ε<sub>θ+Δθ</sub>(α<sub>t</sub>z + σ<sub>t</sub>ε)‖²<span class="equation-number">(1)</span></div></div>
+  <p>z 是当前视频 latent，θ 是视频 U-Net 原参数，Δθ 是新增 LoRA 参数，ε∼N(0,I)，t 在 scheduler 的训练时刻中随机采样。αₜ、σₜ 控制信号与噪声尺度。训练时把随机噪声加入 z，让网络重建所加噪声；由于只有 Δθ 被优化，模型会把该样本的外观、运动和身份线索编码到低秩增量中。此处的监督是 ε，不是点对 loss；点编辑要等 LoRA 训练结束、DDIM 反演之后才发生。</p>
+  <p>为什么用 LoRA 而非全量微调？全量 U-Net 参数多、单样本过拟合与存储成本高，也可能破坏通用生成先验。为什么不是完全无训练？DragVideo 的作者观察到，仅有反演和编辑仍可能无法保留原样，样本专用适配能缓解空间身份偏移。代价是每条视频都有训练时间与额外权重，不是即点即得。</p>
+  <p>官方 <code>LoRALinearLayer</code> 使用 down：d→r、up：r→d，up 权重零初始化，所以初始 LoRA 增量为零。<code>LoRAAttnProcessor2_0</code> 实际给 Q、K、V 和 out 四个投影都加低秩分支；论文文字只强调 Q/K/V，阅读时不能漏掉源码里的 <code>to_out_lora</code>。self-attention 的 K/V 输入是视觉 token，cross-attention 的 K/V 输入是文本 token，因此二者 cross_attention_dim 不同。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/RickySkywalker/DragVideo-Official/blob/1d71f79af2e5ffc93565d224831f80349a22e34e/DragVideo/LoRA_helper/LoRATrainHelper.py#L93-L141">LoRATrainHelper.py:93–141</a> · 冻结与优化器边界</span><pre><code>self.vae.requires_grad_(False)
+self.text_encoder.requires_grad_(False)
+self.unet.requires_grad_(False)
+# 为各 attention processor 构造 rank=self.lora_rank 的低秩层。
+self.unet.set_attn_processor(unet_lora_attn_procs)
+unet_lora_layers = AttnProcsLayers(self.unet.attn_processors)
+optimizer = torch.optim.AdamW(
+    unet_lora_layers.parameters(), lr=lr, betas=betas,
+    weight_decay=weight_decay, eps=eps)</code></pre></div>
+  <p>冻结 U-Net 后再安装 LoRA 很关键：新模块的可训练标志由自身保留，并交给 <code>AttnProcsLayers</code> 收集。若冻结操作在注入之后且无差别遍历所有参数，就可能把 LoRA 也冻住。官方没有梯度累积、EMA 或分布式同步逻辑；它以 constant scheduler、warmup 0 训练，按视频切片外层 epoch、内层切片逐次更新。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/RickySkywalker/DragVideo-Official/blob/1d71f79af2e5ffc93565d224831f80349a22e34e/DragVideo/LoRA_helper/LoRATrainHelper.py#L191-L223">LoRATrainHelper.py:191–223</a> · 随机加噪与 ε/v 预测</span><pre><code>noise = torch.randn_like(latents)
+timesteps = torch.randint(0, scheduler.config.num_train_timesteps,
+                          (b,), device=device).long()
+noisy_latents = scheduler.add_noise(latents, noise, timesteps)
+model_pred = unet(noisy_latents, timesteps,
+                  curr_text_embeddings).sample
+if scheduler.config.prediction_type == "epsilon":
+    target = noise
+elif scheduler.config.prediction_type == "v_prediction":
+    target = scheduler.get_velocity(latents, noise, timesteps)
+loss = F.mse_loss(model_pred.float(), target.float(), reduction="mean")
 loss.backward()
-assert any(p.grad is not None for p in trainable_modules)
-# 若使用因果 cache，检查当前 chunk 无法读取未来帧。
-# 若使用 CFG，明确负分支保留哪些条件。</code></pre></div></section>
-<section class="doc-block" id="comparison"><h2>6. 与相关方法的区别</h2><p>本工作的主要技术边界是：点轨迹传播、运动监督、时序一致性与视频扩散编辑。。它不应与只做文本到视频的模型、只控制相机的模型或纯逐场景 3D 重建混为一谈。比较时应固定骨干、帧数、分辨率和评价指标。</p></section>
-<section class="doc-block" id="limits"><h2>7. 局限、成本与复现检查</h2><ul class="checklist"><li>长时误差、动作幅度、身份保持和跨镜头/跨视角一致性需分别评价。</li><li>推理速度必须说明硬件、采样步数、视频长度、VAE 与缓存成本。</li><li>公开代码缺失时，不应声称已核验官方训练源码；教学实现只用于理解。</li><li>数据版权、人物肖像、驾驶/医疗数据的适用范围需要单独核对。</li></ul></section>
-<section class="doc-block doc-sources" id="sources"><h2>8. 原文与来源</h2><ul><li><a href="https://arxiv.org/abs/2312.02216">论文与版本记录</a></li><li><a href="https://arxiv.org/html/2312.02216">论文 HTML：结构、公式与实验</a></li></ul><p>本页为中文技术阅读笔记，不声称执行论文训练或性能复现。</p></section><section class="doc-block"><h2>返回分类</h2><div class="paper-nav"><a href="../index.html">论文精读首页</a><a href="../categories/video-generation.html">生成模型与基础架构</a></div></section></main><script>document.addEventListener('DOMContentLoaded',()=>{const nav=document.querySelector('.toc-rail'),ts=[...document.querySelectorAll('section[id]')].filter(x=>x.querySelector('h2'));if(nav){const title=document.createElement('div');title.className='toc-title';title.textContent='代表论文深度精读';const links=ts.map(t=>{let a=document.createElement('a');a.href='#'+t.id;a.textContent=t.querySelector('h2').textContent;a.dataset.target=t.id;return a});nav.replaceChildren(title,...links);const obs=new IntersectionObserver(es=>{let v=es.filter(e=>e.isIntersecting).sort((a,b)=>Math.abs(a.boundingClientRect.top)-Math.abs(b.boundingClientRect.top))[0];if(v)links.forEach(a=>a.classList.toggle('active',a.dataset.target===v.target.id))},{rootMargin:'-12% 0px -68% 0px'});ts.forEach(t=>obs.observe(t))}document.querySelectorAll('.code-block').forEach(b=>{let c=b.querySelector('code'),btn=document.createElement('button');btn.textContent='复制';btn.className='copy-code';b.appendChild(btn);btn.onclick=async()=>{try{await navigator.clipboard.writeText(c.innerText);btn.textContent='已复制'}catch(_){btn.textContent='请手动复制'}setTimeout(()=>btn.textContent='复制',1600);}});});</script></body></html>
+optimizer.step()</code></pre></div>
+  <p>训练文本路径也具体：<code>encode_prompts</code> 返回 [uncond, cond]，训练随后取索引 1 的条件分支，batch 为 1。训练并不使用拖拽点。UI 论文默认 rank=16、100 epochs、batch 12、AdamW 学习率 5×10⁻⁴；源码 UI 的 100/0.0005/16 与之相符，但 <code>args.py</code> 的 <code>LoRA_args.lr=1e-4</code> 并非这条 UI 调用实际采用的默认值，因为 <code>train_lora_interface</code> 显式传入界面值。这正说明复现应记录调用参数，不能只抄配置类。</p>
+</section>
+
+<section class="doc-block" id="instruction-propagation">
+  <h2>4. 编辑前的 point/mask propagation：首末标注如何覆盖中间帧</h2>
+  <p>这一阶段的输入是原始 RGB 帧与首末帧标注，与后面的嵌入点追踪完全分开。用户点击序列按奇偶拆成 handle 与 target：偶数索引为 handle，奇数索引为 target；末帧同理。首帧 mask 可由 SAM 正/负点击得到，Track Anything 内的 XMem 将 mask 向后续帧传播，PIPs 则从首帧 handle 出发生成轨迹。输出是每帧的 handle、target、mask 及用于显示的预览。</p>
+  <p>论文只把流程概括为“PIPs 做点追踪、TAM 做 mask 传播，首末帧都有指令”。源码补足了一个决定性细节：<strong>target 不是 PIPs 直接追出来的</strong>。它先计算首帧拖拽向量 v₀=start_target−start_handle 和末帧向量 v₁=end_target−end_handle，再对第 i 帧取 p=i/F 的线性组合 vᵢ=(1−p)v₀+pv₁。当前 target 等于 PIPs 当前 handle 加上 vᵢ，且 <code>clip_point</code> 把位移长度截断至 512。代码用 F 而不是 F−1 归一化，所以内部帧不取到 p=1；末帧 target 由该通用公式生成，末尾强制覆盖语句已被注释。这不能简化成“首末点双线性插值”，因为 handle 基座来自非线性的 PIPs 轨迹。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/RickySkywalker/DragVideo-Official/blob/1d71f79af2e5ffc93565d224831f80349a22e34e/DragVideo/utils/track_utils.py#L143-L180">track_utils.py:143–180</a> · 轨迹与逐帧拖拽向量</span><pre><code>start_vector = start_target_points - start_handle_points
+end_vector = end_target_points - end_handle_points
+tracking_points = tracking_pip(start_handle_points, frames=frames).cpu()
+target_points = [start_target_points]
+for i in range(1, video_len):
+    p = i / video_len
+    diff = start_vector * (1-p) + end_vector * p
+    current = tracking_points[i]
+    target_points.append(np.array([
+        clip_point(current[j], diff[j], 512)
+        for j in range(current.shape[0])]))
+return tracking_points.numpy(), np.array(target_points)</code></pre></div>
+  <p>mask 还不只是 SAM/XMem 的原样输出。<code>propagate</code> 先按 UI radius 调用 <code>first_extend</code> 向外扩边，再检查 target 是否已经在 mask 内；若不在，就从 mask 边缘沿当前 handle→target 的 offset 画线扩展。这表示 mask 试图覆盖对象原区域与拖动扫过区域，为后续生成留下空间。若 mask 只包住初始对象，规则项可能将“必须到达的新位置”也抑制住。</p>
+  <p>若末帧与首帧向量最后一维形状不同，源码会直接令 end_vector=start_vector，而不是按点索引对齐或抛出友好异常。正常 UI 应保证点对数量与顺序一致；批量外部调用则必须主动检查 <code>[F,N,2]</code> 及奇偶数量。任何首末对应顺序错误都会被悄悄转成错误的向量插值，预览是发现这种问题的重要步骤。</p>
+</section>
+
+<section class="doc-block" id="pips-occlusion">
+  <h2>5. PIPs 遮挡处理源码：可见度用于续轨，不等于跳过被遮挡帧</h2>
+  <p>PIPs（Persistent Independent Particles）把长程点追踪看作跨帧粒子轨迹估计。DragVideo 并没有自行训练它，而是在 <code>tracking_pip</code> 中加载 <code>pips/reference_model</code>，RGB 统一双线性缩放到 512×512；每个点单独处理，模型窗口长度为 8、迭代次数 6，并携带 <code>feat_init</code> 跨窗口延续。</p>
+  <p>源码确实读取 visibility confidence，但它不是用来把某帧标为“不可监督”的 gate。每处理一个窗口后，它从第 7 帧向最早第 1 帧寻找 sigmoid 可见度大于 0.9 的位置，作为下一次续轨起点；找不到就把阈值下降 0.02 再找。轨迹数组仍把当前窗口所有帧的预测坐标写入 <code>traj_e</code>。因此“点被遮挡，所以 DragVideo 自动忽略该点”是错误描述；它更可能继续依据 PIPs 预测坐标施加监督。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/RickySkywalker/DragVideo-Official/blob/1d71f79af2e5ffc93565d224831f80349a22e34e/DragVideo/utils/track_utils.py#L52-L87">track_utils.py:52–87</a> · 八帧窗口与可见度选锚</span><pre><code>outs = model(traj_e[:,cur_frame].reshape(1,-1,2),
+             rgb_seq, iters=6, feat_init=feat_init, return_feat=True)
+preds, vis, feat_init = outs[0], outs[2], outs[3]
+vis = torch.sigmoid(vis)
+traj_e[:,cur_frame:end_frame] = preds[-1].reshape(1,8,2)[:,:S_local]
+# 从靠后的帧向前找可靠锚点；低置信时逐步降阈值。
+si, si_earliest, thr = 7, 1, 0.9
+while True:
+    if vis[0,si] &gt; thr: break
+    si -= 1
+    if si == si_earliest:
+        thr -= 0.02
+        si = 7
+cur_frame = cur_frame + si</code></pre></div>
+  <p>这一机制带来的失败模式很具体：被遮挡时轨迹可能漂到遮挡物或背景，后续 target 又等于该 handle 加拖拽向量，于是错误位置仍会收到运动监督。visibility 置信度只影响“从哪里续接特征”，并不为运动损失提供权重或跳过标志。实用复现应额外保存每帧置信度、轨迹图像与 mask 面积序列；当轨迹跳变、可见度长期低、mask 突增突减时暂停人工修正，而不是让优化跑满 40 步。</p>
+  <p>此外，点被缩放至 PIPs 的 512 网格，若视频并非方形，官方 <code>load_video</code> 也先强制 Resize 为 512×512；这使坐标与帧重新一致，却会改变原始宽高比。mask 同样建立在这一处理后的帧上。不能把对原始未缩放视频的点击直接送入该函数而省略坐标变换。</p>
+</section>
+
+<section class="doc-block" id="ddim-inversion">
+  <h2>6. DDIM 反演：选择可编辑的高噪状态，不是额外训练一轮</h2>
+  <p>给定干净 latent z₀，DDIM Inversion 使用视频扩散模型预测噪声，并沿反方向 scheduler 更新得到 zₜ。较大的 t 保留较少原图细节、允许更高层结构改变；若太早停止，形状编辑空间不足，若太晚又可能丢失身份和原布局。论文实验中 DDIM 总步数为 50，从第 40 步开始 latent 优化；官方 UI 则设 <code>n_inference_steps=49</code>，以 <code>int(49×inversion_strength)</code> 计算实际起点，界面默认 0.8，对应 39；<code>args.py</code> 的 0.75 是另一个初值，真正运行由 UI 覆盖。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/RickySkywalker/DragVideo-Official/blob/1d71f79af2e5ffc93565d224831f80349a22e34e/DragVideo/pipeline.py#L165-L190">pipeline.py:165–190</a> · 反演循环及 CFG 形式</span><pre><code>for i, t in enumerate(self.inverse_scheduler.timesteps):
+    if i &lt;= begin_step: continue
+    if i &gt;= end_step: break
+    with torch.no_grad():
+        latent_model_input = torch.cat([latents] * 2)
+        latent_model_input = scheduler.scale_model_input(latent_model_input, t)
+        noise_pred = unet(latent_model_input, t,
+            encoder_hidden_states=text_embeddings).sample.to(latents.dtype)
+        uncond, text = noise_pred.chunk(2)
+        noise_pred = uncond + guidance_scale * (text - uncond)
+    latents = inverse_scheduler.step(noise_pred, t, latents).prev_sample</code></pre></div>
+  <p>这里保留完整 CFG 公式，因此“代码里完全没有 CFG”并不准确；准确说法是<strong>论文实验不使用 CFG，官方 UI 默认 <code>guidance_scale=1.0</code>，代入后得到 ε=εᵤ+1·(ε꜀−εᵤ)=ε꜀，退化为纯条件预测</strong>。论文解释是 CFG 倾向放大反演误差。拖动优化时则只取文本条件 embedding <code>text_embeddings[1]</code>，不再双 batch。若用户将 guidance scale 改成非 1，反演和去噪都会重新产生无条件/有条件外推，不应仍称为论文的无 CFG 配置。</p>
+  <p>反演输出的 <code>original_latents=latents.clone()</code> 会在 drag 前保存。它既是嵌入追踪参考特征 F(zₜ) 的输入，也是 MSA 的原分支。若错误地让 original_latents 与 latents 共享同一可写 tensor，后续 latent 更新会污染“原参考”，identity preserving 的逻辑也就失去意义。</p>
+</section>
+
+<section class="doc-block" id="feature-and-coordinate">
+  <h2>7. 从 U-Net up-block 到监督网格：层选择、插值和坐标约定</h2>
+  <p>论文称选择 AnimateDiff U-Net 输出的第二、第三层作为特征，并将 <code>l×c×h_latent×w_latent</code> 线性插值为 <code>l×c×h/2×w/2</code>。官方 <code>get_features</code> 确实在每个 up_block 后 <code>append(sample)</code>，返回列表；但 <code>args.py</code> 默认 <code>unet_feature_idx=[2]</code>，注释保留 <code>[2,3]</code>。所以固定提交默认只取索引 2，然后按 channel 维拼接所选层；不能无条件声称默认同时取两层。所谓“第二层”也要注意 Python 从 0 计数的歧义。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/RickySkywalker/DragVideo-Official/blob/1d71f79af2e5ffc93565d224831f80349a22e34e/DragVideo/utils/drag_utils.py#L61-L79">drag_utils.py:61–79</a> · 选层、逐帧插值、通道拼接</span><pre><code>unet_output, all_feats = unet.get_features(
+    z, t, encoder_hidden_states=encoder_hidden_states)
+for idx in layer_idx:
+    feat = all_feats[idx]
+    frames = [F.interpolate(feat[:,:,f,:,:],
+                (interp_res,interp_res), mode='bilinear').unsqueeze(2)
+              for f in range(feat.shape[2])]
+    all_return_features.append(torch.cat(frames, dim=2))
+return_features = torch.cat(all_return_features, dim=1)</code></pre></div>
+  <p>设 512×512 输入得到 64×64 latent。若选择某个 64×64 的 up-block 输出，官方会把它上采样到 256×256，即论文 h/2、w/2；若该层原始分辨率不是 64×64，也仍然强制到 256×256，因此名称 <code>sup_res</code> 指监督网格，不代表 VAE latent 被直接上采样。点坐标先由 UI 的 [x,y] 变成 [row,col]，并按 W/256、H/256 比例换算后四舍五入。对于从 512 到 256 的例子，像素 (x,y)=(300,120) 变为 (row,col)=(60,150)。</p>
+  <p>运动半径默认 <code>r_m=1</code>，所以 patch 是 3×3，不是只比较一个点。追踪半径 <code>r_p=3</code> 对应 7×7 方形搜索窗。两者单位都是 256×256 特征网格坐标，而非 512 RGB 像素，也不是 64 latent 像素。论文用圆域 Bᵣ，而源码用行列切片形成的方形 patch；这是定义到实现的几何差异。不同选择改变纹理上下文、显存和可移动步长，不能只当无关紧要的工程细节。</p>
+</section>
+
+<section class="doc-block" id="motion-supervision">
+  <h2>8. 视频级点式运动监督：为什么 stop-gradient 决定“谁向谁移动”</h2>
+  <p>论文式（3）的核心是在所有帧 i、所有点 j、点邻域 q 上，将当前位置的特征与向 target 走一个单位方向后的特征拉近，并约束 mask 外的前一噪声状态不要偏离：</p>
+  <div class="math-scroll"><div class="math">L(ẑₜ⁽ᵏ⁾) = ΣᵢΣⱼΣ<sub>q∈Bᵣ(pᵢ,ⱼ⁽ᵏ⁾)</sub> ‖F<sub>q+dᵢ,ⱼ⁽ᵏ⁾</sub>(ẑₜ⁽ᵏ⁾) − sg(F<sub>q</sub>(ẑₜ⁽ᵏ⁾))‖₁ + λ‖(ẑ<sub>t−1</sub>⁽ᵏ⁾−sg(z<sub>t−1</sub>))·(1−M)‖₁<span class="equation-number">(3)</span></div></div>
+  <div class="math-scroll"><div class="math">dᵢ,ⱼ⁽ᵏ⁾ = (tᵢ,ⱼ−pᵢ,ⱼ⁽ᵏ⁾) / ‖tᵢ,ⱼ−pᵢ,ⱼ⁽ᵏ⁾‖₂<span class="equation-number">(4)</span></div></div>
+  <p>推导直觉可从一维两个特征值 a=F(p)、b=F(p+d) 开始。若最小化 |b−sg(a)|，b 可以向 a 靠近，而 a 不接收来自该项的梯度；于是源位置纹理被“复制”到前方。如果两边都可导，a 与 b 可能取折中，纹理会在原位置和目标位置同时改变，出现重影或只变模糊而不移动。每次只走归一化方向的一步，而非直接对齐遥远 target，是为了在小邻域内维持特征对应并逐渐更新。</p>
+  <p>第二项中 M=1 是可编辑区域，1−M 是需保护区域。实现先用当前 U-Net 输出和 scheduler.step 得到 <code>x_prev_updated</code>，再在初始状态上用 no_grad 得到 <code>x_prev_0</code>；两者的绝对差只在 mask 外计入 L1，并乘 λ。注意官方在 motion loss 的 L1 外层乘 <code>(2r_m+1)²</code>，而 mask 正则是 <code>abs().sum()</code>，最后整体除当前帧块长度。这是实际权重尺度，不应改写成无差别的 mean 后仍声称数值等价。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/RickySkywalker/DragVideo-Official/blob/1d71f79af2e5ffc93565d224831f80349a22e34e/DragVideo/utils/drag_utils.py#L165-L188">drag_utils.py:165–188</a> · 点 patch、双线性目标与 mask 外保护</span><pre><code>di = (ti-pi) / (ti-pi).norm()
+f0_patch = curr_F1[:,:,
+    int(pi[0])-r_m:int(pi[0])+r_m+1,
+    int(pi[1])-r_m:int(pi[1])+r_m+1].detach()
+f1_patch = interpolate_feature_patch(
+    curr_F1, pi[0]+di[0], pi[1]+di[1], r_m)
+loss += (2*r_m+1)**2 * F.l1_loss(f0_patch, f1_patch)
+loss += lam * ((x_prev_updated-x_prev_0)*(1.0-interp_mask)).abs().sum()
+loss /= chunk_size
+scaler.scale(loss).backward()
+scaler.step(optimizer)   # optimizer 中只有 init_code</code></pre></div>
+  <p><code>interpolate_feature_patch</code> 对 x/y 取 floor，计算四个权重 wa…wd，并在四个整数邻点各裁出同一大小的 patch，再加权求和。这使亚像素位移可对 latent 反向传播。论文式中 q+d 双线性采样因此不是可视化技巧，而是梯度路径。需要警惕边界：负索引、切片越界或目标越界会改变 patch 形状，官方函数本身没有统一 clip。</p>
+  <div class="doc-note"><p><strong>原文下标需谨慎。</strong>式（4）将 ẑₜ 更新到下一步；Embedded Point Tracking 的叙述一处写成 ẑ<sub>t+1</sub>⁽ᵏ⁺¹⁾，式（5）又使用 F(ẑₜ⁽ᵏ⁺¹⁾)。本文把它理解为“同一固定扩散时刻上的第 k+1 次编辑状态”，不擅自把优化迭代解释为 DDIM 时间前进。复现以代码保持 t 固定为准。</p></div>
+</section>
+
+<section class="doc-block" id="embedded-point-tracking">
+  <h2>9. Embedded Point Tracking：运动监督之后，下一步的点在哪里</h2>
+  <p>latent 更新不会自动返回 handle 的新坐标。因此每轮先重新提取当前 F₁，再为每帧每点寻找局部最近邻。参考不是“上一轮同一位置的特征”，而是<strong>初始反演状态 F₀ 中初始 handle p⁽⁰⁾ 的特征</strong>。在当前位置 p⁽ᵏ⁾ 周围 r′ 方窗中，选择到该参考模板 L1 距离最小的位置作为 p⁽ᵏ⁺¹⁾：</p>
+  <div class="math-scroll"><div class="math">pᵢ,ⱼ⁽ᵏ⁺¹⁾ = argmin<sub>q∈Ω(pᵢ,ⱼ⁽ᵏ⁾,r′)</sub> ‖F<sub>q</sub>(ẑₜ⁽ᵏ⁺¹⁾) − F<sub>pᵢ,ⱼ⁽⁰⁾</sub>(zₜ)‖₁<span class="equation-number">(5)</span></div></div>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/RickySkywalker/DragVideo-Official/blob/1d71f79af2e5ffc93565d224831f80349a22e34e/DragVideo/utils/drag_utils.py#L12-L30">drag_utils.py:12–30</a> · 初始模板与局部最近邻</span><pre><code>with torch.no_grad():
+    pi0, pi = handle_points_init[i], handle_points[i]
+    f0 = F0[:,:,int(pi0[0]),int(pi0[1])]
+    r1,r2 = int(pi[0])-r_p, int(pi[0])+r_p+1
+    c1,c2 = int(pi[1])-r_p, int(pi[1])+r_p+1
+    neighbor = F1[:,:,r1:r2,c1:c2]
+    dist = (f0.unsqueeze(-1).unsqueeze(-1)-neighbor).abs().sum(dim=1)
+    row,col = divmod(dist.squeeze(0).argmin().item(), dist.shape[-1])
+    handle_points[i][0] = pi[0]-r_p+row
+    handle_points[i][1] = pi[1]-r_p+col</code></pre></div>
+  <p>源码明确写着“no boundary protection right now”。当点贴近边缘，切片可能小于 7×7，坐标回算仍减去 r_p，甚至可能因负切片从另一端取值。这不是论文公式里理想窗口的自动完整实现。一个稳健复现至少应夹紧 r1/r2/c1/c2，并保留切片实际偏移；本文不把该修补伪装成官方行为。</p>
+  <p>为什么最近邻不是光流？光流需要预测两帧间稠密位移，而这里比较的是同一个优化过程前后 U-Net 特征的空间位置；它以语义/纹理描述子在局部窗中匹配，不需要额外训练跟踪网络。但窗口限制也意味着单轮最多移动有限格，重复纹理可能让 argmin 跳到相似区域，遮挡或外观剧变时模板未必还存在。</p>
+  <p>每轮更新 handle 后，若 <code>(ti−pi).norm()&lt;1</code> 就跳过该点运动监督；所有帧所有点都小于 1 则提前退出。默认 n_pix_step=40 是上限而非必然执行次数。梯度层面，追踪在 no_grad 中，只改变下一轮监督坐标的离散选择；它不把 argmin 的坐标本身作为可微变量。</p>
+</section>
+
+<section class="doc-block" id="latent-optimization-loop">
+  <h2>10. 完整 latent 优化：Adam、混合精度与分帧块的实际顺序</h2>
+  <p>官方实现没有采用论文式（4）字面的一步学习率乘梯度 SGD，而是 <code>torch.optim.Adam([init_code], lr=args.lr)</code>，配合 CUDA autocast FP16 与 GradScaler。论文报告 latent learning rate 0.01、40 次、λ=0.1；UI 的 latent lr 默认 0.01 与论文一致，<code>args.py</code> 初值却为 0.05。复现必须记录最终从 UI 传入的 0.01，而不是混写两个默认值。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/RickySkywalker/DragVideo-Official/blob/1d71f79af2e5ffc93565d224831f80349a22e34e/DragVideo/utils/drag_utils.py#L193-L238">drag_utils.py:193–238</a> · 分块编辑入口</span><pre><code>slices = gen_slice(video_len, drag_batch)
+for curr_batch in slices:
+    curr_code = init_code[:,:,curr_batch,:,:].detach().requires_grad_(True)
+    modified = perform_drag(unet, scheduler, curr_code, t,
+        handle_points[curr_batch], target_points[curr_batch],
+        mask[curr_batch], text_emb, args)
+    init_code[:,:,curr_batch,:,:] = modified</code></pre></div>
+  <p>例如 16 帧、drag_batch=12，<code>gen_slice</code> 得到 [0…11] 与 [12…15] 两块。每块内部独立建立 Adam 状态、独立执行最多 40 次更新，然后写回整段 init_code；不是一整批 16 帧共享同一个优化器状态。AnimateDiff 的时间模块仍能在块内交换时间信息，但第二块不能通过这条优化计算图直接读取第一块。论文强调 video-level 求和，源码则以块级平均近似实现整体工作流；长度跨越 AnimateDiff 上限时，还可能在 <code>run_drag</code> 更外层按 inverse_batch 切片分别反演、编辑和去噪。</p>
+  <div class="algorithm"><strong>固定提交的一次 drag 优化可精确概括为：</strong><ol>
+    <li>将当前块的 zₜ detach，并设置 requires_grad；基于原始 zₜ 在 no_grad 下计算 F₀ 与未编辑的 x_prev_0；保存初始 handle。</li>
+    <li>将二值 mask 从原图网格最近邻缩放到 latent 高宽，使它与 x_prev 同空间形状。</li>
+    <li>每轮重新 U-Net 前向，得到 F₁、x_prev_updated；若非第一轮，先在每帧局部邻域执行嵌入点追踪。</li>
+    <li>对尚未到 target 的点，计算 3×3 patch 的归一化一步位移与 L1；添加 λ·mask 外差异，除块内帧数。</li>
+    <li>AMP scaler 反传并更新 latent，清空梯度；U-Net 的 requires_grad 为 False，优化器也只有 latent。</li>
+    <li>若全部点距 target 小于 1 提前停止，否则最多 40 次；将优化后的块写回 ẑₜ。</li>
+  </ol></div>
+  <p>与两种替代设计比较：逐帧 DragDiffusion 可以并行处理独立图像，却缺少块内时间先验，容易闪烁；直接对 RGB 做 warp 可以精确移动可见纹理，却无法合理生成遮挡后区域或闭合嘴巴所需的结构变化。DragVideo 用昂贵的反复 U-Net 前向换取在生成流形附近完成编辑的能力。它并不保证物理正确，也不等价于显式三维形变。</p>
+</section>
+
+<section class="doc-block" id="msa-identity">
+  <h2>11. Mutual Self-Attention：identity preserving 来自原分支的 K/V，而非一项身份损失</h2>
+  <p>即使 LoRA 已记住原视频，直接对被改过的 noisy latent 去噪，中间特征的微小变化仍可能沿后续层放大，造成脸部、风格或背景漂移。MSA 的思想是让原视频与编辑视频同步去噪，在指定 self-attention 层中保留编辑分支 Query，却用原分支 Key 与 Value：</p>
+  <div class="math-scroll"><div class="math">ŷ = softmax(Q(x̂)K(x)<sup>T</sup>/√d)V(x)<span class="equation-number">(6)</span></div></div>
+  <p>x 表示原视频 attention 输入，x̂ 表示编辑视频输入。Q 决定“当前编辑位置想找什么”，K 决定“原视频各位置与该查询的匹配程度”，V 提供真正被加权汇总的内容。与使用自身 K,V 相比，编辑支路获得原视频参照；与简单把原图和输出逐像素平均相比，它在网络不同层按注意力匹配特征，允许结构改变同时借回原身份。</p>
+  <p>官方 process_drag_batch 在 drag 后执行 <code>torch.cat([original_latents, latents],dim=0)</code>，再复制两份文本 embedding 供无/有条件分支；_remove_noise 又将 latent 自身复制成 2 倍。因此 attention 看到原/编辑×无/有条件的四条逻辑分支。MSA forward 按 drag_batch=视频帧相关批次大小切片，将原与编辑的 Q 拼在 token 维，却固定取原分支 K/V，之后 chunk 回两支路。它只改写 self-attention，文本 cross-attention 仍走正常 QKᵀV。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/RickySkywalker/DragVideo-Official/blob/1d71f79af2e5ffc93565d224831f80349a22e34e/DragVideo/utils/attn_utils.py#L69-L101">attn_utils.py:69–101</a> · 条件分支中的原 K/V 共享</span><pre><code>if (is_cross or self.cur_step not in self.step_idx
+        or self.cur_att_layer//2 not in self.layer_idx):
+    return super().forward(q,k,v,is_cross,place_in_unet,num_heads,**kwargs)
+qu,qc = q[0:2*drag_batch], q[2*drag_batch:4*drag_batch]
+ku,kc = k[0:2*drag_batch], k[2*drag_batch:4*drag_batch]
+vu,vc = v[0:2*drag_batch], v[2*drag_batch:4*drag_batch]
+# qu/qc 内部按原/编辑各 drag_batch 切分，把 Q 拼到 token 维。
+qu = torch.cat([qu[0:drag_batch],qu[drag_batch:2*drag_batch]],dim=2)
+out_u = F.scaled_dot_product_attention(
+    qu, ku[0:drag_batch], vu[0:drag_batch])
+# 条件分支同理，K/V 都取 qc/kc/vc 中的原视频前半段。</code></pre></div>
+  <p>这里省略输出拆分与条件分支的重复代码；<code>super().forward</code> 是普通 attention，完整可对照链接文件。默认 start_layer=10、start_step=0 表示从去噪开始便作用于后部指定层。LoRA 注入时，<code>override_lora_attn_proc_forward</code> 先计算含低秩增量的 Q/K/V 再调用 editor，所以“原分支 K/V”实际也包含该样本 LoRA 的作用。MSA 没有单独的人脸 embedding loss，也不是逐帧光流约束。</p>
+</section>
+
+<section class="doc-block" id="training-inference-end-to-end">
+  <h2>12. 从 UI 到输出文件：训练、优化、推理三阶段的完整调用链</h2>
+  <p>顶层入口是 <code>drag_ui.py</code>，它建立两个 Gradio 页签。Step 1 上传视频后调用 <code>store_video</code>，按 max_len 与 kps 生成预览/首末帧；点击 Train LoRA 后进入 <code>ui_utils.train_lora_interface → init_modules → LoRATrainHelper.train → save_lora</code>。Step 2 的正负点击通过 SAM 细化首帧 mask，Propagate 进入 <code>ui_utils.propagate → TrackingAnything.generator / tracking</code>，最后 Run Drag 进入 <code>ui_utils.run_drag</code>。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/RickySkywalker/DragVideo-Official/blob/1d71f79af2e5ffc93565d224831f80349a22e34e/DragVideo/pipeline.py#L273-L337">pipeline.py:273–337</a> · process_drag_batch 总装（保留原调用顺序）</span><pre><code>videos = self._preprocess_video(videos).float()
+latents = self._encode_video(videos, video_length)
+text_embeddings = self._encode_prompt(prompts, n_prompts)
+latents = self._add_noise_DDIMInversion(latents,text_embeddings)
+handle_points = process_points_to_sup_res(handle_points,(H,W),(sup_res,sup_res))
+target_points = process_points_to_sup_res(target_points,(H,W),(sup_res,sup_res))
+original_latents = latents.clone()
+latents = drag_batch_update(unet, scheduler, latents, t,
+    handle_points,target_points,text_embeddings[1].unsqueeze(0),
+    mask,args,device=device,drag_batch=drag_batch)
+if args.msa:
+    latents = torch.cat([original_latents,latents],dim=0)
+    register_attention_editor_diffusers(self, msa_editor, ...)
+with torch.no_grad():
+    latents = self._remove_noise(latents,text_embeddings,starting_steps=...)
+    decoded_videos = self._decode_latents(latents)</code></pre></div>
+  <p>在更外层，<code>run_drag</code> 根据 inverse_batch 切分视频、mask 和点，逐片重新设 scheduler、处理、恢复 U-Net；<code>processed_videos += [curr_processed_video[1]]</code> 明确取编辑分支，然后按帧维 concatenate，转成 <code>f h w c</code> 写 output.mp4。预处理视频本身已经由 <code>store_video</code> 写出；LoRA 和 run 又分别 <code>load_video</code> 读取它。也就是说用户上传、抽帧/resize 后样本、训练样本与输出帧率必须放在同一个数据处理链上理解。</p>
+  <p>反演/去噪中每步设置 <code>torch.manual_seed(42)</code>，外层每个视频片也设置 42；VAE encode 使用 posterior sample 而非 mode，因此种子固定对复现重要。_decode_latents 除以 0.18215，再逐帧 decode，最后 <code>(x/2+0.5).clamp(0,1)×255</code> 转 uint8。它并不是直接输出张量给 Gradio，而是落盘 mp4 再返回路径。本文没有执行这条链，所以不对实际依赖兼容性或输出质量作运行背书。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>量</th><th>论文报告</th><th>固定提交 UI / args 与差异</th></tr></thead><tbody>
+    <tr><td>LoRA</td><td>rank 16、100 epochs、batch 12、AdamW 5e−4</td><td>UI 相符；LoRA_args.lr=1e−4 不是该按钮的传参</td></tr>
+    <tr><td>反演/编辑起点</td><td>50 步，在第 40 步开始优化</td><td>n_inference_steps=49；UI strength 0.8→39；args 初值 0.75</td></tr>
+    <tr><td>latent 优化</td><td>40 次、学习率 0.01、λ=0.1</td><td>UI 40/0.01/0.1；Adam 而非纯 SGD；args.lr 初值 0.05</td></tr>
+    <tr><td>特征</td><td>第二与第三层，h/2×w/2</td><td>默认 idx=[2]，备选注释 [2,3]；sup_res=256；逐帧双线性</td></tr>
+    <tr><td>CFG</td><td>反演与去噪均不使用</td><td>公式仍在；UI scale=1 时退化为条件预测</td></tr>
+    <tr><td>成本</td><td>单 RTX 4090/A6000，16 帧含 LoRA 约 5–10 分钟</td><td>论文实测声明，本文未复测；片长还受 UI 切片与配置影响</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="doc-block" id="comparisons-and-ablation">
+  <h2>13. 与 DragDiffusion/Tune-A-Video 的差别，以及消融到底证明什么</h2>
+  <p>DragDiffusion 的图像做法提供了很多组成元素：扩散特征运动监督、点追踪、LoRA 与 MSA。但 DragVideo 不是简单给每张图调用同一个函数。它引入视频扩散底座与 motion module，对整段/帧块各帧点共同施加目标，并以 PIPs/TAM 将首末交互传播到中间帧。源码还通过批维管理原/编辑视频，而不是单独把 MSA 用在独立图像上。</p>
+  <p>与 Tune-A-Video 的 prompt 编辑相比，点对直接约束空间位置；prompt 仍作为扩散条件，却不是编辑几何的唯一载体。与 RGB 视频 warp 相比，latent 优化可以生成原本不可见的新内容，但也因此没有严格像素守恒。与三维形变/人体骨骼控制相比，它无需显式几何和专用骨架，方便用于岛屿、衣袖、建筑等对象，却不能保证透视、关节或遮挡关系符合真实三维。</p>
+  <p>论文主实验在约 30 个公开视频上自行标注，CLIP/RAFT 平均基于 20 个样本输出。DragVideo 的 CLIP consistency 为 0.9893、最大相邻帧 RAFT flow 均值 2.3780、与原视频 FVD 差 397.43；DragDiff 扩展分别为 0.9833、3.3807、400.89，Tune-A-Video 为 0.9829、2.7075、2682.37。原视频参考 CLIP 0.9903、RAFT 2.3463。RAFT 指标使用每对相邻帧全图<strong>最大</strong>光流模长再平均，不是平均光流误差，也不直接衡量点是否精确到达 target。</p>
+  <p>消融的因果解释比“去掉效果变差”更重要。无 LoRA 时，补充实验观察到内容可能拉不到目标，作者归因于 U-Net 缺少当前样本信息；无 MSA 时，latent 的小改变使 K/V 在去噪中显著漂移，重建与原片不一致。因此 LoRA 不只是“更清晰”，MSA 也不只是“更平滑”。这些观察不能推出任意视频上两模块都充分，更不能把 FVD 接近原视频单独解释为编辑精度高：几乎不编辑也可能很接近原片，需配合 target 到位率或人工效果评价。</p>
+</section>
+
+<section class="doc-block" id="failure-modes">
+  <h2>14. 失败模式、漂移与成本：怎样定位而不是盲目加迭代</h2>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>症状</th><th>可能原因（按数据流定位）</th><th>检查与处理建议</th></tr></thead><tbody>
+    <tr><td>点在原视频追踪时就漂移</td><td>遮挡、快速运动、重复纹理；PIPs 可见度仅选续轨锚点</td><td>逐帧保存轨迹与置信度，检查 8 帧窗口衔接；修正点或缩短片段，必要时为遮挡帧降权（属于改进而非原实现）</td></tr>
+    <tr><td>对象动了，但 mask 外背景也变形</td><td>mask 太窄/传播错误、λ太小、未编辑正则参照不准</td><td>对照每帧 mask overlay，检查 nearest resize 和 latent 尺寸；扫描 λ 并记录 mask 外 x_prev 差异</td></tr>
+    <tr><td>目标位置不生成内容</td><td>target 在 mask 内但周围约束冲突；或源码 target 在 mask 外才扩边，实际仍需看生成先验</td><td>检查 target→mask 扫掠区域、反演强度和运动 patch；不要只增加 lr</td></tr>
+    <tr><td>点“追不上”或左右跳</td><td>嵌入追踪窗只有 7×7、重复纹理最近邻混淆、边缘无保护</td><td>记录 argmin 坐标与最小/次小距离比，检查搜索窗边界；增加辨识性描述或加入时序平滑属于扩展</td></tr>
+    <tr><td>身份改变、细节模糊</td><td>LoRA 未加载/欠拟合、反演误差、MSA 层未覆盖或编辑过强</td><td>先跑无 drag 反演→去噪重建；比较 LoRA/MSA 消融，检查 attention 计数与层范围</td></tr>
+    <tr><td>跨块闪烁</td><td>drag_batch 或 inverse_batch 分片，各片 Adam/随机状态独立</td><td>以分片边界为轴比较光流、颜色和点轨迹；在论文16帧上限内优先一块处理，长时联动需另设计</td></tr>
+    <tr><td>靠近边缘报 shape 错或异常移动</td><td>patch 与 r_p 邻域没有边界保护，负切片可能回绕</td><td>测试所有角的 handle/target，先加边界检查与显式失败；不能把越界结果当正常编辑</td></tr>
+  </tbody></table></div>
+  <p><strong>遮挡链尤其值得单独理解：</strong>第一阶段 PIPs 可以在被遮挡时预测轨迹，但没有把低 visibility 传进 motion loss；第二阶段局部最近邻只根据当前扩散特征与初始模板匹配，也没有显式 occlusion flag；最后 MSA 借原 K/V 能稳定外观，却不知道点是否物理可见。因此遮挡失败不是某一个开关没开，而是三个阶段均缺乏“该监督当前是否可信”的统一状态。一个合理扩展是保存可见度并作为 L_motion 权重、对 mask 同步降置信，并在重新出现时重新锚定；这会改变论文算法，必须单列为改进实验。</p>
+  <p>成本来自三部分叠加：每条视频约 100 epoch 的 LoRA；每个 drag step 都要 U-Net 前向、scheduler step 和反传；MSA 去噪还保留原/编辑分支及无/有条件计算。论文声明 16 帧、2–4 秒在单张 RTX 4090/A6000 上约 5–10 分钟含 LoRA，不是“交互点击后实时反馈”。分帧块能降低峰值显存，却增加边界一致性风险；混合精度降低显存/加速，也要求 GradScaler 和有限值检查。</p>
+</section>
+
+<section class="doc-block" id="tests-and-sources">
+  <h2>15. 单元测试、复现清单与来源：先验证不变量，再评价视频好不好看</h2>
+  <p>固定提交的 DragVideo 自有目录没有 pytest 测试套件；pips 下的 test_on_* 是跟踪数据评估脚本，不等于 DragVideo 单元测试。下面是依据已读接口编写的<strong>教学测试建议</strong>，未在本文环境执行模型或这些依赖导入；测试不冒充官方已有测试。小函数可用合成张量运行，完整 U-Net/VAE 测试则必须在隔离环境中固定 <code>environment.yaml</code> 所述旧版依赖（Python 3.10、diffusers 0.13.1、Gradio 3.33.1 等）并另备权重。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：坐标、窗口切片与提前停止不变量</span><pre><code>import torch
+
+def xy_512_to_rowcol_256(points_xy):
+    p = points_xy.clone().float()
+    return torch.round(torch.stack([p[...,1]/512*256,
+                                    p[...,0]/512*256], dim=-1))
+
+def test_coordinate_roundtrip_example():
+    p = torch.tensor([[300.,120.]])
+    assert torch.equal(xy_512_to_rowcol_256(p), torch.tensor([[60.,150.]]))
+
+def bounded_search_slices(p, radius, h, w):
+    # 改进测试规范：保留实际截断偏移，不能像原实现一样始终减 radius。
+    r = int(p[0]); c = int(p[1])
+    r0,r1 = max(0,r-radius), min(h,r+radius+1)
+    c0,c1 = max(0,c-radius), min(w,c+radius+1)
+    assert r0 &lt;= r &lt; r1 and c0 &lt;= c &lt; c1
+    return (r0,r1,c0,c1)
+
+def test_all_corners_have_nonempty_window():
+    for p in [(0,0),(0,255),(255,0),(255,255)]:
+        r0,r1,c0,c1 = bounded_search_slices(p,3,256,256)
+        assert r1&gt;r0 and c1&gt;c0</code></pre></div>
+  <p>坐标测试用具体数值防止 x/y 与 row/col 互换；边界测试刻意采用<strong>改进后的期望</strong>来暴露原实现缺陷，不能拿它宣称官方通过。对原始官方函数应另写回归测试展示边界失败，或用 monkeypatch 构造小特征并检查非空切片。还需要测试 <code>check_handle_reach_target</code>：同形点应 True，任一点距离等于或大于 1 应 False；距离恰为 1 时运动监督被跳过，而总检查用 <code>&lt;1</code>，两处逻辑一致但不能写错成 ≤。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：stop-gradient 与 mask 外惩罚的数值测试</span><pre><code>import torch
+import torch.nn.functional as F
+
+def test_stop_gradient_direction():
+    source = torch.tensor([2.0], requires_grad=True)
+    moved = torch.tensor([5.0], requires_grad=True)
+    loss = F.l1_loss(moved, source.detach())
+    loss.backward()
+    assert moved.grad.item() == 1.0
+    assert source.grad is None   # 不应让源特征也向 moved 折中
+
+def test_outside_mask_only():
+    updated = torch.tensor([2., 5., 9.])
+    original = torch.tensor([1., 4., 7.])
+    mask = torch.tensor([1., 0., 0.])
+    penalty = ((updated-original)*(1-mask)).abs().sum()
+    assert penalty.item() == 3.0  # 位置0可编辑，只有1、2位置计罚
+
+def test_bilinear_at_integer_equals_original():
+    # 对官方 interpolate_feature_patch 应另测：整数位移时 wa=1，其余为0；
+    # 半步时四权非负且和为1；输入全常数时输出仍为同一常数。
+    weights = torch.tensor([0.25,0.25,0.25,0.25])
+    assert torch.isclose(weights.sum(), torch.tensor(1.0))</code></pre></div>
+  <p>这些测试抓住方法核心，而不是只测 <code>loss.isfinite()</code>。另一个重要测试是梯度对象：构造只含 latent 的 optimizer，执行一步后确认 latent 改变而 U-Net 权重逐值相等；LoRA 阶段则相反，确认原 U-Net 权重不变、up/down 至少一个可训练参数获得梯度。MSA 可用确定性小 Q/K/V 验证：编辑 Query 固定时，改变原 Value 应改变编辑输出，而改变编辑自身 Value 不应影响被替换的注意力结果；cross-attention 则不应进入该替换分支。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：PIPs 传播公式的纯 NumPy 参考测试</span><pre><code>import numpy as np
+
+def expected_target(handle, start_h, start_t, end_h, end_t, i, frames):
+    v0 = start_t-start_h
+    v1 = end_t-end_h
+    v = v0*(1-i/frames) + v1*(i/frames)
+    delta = handle+v
+    length = np.linalg.norm(v, axis=-1, keepdims=True)
+    # 与 clip_point 等价的非零距离情形；最多位移 512。
+    scale = np.minimum(1.0, 512/np.maximum(length,1e-12))
+    return handle + v*scale
+
+def test_midpoint_uses_tracked_handle_not_linear_handle():
+    h = np.array([[100.,80.]])
+    target = expected_target(h,[0,0],[20,0],[0,0],[40,0],8,16)
+    assert np.allclose(target, [[130.,80.]])  # v中点=30；handle不是插值得到</code></pre></div>
+  <p>建议再做四条集成 smoke test：同一 seed 下 z₀ 与 inversion 输出形状有限；mask 下采样后与 latent 空间尺寸相同；16 帧、batch 12 确实分成 12+4，并且所有片被写回一次；无/有条件及原/编辑组合经过 MSA 后输出 batch 尺寸保持。最后才是视觉评估：无编辑重建、单点小位移、多点协调、遮挡重现、mask 外保护、跨分片边界分别建例，不能拿一张成功样例覆盖全部失败模式。</p>
+  <ul class="checklist">
+    <li>保存论文版本 v3、官方提交 hash、基础 SD/AnimateDiff/motion/DreamBooth 权重标识，以及 PIPs、SAM、XMem 权重来源；不同权重不可混作同一复现。</li>
+    <li>记录抽帧 fps/kps、max_len、resize、512 坐标系、反演 strength、guidance scale、LoRA 与 latent 实际 UI 参数、drag/inverse batch、MSA start layer。</li>
+    <li>导出每帧 PIPs handle/target、visibility、mask 与每轮 embedded handle；同时记录运动项、正则项、总 loss 和早停步数。</li>
+    <li>分别评价点到位误差、遮挡可见性、mask 外变化、相邻帧与跨块一致性、身份/风格保持；FVD 或 CLIP 不能替代所有这些维度。</li>
+    <li>只在隔离环境安装旧依赖，勿在未知目录直接执行自动下载/安装逻辑；官方 <code>track_utils</code> 含 mmcv 的自动安装 fallback，应审计并禁用后显式管理依赖。</li>
+  </ul>
+  <p class="source-list"><strong>原始来源：</strong><a href="https://arxiv.org/abs/2312.02216">DragVideo 论文与版本记录</a>；<a href="https://arxiv.org/html/2312.02216v3">arXiv v3 HTML，式（1）–（8）与第3、4节</a>；<a href="https://dragvideo.github.io/">论文官方项目页</a>；<a href="https://github.com/RickySkywalker/DragVideo-Official/tree/1d71f79af2e5ffc93565d224831f80349a22e34e">官方实现固定提交</a>。重点文件为 <code>drag_ui.py</code>、<code>DragVideo/pipeline.py</code>、<code>utils/drag_utils.py</code>、<code>utils/track_utils.py</code>、<code>utils/attn_utils.py</code>、<code>LoRA_helper/LoRATrainHelper.py</code> 与 <code>AnimateDiff/animatediff/models/unet.py</code>。引用的 PIPs/TAM 属其各自工作；本文代码块若标“教学实现”则不是官方源码，节选中的省略或注释也不代表完整可运行脚本。</p>
+  <p>最终理解可以压缩成一句话：<strong>DragVideo 把“用户拖动点”编译为一段视频各帧的特征级小步监督，在一个冻结且经样本 LoRA 适配的 AnimateDiff 中更新固定时刻的视频 latent，再用原反演分支的注意力 K/V 把去噪结果拉回原有身份与风格。</strong>这个链条的强大来自多个约束协同，其脆弱也正来自任何一环——追踪、mask、反演、局部特征匹配或分块——都可能把误差传给下一环。</p>
+</section>
+</main>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const nav = document.querySelector('.toc-rail');
+  const targets = [...document.querySelectorAll('section[id]')].filter(
+    section => !section.classList.contains('no-toc') && section.querySelector(':scope > h2')
+  );
+  const title = document.createElement('div');
+  title.className = 'toc-title';
+  title.textContent = document.body.dataset.toc || '本文目录';
+  const links = targets.map(target => {
+    const a = document.createElement('a');
+    a.href = '#' + target.id;
+    a.dataset.target = target.id;
+    a.textContent = target.querySelector(':scope > h2').textContent.trim();
+    a.title = a.textContent;
+    a.setAttribute('aria-label', a.textContent);
+    return a;
+  });
+  if (nav) nav.replaceChildren(title, ...links);
+  const setActive = id => links.forEach(a => a.classList.toggle('active', a.dataset.target === id));
+  if (targets[0]) setActive(targets[0].id);
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries.filter(e => e.isIntersecting).sort(
+        (a,b) => Math.abs(a.boundingClientRect.top)-Math.abs(b.boundingClientRect.top))[0];
+      if (visible) setActive(visible.target.id);
+    }, {rootMargin:'-12% 0px -68% 0px',threshold:.01});
+    targets.forEach(t => observer.observe(t));
+  }
+  const fallback = text => {
+    const area = document.createElement('textarea');
+    area.value = text; area.style.position='fixed'; area.style.opacity='0';
+    document.body.appendChild(area); area.select(); document.execCommand('copy'); area.remove();
+  };
+  document.querySelectorAll('.code-block').forEach(block => {
+    const code = block.querySelector('pre code'); if (!code) return;
+    const button = document.createElement('button');
+    button.type='button'; button.className='copy-code'; button.textContent='复制';
+    block.appendChild(button);
+    button.addEventListener('click', async () => {
+      try {
+        if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(code.innerText);
+        else fallback(code.innerText);
+        button.textContent='已复制';
+      } catch (_) {
+        try { fallback(code.innerText); button.textContent='已复制'; }
+        catch (_) { button.textContent='复制失败'; }
+      }
+      setTimeout(() => button.textContent='复制',1600);
+    });
+  });
+});
+</script>
+</body></html>
