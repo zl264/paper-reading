@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Panacea：自动驾驶的全景可控视频生成｜论文深度精读</title><style>
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Panacea：全景可控驾驶视频生成｜深度精读</title><style>
 :root {
   --page: #ffffff;
   --ink: #2f302d;
@@ -668,7 +668,7 @@ a:hover {
   }
 }
 
-  
+
 
     .doc-page { --code-bg: #151922; }
     .doc-block h3 { margin: 32px 0 10px; color: var(--ink); font-size: 19px; line-height: 1.45; }
@@ -712,23 +712,664 @@ a:hover {
       .code-block { break-inside: avoid; }
       .math-scroll { overflow: visible; }
     }
-   .doc-page{max-width:1520px}.doc-block h3{margin:28px 0 10px;font-size:19px}.reading-note{color:var(--muted);font-size:14px}.lead{font-size:17px}.paper-nav{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;font-size:13px}.math-scroll{width:fit-content;max-width:100%;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;margin:14px 0}.math{padding:13px 16px;width:max-content;font-family:"Cambria Math",Cambria,serif;font-size:17px;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0;background:#151922;border-radius:14px;overflow:hidden}.code-block pre{padding:47px 20px 20px;overflow:auto;max-width:100%;color:#e5e7eb;font-size:13px;line-height:1.65}.code-label{position:absolute;top:12px;left:18px;color:#9aa4b2;font-size:12px}.copy-code{position:absolute;right:9px;top:8px;background:#202633;color:#cbd5e1;border:1px solid #3a4352;border-radius:7px;padding:4px 9px;font-size:12px;cursor:pointer}.table-frame{width:100%;overflow:auto;border:1px solid var(--line);border-radius:14px}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px}.doc-data-table th,.doc-data-table td{padding:11px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}.doc-data-table th{background:var(--soft)}.doc-warning{padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;margin:20px 0}.diagram-frame{padding:18px;overflow:auto;border:1px solid var(--line);border-radius:14px}.figure-svg{width:100%;min-width:650px;height:auto}.svg-title{font-size:16px;font-weight:600;fill:#2f302d}.svg-small{font-size:12px;fill:#5c6470}.figure-caption{color:var(--muted);font-size:14px}.file-ref{font-size:13px;color:#526d8c;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0}.checklist li{padding-left:23px;position:relative;margin:8px 0}.checklist li:before{content:'✓';position:absolute;left:0;color:#0f766e}@media print{.toc-rail,.copy-code{display:none}.doc-page{margin:0;width:100%;max-width:none}}</style></head><body><nav class="toc-rail"></nav><main class="doc-page"><header class="doc-title" id="top"><h1>Panacea：自动驾驶的全景可控视频生成</h1><p class="doc-subtitle">Panacea 面向多机位驾驶场景，联合视角一致、地图/物体条件与视频预测。</p><p class="reading-note">依据 <a href="https://arxiv.org/abs/2311.16813">arXiv:2311.16813</a> 原文与公开资料阅读。本页代码为解释机制的教学实现/伪代码，未标为官方源码；未执行模型训练或推理。</p><div class="paper-nav"><a href="../index.html">论文精读首页</a><a href="../categories/video-generation.html">所属分类：视频生成与时空一致性</a></div></header>
-<section class="doc-block" id="problem"><h2>1. 任务与核心问题</h2><p>Panacea 面向多机位驾驶场景，联合视角一致、地图/物体条件与视频预测。</p><p>多视角同步、BEV/地图条件、驾驶场景控制与跨视角注意力。。视频模型不仅需要图像质量，还要处理时序、内容和条件的同步；不能把单帧指标当成完整视频能力。</p><div class="doc-note"><p><strong>范围提醒：</strong>原论文与后续版本可能采用不同骨干、训练数据或推理配置。本页聚焦标题对应工作，不将后续功能混入原始方法。</p></div></section>
-<section class="doc-block" id="principle"><h2>2. 原理与条件建模</h2><p>Panacea 面向多机位驾驶场景，联合视角一致、地图/物体条件与视频预测。 多视角同步、BEV/地图条件、驾驶场景控制与跨视角注意力。。可将条件视频生成概括为：</p><div class="math-scroll"><div class="math">x<sub>1:T</sub> ∼ p<sub>θ</sub>(x<sub>1:T</sub> | c<sub>content</sub>,c<sub>motion</sub>,h<sub>history</sub>)<span class="equation-number">(1)</span></div></div><p>其中 content、motion 与 history 的具体形式依方法不同。需要明确它是否逐帧自回归、是否同时生成整段、是否使用外部几何或历史，以及训练与推理时这些信息是否相同。</p></section>
-<section class="doc-block" id="architecture"><h2>3. 详细结构与数据流</h2><p>多视角同步、BEV/地图条件、驾驶场景控制与跨视角注意力。。实现时先把输入视频转换为 latent/token，再经过时间或跨视角交互，最后通过相应解码器输出帧。每一阶段的帧数、空间分辨率和条件来源必须一致。</p><div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>组件</th><th>输入</th><th>输出与检查点</th></tr></thead><tbody><tr><td>编码/压缩</td><td>RGB、文本、参考图或历史</td><td>视频 latent/token；空间和时间压缩率</td></tr><tr><td>时空/条件交互</td><td>noisy token、条件、mask/cache</td><td>交换时间与内容信息，避免未来泄漏</td></tr><tr><td>预测与解码</td><td>去噪状态或下一帧分布</td><td>噪声/速度/token，再经 VAE 或像素头</td></tr></tbody></table></div><div class="diagram-frame"><svg class="figure-svg" viewBox="0 0 1000 250" role="img" aria-label="Panacea：自动驾驶的全景可控视频生成 的数据流"><rect x="20" y="70" width="225" height="85" rx="12" fill="#eef5ff" stroke="#257de0"/><text x="132" y="107" text-anchor="middle" class="svg-title">视频 / 文本 / 控制条件</text><text x="132" y="134" text-anchor="middle" class="svg-small">输入与历史状态</text><path d="M245 112 H375" stroke="#788493"/><rect x="380" y="70" width="250" height="85" rx="12" fill="#eefaf6" stroke="#00a887"/><text x="505" y="107" text-anchor="middle" class="svg-title">时空生成与条件融合</text><text x="505" y="134" text-anchor="middle" class="svg-small">Panacea</text><path d="M630 112 H755" stroke="#788493"/><rect x="760" y="70" width="220" height="85" rx="12" fill="#fffaf0" stroke="#d28e05"/><text x="870" y="107" text-anchor="middle" class="svg-title">输出视频 / 评价</text><text x="870" y="134" text-anchor="middle" class="svg-small">质量、同步、时延</text></svg></div></section>
-<section class="doc-block" id="implementation"><h2>4. 具体实现：核心计算代码</h2><p>下面的代码突出论文机制的输入、状态和输出，不是完整官方训练框架。真实实现还需模型权重、VAE/tokenizer、条件预处理、分布式训练与评估。</p><div class="code-block"><span class="code-label">教学实现 / 伪代码 · 非官方源码</span><pre><code># 教学伪代码 · 非官方源码：同步多视角驾驶
-features = [encode_view(view_i) for view_i in surround_images]
-for layer in video_transformer:
-    features = layer.temporal(features,road_layout,object_boxes)
-    features = cross_view_attention(features,camera_calibration)
-# 同一时刻各机位共享交通状态，不能只独立生成每路视频。</code></pre></div></section>
-<section class="doc-block" id="training"><h2>5. 训练与推理算法</h2><ol><li>构造同步的视频、文本/运动/历史条件，先验证时间对齐。</li><li>根据方法训练扩散、token 或自回归目标；区分 teacher forcing 与模型自身历史。</li><li>推理按同一控制接口输入，逐段或整段采样；注意条件切换、随机种子和缓存更新。</li><li>输出前分别检查画面质量、时序一致性、条件遵循和实际延迟。</li></ol><div class="code-block"><span class="code-label">教学检查 · 非官方源码</span><pre><code># 最小训练/推理检查
-assert video.shape[time_dim] == condition.shape[time_dim]
-assert torch.isfinite(loss)
-loss.backward()
-assert any(p.grad is not None for p in trainable_modules)
-# 若使用因果 cache，检查当前 chunk 无法读取未来帧。
-# 若使用 CFG，明确负分支保留哪些条件。</code></pre></div></section>
-<section class="doc-block" id="comparison"><h2>6. 与相关方法的区别</h2><p>本工作的主要技术边界是：多视角同步、BEV/地图条件、驾驶场景控制与跨视角注意力。。它不应与只做文本到视频的模型、只控制相机的模型或纯逐场景 3D 重建混为一谈。比较时应固定骨干、帧数、分辨率和评价指标。</p></section>
-<section class="doc-block" id="limits"><h2>7. 局限、成本与复现检查</h2><ul class="checklist"><li>长时误差、动作幅度、身份保持和跨镜头/跨视角一致性需分别评价。</li><li>推理速度必须说明硬件、采样步数、视频长度、VAE 与缓存成本。</li><li>公开代码缺失时，不应声称已核验官方训练源码；教学实现只用于理解。</li><li>数据版权、人物肖像、驾驶/医疗数据的适用范围需要单独核对。</li></ul></section>
-<section class="doc-block doc-sources" id="sources"><h2>8. 原文与来源</h2><ul><li><a href="https://arxiv.org/abs/2311.16813">论文与版本记录</a></li><li><a href="https://arxiv.org/html/2311.16813">论文 HTML：结构、公式与实验</a></li></ul><p>本页为中文技术阅读笔记，不声称执行论文训练或性能复现。</p></section><section class="doc-block"><h2>返回分类</h2><div class="paper-nav"><a href="../index.html">论文精读首页</a><a href="../categories/video-generation.html">生成模型与基础架构</a></div></section></main><script>document.addEventListener('DOMContentLoaded',()=>{const nav=document.querySelector('.toc-rail'),ts=[...document.querySelectorAll('section[id]')].filter(x=>x.querySelector('h2'));if(nav){const title=document.createElement('div');title.className='toc-title';title.textContent='代表论文深度精读';const links=ts.map(t=>{let a=document.createElement('a');a.href='#'+t.id;a.textContent=t.querySelector('h2').textContent;a.dataset.target=t.id;return a});nav.replaceChildren(title,...links);const obs=new IntersectionObserver(es=>{let v=es.filter(e=>e.isIntersecting).sort((a,b)=>Math.abs(a.boundingClientRect.top)-Math.abs(b.boundingClientRect.top))[0];if(v)links.forEach(a=>a.classList.toggle('active',a.dataset.target===v.target.id))},{rootMargin:'-12% 0px -68% 0px'});ts.forEach(t=>obs.observe(t))}document.querySelectorAll('.code-block').forEach(b=>{let c=b.querySelector('code'),btn=document.createElement('button');btn.textContent='复制';btn.className='copy-code';b.appendChild(btn);btn.onclick=async()=>{try{await navigator.clipboard.writeText(c.innerText);btn.textContent='已复制'}catch(_){btn.textContent='请手动复制'}setTimeout(()=>btn.textContent='复制',1600);}});});</script></body></html>
+
+.doc-page{max-width:1520px}.doc-block h3{margin:30px 0 10px;color:var(--ink);font-size:19px;line-height:1.45}.lead{font-size:17px;line-height:1.85}.reading-note{margin-top:20px;color:var(--muted);font-size:14px}.paper-nav,.paper-meta{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px;font-size:13px}.paper-nav a,.paper-meta a,.paper-meta span{padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:#526071}.paper-meta a{color:var(--accent)}.math-scroll{width:fit-content;max-width:100%;margin:15px 0 20px;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;border-radius:0 10px 10px 0}.math{width:max-content;padding:13px 16px;color:#27364a;font-family:"Cambria Math","STIX Two Math",Cambria,serif;font-size:17px;line-height:1.75;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0 24px;overflow:hidden;border:1px solid #242b38;border-radius:14px;background:#151922}.code-block pre{max-width:100%;max-height:680px;margin:0;padding:48px 20px 20px;overflow:auto;color:#e5e7eb;font-size:13px;line-height:1.65;tab-size:4}.code-block code{font-family:"Cascadia Code",Consolas,monospace}.code-label{position:absolute;top:12px;left:18px;max-width:calc(100% - 100px);overflow:hidden;color:#9aa4b2;font-size:12px;text-overflow:ellipsis;white-space:nowrap}.copy-code{position:absolute;top:8px;right:9px;padding:4px 9px;border:1px solid #3a4352;border-radius:7px;background:#202633;color:#cbd5e1;font:inherit;font-size:12px;cursor:pointer}.doc-warning{margin:22px 0;padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;color:#5b4b2f}.table-frame,.table-scroll{width:100%;max-width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:#fff}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.45}.doc-data-table th,.doc-data-table td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.doc-data-table th{background:var(--soft);color:#566173}.diagram-frame{padding:18px}.figure-svg{display:block;width:100%;height:auto;min-width:620px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}.svg-title{fill:#2f302d;font-size:16px;font-weight:600}.svg-small{fill:#5c6470;font-size:12px}.figure-caption{margin-top:9px;color:var(--muted);font-size:14px}.figure-caption strong,.figure-caption span{display:block}.file-ref{display:inline-block;margin:-8px 0 20px;color:#526d8c;font-size:13px;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0!important}.checklist li{position:relative;padding-left:25px;margin:8px 0}.checklist li::before{content:"✓";position:absolute;left:0;color:#0f766e}.doc-sources li{margin:10px 0;overflow-wrap:anywhere}.toc-rail{padding:28px 16px 36px;scrollbar-width:thin;scrollbar-color:#d5d9e1 transparent}.toc-title{padding:0 12px 16px;margin-bottom:8px;border-bottom:1px solid var(--line);font-size:14px;line-height:1.45}.toc-rail a{display:block;padding:8px 11px 8px 15px;border-left:2px solid transparent;border-radius:0 7px 7px 0;font-size:12.5px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:1180px){.doc-page{width:100%;margin-left:0;padding:40px 22px 60px}.toc-rail{display:none}}
+@media print{.toc-rail,.copy-code{display:none!important}.doc-page{width:100%;margin:0;padding:24px;max-width:none}.code-block,.table-frame,.diagram-frame{break-inside:avoid}}
+</style></head><body data-toc="Panacea：全景可控驾驶视频生成"><nav class="toc-rail"></nav><main class="doc-page"><header class="doc-title" id="top">
+  <h1>Panacea：把六路驾驶相机变成可控、跨帧一致的全景视频</h1>
+  <p class="doc-subtitle">从潜空间 ε 扩散，逐行读到 [T,4,h,6w] 的多机位拼接、intra-view / cross-view / cross-frame 分解注意力、19 通道 BEV ControlNet、两阶段首帧条件、DDIM 与当前 Panacea+ 推理源码。</p>
+  <p class="reading-note">精读对象：Yuqing Wen 等，<a href="https://arxiv.org/abs/2311.16813">arXiv:2311.16813v1</a>，2023-11-28；以用户提供的论文 v1 正文和附录为准。官方链接为 <a href="https://panacea-ad.github.io/">项目页</a>与 <a href="https://github.com/wenyuqing/panacea">wenyuqing/panacea</a>。已只读核对官方 <code>main</code> 提交 <a href="https://github.com/wenyuqing/panacea/tree/ddb45f99bbe17bf4110237788ad7ef1d6c511587"><code>ddb45f99</code></a>（2024-08-15）的真实文件，未执行仓库安装、训练或推理。仓库发布的是 <strong>Panacea+ 第二阶段</strong>权重和推理，不能倒写成 v1 全量复现。论文数值均标为论文报告，不是本地驾驶、感知或生成实测。</p>
+  <div class="paper-nav"><a href="../index.html">← 论文精读首页</a><a href="../categories/video-generation.html">所属分类：视频生成与时空一致性</a></div>
+</header>
+
+<div class="table-scroll diagram-frame">
+  <svg class="figure-svg" viewBox="0 0 1220 1050" role="img" aria-label="Panacea 多机位驾驶视频的两阶段潜扩散、分解 4D 注意力、19 通道 BEV 控制和条件分支全景图">
+    <defs><style>.st{font:600 16px Arial,'Microsoft YaHei',sans-serif;fill:#27364a}.ss{font:12px Arial,'Microsoft YaHei',sans-serif;fill:#586577}.sn{font:600 14px Arial,'Microsoft YaHei',sans-serif;fill:#27364a}.ln{stroke:#66788a;stroke-width:2;fill:none}</style></defs>
+    <rect x="12" y="12" width="1196" height="1026" rx="20" fill="#ffffff" stroke="#dce3ec"/>
+    <text x="34" y="44" class="st">Panacea v1：联合生成 [8 帧 × 6 机位]，而不是独立生成 48 张图</text>
+    <text x="34" y="68" class="ss">按原文 256×512、SD 2.1 的 8 倍空间压缩作数值跟踪；B=1，RGB 宽拼为 3072，latent 宽为 384。</text>
+
+    <text x="34" y="110" class="st">A. 条件制备：语义、布局与外观从不同入口进入</text>
+    <rect x="34" y="130" width="252" height="120" rx="12" fill="#f3efff" stroke="#7964b4"/>
+    <text x="160" y="158" text-anchor="middle" class="sn">文本：天气 / 时段 / 场景</text>
+    <text x="160" y="184" text-anchor="middle" class="ss">冻结 CLIP → crossattn</text>
+    <text x="160" y="209" text-anchor="middle" class="ss">[1,77,1024]；扩到 8 帧</text>
+    <text x="160" y="233" text-anchor="middle" class="ss">三类块均接收文本上下文</text>
+    <rect x="326" y="130" width="362" height="120" rx="12" fill="#eefaf6" stroke="#18836c"/>
+    <text x="507" y="158" text-anchor="middle" class="sn">BEV 布局序列 + 相机内外参</text>
+    <text x="507" y="184" text-anchor="middle" class="ss">投影框 3 + 类别深度 10 + 道路 3 + 射线 3</text>
+    <text x="507" y="209" text-anchor="middle" class="sn">19 通道控制图 [8,19,256,3072]</text>
+    <text x="507" y="233" text-anchor="middle" class="ss">ControlNet 编码器副本 → 多尺度零卷积残差</text>
+    <rect x="728" y="130" width="446" height="120" rx="12" fill="#fff4eb" stroke="#c76a2c"/>
+    <text x="951" y="158" text-anchor="middle" class="sn">S2 图像条件：v1 训练用真实首帧</text>
+    <text x="951" y="184" text-anchor="middle" class="ss">冻结 VAE：首帧 [1,4,32,384]；其余 7 帧补 0</text>
+    <text x="951" y="209" text-anchor="middle" class="ss">推理可把 S1 生成首帧 / 用户提供真实图作为条件</text>
+    <text x="951" y="233" text-anchor="middle" class="ss">与 4 通道带噪 latent 拼接 → 8 通道输入</text>
+
+    <text x="34" y="298" class="st">B. S1 多机位图像权重 → S2 视频权重；空间与时间分开训练</text>
+    <rect x="34" y="320" width="254" height="126" rx="12" fill="#eef5ff" stroke="#2671b8"/>
+    <text x="161" y="349" text-anchor="middle" class="sn">S1：56k steps（论文）</text>
+    <text x="161" y="376" text-anchor="middle" class="ss">SD 2.1 初始化空间层</text>
+    <text x="161" y="402" text-anchor="middle" class="ss">多机位图像 + BEV + 文本</text>
+    <text x="161" y="428" text-anchor="middle" class="ss">绕过时序模块；跨机位仍通信</text>
+    <rect x="330" y="320" width="314" height="126" rx="12" fill="#eef5ff" stroke="#2671b8" stroke-width="2"/>
+    <text x="487" y="349" text-anchor="middle" class="sn">S2：40k steps（论文）</text>
+    <text x="487" y="376" text-anchor="middle" class="ss">共享噪声步，ε 回归 / 仓库 denoiser L2</text>
+    <text x="487" y="402" text-anchor="middle" class="ss">冻结 VAE 与文本；真实图像条件</text>
+    <text x="487" y="428" text-anchor="middle" class="ss">避免训练时先跑一遍昂贵 S1</text>
+    <rect x="686" y="320" width="488" height="126" rx="12" fill="#f8fafc" stroke="#73839a"/>
+    <text x="930" y="348" text-anchor="middle" class="sn">同一 UNet 拓扑：分解 4D attention + ControlNet</text>
+    <text x="930" y="376" text-anchor="middle" class="ss">空间卷积 [B·T,C,h,6w]；下采样不改 T</text>
+    <text x="930" y="402" text-anchor="middle" class="ss">320 → 640 → 1280 → 1280；attention 在 1/4、1/8 尺度</text>
+    <text x="930" y="428" text-anchor="middle" class="ss">S1 与 S2 是两套权重，非两个独立生成任务同时反传</text>
+    <path d="M286 190H326 M688 190H808V277H487V320 M288 383H330" class="ln"/>
+
+    <text x="34" y="500" class="st">C. 一个 SpatialTemporalTransformer 内的真实顺序（官方当前文件）</text>
+    <rect x="34" y="522" width="326" height="166" rx="12" fill="#eef5ff" stroke="#2671b8"/>
+    <text x="197" y="550" text-anchor="middle" class="sn">① intra-view：单帧单机位空间自注意</text>
+    <text x="197" y="577" text-anchor="middle" class="ss">每块宽 w；Q=K=V=[B·T,h·w,D]</text>
+    <text x="197" y="603" text-anchor="middle" class="ss">attention O((hw)²)，保留 SD 空间先验</text>
+    <text x="197" y="631" text-anchor="middle" class="ss">attn1 → 文本 attn2 → FFN → 残差</text>
+    <text x="197" y="659" text-anchor="middle" class="ss">注意：宽拼只是布局，注意力会再按机位切开</text>
+    <rect x="398" y="522" width="378" height="166" rx="12" fill="#eefaf6" stroke="#18836c"/>
+    <text x="587" y="550" text-anchor="middle" class="sn">② cross-view：同一时刻的相邻机位</text>
+    <text x="587" y="577" text-anchor="middle" class="ss">Qv=[B·T,hw,D]；K/V 来自 v−1、v+1</text>
+    <text x="587" y="603" text-anchor="middle" class="ss">注意力矩阵 [B·T,hw,2hw]，不把 6 个全连接</text>
+    <text x="587" y="631" text-anchor="middle" class="ss">重叠视场共享车辆外观与道路结构</text>
+    <text x="587" y="659" text-anchor="middle" class="ss">当前源码末机位环形回接分支不可达，见正文调试</text>
+    <rect x="814" y="522" width="360" height="166" rx="12" fill="#fff4eb" stroke="#c76a2c"/>
+    <text x="994" y="550" text-anchor="middle" class="sn">③ cross-frame：同一空间 patch 跨 8 帧</text>
+    <text x="994" y="577" text-anchor="middle" class="ss">[B·T,hw,D] → [B·6h·w,T,D]</text>
+    <text x="994" y="603" text-anchor="middle" class="ss">注意力 [B·6h·w,T,T]；位置编码后再算</text>
+    <text x="994" y="631" text-anchor="middle" class="ss">不是因果 mask：整段未来帧共同去噪</text>
+    <text x="994" y="659" text-anchor="middle" class="ss">另有零初始化 1D 时序卷积参与局部运动建模</text>
+    <path d="M360 605H398 M776 605H814" class="ln"/>
+
+    <text x="34" y="742" class="st">D. 推理闭环与版本边界</text>
+    <rect x="34" y="764" width="274" height="126" rx="12" fill="#f8fafc" stroke="#73839a"/>
+    <text x="171" y="793" text-anchor="middle" class="sn">v1 算法：两次 DDIM，各 25 步</text>
+    <text x="171" y="820" text-anchor="middle" class="ss">S1：噪声 → 六机位首帧 latent → VAE</text>
+    <text x="171" y="847" text-anchor="middle" class="ss">S2：该图 latent + 全 BEV 序列 → 视频 latent</text>
+    <text x="171" y="874" text-anchor="middle" class="ss">VAE 解码 [8,4,32,384] → 8 张全景帧</text>
+    <rect x="348" y="764" width="378" height="126" rx="12" fill="#fffaf0" stroke="#b47a12"/>
+    <text x="537" y="793" text-anchor="middle" class="sn">当前公开仓库：Panacea+ S2 推理</text>
+    <text x="537" y="820" text-anchor="middle" class="ss">README 给第二阶段权重；无 S1 权重/训练入口</text>
+    <text x="537" y="847" text-anchor="middle" class="ss">配置 EulerEDMSampler、CFG=5.0、use_ema=False</text>
+    <text x="537" y="874" text-anchor="middle" class="ss">默认 use_last_frame=True；不能冒充 v1 首次帧复现</text>
+    <rect x="766" y="764" width="408" height="126" rx="12" fill="#f3efff" stroke="#7964b4"/>
+    <text x="970" y="793" text-anchor="middle" class="sn">评价不是道路驾驶实测</text>
+    <text x="970" y="820" text-anchor="middle" class="ss">FID / FVD：生成分布；VMS：跨机位匹配</text>
+    <text x="970" y="847" text-anchor="middle" class="ss">StreamPETR：条件对齐 / 合成数据训练效用</text>
+    <text x="970" y="874" text-anchor="middle" class="ss">不能据此声称规划安全、闭环仿真或实车质量</text>
+    <path d="M308 827H348 M726 827H766" class="ln"/>
+    <rect x="34" y="930" width="1140" height="72" rx="12" fill="#f7f8fa" stroke="#d4d8df"/>
+    <text x="604" y="958" text-anchor="middle" class="sn">主梯度：噪声回归 → ControlledUNet + ControlNet + 时序/跨机位模块；VAE 与 CLIP 冻结</text>
+    <text x="604" y="985" text-anchor="middle" class="ss">本图为原创结构重绘，不是 Python 自动调用图；论文事实、当前 Panacea+ 配置和本文教学推导已分层标注。</text>
+  </svg>
+</div>
+<p class="figure-caption"><strong>图：Panacea 的条件、两阶段、分解 4D 注意力与推理边界。</strong><span>数据形状采用 B=1、T=8、V=6 和 256×512；实线表示数据或条件流，不表示论文公开了所有训练函数。当前仓库与 v1 论文的差异在图中独立列出。</span></p>
+
+<section class="doc-block" id="problem-scope">
+  <h2>1. 为什么六张图片拼起来还不是全景驾驶视频</h2>
+  <p>Panacea 的输入不是单张文本提示，而是一段时间内的鸟瞰图（BEV，Bird's-Eye-View）布局序列：包括三维目标框、道路几何以及每个相机的内外参；文本负责天气、时间、场景等全局属性。输出是在同一时段、同一分辨率下的六个相机视频。nuScenes 的六个相机视场互相重叠并覆盖 360°，所以“前视车辆驶入右前视”不是六次互不相干的绘画，而应是同一物体在不同机位的连续投影。</p>
+  <p>可以用一个乐队类比：intra-view 像每位乐手把本行谱演奏清楚；cross-view 像相邻乐手听重叠声部，保证交接处音色不突然换人；cross-frame 像每位乐手对照前后小节，保证节奏与动作延续。类比有边界：网络没有人工指定的“车辆 ID 等于几号”这一约束，注意力只学习统计相关性，不保证三维多视几何恒等。因此全景一致性既是跨视角外观一致，也是重叠区域语义一致，不能把六路宽度直接拼接等同于几何正确。</p>
+  <p>论文将目标拆成 <strong>consistency（一致性）</strong>与 <strong>controllability（可控性）</strong>：前者要求单机位跨帧与不同机位之间协调，后者要求生成图像与条件 BEV 对齐。它不是端到端驾驶策略，不输出方向盘、制动或规划轨迹；也不是以视频预测闭环奖励训练的世界模型。后文的 NDS/mAP 属于 <strong>检测模型在合成图像上的评价</strong>，不是车辆实际运行质量。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>输入/输出</th><th>论文中的角色</th><th>必须避免的误解</th></tr></thead><tbody>
+    <tr><td>BEV 3D 框与道路序列</td><td>经透视投影形成细粒度 ControlNet 条件</td><td>不是直接把俯视栅格图塞进 RGB 解码器</td></tr>
+    <tr><td>相机内外参</td><td>为每像素形成三维射线方向，占 3 通道</td><td>不是只编码六个离散机位 ID</td></tr>
+    <tr><td>文本</td><td>冻结 CLIP 提供全局属性与类别/场景语义</td><td>无法精确指定每个物体的像素轨迹</td></tr>
+    <tr><td>可选条件图像</td><td>冻结 VAE 编码后与带噪 latent 拼接</td><td>S2 训练时用真实帧，推理可换成 S1 生成帧或真实帧</td></tr>
+    <tr><td>多机位视频</td><td>v1 生成 8 帧 × 6 视角、每视角 256×512</td><td>不是经过实车安全验证的驾驶模拟器输出</td></tr>
+  </tbody></table></div>
+  <div class="doc-warning"><strong>版本边界。</strong>v1 论文：SD 2.1、两阶段 56k/40k 更新、DDIM 25 步。当前 README 与配置对应 Panacea+：下载 <code>panaceaplus_40k_deepspeed.ckpt</code>，只跑第二阶段；配置为 <code>EulerEDMSampler</code>、CFG 5.0、默认末帧条件。本文先讲 v1 原理，再逐项给当前源码证据，绝不把后者当作论文 DDIM 表格的源码证明。</div>
+</section>
+
+<section class="doc-block" id="ldm-objective">
+  <h2>2. 潜扩散的训练目标：从 RGB 联合样本到 ε 回归</h2>
+  <p>对一段多机位 RGB 视频，先把每一帧的六机位画面按固定环绕顺序沿宽度拼成一幅全景图。冻结的感知压缩编码器 ℰ 把 RGB x 映射到 z=ℰ(x)，扩散学习发生在更小的 latent 上；训练结束后再用解码器 𝒟 还原。这样 256×3072 的全景 RGB 图不会直接作为 786,432 个标量的像素扩散状态，而是以 SD 2.1 配置的 8 倍空间压缩变成 32×384、4 通道 latent。这里的“全景”是联合网络输入的几何排布，不是等距柱状投影的 360° 单相机照片。</p>
+  <div class="math-scroll"><div class="math">z<sub>t</sub> = α<sub>t</sub> z + σ<sub>t</sub> ε， ε∼𝒩(0,I)， z∼p<sub>data</sub><span class="equation-number">(1)</span></div></div>
+  <div class="math-scroll"><div class="math">L(θ)=𝔼<sub>t,z,ε</sub>‖ε−ε<sub>θ</sub>(z<sub>t</sub>,t,c<sub>text</sub>,c<sub>bev</sub>,c<sub>img</sub>)‖<sub>2</sub><sup>2</sup><span class="equation-number">(2)</span></div></div>
+  <p>下标 t 是<strong>扩散步</strong>，τ 才是视频帧号。式 (1) 的 α<sub>t</sub>、σ<sub>t</sub> 是预设信号/噪声系数，ε 与 z 同形；采样一个 t 就构造训练输入，不需要把马尔可夫链从 0 加到 t。式 (2) 的 θ 包含主干与条件分支中可训练参数，c 是条件而非额外监督标签。若给 εθ 加上条件，它仍输出与 z<sub>t</sub> 同形的预测噪声，不输出 6 个机位的检测框。</p>
+  <p>为什么最小化 MSE 有意义？固定 z<sub>t</sub> 和条件 c 时，平方误差最优预测是 E[ε|z<sub>t</sub>,c]；网络不保存某一条噪声实现，而是在所有能产生同一带噪状态的数据/噪声组合上学习条件平均。干净潜变量的估计为 ẑ=(z<sub>t</sub>−σ<sub>t</sub>εθ)/α<sub>t</sub>（α<sub>t</sub>≠0）。采样从高斯噪声端向数据端迭代，v1 使用 DDIM 25 步；更新方向必须与扩散时间从大到小一致，不能误把视频第 1 帧当扩散第 1 步。</p>
+  <p>官方当前 <code>loss.py</code> 使用 <code>noised_input=input+sigma*noise</code>，denoiser 的 <code>EpsScaling</code> 给 c<sub>in</sub>=1/√(σ²+1)、c<sub>out</sub>=−σ；因此 D(x;σ)=c<sub>skip</sub>x+c<sub>out</sub>Fθ(c<sub>in</sub>x,…)=x−σFθ(x/√(σ²+1))，目标仍是 input。与论文写法对应时 α=1/√(σ²+1)、论文 σ<sub>t</sub>=σ/√(σ²+1)。代码的 x 是已归一化参数化状态，不是未经缩放的原始 latent；这是等价参数化，不是擅自换成 v-prediction。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：论文式 ε 加噪、同形预测与损失（§3.1）</span><pre><code>import torch
+import torch.nn.functional as F
+
+def epsilon_training_step(z0, conditions, model, alpha, sigma, t_sampler):
+    # 教学公共布局 z0: [B,T,4,h,6w]；一个片段共享同一个扩散 t。
+    b = z0.shape[0]
+    t = t_sampler(b, device=z0.device)
+    shape = (b,) + (1,) * (z0.ndim - 1)
+    a = alpha(t).to(z0).reshape(shape)
+    s = sigma(t).to(z0).reshape(shape)
+    eps = torch.randn_like(z0)
+    zt = a*z0 + s*eps
+    # model 内部融合文本 crossattn、ControlNet 残差和图像 concat。
+    eps_hat = model(zt, t, conditions)
+    assert eps_hat.shape == z0.shape
+    loss = F.mse_loss(eps_hat.float(), eps.float())
+    z0_hat = (zt - s*eps_hat) / a.clamp_min(1e-6)
+    return loss, z0_hat
+# 真实 SD/仓库还有缩放 0.18215、噪声采样器、权重及 deepspeed 调度。</code></pre></div>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/wenyuqing/panacea/blob/ddb45f99bbe17bf4110237788ad7ef1d6c511587/sgm/modules/diffusionmodules/loss.py#L42-L72">loss.py:42–72</a> · 去噪目标不是 RGB 重建 MSE</span><pre><code># StandardDiffusionLoss.__call__ 中保留的关键路径
+cond = conditioner(batch)
+sigmas = self.sigma_sampler(input.shape[0]).to(input.device)
+noise = torch.randn_like(input)
+noised_input = input + noise * append_dims(sigmas, input.ndim)
+model_output = denoiser(network, noised_input, sigmas, cond,
+                        **additional_model_inputs)
+w = append_dims(denoiser.w(sigmas), input.ndim)
+return self.get_loss(model_output, input, w)
+
+def get_loss(self, model_output, target, w):
+    if self.type == "l2":
+        return torch.mean(
+            (w * (model_output - target) ** 2)
+            .reshape(target.shape[0], -1), 1)
+# 外层 DiffusionEngine3D.forward 再 loss.mean() 得到标量。</code></pre></div>
+</section>
+
+<section class="doc-block" id="tensor-layout">
+  <h2>3. 张量形状总账：T=8、V=6 与宽度 6w 如何同时保留</h2>
+  <p>原文把联合输入写成 H×(W×V)×T×C；为对齐官方二维 UNet，我们用更明确的 [B,T,C,h,Vw]。一个样本取 B=1、T=8、V=6、H=256、W=512，则 RGB 拼接是 [1,8,3,256,3072]，经 ℰ 后为 [1,8,4,32,384]。随后折为 [8,4,32,384]，以便每帧调用二维卷积。每视角在 latent 中的宽度 w=64，不是 512；而 4 通道 latent 又是 VAE 的特征通道，不是 RGBA。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>阶段</th><th>具体形状（B=1）</th><th>轴含义与不可变条件</th></tr></thead><tbody>
+    <tr><td>nuScenes 8 帧原始采样</td><td>[8,6,3,H,W]</td><td>机位顺序固定为 FRONT→FRONT_RIGHT→BACK_RIGHT→BACK→BACK_LEFT→FRONT_LEFT</td></tr>
+    <tr><td>六机位宽拼 / VAE</td><td>[8,3,256,3072] → [8,4,32,384]</td><td>8 倍空间压缩；缩放因子 0.18215 在当前配置</td></tr>
+    <tr><td>S2 条件 latent</td><td>[8,4,32,384]</td><td>v1：仅 τ=0 为真实/S1 首帧，其余全零；不是把首帧重复 8 次</td></tr>
+    <tr><td>UNet 输入</td><td>[8,8,32,384]</td><td>cat([z_t,c_img], dim=1)，4+4=8；配置 in_channels=8</td></tr>
+    <tr><td>UNet 第 1/2/3/4 级</td><td>[8,C,32,384] / [8,C,16,192] / [8,C,8,96] / [8,C,4,48]</td><td>C=320/640/1280/1280；空间下采样，T 不变</td></tr>
+    <tr><td>空间注意力（示例第 3 级）</td><td>[8,6·8·8,1280] = [8,384,1280]</td><td>每帧每视角 384 个空间 token；heads=20，每头 64 维</td></tr>
+    <tr><td>跨机位注意力（同级）</td><td>Q [8,384,1280]，K/V [8,768,1280]</td><td>两侧邻机位，不包含本机位；显式单头权重为 [8,384,768]</td></tr>
+    <tr><td>时序注意力（同级）</td><td>[1·384,T=8,1280]</td><td>每个全景空间位置看 8 帧；不是把 8×384 全连成一条</td></tr>
+    <tr><td>去噪输出 / 解码</td><td>[8,4,32,384] → [8,3,256,3072]</td><td>再按每 512 RGB 列切出 6 视角，输出 [8,6,3,256,512]</td></tr>
+  </tbody></table></div>
+  <p>宽拼的价值是统一二维卷积、ControlNet 和 UNet 拓扑；风险是卷积与下采样可跨机位接缝，空间注意力若不切分就会让所有六机位互相可见，违背 intra-view 定义。官方 <code>MemoryEfficientIntraViewAttention</code> 先用 N=h·6w 和 h 反推 w，再循环切六段。它要求 N/h=6w 且能开方得到 h；把机位维任意重排而不同步 BEV 射线，语义就会错配。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：四轴可逆变换，避免 frame/view 被 reshape 混序</span><pre><code>def flatten_views(x):
+    # x: [B,T,C,h,V,w] -> [B,T,C,h,V*w]，固定 view 顺序。
+    assert x.ndim == 6
+    return x.flatten(4)
+
+def fold_time(x):
+    # [B,T,C,h,Wp] -> [B*T,C,h,Wp]
+    b,t = x.shape[:2]
+    return x.reshape(b*t, *x.shape[2:]), (b,t)
+
+def temporal_tokens(x, frames):
+    # 官方将 [B*T, h, 6w, C] 变为 [B*h*6w,T,C]。
+    bt, spatial, channels = x.shape
+    assert bt % frames == 0
+    b = bt // frames
+    return (x.reshape(b,frames,spatial,channels)
+             .permute(0,2,1,3).contiguous()
+             .reshape(b*spatial,frames,channels)), (b,spatial,channels)
+
+def undo_temporal_tokens(y, frames, meta):
+    b,spatial,channels = meta
+    return (y.reshape(b,spatial,frames,channels)
+             .permute(0,2,1,3).contiguous()
+             .reshape(b*frames,spatial,channels))
+# 不变量：undo(temporal_tokens(x)) 逐元素等于 x。</code></pre></div>
+  <p>还要注意 UNet 深层注意力：公开配置的 <code>attention_resolutions=[4,2,1]</code> 指相对输入的 1/4、1/2、1 倍下采样集合，也就是 16×192、8×96、4×48 三层，不是只在一处插一个 4D 模块。第 4 级每视角只有 4×8=32 token，Q/K/V 形状大幅缩小，但所有 ResBlock3D 仍带局部时间卷积。把“只有注意力层有时序”写成网络事实是不完整的。</p>
+</section>
+
+<section class="doc-block" id="decomposed-attention">
+  <h2>4. 分解 4D 注意力：把全时空二次复杂度拆成三类必要通信</h2>
+  <p>若某 UNet 层把全部 h×6w×V? 与 T 的位置一起展平，正确总 token 是 N=T·h·(6w)（V 已包含在 6w 中），自注意力的 score 大小为 N²。以第 3 级为例 N=8×8×96=6144，单个头的注意力矩阵有 37,748,736 项；Batch、20 个 heads 和多层还会放大。全连接允许任意空间、视角、时间两两交互，但论文认为其显存和计算超过当时高端 A100 可承受范围，因此只保留三块：单个机位内的空间自注意、相邻机位间注意、空间对齐的跨帧注意。</p>
+  <div class="math-scroll"><div class="math">Att<sub>iv</sub>=softmax(Q<sub>τ</sub><sup>v</sup>(K<sub>τ</sub><sup>v</sup>)<sup>T</sup>/√d)V<sub>τ</sub><sup>v</sup><span class="equation-number">(3)</span></div></div>
+  <div class="math-scroll"><div class="math">Att<sub>cv</sub>=softmax(Q<sub>τ</sub><sup>v</sup>[K<sub>τ</sub><sup>v−1</sup>,K<sub>τ</sub><sup>v+1</sup>]<sup>T</sup>/√d)[V<sub>τ</sub><sup>v−1</sup>,V<sub>τ</sub><sup>v+1</sup>]<span class="equation-number">(4)</span></div></div>
+  <div class="math-scroll"><div class="math">Att<sub>cf</sub>(p)=softmax(Q<sub>:</sub><sup>v</sup>(p)(K<sub>:</sub><sup>v</sup>(p))<sup>T</sup>/√d)V<sub>:</sub><sup>v</sup>(p)<span class="equation-number">(5)</span></div></div>
+  <p>这里 τ 为视频帧索引、v 为机位、d 为每头维度，p=(i,j) 是某机位内空间 patch。式 (3) Q/K/V 都是 [S,C]，S=hw；式 (4) Q 是 [S,C]，K/V 为 [2S,C]，每个 query 只看左右相邻视角而非自身；式 (5) 每个 p 有 T 个 token，score 为 [T,T]。全文公式中 V 有时表示机位数、有时又表示 value 矩阵，本文将 value 写作 mathbf{V} 时依赖上下文，不把二者相乘。</p>
+  <p>为什么不是“只做时间”或“只做视角”？独立机位空间先验可以维持细节，却不知道重叠区的同一车辆；跨视角看到同步的相邻证据，却不能跟踪它在下一帧的位置；跨帧固定空间 patch 直接对运动连续性建模，却会让跨机位新出现区域缺少约束。三者串联后，信息可经空间→视角→时间在多个 UNet 层间接传播，但不能宣称与全 4D 自注意力等价。</p>
+  <p>与三种替代设计相比：① 48 路独立 2D SD 最便宜，却无任何跨机位/跨帧一致性归纳偏置；② 全 HWVT 注意力表达最强，代价 N²；③ 仅 3D 卷积用局部核堆叠通信，感受野扩大慢。Panacea 选择轴向分解与邻接稀疏，是效果、显存和预训练 SD 兼容性的折中。论文消融显示移除 cross-view 或 cross-frame 都会退化，但 FVD/FID 不能独立证明每项对应关系的几何因果。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：环形六机位的邻接 cross-view 注意力</span><pre><code>import math
+import torch.nn.functional as F
+
+def attention(q, k, v):
+    # q: [B,H,S,D], k/v: [B,H,L,D]；显式写法便于读 score，生产可用 SDPA。
+    weights = (q @ k.transpose(-1,-2)) / math.sqrt(q.shape[-1])
+    return weights.softmax(dim=-1) @ v
+
+def cross_view_ring(x, heads=1):
+    # x: [B,T,V,S,C]，同步 τ、相邻 v；不含当前机位自身 K/V。
+    b,t,views,s,c = x.shape
+    assert c % heads == 0
+    d = c // heads
+    q = x.reshape(b,t,views,s,heads,d).permute(0,1,2,4,3,5)
+    left, right = x.roll(1,dims=2), x.roll(-1,dims=2)
+    kv = torch.cat([left,right],dim=3)  # [B,T,V,2S,C]
+    kv = kv.reshape(b,t,views,2*s,heads,d).permute(0,1,2,4,3,5)
+    # 展平 B*T*V 仅为调用 kernel，绝不允许跨这些边界。
+    y = attention(q.reshape(-1,heads,s,d), kv[...,:, :].reshape(-1,heads,2*s,d),
+                  kv.reshape(-1,heads,2*s,d))
+    return y.reshape(b,t,views,heads,s,d).permute(0,1,2,4,3,5).reshape_as(x)
+# 若要严格复刻公开文件的非环形中间分支，应单独实现边界策略，不可混用。</code></pre></div>
+  <p>当前官方文件的真实顺序是 <strong>空间块 → cross-view 块 → 时间块</strong>，每块又有 <code>attn1 → 文本 cross-attn attn2 → FFN</code>及残差。附录 A 说文本进入 intra-view、inter-view 和 cross-frame 块，源码与之对应：空间/视角上下文按帧重复，时序块取第 0 帧的文本并复制给所有空间位置，时间维上的 token 共用相同文本 K/V。这是条件路径，不是文本与噪声拼接。</p>
+</section>
+
+<section class="doc-block" id="official-attention-chain">
+  <h2>5. 官方调用链：SpatialTemporalTransformer 如何落到相邻机位 kernel</h2>
+  <p>下面给出可核对的文件→函数→上层入口，而不是孤立伪代码。配置 <code>configs/inference_nuscenes.yaml</code> 实例化 <code>sgm.models.diffusion.DiffusionEngine3D</code>，其中 <code>network_config</code> 指向 <code>ControlledUNetModel3D</code>；它继承 <code>UNetModel3D</code>，构造各尺度 <code>ResBlock3D</code> 与 <code>SpatialTemporalTransformer</code>。后者在 <code>forward</code> 依次执行空间、跨视角、时序三块；跨视角块由 <code>BasicTransformerBlock</code> 把 <code>attn1</code> 设为 <code>MemoryEfficientInterViewAttentionTwo</code>。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>层次</th><th>真实文件 / 类或函数</th><th>向下一层传递什么</th></tr></thead><tbody>
+    <tr><td>进程入口</td><td><code>inference.py:230–308</code> 主程序</td><td>配置、MyDataset、checkpoint、DDP；调用 model.module.log_images</td></tr>
+    <tr><td>生成引擎</td><td><code>sgm/models/diffusion.py:302–375</code> <code>DiffusionEngine3D.log_images</code></td><td>CLIP 正/空文本、VAE concat、19 通道 cond_feat；sample→sampler</td></tr>
+    <tr><td>wrapper</td><td><code>wrappers.py:37–70</code> <code>OpenAIWrapperControlLDM3D.forward</code></td><td>cat(x,c["concat"]) → controlnet(x,cond_feat) → ControlledUNet</td></tr>
+    <tr><td>主干</td><td><code>controlmodel.py:146–202</code> <code>ControlledUNetModel3D.forward</code></td><td>编码器→中部→把 control 加进中部与 decoder skip→输出</td></tr>
+    <tr><td>4D 块</td><td><code>attention.py:898–1134</code> <code>SpatialTemporalTransformer</code></td><td>intra-view / inter-view / temporal 三个可训练残差路径</td></tr>
+    <tr><td>邻接 kernel</td><td><code>attention.py:493–610</code> <code>MemoryEfficientInterViewAttentionTwo</code></td><td>按宽度切 6 视角，拼两侧 K/V，xformers memory-efficient attention</td></tr>
+  </tbody></table></div>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/wenyuqing/panacea/blob/ddb45f99bbe17bf4110237788ad7ef1d6c511587/sgm/modules/attention.py#L1064-L1134">attention.py:1064–1134</a> · 三类注意力的真实装配顺序</span><pre><code># SpatialTemporalTransformer.forward；省去三个块相同的 proj_in/out 片段
+x = self.norm(x); x = self.proj_in(x)
+x = rearrange(x, "b c h w -> b (h w) c").contiguous()
+for block in self.transformer_blocks:
+    x = block(x, context=context[0])
+x = self.proj_out(x)
+x = rearrange(x, "b (h w) c -> b c h w", h=h, w=w) + x_in
+
+if self.insert_crossview:
+    x_in = x
+    x = self.proj_in_crossview(self.norm_crossview(x))
+    x = rearrange(x, "b c h w -> b (h w) c").contiguous()
+    for block in self.transformer_blocks_crossview:
+        x = block(x, context=context[0])
+    x = self.proj_out_crossview(x)
+    x = rearrange(x, "b (h w) c -> b c h w", h=h, w=w) + x_in
+
+x_in = x
+x = rearrange(x, "b c h w -> b (h w) c").contiguous()
+x = self.proj_in_temporal(x)
+x = rearrange(x, "(b t) (h w) c -> (b h w) t c",
+              t=self.num_frames, h=h, w=w).contiguous()
+x = x + create_1d_absolute_sin_cos_embedding(self.num_frames, c).to(x)
+for block in self.transformer_blocks_temporal:
+    x = block(x, context=contexti)  # contexti 来自第 0 帧文本并复制到空间位置
+return x_in + self.proj_out_temporal(rearrange(...))</code></pre></div>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/wenyuqing/panacea/blob/ddb45f99bbe17bf4110237788ad7ef1d6c511587/sgm/modules/attention.py#L537-L592">attention.py:537–592</a> · 邻接 K/V 的真实切片</span><pre><code>H = int(math.sqrt(x.shape[1] // 12))
+q_all = rearrange(self.to_q(x), "b (h w) c -> b c h w", h=H)
+k_all = rearrange(self.to_k(context), "b (h w) c -> b c h w", h=H)
+v_all = rearrange(self.to_v(context), "b (h w) c -> b c h w", h=H)
+width = int(W // 6)
+for i in range(0, W, width):
+    q = rearrange(q_all[:,:,:,i:i+width], "b c h w -> b (h w) c")
+    if i > 0 and i < 6*width:  # 对 i=width,...,5width 成立
+        k = torch.cat([k_all[:,:,:,i-width:i],
+                       k_all[:,:,:,i+width:i+2*width]], dim=-1)
+        v = torch.cat([v_all[:,:,:,i-width:i],
+                       v_all[:,:,:,i+width:i+2*width]], dim=-1)
+    elif i == 0:
+        k = torch.cat([k_all[:,:,:,5*width:W],
+                       k_all[:,:,:,width:2*width]], dim=-1)
+        v = torch.cat([v_all[:,:,:,5*width:W],
+                       v_all[:,:,:,width:2*width]], dim=-1)
+    # elif i == 6*width 在 range 中不会出现：见失败调试。
+    out = xformers.ops.memory_efficient_attention(q_heads, k_heads, v_heads)</code></pre></div>
+  <p>与论文公式严格对照：中间五个视角 Q 只看两个邻视角；第一个视角看第 5 与第 1 视角，形成环绕闭环。最后一个视角本应与第 4、第 0 视角相接，但循环 i 只到 5width，<code>elif i == 6*width</code> 永不执行，导致最后一个分支 k/v 未绑定。这个判断来自公开文件静态审查，不是运行异常日志；它说明为什么照搬“环形相邻”的高层描述还不够。不能用本源码静默修补后的图冒充官方行为。</p>
+  <p>另一个版本事实是 <code>attention.py</code> 首次出现在 2024-08-14 的 “release panacea+ ckpt” 提交；公开历史没有 v1 时代旧实现可对照。因此本文把它称为<strong>当前官方仓库实现</strong>，而不是宣称每一个硬编码都已在 2023 v1 实验中使用。这也有助于解释为什么代码某些注释仍提其他 cross-frame 方案，而真正 SpatialTemporalTransformer 使用的是固定 T 的空间对齐时间块。</p>
+</section>
+
+<section class="doc-block" id="temporal-modeling">
+  <h2>6. 时序建模不只有注意力：位置编码、零初始化 1D 卷积和双向上下文</h2>
+  <p>跨帧注意力的输入不是 8 张 RGB 缩略图，而是每个 UNet 尺度上同一全景空间坐标的特征序列。以第 3 级为例，8×96=768 个全景坐标各有长度 8、通道 1280 的序列，时序 score 为 8×8。网络可以看到未来帧，因为整段 z<sub>t</sub> 都在同一个去噪前向中；这不是自回归预测，不需要 causal mask。若错误加因果 mask，就改变了论文“整段联合生成”的建模对象。</p>
+  <p>官方时序块在注意力之前加入一维正余弦绝对位置嵌入。这样内容相同的第 0 帧和第 7 帧不会因 self-attention 的置换对称而无法区分。时间块还用第 0 帧文本作为所有位置、所有帧的上下文：先 [B,T,77,1024] 取 [:,0:1]，再复制到每个 (h,w) 后折成 [B·h·6w,77,1024]。该路径使时序层在确定运动时也读取场景语义，而不是只用像素相关。</p>
+  <p>此外，<code>ResBlock3D</code> 在每个残差块的输入层和输出层附近各插入 1D 时序卷积：把 [B·T,C,h,w] 重排为 [B·h·w,C,T]，用核长 3、padding 1 保持 T 不变，零初始化末层卷积后加回原特征。它与全局时间注意力的差别是局部核提供短程运动平滑，注意力提供整段 8 帧数据依赖关系；两者都不能保证长视频误差不会累计。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/wenyuqing/panacea/blob/ddb45f99bbe17bf4110237788ad7ef1d6c511587/sgm/modules/diffusionmodules/openaimodel.py#L499-L542">openaimodel.py:499–542</a> · ResBlock3D 的局部时间路径</span><pre><code># 空间卷积之后（另一处在空间输出层之后也有同构操作）
+h = self.in_layers(x)
+identity = self.identity_layer(h)
+BT, C, H, W = h.shape
+h = rearrange(h, "(b t) c h w -> (b h w) c t",
+              t=self.num_frames).contiguous()
+h = self.in_layers_temporal(h)  # Norm → SiLU → zero_init Conv1d(k=3)
+h = rearrange(h, "(b h w) c t -> (b t) c h w", h=H, w=W)
+h = identity + h
+# 再注入 diffusion timestep embedding 并经过空间 out_layers。
+# out_layers_temporal 同样 zero-init Conv1d，最终与 identity 残差相加。</code></pre></div>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：标准的非截断正余弦时间位置编码</span><pre><code>import math
+import torch
+
+def sinusoid_1d(length, channels):
+    # 这是供复现对照的教学正确基线，不冒充官方函数。
+    assert channels % 2 == 0
+    pos = torch.arange(length, dtype=torch.float32)[:,None]
+    freq = torch.exp(-math.log(10000.0) *
+                     torch.arange(0,channels,2).float()/channels)
+    angle = pos*freq[None,:]
+    emb = torch.zeros(length,channels)
+    emb[:,0::2], emb[:,1::2] = angle.sin(), angle.cos()
+    return emb
+# 官方 create_1d_absolute_sin_cos_embedding 把频率 .to(torch.long)，
+# 小数频率被截为 0，多数频率因此丢失；测试应直接比较本基线。</code></pre></div>
+  <p>当前官方 <code>create_1d_absolute_sin_cos_embedding</code> 先计算 10000<sup>−i/(C/2)</sup>，再转 <code>torch.long</code>。i=0 的频率为 1，其余通常变成 0，输出因此只有高频交替与常数 sin0/cos0，而不是完整多尺度正余弦。这与零初始化时序输出层共同意味着：从 SD 初始化时新增分支起初不改变图像映射，训练后仍可学运动；但位置信号本身可能远比理想设计弱。遇到“模型几乎复制帧”时，不应先盲目提高 CFG，应先测位置编码、时间维重排以及新增层是否获得梯度。</p>
+</section>
+
+<section class="doc-block" id="conditions-controlnet">
+  <h2>7. BEV/道路/相机如何变成 19 通道，再经 ControlNet 注入</h2>
+  <p>原始 BEV 是三维世界/自车坐标中的标注，而非 UNet 可直接读取的透视特征。官方 <code>MyDataset.__getitem__</code> 对每帧：① 由 3D box 的 8 角点结合 lidar2img 投影，求二维凸包并裁到画布；② <code>draw_corners</code> 用 3 通道颜色画投影框；③ <code>draw_bboxes</code> 按 10 个目标类别分别写深度；④ <code>render_map</code> 将 divider、boundary、ped_crossing 等道路矢量以 3 通道画到各相机；⑤ <code>render_directions</code> 用相机矩阵生成每像素射线。最后 [3+10+3+3]=19 通道沿宽度拼为六机位控制图。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>控制成分</th><th>通道/数值形态</th><th>对齐对象与限制</th></tr></thead><tbody>
+    <tr><td>投影 3D 框</td><td>3 通道；按类别颜色，绘制前后/竖直连线</td><td>提供位置、朝向、尺寸的投影线索，不是二维矩形 alone</td></tr>
+    <tr><td>目标深度</td><td>10 通道；每类一张，框内取较小深度</td><td>提供类别与遮挡排序；当前实现经 /255 再乘约 2−1 进入 control</td></tr>
+    <tr><td>道路</td><td>3 通道伪彩色；地图矢量投影</td><td>divider/boundary/ped_crossing 共享 RGB，靠固定颜色区分</td></tr>
+    <tr><td>相机射线</td><td>3 通道；d=1、2 两点的世界坐标差</td><td>含视点方向先验；当前实现是整体 min-max 到 uint8 而非逐射线单位化</td></tr>
+    <tr><td>文本</td><td>[B,77,1024]，冻结 OpenCLIP penultimate</td><td>控制全局风格、天气与场景；配置 ucg_rate=0.1</td></tr>
+  </tbody></table></div>
+  <div class="math-scroll"><div class="math">p<sup>3d</sup>(d)=E K<sup>−1</sup>[u·d,v·d,d,1]<sup>T</sup>， DV(u,v)=p<sup>3d</sup>(2)−p<sup>3d</sup>(1)<span class="equation-number">(6)</span></div></div>
+  <p>式 (6) 的 E 是相机/自车坐标变换的组合，K 是 4×4 内参；像素齐次点乘以 d 才满足 [du,dv,d,1] 的反投影。两点相减去掉相机平移，保留射线方向。论文附录说将向量除以模长、乘 255 生成伪彩色；当前 <code>render_directions</code> 则对整批所有方向统一 <code>(x−min)/(max−min)*255</code>，没有逐像素归一化，且除以零缺乏显式保护。两者是应当披露的版本差异。</p>
+  <p>ControlNet 的核心不是“又加一张提示图”，而是一条 UNet 编码器副本。<code>input_hint_block</code> 把 19 通道经三次 stride=2 下采样至 [B·T,320,32,384]，加在编码器第一个块之后；每个输入块和中部输出再过 1×1 <code>zero_module</code>。主干先算编码器，将中间特征和中部 control 逆序加到 decoder：中部直接 h+=control.pop()，其余与 skip 相加再沿通道 concat。控制信号因此在多个空间尺度进入，不是仅注入最深层。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/wenyuqing/panacea/blob/ddb45f99bbe17bf4110237788ad7ef1d6c511587/sgm/modules/diffusionmodules/wrappers.py#L37-L68">wrappers.py:37–68</a> + <a class="file-ref" href="https://github.com/wenyuqing/panacea/blob/ddb45f99bbe17bf4110237788ad7ef1d6c511587/sgm/modules/diffusionmodules/controlmodel.py#L183-L202">controlmodel.py:183–202</a> · concat 与 ControlNet 调用链</span><pre><code>x = torch.cat((x, c["concat"]), dim=1)       # 4 latent + 4 image condition
+cond_feat = c["cond_feat"]                   # [B*T,19,H,6W]
+control = self.diffusion_model.controlnet(
+    x=x, hint=cond_feat, timesteps=t, context=c["crossattn"])
+out = self.diffusion_model(x, timesteps=t, context=c["crossattn"],
+                           control=control)
+# ControlledUNetModel3D.forward：
+h = x
+for module in self.input_blocks:
+    h = module(h, emb, context); hs.append(h)
+h = self.middle_block(h, emb, context)
+h += control.pop()
+for module in self.output_blocks:
+    h = torch.cat([h, hs.pop() + control.pop()], dim=1)
+    h = module(h, emb, context)
+return self.out(h)</code></pre></div>
+  <p>训练梯度从 ε/denoised loss 反传到 ControlledUNet 主干的输出、skip 融合，再经 control 残差进入 ControlNet 与 19 通道 hint 卷积；冻结 VAE/CLIP 只是停止其参数梯度，不会让 cross-attention 的可训练投影失去梯度。配置中 <code>is_trainable: False</code> 对应 conditioner，而 <code>freeze_type: none</code> 与 <code>use_ema: False</code> 是当前推理模型配置，不能扩展为 v1 所有训练阶段均不冻结或不用 EMA 的证明。</p>
+</section>
+
+<section class="doc-block" id="two-stage">
+  <h2>8. 两阶段为什么要分开：外观先收敛，再学习视频延续</h2>
+  <p>直接从带噪 8 帧联合学习空间外观、相机重叠、目标运动与 BEV 对齐，任务耦合很强。Panacea 复用同一网络族，将 Stage 1（S1）训练为多机位图像生成器，绕过时序模块；Stage 2（S2）再加入跨帧能力和条件图像。S1 与 S2 是两套可独立采样的权重，不是一个 batch 中先跑 S1 再把其输出端到端反传进 S2。v1 的论文配置是 S1 56k steps、S2 40k steps，空间层由 SD 2.1 初始化。</p>
+  <p>S2 训练的关键效率技巧是<strong>用真实条件帧替代即时生成的 S1 帧</strong>。论文 §3.2.2 明确说条件只与第一帧结合，后续帧零填充。设冻结 VAE 编码后的首帧为 r，则 c<sub>img</sub>=[r,0,…,0]，每帧 z<sub>t,τ</sub> 与 c<sub>img,τ</sub> 沿通道拼接。这样无需每个训练 step 先进行 25 次 S1 去噪，训练吞吐接近单阶段视频模型；代价是推理的 S1 条件带生成伪影，存在训练—推理条件分布差异。</p>
+  <div class="math-scroll"><div class="math">u<sub>τ</sub>=[z<sub>t,τ</sub>; r·1{τ=0}]， u∈ℝ<sup>B×T×8×h×6w</sup><span class="equation-number">(7)</span></div></div>
+  <p>与另外两种方案相比：① 单阶段直接用零图像条件训练，没有首帧外观锚点，论文消融 FID/FVD 显著更差；② 训练时每步真实运行 S1，可缩小条件域差异但开销巨大；③ 首帧复制到所有 8 帧则会泄露所有时刻相同外观、削弱模型分辨“已知首帧/未知后续帧”的边界。v1 选择真实首帧+零填充，是明确的效率折中。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：v1 首帧条件、零填充与 8 通道 UNet 输入</span><pre><code>@torch.no_grad()
+def make_first_frame_condition(rgb, vae_encode, scale=0.18215):
+    # rgb: [B,T,3,H,6W]，vae_encode 一次接收折好的 [B*T,3,H,6W]。
+    b,t = rgb.shape[:2]
+    flat = rgb.reshape(b*t,*rgb.shape[2:])
+    z = scale*vae_encode(flat)
+    z = z.reshape(b,t,*z.shape[1:])         # [B,T,4,h,6w]
+    cond = torch.zeros_like(z)
+    cond[:,0] = z[:,0]                      # v1：第一帧，其他帧严格为 0
+    return z, cond
+
+def model_input(zt, first_frame_cond):
+    assert zt.shape == first_frame_cond.shape
+    return torch.cat([zt,first_frame_cond], dim=2) # [B,T,8,h,6w]
+# 官方默认路径可选择末帧，不能通过把 index 0 改为 -1 就宣称复刻 v1。</code></pre></div>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/wenyuqing/panacea/blob/ddb45f99bbe17bf4110237788ad7ef1d6c511587/sgm/data/nuscenes_video/nuscenes_datasets_video.py#L545-L573">nuscenes_datasets_video.py:545–573</a> · 当前条件图像默认是末帧</span><pre><code>target = rearrange(target, "t h w c -> t c h w")
+source = rearrange(source, "t h w c -> t c h w")
+source = source.astype(np.float32) / 255.0
+target = (target.astype(np.float32) / 127.5) - 1.0
+if not self.repeat_cond_frames:
+    imgs_cond = np.zeros_like(target)
+    if self.use_last_frame:
+        cond_img = target[-1, ...]
+        imgs_cond[-1, ...] = cond_img
+    else:
+        cond_img = target[0, ...]
+        imgs_cond[0, ...] = cond_img
+else:
+    imgs_cond = np.tile(cond_img, (8,1,1,1))
+return dict(jpg=target, txt=prompt, cond_img=source,
+            final_cond_zero=imgs_cond, filenames=filenames)</code></pre></div>
+  <p>这里的 <code>final_cond_zero</code> 不是额外 3 通道 RGB 被直接 cat 到 4 通道 latent；配置让 <code>VAEEmbedder</code> 以该 key 经同一冻结 VAE 编码成 concat。<code>cond_img</code> 则是 19 通道控制图，经 <code>IdentityEncoder</code> 变成 <code>cond_feat</code>。名字相近但路径完全不同，是复现时最常见的接线错误之一。</p>
+</section>
+
+<section class="doc-block" id="training-algorithm">
+  <h2>9. 完整训练算法：能确定的步骤、冻结边界与未公开部分</h2>
+  <p>把论文和当前源码结合成可执行蓝图时，应先固定数据合同：每批提供 [B,8,3,256,3072] RGB、8 个字符串或共享场景文本、[B,8,19,256,3072] BEV 控制、条件 RGB 和相机/文件元数据。v1 的文本描述可含全局天气/时间/场景；当前仓库 <code>generate_prompts</code> 由 20 个模板随机选择，把 3D 标签数量和类别名写入文本，因此当前推理并不等价于用户手工天气编辑脚本。</p>
+  <ol>
+    <li><strong>初始化：</strong>加载 SD 2.1 的空间 UNet 与冻结 VAE/CLIP；构造 in/out 为 8/4 的 ControlledUNet、19 通道 ControlNet、时空层。S1 只训练多机位图像相关权重，绕过时序模块；S2 初始化视频权重并接入真实帧条件。论文没有完整给出优化器、学习率、EMA、batch、硬件及冻结列表。</li>
+    <li><strong>S1 每个 step：</strong>取对齐的六机位单帧与对应 BEV/文本；无梯度编码 VAE/CLIP；将同一扩散步的 ε 加到全景 latent；通过空间+cross-view UNet 和 ControlNet 预测；以 ε 等价 denoised L2 反传可训练分支；56k 更新后保存 S1。</li>
+    <li><strong>S2 每个 step：</strong>取连续 8 帧、8 份 BEV 和文本；编码目标 latent z 与真实首帧 r；其余 7 帧条件补零；为整段共享扩散步构造 z<sub>t</sub>；把 [z<sub>t</sub>;c<sub>img</sub>] 与 19 通道 control 输入；三类注意力和时序卷积联合学习；40k 更新后保存 S2。</li>
+    <li><strong>梯度与缓存：</strong>冻结 VAE/CLIP 可预计算 latent 和文本；ControlNet 和新增 cross-view/cross-frame 参数接收 MSE 梯度。当前代码提供 <code>freeze_type="spatial"</code> 时冻结不含 temporal/alpha 的主干参数，以及 spatial/temporal 两组不同 lr 的接口；但公开 inference YAML 的 <code>freeze_type:none</code> 不能说明论文 S2 真实采用哪一种。</li>
+    <li><strong>保存：</strong>必须同时保存张量约定、机位顺序、VAE scale、checkpoint key、帧条件位置和采样器配置。当前 <code>model_load_ckpt</code> 对 deepspeed 文件去掉 <code>_forward_module.</code>，再 <code>strict=False</code> 加载；实际复现不能忽略 missing/unexpected key。</li>
+  </ol>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：两阶段共用的完整训练 step（冻结和优化边界显式化）</span><pre><code>def train_one_step(batch, engine, optimizer, stage):
+    # engine 是教学依赖：vae/text 冻结，unet/controlnet 可训练。
+    assert stage in {"S1", "S2"}
+    engine.vae.eval(); engine.text.eval()
+    for p in list(engine.vae.parameters())+list(engine.text.parameters()):
+        p.requires_grad_(False)
+    with torch.no_grad():
+        z = engine.encode_video(batch["rgb"])           # [B,T,4,h,6w]
+        text = engine.text(batch["text"])               # [B,77,1024]
+        if stage == "S1":
+            z = z[:,:1]; control = batch["bev"][:,:1]
+            image_cond = torch.zeros_like(z)
+        else:
+            control = batch["bev"]                      # [B,T,19,H,6W]
+            image_cond = engine.encode_first_frame(batch["rgb"])
+    t = engine.sample_diffusion_t(z.shape[0])
+    eps = torch.randn_like(z)
+    zt = engine.q_sample(z, eps, t)
+    optimizer.zero_grad(set_to_none=True)
+    pred = engine.unet(zt, t, image_cond, text, control,
+                       bypass_temporal=(stage == "S1"))
+    loss = F.mse_loss(pred.float(), eps.float())
+    assert torch.isfinite(loss)
+    loss.backward()
+    torch.nn.utils.clip_grad_norm_(engine.trainable_parameters(), 1.0) # 教学安全项
+    optimizer.step()
+    return loss.detach()
+# 56k/40k 是论文训练步数；clip=1.0、具体 optimizer/EMA 不是论文事实。</code></pre></div>
+  <p>完整蓝图并不等同于仓库提供完整训练程序。当前 Git tree 没有 <code>main.py</code>/<code>train.py</code> 的生成模型训练入口、S1 checkpoint、v1 DDIM YAML 或论文 FID/FVD/VMS 实现；它提供 S2 推理以及 StreamPETR 评价工程。故不能声称只要改两处参数就能复现论文表 1。工程复现需要补齐数据切分、训练配置、权重初始化和生成质量评价协议。</p>
+</section>
+
+<section class="doc-block" id="inference-algorithm">
+  <h2>10. 完整推理：v1 两次 DDIM 与当前 S2 Euler 分别怎样走</h2>
+  <h3>10.1 v1 算法闭环</h3>
+  <ol>
+    <li>选择文本、BEV 序列与六机位外/内参，固定机位顺序、随机种子、输出尺寸。S1 只取首时刻条件，从高斯 z<sub>T</sub> 出发，用 S1 权重进行 25 步 DDIM，得到 [1,4,32,384] 多机位图像 latent；解码可得六张 256×512 首帧。</li>
+    <li>将 S1 的首帧 latent 放入条件第 0 帧，其余 7 帧填零；准备全部 8 帧的 BEV 控制与文本。S2 从 [8,4,32,384] 高斯噪声开始，每步把带噪 latent 与图像条件拼为 8 通道，ControlNet 读取 19 通道控制，4D UNet 预测噪声。</li>
+    <li>DDIM 按递减扩散时间更新 25 次，最终解码 z<sub>0</sub>，再按宽度切成 6 路视频。图像数据升级场景可跳过 S1，直接把用户提供的真实首帧 VAE latent 交给 S2；这与论文“训练用真实图”保持一致。</li>
+    <li>若做长视频，附录 C 的演示丢弃 BEV 控制、使用 4 帧图像条件并滑动窗口迭代；它是另一个展示协议，不是默认 8 帧 BEV 生成函数自动支持任意长，也未公开长时定量稳定性。</li>
+  </ol>
+  <div class="math-scroll"><div class="math">ẑ<sub>0|t</sub>=(z<sub>t</sub>−√(1−ᾱ<sub>t</sub>)εθ)/√ᾱ<sub>t</sub>； z<sub>t−1</sub>=√ᾱ<sub>t−1</sub>ẑ<sub>0|t</sub>+√(1−ᾱ<sub>t−1</sub>)εθ（η=0）<span class="equation-number">(8)</span></div></div>
+  <p>式 (8) 是 DDIM 确定性特例，先用噪声预测反推干净 latent，再沿下一噪声时刻重建；η=0 时不额外加随机噪声。这里的 ᾱ 是扩散累计信号系数，不是视频残差里的 alpha 参数。v1 没给 CFG 强度、噪声采样细节、EMA 等所有设置，因此本文只给 25 步 DDIM 的算法级闭环，不凭空生成“官方 v1.yaml”。</p>
+  <h3>10.2 当前官方仓库真实路径</h3>
+  <p>README 命令创建 8 进程分布式任务，从 Hugging Face 下载 Panacea+ S2 checkpoint。<code>inference.py</code> 构造 <code>MyDataset(queue_length=8, render_pose=True, use_last_frame=...)</code>；模型从 YAML 实例化，<code>log_images</code> 分别编码条件/空文本，VAE 编码图像 concat；<code>sample</code> 还执行 <code>randn += 0.07 * concat_feat[-1]</code>。公开 YAML 的 <code>EulerEDMSampler</code> 调用 <code>denoise→to_d→Euler</code>，CFG=5，最后 VAE 解码并保存 GIF、全景图和六个视角 JPEG。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/wenyuqing/panacea/blob/ddb45f99bbe17bf4110237788ad7ef1d6c511587/sgm/models/diffusion.py#L233-L255">diffusion.py:233–255</a> + <a class="file-ref" href="https://github.com/wenyuqing/panacea/blob/ddb45f99bbe17bf4110237788ad7ef1d6c511587/sgm/modules/diffusionmodules/sampling.py#L96-L110">sampling.py:96–110</a> · 当前 Euler S2 更新</span><pre><code>randn = torch.randn(batch_size, *shape).to(self.device)
+if self.share_noise_level > 0.0:            # YAML: 0.07
+    concat_feat = cond["concat"].to(self.device)
+    concat_feat_seq = repeat(concat_feat[-1], "c h w -> t c h w",
+                             t=self.num_frames)
+    randn = randn + concat_feat_seq * self.share_noise_level
+samples = self.sampler(denoiser, randn, cond, uc=uc)
+
+# EDMSampler.sampler_step；s_churn=0，所以 gamma=0，无额外随机噪声
+denoised = self.denoise(x, denoiser, sigma_hat, cond, uc)
+d = to_d(x, sigma_hat, denoised)            # d=(x-denoised)/sigma_hat
+dt = append_dims(next_sigma-sigma_hat, x.ndim)
+return x + dt*d                             # EulerEDMSampler 不做 Heun 修正</code></pre></div>
+  <p>当前 <code>VanillaCFG.prepare_inputs</code> 将 cond 与 uc 的第 0 批维拼接，对 latent、sigma、crossattn、concat、cond_feat 都复制/合并；随后网络一次前向返回两份 denoised，guider 按空文本和有文本分支线性组合。由于 control 仍非空，所谓“unconditional”主要是文本无条件，不是同时放弃 BEV/图像条件。若要做控制强度消融，不能把 CFG scale 当成 BEV scale。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：两阶段采样器接口与切片落盘，不伪造 checkpoint</span><pre><code>@torch.no_grad()
+def panacea_v1_inference(bev_seq, prompt, stage1_ddim, stage2_ddim,
+                         vae_decode, optional_real_first=None):
+    # 两个 ddim 都是 25 步依赖；只描述 v1 接口，未提供官方权重。
+    if optional_real_first is None:
+        first_latent = stage1_ddim.sample(
+            shape=(1,4,32,384), bev=bev_seq[0], text=prompt)
+    else:
+        first_latent = optional_real_first     # 调用者已用同一冻结 VAE 编码
+    cond = torch.zeros(1,8,4,32,384, device=first_latent.device)
+    cond[:,0] = first_latent.reshape(1,1,4,32,384)
+    video_latent = stage2_ddim.sample(
+        shape=(1,8,4,32,384), image_cond=cond,
+        bev=bev_seq, text=prompt)
+    panorama = vae_decode(video_latent.reshape(8,4,32,384))
+    assert panorama.shape == (8,3,256,3072)
+    return panorama.reshape(8,3,256,6,512).permute(0,3,1,2,4)
+# 当前公开 Panacea+ 命令应改用其 YAML/Euler/末帧默认，而非此接口。</code></pre></div>
+</section>
+
+<section class="doc-block" id="evaluation-ablations">
+  <h2>11. 评测与消融：每个数字回答哪个问题，又不能回答什么</h2>
+  <p>论文在 nuScenes 评价：1000 个 Boston/Singapore 场景，每场景约 20 秒、约 40 帧，700/150/150 train/val/test，6 路相机。生成实验取 8 帧、每视角 256×512。FID 用帧级 Inception 特征比较真实/生成分布；FVD 用视频特征同时反映画面与时间分布，但不能把分数差直接翻译为“交通参与者行为正确率”。VMS 是基于 LoFTR 类匹配的跨机位一致性指标，作者说明因原 VCS 评价不可用而自行实现；当前公开仓库未见 VMS 代码，因此不应补造阈值和聚合公式。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>论文设置</th><th>FVD↓</th><th>FID↓</th><th>由结果支持的判断</th></tr></thead><tbody>
+    <tr><td>Panacea 完整模型</td><td>139</td><td>16.96</td><td>论文主结果基线，整 val 生成且不做样本后筛选</td></tr>
+    <tr><td>去掉 cross-view</td><td>247（+108）</td><td>22.07（+5.11）</td><td>视角通信与质量/分布一致性相关；VMS 报告 +0.8 点</td></tr>
+    <tr><td>去掉 cross-frame</td><td>214（+75）</td><td>20.43（+3.47）</td><td>跨帧模块重要，但 FVD 不是纯时间一致性的充分度量</td></tr>
+    <tr><td>去掉两阶段</td><td>305（+166）</td><td>36.61（+19.65）</td><td>先空间后时序的分解对视觉质量贡献很大</td></tr>
+    <tr><td>BEV 直接 concat，而非 ControlNet</td><td>226（+87）</td><td>20.15（+3.19）</td><td>多尺度控制分支优于单一入口拼接的该实验方案</td></tr>
+  </tbody></table></div>
+  <p>消融价值不只是陈列数字。去掉 cross-view 的 FID 也变差，说明视角冲突会损害单帧真实感；去掉两阶段的变化最大，说明架构有能力并不等于联合训练易收敛。Concat 对照则说明 19 通道控制并非“有输入就能学会”：从输入入口注入与逐尺度引导在优化上不同。但这些对照没有逐一控制所有随机种子/算力/训练预算的置信区间，也不等价于证明邻接注意力是理论最优。</p>
+  <p>可控性采用 StreamPETR 感知代理：① 预训练感知模型在生成 val 上测试，Stage 1 单帧 NDS 24.7（真实 34.3 的 72%），Stage 2 视频 NDS 32.1（真实 46.9 的 68%）；两者感知 backbone 不同，不能简单说视频生成“掉点”而忽略 StreamPETR-S 与 StreamPETR 差异。② 训练 Gen-nuScenes 合成集，附录 E 报 139,440 个视频、每个 8 帧。纯合成训练 NDS 36.1，真实训练 46.9，合成+真实为 49.2；mAP 34.5→37.1、mAOE 59.4→54.2、mAVE 29.1→27.3。</p>
+  <p>图像升级为视频实验中，真实单帧 StreamPETR-S NDS 34.3；首帧真实+后续生成后用视频 StreamPETR 得 NDS 40.1（+5.8 点），mAP 却 28.6→26.3（−2.3 点）。作者推测是生成质量与真实 val 域差异。这恰说明 NDS 上升不能掩盖所有指标，更不能把检测代理分数写成“驾驶质量提高”。所有这些都是论文报告，本文未运行 StreamPETR、nuScenes 或实车/闭环模拟。</p>
+</section>
+
+<section class="doc-block" id="failure-debugging">
+  <h2>12. 失败调试：症状→定位张量→最小对照，而不是先加采样步数</h2>
+  <p>最有效的方法是在小形状上先验证不变量，再逐层打开条件。真实输入中 batch、帧、机位、空间、通道多次交换，很多错误不会马上报 shape，而会生成“像视频但内容错位”的结果。固定同一随机种子，先绕过 ControlNet 和文本，再分别启用 cross-view、cross-frame、图像条件，最后恢复完整采样。每个对照只改一个因素。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>症状</th><th>可能原因</th><th>定位与修正实验</th></tr></thead><tbody>
+    <tr><td>六个机位在边界突然换色/换车</td><td>机位顺序与 viewid 不一致；cross-view 被关闭；宽度被 reshape 混序</td><td>打印 FRONT→…→FRONT_LEFT 映射；用 6 个常数视角测试邻接；检查重叠匹配而非只看 GIF</td></tr>
+    <tr><td>cross-view 在最后一机位崩溃</td><td>公开 <code>InterViewAttentionTwo</code> 的末机位分支不可达</td><td>以 N=6·h·w 调 forward 静态追踪 k/v 赋值；明确记录修复为教学修改，不能称官方原行为</td></tr>
+    <tr><td>8 帧近乎复制、车辆不动</td><td>时序层零初始化且未训练；时间位置频率被 long 截断；首帧被错误 tile 到 8 帧</td><td>比较帧差、位置编码矩阵秩与梯度；只启用已知非零 temporal 层；确认 cond 仅一帧非零</td></tr>
+    <tr><td>目标与 BEV 框位置错位</td><td>3D 框角点/lidar2img 与 resize 后相机矩阵不一致；19 通道顺序错</td><td>逐通道保存伪彩图并叠加到真实 RGB；检查图像增强后的投影矩阵，先单物体单相机测试</td></tr>
+    <tr><td>训练 loss 下降、采样发散</td><td>ε/EDM 参数化混用；sigma 时间方向反了；checkpoint 缺 key</td><td>单点验证 D=x−σF；对照 DDIM 与 Euler 不混配置；将 missing/unexpected keys 设为零容忍检查</td></tr>
+    <tr><td>文本改天气无变化</td><td>当前模板只生成目标类别文本；文本被空 prompt/CFG 路径覆盖；未载入相应训练权重</td><td>记录实际 tokenizer 文本和 embedding 差；对比 cond/uncond；不要只改 prompt 字符串不看 conditioner</td></tr>
+    <tr><td>长视频漂移、身份逐步改变</td><td>滑窗将自生成条件不断反馈；附录长视频去掉 BEV</td><td>以窗口边界误差、外观匹配和布局对齐分段报告；不要外推 8 帧指标</td></tr>
+    <tr><td>显存溢出</td><td>全 N² 注意力、ControlNet 双分支、CFG 双份、8 帧和多尺度激活叠加</td><td>记录每尺度 score 形状；用 checkpoint/xformers、减小 B/T/分辨率；不要把 batch=1 当万能方案</td></tr>
+  </tbody></table></div>
+  <p>成本需要具体量化：仅第 3 级若做全部 6144 token 的注意力，单头约 3775 万 score；分解为 spatial 后每帧 6 个 S=384 块，共 8×6×384²≈708 万；cross-view 每块 S×2S，约 1416 万；temporal 为 768×8²=49,152。这里还没有 heads=20、投影/FFN、其他尺度和 ControlNet，仅用于理解为何全连接不可承受。flash/xformers 降低显式 score 的内存，不消除计算和参数/激活总量。</p>
+  <p>公开推理入口也有工程陷阱：<code>inference.py</code> 覆盖两次 autocast 上下文，末尾 <code>time.sleep(6000)</code>；每个 rank seed=3407+rank；输出按文件元数据命名。评价吞吐时应排除固定 sleep 和磁盘编码，明确是否包含 VAE、条件渲染与数据加载。本文没有实际测时，也不把配置中的“8 GPU 启动”写成已验证最低硬件要求。</p>
+</section>
+
+<section class="doc-block" id="unit-tests">
+  <h2>13. 单元测试：几何、坐标、梯度和采样都要能断言</h2>
+  <p>下面的 pytest 示例是可运行的测试设计，但本机默认隔离 Python 没有 torch，因此本文未执行这些 torch 测试；只进行了独立 Node/JavaScript 与 HTML 检查。写作目标不是宣称测试已通过，而是提供实际可落到复现仓库的验收合同。代码故意避开官方大类依赖，以玩具张量测本文数学不变量。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：pytest 张量/几何/梯度不变量（需提供 PyTorch 环境）</span><pre><code>import pytest
+import torch
+
+def test_view_time_roundtrip_and_first_condition():
+    x = torch.arange(2*8*4*3*18).reshape(2,8,4,3,18)
+    folded, meta = fold_time(x)
+    assert folded.shape == (16,4,3,18)
+    assert folded.reshape(2,8,4,3,18).equal(x)
+    flat = folded.reshape(16,4,3*18)
+    y, tm = temporal_tokens(flat,8)
+    assert y.shape == (2*54,8,4)
+    assert undo_temporal_tokens(y,8,tm).equal(flat)
+    cond = torch.zeros_like(x); cond[:,0] = x[:,0]
+    assert cond[:,0].any() and not cond[:,1:].any()
+
+def test_ring_crossview_uses_only_two_neighbors():
+    # 每视角只有一个 token、一维：value 即视角编号。
+    x = torch.arange(6.).reshape(1,1,6,1,1)
+    y = cross_view_ring(x)  # 六条 self-value 均一，输出是两个邻居的均值
+    expected = torch.tensor([4.5,0.5,1.5,2.5,3.5,1.5])
+    assert torch.allclose(y.flatten(), expected)
+
+def test_camera_ray_identity_intrinsics():
+    # 教学恒等内参/外参：DV=(u,v,1)，不依赖相机平移。
+    K = torch.eye(4); E = torch.eye(4)
+    uv = torch.tensor([3.,-2.]); p1 = torch.tensor([3.,-2.,1.,1.])
+    p2 = torch.tensor([6.,-4.,2.,1.])
+    dv = (E@torch.linalg.inv(K)@p2 - E@torch.linalg.inv(K)@p1)[:3]
+    assert torch.allclose(dv, torch.tensor([3.,-2.,1.]))
+
+def test_sinusoid_not_integer_truncated_and_nonconstant():
+    emb = sinusoid_1d(8,16)
+    assert emb.shape == (8,16)
+    assert not torch.allclose(emb[:,2:],emb[0,2:].expand_as(emb[:,2:]))
+    # 正余弦同频率成对，sin²+cos²=1。
+    pair = emb[:,0::2]**2 + emb[:,1::2]**2
+    assert torch.allclose(pair, torch.ones_like(pair), atol=1e-5)
+
+def test_frozen_encoder_and_zero_control_gradient_boundary():
+    enc = torch.nn.Linear(3,3); enc.weight.requires_grad_(False)
+    zero = torch.nn.Conv2d(4,4,1); torch.nn.init.zeros_(zero.weight)
+    feat = enc(torch.ones(1,3)).reshape(1,3,1,1)
+    out = zero(torch.cat([feat,torch.zeros(1,1,1,1)],1)).sum()
+    out.backward()
+    assert enc.weight.grad is None and enc.bias.grad is not None
+    assert zero.weight.grad is not None  # 零值参数可训练；零值不等于冻结
+</code></pre></div>
+  <p>还应补充三类集成测试：① <strong>投影对齐：</strong>在平移/旋转/resize 后，将同一 3D 框投影到六机位，比较图像 canvas 与角点；② <strong>条件灵敏度：</strong>冻结随机网络，只改一个 BEV 通道或首帧条件，确认对应 ControlNet/concat 输出改变且非目标通道不变；③ <strong>采样等价：</strong>在固定 εθ 为常数或 0 时，检查 DDIM/Euler 每步解析值和噪声时间严格递减，并断言输出形状不随 25 步改变。</p>
+  <p>对 cross-view 的可视化单元测试不能只断言输出 shape。可让每个视角携带独特 value，若 kernel 真的只从两个邻机位读取，输出应为邻值加权和且不含自身；把第 2 视角扰动后，第 1/3 视角应变化，第 4 视角若只经单层则不变。对 temporal 则构造每个空间位置独立、帧值递增的输入，验证不发生跨空间位置串扰。</p>
+</section>
+
+<section class="doc-block" id="reproduction-boundaries">
+  <h2>14. 局限与复现清单：论文愿景、当前源码和教学实现三层分开</h2>
+  <p>论文附录 F 明确承认：跨机位和跨帧一致性仍不完美，长帧序列更难；推理计算成本较高；256×512 分辨率偏低，未来考虑 SDXL 等更强生成器。结构上还可见相邻机位稀疏连接牺牲非邻接直接通信、8 帧固定窗口缺少长时记忆、二维注意力不显式满足极线几何、真实首帧训练与 S1 生成首帧推理存在域差。即使视觉展示很好，也不能推出遮挡、碰撞和交通规则都正确。</p>
+  <p>Gen-nuScenes 的数量大并不等于分布无限覆盖：条件来自 nuScenes 或模拟器布局，CLIP 与 SD 数据先验、相机标定、文本模板都会限制多样性。以检测模型提升作为生成价值，说明数据对该下游模型有用，但无法单独证明罕见危险场景真实性、其他模型泛化或规划安全。若用于训练/仿真，应保留真实数据对照、来源许可、生成标识和按场景隔离的 train/val，避免同一真实片段的派生条件跨集合泄露。</p>
+  <ul class="checklist">
+    <li>锁定 v1 论文或 Panacea+ 配置，不混用 DDIM/Euler、首帧/末帧、v1/Plus checkpoint；记录 commit、YAML、VAE scale 和 seed。</li>
+    <li>数据输出断言：jpg [B,8,3,256,3072]∈[−1,1]；bev [B,8,19,256,3072]；concat latent [B,8,4,32,384]；六机位顺序与内外参一致。</li>
+    <li>逐尺度记录 h、6w、C、heads、T；空间、邻视角、时间三个 score 维度不同；UNet down/up 不改 T。</li>
+    <li>检查 S1 绕过时序、S2 仅一帧图像条件非零；19 通道 control 与 4 通道 image concat 走不同 conditioner 键。</li>
+    <li>冻结 VAE/CLIP，确认 ControlNet zero conv 与新增时间层有梯度；记录 optimizer、EMA、lr、batch、步数，未知项标未知。</li>
+    <li>推理记录 cond/uncond 哪些条件被清空；不把文本 CFG 当 BEV 强度；检查 checkpoint missing/unexpected keys，而非静默 strict=False。</li>
+    <li>分别报告 FID、FVD、VMS、感知 NDS/mAP/mAOE/mAVE 的协议；采样是否挑选、全集规模、帧数、分辨率与感知模型版本必须同表。</li>
+    <li>本文所有新增小型 Python/数学对照都是教学实现；官方引用只来自固定提交的真实文件；未运行模型或驾驶仿真，不生成虚构复现指标。</li>
+  </ul>
+  <div class="doc-note"><p><strong>最小可实现顺序：</strong>先用单一时刻、单视角验证 SD ε 扩散；再固定 T=1 加六机位宽拼与 cross-view；再接 19 通道 ControlNet；然后 T=8 加时间卷积/注意力和首帧条件；最后才接两阶段采样和 StreamPETR。每一步保存玩具单元测试，避免最终 8 进程采样失败时同时排查所有模块。</p></div>
+</section>
+
+<section class="doc-block" id="sources">
+  <h2>15. 来源与证据索引：每一类结论回到哪里核对</h2>
+  <ul class="doc-sources">
+    <li><a href="https://arxiv.org/abs/2311.16813v1">Panacea 原论文 v1 摘要/版本页</a>；本地 <code>paper.txt</code> 与 <code>paper.html</code> 已完整通读。任务与两阶段：§1、§3.2.2；4D 注意力：§3.2.1 式 (4)–(5)；19 通道：§3.3；实现与结果：§4.2–4.4。</li>
+    <li><a href="https://arxiv.org/html/2311.16813v1">v1 HTML</a>：附录 A 的文本注入与相机射线式 (6)–(7)，附录 B 的 ControlNet vs Concat，附录 C 的 8 帧/6 视角及四帧条件长视频展示，附录 E 的 139,440 视频，附录 F 的限制。</li>
+    <li><a href="https://panacea-ad.github.io/">官方项目页</a>与<a href="https://github.com/wenyuqing/panacea/blob/ddb45f99bbe17bf4110237788ad7ef1d6c511587/README.md">固定提交 README</a>：项目页真实指向该 GitHub；README 明确 2024-08-15 发布 Panacea+ 第二阶段 checkpoint/inference，以及 Gen-nuScenes/StreamPETR 评价；未宣称提供 v1 两阶段训练全套。</li>
+    <li>官方 <a href="https://github.com/wenyuqing/panacea/blob/ddb45f99bbe17bf4110237788ad7ef1d6c511587/inference.py">inference.py</a>、<a href="https://github.com/wenyuqing/panacea/blob/ddb45f99bbe17bf4110237788ad7ef1d6c511587/configs/inference_nuscenes.yaml">inference_nuscenes.yaml</a>：8 帧、8/4 通道、19 hint、CLIP 1024、25 步 Euler、CFG=5、share_noise_level=0.07、use_ema=False，以及当前末帧默认。</li>
+    <li>官方 <a href="https://github.com/wenyuqing/panacea/blob/ddb45f99bbe17bf4110237788ad7ef1d6c511587/sgm/modules/attention.py">attention.py</a> 与 <a href="https://github.com/wenyuqing/panacea/blob/ddb45f99bbe17bf4110237788ad7ef1d6c511587/sgm/modules/diffusionmodules/openaimodel.py">openaimodel.py</a>：空间/跨视角/时间块、xformers、正余弦嵌入、ResBlock3D 局部时间卷积和 UNet 尺度装配。本文关于末机位不可达与频率截断是静态源码发现，未声称运行异常。</li>
+    <li>官方 <a href="https://github.com/wenyuqing/panacea/blob/ddb45f99bbe17bf4110237788ad7ef1d6c511587/sgm/data/nuscenes_video/nuscenes_datasets_video.py">nuscenes_datasets_video.py</a>、<a href="https://github.com/wenyuqing/panacea/blob/ddb45f99bbe17bf4110237788ad7ef1d6c511587/sgm/data/nuscenes_video/render.py">render.py</a>：框/深度/道路/射线渲染、提示模板、首/末帧条件与 19 通道拼接。</li>
+    <li>官方 <a href="https://github.com/wenyuqing/panacea/blob/ddb45f99bbe17bf4110237788ad7ef1d6c511587/sgm/modules/diffusionmodules/controlmodel.py">controlmodel.py</a>、<a href="https://github.com/wenyuqing/panacea/blob/ddb45f99bbe17bf4110237788ad7ef1d6c511587/sgm/modules/diffusionmodules/wrappers.py">wrappers.py</a>、<a href="https://github.com/wenyuqing/panacea/blob/ddb45f99bbe17bf4110237788ad7ef1d6c511587/sgm/models/diffusion.py">diffusion.py</a>、<a href="https://github.com/wenyuqing/panacea/blob/ddb45f99bbe17bf4110237788ad7ef1d6c511587/sgm/modules/diffusionmodules/sampling.py">sampling.py</a> 和 <a href="https://github.com/wenyuqing/panacea/blob/ddb45f99bbe17bf4110237788ad7ef1d6c511587/sgm/modules/diffusionmodules/loss.py">loss.py</a>：ControlNet 残差、条件包装、CFG 输入、Euler 与 L2 的真实调用证据。</li>
+    <li>基础方法延伸：<a href="https://arxiv.org/abs/2112.10752">Latent Diffusion Models</a>、<a href="https://arxiv.org/abs/2302.05543">ControlNet</a>、<a href="https://arxiv.org/abs/2010.02502">DDIM</a>、<a href="https://arxiv.org/abs/2303.11926">StreamPETR</a>、<a href="https://arxiv.org/abs/2104.00680">LoFTR</a>。它们用于解释所复用组件，不替代 Panacea v1 原文。</li>
+  </ul>
+  <p>读完本文应能回答三个源码级问题：为什么输出维度仍是 4 通道而 UNet 输入是 8 通道；为什么 cross-view 的 K/V 是 2S 而 temporal 的 K/V 是 T；为什么仓库可直接运行的 Panacea+ S2 命令不能被写成 v1 两阶段 DDIM 已复现。Panacea 的技术价值恰恰在这些连接与约束，而不是“全景”“4D”“可控”三个标签本身。</p>
+</section>
+</main>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const nav = document.querySelector('.toc-rail');
+  const targets = [...document.querySelectorAll('section[id]')].filter(
+    section => !section.classList.contains('no-toc') && section.querySelector(':scope > h2')
+  );
+  const title = document.createElement('div');
+  title.className = 'toc-title';
+  title.textContent = document.body.dataset.toc || '本文目录';
+  const links = targets.map(target => {
+    const a = document.createElement('a');
+    a.href = '#' + target.id;
+    a.dataset.target = target.id;
+    a.textContent = target.querySelector(':scope > h2').textContent.trim();
+    a.title = a.textContent;
+    a.setAttribute('aria-label', a.textContent);
+    return a;
+  });
+  if (nav) nav.replaceChildren(title, ...links);
+  const setActive = id => links.forEach(a => a.classList.toggle('active', a.dataset.target === id));
+  if (targets[0]) setActive(targets[0].id);
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries.filter(e => e.isIntersecting).sort(
+        (a,b) => Math.abs(a.boundingClientRect.top)-Math.abs(b.boundingClientRect.top))[0];
+      if (visible) setActive(visible.target.id);
+    }, {rootMargin:'-12% 0px -68% 0px',threshold:.01});
+    targets.forEach(t => observer.observe(t));
+  }
+  const fallback = text => {
+    const area = document.createElement('textarea');
+    area.value = text; area.style.position='fixed'; area.style.opacity='0';
+    document.body.appendChild(area); area.select(); document.execCommand('copy'); area.remove();
+  };
+  document.querySelectorAll('.code-block').forEach(block => {
+    const code = block.querySelector('pre code'); if (!code) return;
+    const button = document.createElement('button');
+    button.type='button'; button.className='copy-code'; button.textContent='复制';
+    block.appendChild(button);
+    button.addEventListener('click', async () => {
+      try {
+        if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(code.innerText);
+        else fallback(code.innerText);
+        button.textContent='已复制';
+      } catch (_) {
+        try { fallback(code.innerText); button.textContent='已复制'; }
+        catch (_) { button.textContent='复制失败'; }
+      }
+      setTimeout(() => button.textContent='复制',1600);
+    });
+  });
+});
+</script>
+</body></html>
