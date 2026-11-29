@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rectified Flow：拉直生成轨迹｜论文深度精读</title><style>
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rectified Flow：插值、速度回归与少步生成｜深度精读</title><style>
 :root {
   --page: #ffffff;
   --ink: #2f302d;
@@ -712,20 +712,342 @@ a:hover {
       .code-block { break-inside: avoid; }
       .math-scroll { overflow: visible; }
     }
-   .doc-page{max-width:1520px}.doc-block h3{margin:28px 0 10px;font-size:19px}.reading-note{color:var(--muted);font-size:14px}.lead{font-size:17px}.paper-nav{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;font-size:13px}.math-scroll{width:fit-content;max-width:100%;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;margin:14px 0}.math{padding:13px 16px;width:max-content;font-family:"Cambria Math",Cambria,serif;font-size:17px;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0;background:#151922;border-radius:14px;overflow:hidden}.code-block pre{padding:47px 20px 20px;overflow:auto;max-width:100%;color:#e5e7eb;font-size:13px;line-height:1.65}.code-label{position:absolute;top:12px;left:18px;color:#9aa4b2;font-size:12px}.copy-code{position:absolute;right:9px;top:8px;background:#202633;color:#cbd5e1;border:1px solid #3a4352;border-radius:7px;padding:4px 9px;font-size:12px;cursor:pointer}.table-frame{width:100%;overflow:auto;border:1px solid var(--line);border-radius:14px}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px}.doc-data-table th,.doc-data-table td{padding:11px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}.doc-data-table th{background:var(--soft)}.doc-warning{padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;margin:20px 0}.diagram-frame{padding:18px;overflow:auto;border:1px solid var(--line);border-radius:14px}.figure-svg{width:100%;min-width:650px;height:auto}.svg-title{font-size:16px;font-weight:600;fill:#2f302d}.svg-small{font-size:12px;fill:#5c6470}.figure-caption{color:var(--muted);font-size:14px}.file-ref{font-size:13px;color:#526d8c;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0}.checklist li{padding-left:23px;position:relative;margin:8px 0}.checklist li:before{content:'✓';position:absolute;left:0;color:#0f766e}@media print{.toc-rail,.copy-code{display:none}.doc-page{margin:0;width:100%;max-width:none}}</style></head><body><nav class="toc-rail"></nav><main class="doc-page"><header class="doc-title" id="top"><h1>Rectified Flow：拉直生成轨迹</h1><p class="doc-subtitle">学习点间速度并通过重整流减少轨迹曲率，分析少步采样的收益与边界。</p><p class="reading-note">本页依据 <a href="https://arxiv.org/abs/2209.03003">arXiv:2209.03003</a> 原文与公开实现资料整理。代码块为解释论文机制的教学实现/伪代码，未标为作者官方源码；未执行模型训练或生成。</p><div class="paper-nav"><a href="../index.html">论文精读首页</a><a href="../categories/generative-foundations.html">所属分类</a></div></header><section class="doc-block" id="problem"><h2>1. 论文要解决的问题</h2><p>学习点间速度并通过重整流减少轨迹曲率，分析少步采样的收益与边界。</p><p>重整流会用当前模型采样得到的新配对再次训练，逐步降低轨迹曲率；少步误差取决于模型、配对覆盖和 ODE 离散误差。</p><p>阅读这篇工作时，应先分清它改变的是表示、训练目标、网络结构还是推理算法；同一个名称常被用于不同实现，不能把后续模型的新增能力自动归入原论文。</p></section><section class="doc-block" id="principle"><h2>2. 核心原理与数学表达</h2><p>Rectified Flow 连接两点分布并学习速度场；重整流以当前模型生成的配对重新训练，使轨迹更直。它不是保证任意模型都能一步生成，曲率与配对误差仍需评估。</p><div class="math-scroll"><div class="math">Z_t=(1−t)X₀+tX₁，v=X₁−X₀<span class="equation-number">(1)</span></div></div><p>公式中的每个量都应对应输入、网络状态或监督信号。实现时要额外核对时间索引、batch 维、损失 reduction 与条件 dropout，否则即使公式看起来一致，训练语义也可能不同。</p></section><section class="doc-block" id="structure"><h2>3. 网络结构与数据流</h2><p>重整流会用当前模型采样得到的新配对再次训练，逐步降低轨迹曲率；少步误差取决于模型、配对覆盖和 ODE 离散误差。</p><div class="diagram-frame"><svg class="figure-svg" viewBox="0 0 1000 260" role="img" aria-label="Rectified Flow：拉直生成轨迹 的输入、模型与输出数据流"><rect x="25" y="75" width="235" height="85" rx="12" fill="#eef5ff" stroke="#257de0"/><text x="142" y="111" text-anchor="middle" class="svg-title">输入 / 条件</text><text x="142" y="137" text-anchor="middle" class="svg-small">数据、状态或控制信号</text><path d="M260 117 H370" stroke="#788493" fill="none"/><rect x="375" y="75" width="260" height="85" rx="12" fill="#eefaf6" stroke="#00a887"/><text x="505" y="111" text-anchor="middle" class="svg-title">核心模型 / 条件融合</text><text x="505" y="137" text-anchor="middle" class="svg-small">Rectified Flow 的关键变换</text><path d="M635 117 H745" stroke="#788493" fill="none"/><rect x="750" y="75" width="225" height="85" rx="12" fill="#fffaf0" stroke="#d28e05"/><text x="862" y="111" text-anchor="middle" class="svg-title">训练目标 / 生成输出</text><text x="862" y="137" text-anchor="middle" class="svg-small">按论文定义验证</text></svg></div><p class="figure-caption">图 1：本工作的计算骨架。具体通道、patch、码本和采样循环需结合论文及代码实现。</p></section><section class="doc-block" id="code"><h2>4. 具体代码：核心模块与损失</h2><p>以下代码把论文的核心计算写成可读的 PyTorch 结构，重点是输入、输出、监督路径与梯度位置。它不是完整训练框架，也不冒充作者仓库实现。</p><div class="code-block"><span class="code-label">教学实现 / 伪代码 · 非官方源码</span><pre><code># 教学实现 · 非官方源码：重整流循环
-pairs = generate_pairs_with_current_flow(model,data_or_noise)
+  
+.doc-page{max-width:1520px}.doc-block h3{margin:30px 0 10px;color:var(--ink);font-size:19px;line-height:1.45}.lead{font-size:17px;line-height:1.85}.reading-note{margin-top:20px;color:var(--muted);font-size:14px}.paper-nav,.paper-meta{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px;font-size:13px}.paper-nav a,.paper-meta a,.paper-meta span{padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:#526071}.paper-meta a{color:var(--accent)}.math-scroll{width:fit-content;max-width:100%;margin:15px 0 20px;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;border-radius:0 10px 10px 0}.math{width:max-content;padding:13px 16px;color:#27364a;font-family:"Cambria Math","STIX Two Math",Cambria,serif;font-size:17px;line-height:1.75;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0 24px;overflow:hidden;border:1px solid #242b38;border-radius:14px;background:#151922}.code-block pre{max-width:100%;max-height:680px;margin:0;padding:48px 20px 20px;overflow:auto;color:#e5e7eb;font-size:13px;line-height:1.65;tab-size:4}.code-block code{font-family:"Cascadia Code",Consolas,monospace}.code-label{position:absolute;top:12px;left:18px;max-width:calc(100% - 100px);overflow:hidden;color:#9aa4b2;font-size:12px;text-overflow:ellipsis;white-space:nowrap}.copy-code{position:absolute;top:8px;right:9px;padding:4px 9px;border:1px solid #3a4352;border-radius:7px;background:#202633;color:#cbd5e1;font:inherit;font-size:12px;cursor:pointer}.doc-warning{margin:22px 0;padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;color:#5b4b2f}.table-frame,.table-scroll{width:100%;max-width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:#fff}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.45}.doc-data-table th,.doc-data-table td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.doc-data-table th{background:var(--soft);color:#566173}.diagram-frame{padding:18px}.figure-svg{display:block;width:100%;height:auto;min-width:620px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}.svg-title{fill:#2f302d;font-size:16px;font-weight:600}.svg-small{fill:#5c6470;font-size:12px}.figure-caption{margin-top:9px;color:var(--muted);font-size:14px}.figure-caption strong,.figure-caption span{display:block}.file-ref{display:inline-block;margin:-8px 0 20px;color:#526d8c;font-size:13px;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0!important}.checklist li{position:relative;padding-left:25px;margin:8px 0}.checklist li::before{content:"✓";position:absolute;left:0;color:#0f766e}.doc-sources li{margin:10px 0;overflow-wrap:anywhere}.toc-rail{padding:28px 16px 36px;scrollbar-width:thin;scrollbar-color:#d5d9e1 transparent}.toc-title{padding:0 12px 16px;margin-bottom:8px;border-bottom:1px solid var(--line);font-size:14px;line-height:1.45}.toc-rail a{display:block;padding:8px 11px 8px 15px;border-left:2px solid transparent;border-radius:0 7px 7px 0;font-size:12.5px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:1180px){.doc-page{width:100%;margin-left:0;padding:40px 22px 60px}.toc-rail{display:none}}
+@media print{.toc-rail,.copy-code{display:none!important}.doc-page{width:100%;margin:0;padding:24px;max-width:none}.code-block,.table-frame,.diagram-frame{break-inside:avoid}}
+</style></head><body data-toc="Rectified Flow：插值、速度回归与少步生成"><nav class="toc-rail"></nav><main class="doc-page"><header class="doc-title" id="top">
+  <h1>Rectified Flow：怎样把噪声到数据的路径“拉直”</h1>
+  <p class="doc-subtitle">从两点插值、速度回归与 ODE，到重整流、少步采样与蒸馏；逐文件读懂官方 RectifiedFlow 实现，并用小例子理解为何直线条件路径不等于一步完美生成。</p>
+  <p class="reading-note">本文依据 Liu、Gong、Liu 的 <a href="https://arxiv.org/abs/2209.03003">Flow Straight and Fast: Learning to Generate and Transfer Data with Rectified Flow</a> 原文，以及官方 <a href="https://github.com/gnobitab/RectifiedFlow">gnobitab/RectifiedFlow</a> 源码进行静态阅读。未运行训练或生成；论文实验结果不写作本地实测。</p>
+  <div class="paper-nav"><a href="../index.html">← 论文精读首页</a><a href="../categories/generative-foundations.html">所属分类：生成模型与基础架构</a></div>
+</header>
+
+<section class="doc-block" id="intuition">
+  <h2>1. 先看问题：为什么“知道终点”仍然需要学习速度</h2>
+  <p>想象你要把一堆噪声点搬到真实数据点。若只给每一对点一条直线，粒子可以沿直线走，速度就是终点减起点；但真正生成时，我们面对的是整个分布，不知道应该和哪张真实图配对。</p>
+  <p>Rectified Flow 用神经网络学习这条运输过程的平均速度场。训练时可以采样源点 X₀、目标点 X₁，构造中间点并计算简单速度；推理时只给噪声，网络根据当前位置与时间推断应该往哪里移动。</p>
+  <p>这比“直接学习噪声到图片的映射”更有结构：不是只关注最后图片，而是让整个插值路径都有监督。路径越直，理论上用越少的积分步就能接近目标。</p>
+</section>
+
+<section class="doc-block" id="interpolation">
+  <h2>2. 线性插值与速度：从一对点开始推导</h2>
+  <p>给定 X₀ 和 X₁，论文定义：</p>
+  <div class="math-scroll"><div class="math">Z<sub>t</sub>=(1−t)X<sub>0</sub>+tX<sub>1</sub>，&nbsp;&nbsp; 0≤t≤1<span class="equation-number">(1)</span></div></div>
+  <p>对 t 求导，条件速度为：</p>
+  <div class="math-scroll"><div class="math">dZ<sub>t</sub>/dt=X<sub>1</sub>−X<sub>0</sub><span class="equation-number">(2)</span></div></div>
+  <p>对一对固定点，速度在整个路径上是常数，这就是“直”的来源。但注意这是<strong>条件路径</strong>，不是所有噪声—数据配对组成的全局生成映射都自动是直线。</p>
+  <p>训练网络 v_θ(z,t) 去逼近条件速度在边际分布上的期望。对同一位置 z，可能有多个不同来源/目标路径经过，因此网络学的是这些条件速度的加权平均，而不是记住某条单独直线。</p>
+</section>
+
+<section class="doc-block" id="flow-objective">
+  <h2>3. Rectified Flow 损失：为什么 MSE 能学速度场</h2>
+  <p>论文的核心训练目标是：</p>
+  <div class="math-scroll"><div class="math">L(θ)=E<sub>t,X₀,X₁</sub> ||v<sub>θ</sub>(Z<sub>t</sub>,t)−(X<sub>1</sub>−X<sub>0</sub>)||²<span class="equation-number">(3)</span></div></div>
+  <p>给定 t，Z_t 由插值得到；目标速度由 X₁−X₀ 给出。MSE 的条件最优解是 E[X₁−X₀|Z_t=z]，也就是所有经过该位置的条件速度的平均。</p>
+  <p>因此模型并不是简单记忆每个样本，而是在学习整个分布的边际速度场。推理时从 X₀ 出发，数值积分 dx=v_θ(x,t)dt，就可以逐步生成新样本。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：插值与速度回归</span><pre><code>def train_step(x0,x1,model):
+    B=x0.shape[0]
+    t=torch.rand(B,device=x0.device)
+    z=(1-t[:,None])*x0+t[:,None]*x1
+    target=x1-x0
+    pred=model(z,t)
+    loss=((pred-target)**2).mean()
+    return loss
+# x0/x1 可替换为图像 latent，网络输出必须与其同形。</code></pre></div>
+</section>
+
+<section class="doc-block" id="ode">
+  <h2>4. 从速度场到生成：ODE 积分的完整过程</h2>
+  <p>训练好的 v_θ 定义一个连续流。生成从源分布采样 x(0)，再解：</p>
+  <div class="math-scroll"><div class="math">dx(t)/dt=v<sub>θ</sub>(x(t),t)，&nbsp;&nbsp; x(0)∼p<sub>source</sub><span class="equation-number">(4)</span></div></div>
+  <p>最简单的 Euler 更新为 x←x+Δt·v_θ(x,t)。步长越小通常离散误差越低，但模型调用次数越多。中点、Heun、RK 或自适应求解器可以改善精度/步数权衡。</p>
+  <p>需要特别注意时间方向：论文与代码中源/目标记号可能不同。若 t=0 是噪声、t=1 是数据，采样从 0 到 1；若实现反过来，所有速度与积分方向也必须反转。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：Euler 与 midpoint 采样</span><pre><code>def euler_sample(model,x,steps):
+    dt=1.0/steps
+    for i in range(steps):
+        t=torch.full((x.shape[0],),i/steps,device=x.device)
+        x=x+dt*model(x,t)
+    return x
+
+def midpoint_sample(model,x,steps):
+    dt=1.0/steps
+    for i in range(steps):
+        t=torch.full((x.shape[0],),i/steps,device=x.device)
+        k1=model(x,t)
+        mid=x+0.5*dt*k1
+        k2=model(mid,t+0.5*dt)
+        x=x+dt*k2
+    return x
+#  midpoint 每步两次模型调用，不能只按步数比较速度。</code></pre></div>
+</section>
+
+<section class="doc-block" id="reflow">
+  <h2>5. 重整流 Reflow：为什么要用当前模型生成新配对</h2>
+  <p>初始训练可以使用独立噪声与数据配对，但这种配对未必使边际轨迹最直。Reflow 的核心是：用当前 rectified flow 生成一对源/目标状态，再以这对状态作为新的插值端点重新训练。</p>
+  <p>随着重整流迭代，模型生成的轨迹趋于更直，减少少步积分的离散误差。它不是简单重复同一训练集，也不是保证一次迭代就获得完美一步模型；每一轮都受当前模型覆盖和采样误差影响。</p>
+  <div class="math-scroll"><div class="math">(X₀′,X₁′) ∼ current-flow pairs，&nbsp;&nbsp; 再以 X₁′−X₀′ 训练下一轮速度场<span class="equation-number">(5)</span></div></div>
+  <div class="code-block"><span class="code-label">教学伪代码 · 非官方源码：Reflow 训练循环</span><pre><code># 先用当前模型生成/更新配对，再做新一轮速度回归。
+pairs = sample_pairs_with_current_flow(model,source_samples)
 for x0,x1 in pairs:
-    t = torch.rand(batch_size)
-    xt = (1-t_view)*x0+t_view*x1
-    loss = F.mse_loss(model(xt,t),x1-x0)
+    t = torch.rand(x0.shape[0])
+    z = (1-t[:,None])*x0+t[:,None]*x1
+    loss = ((model(z,t)-(x1-x0))**2).mean()
     optimizer_step(loss)
-# 反复生成新配对可进一步拉直，但会增加训练成本。</code></pre></div></section><section class="doc-block" id="training"><h2>5. 训练流程与推理步骤</h2><ol><li>准备与原任务一致的数据、条件和预处理，固定坐标/时间/帧序约定。</li><li>按论文选择训练阶段、损失、条件 dropout 与可训练参数。</li><li>用小 batch 验证前向 shape、loss 有限性和梯度是否进入新增模块。</li><li>推理从正确先验/初始状态开始，按对应采样器更新，不把训练捷径直接搬到推理。</li><li>分别评估质量、控制或效率指标，记录采样步数、上下文长度、batch 和硬件。</li></ol></section><div class="code-block"><span class="code-label">训练/推理诊断 · 教学检查代码（非官方源码）</span><pre><code># 每个实现都应先通过这类基础诊断，再讨论模型效果。
-with torch.autograd.set_detect_anomaly(True):
-    output = model(sample_input,condition)
-    loss = objective(output,target)
-    assert torch.isfinite(loss)
-    loss.backward()
-for name,param in model.named_parameters():
-    if param.requires_grad:
-        assert param.grad is not None, f&quot;no gradient: {name}&quot;
-# 采样时确认：time direction、guidance、mask、dtype、设备与 reduction。</code></pre></div></section><section class="doc-block" id="limitations"><h2>6. 局限与易混淆点</h2><p>本页的教学代码不能替代完整官方训练配置，尤其是数据治理、分布式训练、权重、EMA、数值稳定性和评估协议。论文声明的效果来自其特定数据与实验条件，不应当作本地实测。</p><p>如果原文没有公开完整实现，应该将“论文机制”与“可复现源码”分开描述；若有后续版本，也要核对原始论文与当前代码仓库是否仍相同。</p></section><section class="doc-block" id="reproduce"><h2>7. 实现与复现清单</h2><ul class="checklist"><li>写清输入输出、张量维度、概率分布/目标和时间索引。</li><li>对核心数学操作写独立单元测试，不依赖生成结果“看起来正常”。</li><li>检查冻结/训练参数列表、条件 dropout 与空条件语义。</li><li>分离质量、控制精度和推理成本指标。</li><li>保留原文、代码版本、数据预处理和训练超参数。</li></ul></section><section class="doc-block doc-sources" id="sources"><h2>8. 原文与核对范围</h2><ul><li><a href="https://arxiv.org/abs/2209.03003">论文原文与版本记录</a></li><li><a href="https://arxiv.org/html/2209.03003">论文 HTML 全文</a>：公式、结构与实验细节。</li></ul><p>本页为基于论文的阅读笔记，教学代码不隶属于论文作者。当前页面未声称核验完整官方训练源码，后续可继续扩展为逐文件源码导读。</p></section><section class="doc-block"><h2>返回分类</h2><div class="paper-nav"><a href="../index.html">论文精读首页</a><a href="../categories/generative-foundations.html">生成模型与基础架构</a></div></section></main><script>document.addEventListener('DOMContentLoaded',()=>{const nav=document.querySelector('.toc-rail'),ts=[...document.querySelectorAll('section[id]')].filter(x=>x.querySelector('h2'));if(nav){const title=document.createElement('div');title.className='toc-title';title.textContent='代表论文深度精读';const links=ts.map(t=>{let a=document.createElement('a');a.href='#'+t.id;a.textContent=t.querySelector('h2').textContent;a.dataset.target=t.id;return a});nav.replaceChildren(title,...links);const obs=new IntersectionObserver(es=>{let v=es.filter(e=>e.isIntersecting).sort((a,b)=>Math.abs(a.boundingClientRect.top)-Math.abs(b.boundingClientRect.top))[0];if(v)links.forEach(a=>a.classList.toggle('active',a.dataset.target===v.target.id))},{rootMargin:'-12% 0px -68% 0px'});ts.forEach(t=>obs.observe(t))}document.querySelectorAll('.code-block').forEach(b=>{let c=b.querySelector('code'),btn=document.createElement('button');btn.textContent='复制';btn.className='copy-code';b.appendChild(btn);btn.onclick=async()=>{try{await navigator.clipboard.writeText(c.innerText);btn.textContent='已复制'}catch(_){btn.textContent='请手动复制'}setTimeout(()=>btn.textContent='复制',1600);}});});</script></body></html>
+# 官方脚本还需处理数据保存、在线/离线生成、配置与调度。</code></pre></div>
+</section>
+
+<section class="doc-block" id="distillation">
+  <h2>6. 蒸馏与少步：为什么不能只把步数改成 1</h2>
+  <p>直接把 ODE 从 100 步改成 1 步，等价于用起点速度一次跨到终点，通常会引入很大的误差。Rectified Flow 的少步能力依赖路径是否足够直、模型是否准确，以及训练是否覆盖相应配对。</p>
+  <p>蒸馏可以显式训练学生去模仿教师的一段流映射，而不是只模仿局部速度。论文/官方配置中还包含 reflow-distill 等路径；它与普通速度回归的目标不同，不能把“少步采样”与“少步训练”混为一谈。</p>
+  <p>如果目标是极少步生成，需要分别记录教师轨迹、学生目标、积分区间和采样器，而不能只报告最终步数。</p>
+</section>
+
+<section class="doc-block" id="architecture">
+  <h2>7. 网络结构：速度场网络与图像 latent 数据流</h2>
+  <p>Rectified Flow 本身不限制网络类型。官方图像实现继承扩散/Score SDE 风格的 U-Net：当前带噪状态、时间 embedding、可选条件进入网络，输出与输入相同形状的预测速度。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>对象</th><th>含义</th><th>形状/检查</th></tr></thead><tbody>
+    <tr><td>X₀</td><td>源噪声/潜变量</td><td>[B,C,H,W]</td></tr>
+    <tr><td>X₁</td><td>目标数据/latent</td><td>与 X₀ 同形</td></tr>
+    <tr><td>Z_t</td><td>插值中间状态</td><td>与输入同形</td></tr>
+    <tr><td>vθ(Z_t,t)</td><td>预测速度</td><td>[B,C,H,W]，非类别 logits</td></tr>
+    <tr><td>目标速度</td><td>X₁−X₀</td><td>逐像素/通道差</td></tr>
+  </tbody></table></div>
+  <p>与 DDPM 的 ε 预测相比，Rectified Flow 的速度是两端差值；与 Score SDE 相比，它不需要显式 score ∇logp。但不同路径之间可以通过代数转换联系，不能把三种输出直接混用。</p>
+  <div class="table-scroll diagram-frame"><svg class="figure-svg" viewBox="0 0 1080 320" role="img" aria-label="Rectified Flow 的速度回归与重整流"><rect x="20" y="110" width="180" height="78" rx="12" fill="#eef5ff" stroke="#257de0"/><text x="110.0" y="142" text-anchor="middle" class="svg-title">源/目标配对</text><text x="110.0" y="167" text-anchor="middle" class="svg-small">X₀ 与 X₁</text><rect x="231" y="110" width="180" height="78" rx="12" fill="#fff5ed" stroke="#f47230"/><text x="321.0" y="142" text-anchor="middle" class="svg-title">线性插值</text><text x="321.0" y="167" text-anchor="middle" class="svg-small">Z_t=(1−t)X₀+tX₁</text><path d="M200 149 H231" stroke="#788493" fill="none" stroke-width="1.6"/><rect x="442" y="110" width="180" height="78" rx="12" fill="#eefaf6" stroke="#00a887"/><text x="532.0" y="142" text-anchor="middle" class="svg-title">速度回归</text><text x="532.0" y="167" text-anchor="middle" class="svg-small">预测 X₁−X₀</text><path d="M411 149 H442" stroke="#788493" fill="none" stroke-width="1.6"/><rect x="653" y="110" width="180" height="78" rx="12" fill="#fffaf0" stroke="#d28e05"/><text x="743.0" y="142" text-anchor="middle" class="svg-title">Reflow</text><text x="743.0" y="167" text-anchor="middle" class="svg-small">新配对再次训练</text><path d="M622 149 H653" stroke="#788493" fill="none" stroke-width="1.6"/><text x="540" y="260" text-anchor="middle" class="svg-title">直线条件路径降低轨迹曲率，但不保证任意模型一步完美。</text></svg></div>
+</section>
+
+<section class="doc-block" id="official-source">
+  <h2>8. 官方源码调用链：从训练配置到采样</h2>
+  <p>官方仓库 ImageGeneration 目录下，<code>main.py</code> 读取配置并进入训练/评估；<code>losses.py</code> 实现 rectified-flow 的损失与路径采样；<code>sampling.py</code> 负责 ODE/离散采样；<code>run_lib_reflow.py</code> 负责 reflow 训练、生成新配对与阶段性更新。</p>
+  <p>建议阅读顺序：</p>
+  <ol>
+    <li>先看配置中的路径、模型、时间采样与 reflow 选项。</li>
+    <li>再看 losses.py 如何从源/目标构造插值与速度监督。</li>
+    <li>看 run_lib_reflow.py 如何生成/保存/加载新配对，避免误以为每轮都直接使用原始数据。</li>
+    <li>最后看 sampling.py 的采样器、时间方向与步数。</li>
+  </ol>
+  <p>这比只复制一段“model(x,t)”更重要：同一模型在普通训练、reflow、蒸馏和采样时的输入输出语义可能不同。</p>
+</section>
+
+<section class="doc-block" id="implementation">
+  <h2>9. 具体代码：从最小训练到完整采样</h2>
+  <p>下面把训练、推理与配对更新分别写成独立模块。它们是本文的教学实现，非官方源码；实际图像任务还需真实 VAE、模型、优化器、EMA 与分布式训练。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 一个最小二维 Rectified Flow</span><pre><code>import torch
+from torch import nn
+
+class VelocityMLP(nn.Module):
+    def __init__(self,hidden=128):
+        super().__init__()
+        self.net=nn.Sequential(nn.Linear(3,hidden),nn.SiLU(),
+            nn.Linear(hidden,hidden),nn.SiLU(),nn.Linear(hidden,2))
+    def forward(self,x,t):
+        return self.net(torch.cat([x,t[:,None]],dim=-1))
+
+model=VelocityMLP()
+opt=torch.optim.Adam(model.parameters(),lr=1e-3)
+for step in range(2000):
+    x1=sample_two_dimensional_data(256)
+    x0=torch.randn_like(x1)
+    t=torch.rand(256)
+    z=(1-t[:,None])*x0+t[:,None]*x1
+    loss=((model(z,t)-(x1-x0))**2).mean()
+    opt.zero_grad();loss.backward();opt.step()</code></pre></div>
+  <div class="code-block"><span class="code-label">教学实现 · 采样与中间轨迹</span><pre><code>@torch.no_grad()
+def generate(model,n=256,steps=50):
+    x=torch.randn(n,2)
+    trajectory=[x.clone()]
+    for i in range(steps):
+        t=torch.full((n,),i/steps)
+        x=x+model(x,t)/steps
+        trajectory.append(x.clone())
+    return x,trajectory
+# trajectory 可用于观察路径是否弯曲、是否越过目标分布。</code></pre></div>
+  <div class="code-block"><span class="code-label">教学实现 · 将模型生成配对用于 reflow</span><pre><code>def make_reflow_pairs(model,source,n_steps=50):
+    target,_=generate(model,source.shape[0],n_steps)
+    return source.detach(),target.detach()
+# 下一轮以这些新配对训练；不要直接将 target 当真实数据标签。</code></pre></div>
+  <p>三个代码块分别对应：学习局部速度、从噪声积分生成、把生成结果作为下一轮配对。若把这三者混为一个循环，就难以判断训练到底在优化哪个目标。</p>
+</section>
+
+<section class="doc-block" id="design-rationale">
+  <h2>10. 设计理由：为什么要比较不同耦合与采样器</h2>
+  <p>同一组边缘分布可以有很多种端点配对。独立耦合简单，但不同路径可能交叉，导致边际速度场复杂；更好的配对能减少交叉与曲率。Reflow 通过当前模型生成配对，试图改善这种结构。</p>
+  <p>采样器选择也影响结果：Euler 简单但误差大，midpoint/Heun 增加调用换取更准积分，自适应求解器根据误差调整步长。评估时应同时记录质量、模型调用次数和路径曲率，而不是只比较步数。</p>
+  <p>论文中的实验数字来自特定 CIFAR/ImageNet、模型、训练与采样设置。本文不把这些数字当作本地实测，也不把任意少步生成都归因于同一条公式。</p>
+</section>
+
+<section class="doc-block" id="debugging">
+  <h2>11. 失败调试：症状、原因与修正</h2>
+  <ul>
+    <li><strong>输出偏向平均或模糊：</strong>检查是否误把速度场训练成确定均值、端点配对是否错误、模型是否只学到全局平均方向。</li>
+    <li><strong>一步生成明显偏离：</strong>先检查积分方向和速度尺度，再比较 10/50/100 步轨迹；如果增加步数改善，说明离散误差或曲率仍显著。</li>
+    <li><strong>Reflow 越训越差：</strong>检查新配对是否由当前模型生成、是否混入旧数据/错误时间方向，以及模型覆盖是否不足。</li>
+    <li><strong>训练 loss 降但图像不生成：</strong>检查输入是 Z_t 而不是 X₁、输出是否是速度而非噪声，并验证 solver 的源/目标端点。</li>
+  </ul>
+  <p>推荐使用二维混合高斯做可视化：观察轨迹是否交叉、是否落在目标峰、步数减少时误差如何变化，再进入图像任务。</p>
+</section>
+
+<section class="doc-block" id="unit-tests">
+  <h2>12. 可直接编写的单元测试</h2>
+  <ul class="checklist">
+    <li>固定 X₀、X₁ 和 t，验证插值与目标速度 X₁−X₀。</li>
+    <li>在常数速度场上检查 Euler/midpoint 的解析结果与误差。</li>
+    <li>检查网络输出形状与 x 相同，时间 batch 正确广播。</li>
+    <li>验证 reflow 新配对的生成路径、保存格式与当前模型版本一致。</li>
+    <li>检查 CFG/条件（若使用）是否在正确的两路 batch 上计算。</li>
+    <li>分别记录步数、实际模型调用数、轨迹误差与生成质量。</li>
+  </ul>
+</section>
+
+<section class="doc-block" id="limitations">
+  <h2>13. 局限与后续工作的边界</h2>
+  <p>Rectified Flow 不是自动一步生成器，也不是所有路径都能通过简单 reflow 完美拉直。模型误差、端点耦合、数据覆盖与数值积分都会影响结果。</p>
+  <p>后续 Flow Matching、Consistency、视频流生成等工作可能共享部分公式，但训练目标、时间定义与推理结构不同。本文只解释 Rectified Flow 的原理与对应官方实现，不把后续模型的能力混入原论文。</p>
+</section>
+
+<section class="doc-block" id="coupling-detail">
+  <h2>附录 A：为什么端点耦合决定轨迹是否容易学习</h2>
+  <p>如果只给源分布与目标分布，而没有指定哪个源点对应哪个目标点，就存在很多联合分布。独立配对虽然简单，却可能让大量直线相互交叉；在同一中间位置上，来自不同配对的目标速度方向可能完全相反。</p>
+  <p>网络在这种位置只能学习条件平均速度，轨迹就可能弯曲、停滞或落入模式之间。Reflow 的价值正是用当前模型产生的配对改变这种耦合，使生成路径更协调。它不等于最优传输的严格全局求解，也不是任意配对都一定改善。</p>
+  <p>用两个相距很远的高斯簇做例子最直观：如果独立配对把左侧噪声同时连到左右两个目标簇，中间位置的速度会相互抵消；更合理的配对会让每个噪声区域主要对应一个目标簇，减少这种模式冲突。</p>
+</section>
+
+<section class="doc-block" id="distillation-detail">
+  <h2>附录 B：Reflow、蒸馏与普通少步采样的区别</h2>
+  <p>Reflow 是重新构造端点配对并训练速度场；蒸馏则通常让学生直接学习教师从某个时间到另一个时间的流映射。普通少步采样只是减少 ODE 积分步数，并没有改变模型本身。</p>
+  <p>因此如果直接把训练好的模型从 100 步改成 1 步，误差可能很大；如果用教师—学生学习整段映射，就可能显著改善。阅读官方配置时，应区分 generate_data、reflow_train、distill 等任务，而不是把所有结果都称为同一个“rectified flow 采样”。</p>
+  <p>在代码层面，普通训练监督是 X₁−X₀；蒸馏监督可能是教师流映射的终点或中间点。两者的 target 含义不同，训练/评估时必须分别记录。</p>
+</section>
+
+<section class="doc-block" id="full-algorithm">
+  <h2>附录 C：完整算法：训练、生成、重整流</h2>
+  <p><strong>训练：</strong>取源/目标样本，采 t，构造 Z_t，计算目标速度，模型预测速度并最小化 MSE；反复更新直到收敛。对图像 latent，所有像素/通道共享同一时间，但速度输出保持原形状。</p>
+  <p><strong>生成：</strong>从源先验采样，按时间网格调用模型，使用 Euler/中点/高阶求解器更新；到达目标端后解码为图像。记录每个求解器的实际模型调用次数，而不是只报告时间步数。</p>
+  <p><strong>重整流：</strong>使用当前模型生成端点配对，保存/加载这些配对，再执行同样的插值速度训练；必要时重复多轮。若新配对与当前模型版本不一致，训练分布就会错位。</p>
+</section>
+
+<section class="doc-block" id="numerical-example">
+  <h2>附录 D：具体数值例子与曲率观察</h2>
+  <p>设 X₀=(0,0)、X₁=(2,2)，则任意 t 的 Z_t=(2t,2t)，速度恒为 (2,2)。如果网络在某点同时看到另一对 X₀=(0,2)、X₁=(2,0)，那么交叉点的条件速度可能互相抵消。这个例子说明：直线条件路径不意味着边际速度场简单。</p>
+  <p>在实现中，可画出多条生成轨迹并测量方向变化：若方向变化很大，Euler 少步误差会更明显；若轨迹近似直线，少步积分更容易成功。曲率观察比只看训练 MSE 更能解释为什么少步有效或失败。</p>
+</section>
+
+<section class="doc-block" id="source-debug">
+  <h2>附录 E：官方源码中应重点核对的实现点</h2>
+  <p><code>losses.py</code> 中应检查时间采样、路径参数化、目标速度和损失 reduction；<code>sampling.py</code> 中应检查时间网格、更新公式和模型调用次数；<code>run_lib_reflow.py</code> 中应检查新配对的生成、保存、加载与当前 checkpoint 的对应关系。</p>
+  <p>如果生成质量异常，先固定一对端点做解析速度测试，再固定模型输出做求解器测试，最后才检查大规模训练。这样能把问题定位到路径、网络、求解器或配对，而不是盲目增加训练步数。</p>
+</section>
+
+<section class="doc-block" id="network-detail">
+  <h2>附录 F：速度网络为什么要保留图像结构与时间信息</h2>
+  <p>速度场网络的输出必须与输入状态同形，因为每个 latent 位置都需要一个速度方向。时间 t 则告诉网络当前路径处于哪个噪声/数据混合阶段。若时间嵌入被丢弃，网络只能对所有阶段给出同一个方向，难以处理不同尺度的细节。</p>
+  <p>官方图像实现沿用 U-Net 风格的多尺度结构：下采样聚合大结构，上采样恢复空间细节，残差块注入时间条件。条件生成时，文本/类别可经 cross-attention 或其他方式进入，但它们改变的是速度场，而不是直接输出最终像素。</p>
+  <p>实现时应明确记录输入状态、时间、条件和输出形状；对于图像，速度是逐通道/逐位置的向量，不是整张图一个标量。任何全局池化或分类头都会破坏这个结构。</p>
+</section>
+
+<section class="doc-block" id="scheduler-detail">
+  <h2>附录 G：求解器、时间网格与误差如何影响结果</h2>
+  <p>Euler 用当前速度近似整段区间；midpoint 先在区间中点估计速度，再更新；Heun/RK 使用更多斜率信息；自适应方法根据误差调整步长。它们的区别不是“名字更高级”，而是局部截断误差与模型调用次数不同。</p>
+  <p>时间网格可以均匀，也可以按噪声/曲率重新分配。若某些区间轨迹变化快，均匀网格可能浪费很多步在平滑区域；自适应或非均匀网格可把计算集中到困难区域。但所有这些都需要与训练时间定义一致。</p>
+  <p>评价采样器时应同时记录图像质量、实际调用数、时间网格与随机种子。仅比较“步数相同”并不公平，因为一个 midpoint step 可能包含两次网络前向。</p>
+</section>
+
+<section class="doc-block" id="testable-invariants">
+  <h2>附录 H：可以直接写成测试的数学不变量</h2>
+  <p>对任意固定端点，Z_0=X₀、Z_1=X₁，且 dZ_t/dt=X₁−X₀。对任意时刻的数值导数，可用有限差分与解析速度比较；若不一致，说明插值或时间轴实现有误。</p>
+  <p>对常数速度 v，Euler 多步结果应严格等于 x+vT；对线性速度场，可比较不同求解器与解析解的误差。对生成配对，需检查源/目标的设备、dtype、尺度和当前模型版本。</p>
+  <p>如果使用条件或 CFG，检查无条件与条件分支的输入顺序、mask 和采样索引；如果使用 reflow，检查新配对确实来自当前模型，而不是误把原始目标当作模型生成结果。</p>
+</section>
+
+<section class="doc-block" id="reading-map">
+  <h2>附录 I：把论文读成一张实现地图</h2>
+  <p>可以把 Rectified Flow 总结成四个互相衔接的问题：端点怎样配对？插值路径怎样定义？速度网络怎样学习？求解器怎样把速度变成样本？每个问题在论文和代码中都有对应位置。</p>
+  <p>如果只记住“线性插值 + MSE”，会漏掉耦合、曲率、蒸馏和采样误差；如果只读源码，又会漏掉为什么这样训练。本文的目标是让读者能够自己实现一个小模型，并知道每一行对应论文哪个公式。</p>
+</section>
+
+<section class="doc-block" id="training-detail">
+  <h2>附录 J：训练时为什么不需要从噪声完整生成一遍</h2>
+  <p>很多初学者会误以为 Flow/Rectified Flow 训练必须先生成整张图，再比较生成结果。实际上训练只需要当前时刻的插值样本与目标速度：源点、目标点和 t 就足以构造监督。完整 ODE 积分只在推理或生成新配对时需要。</p>
+  <p>这使训练可以并行处理随机时间、随机样本与随机噪声，而不必把大量计算花在一次完整生成上。若写成训练循环时误先生成图片再回归速度，会改变算法并增加不必要的成本。</p>
+  <p>但训练/推理的输入分布仍需一致：模型在训练中看到各种 t 的 Z_t，推理则沿时间顺序访问这些状态。若时间采样过度偏向某一端，模型在其他区间可能不准确。</p>
+</section>
+
+<section class="doc-block" id="inference-detail">
+  <h2>附录 K：推理时的初值、步数与解码</h2>
+  <p>生成从源先验开始，而不是从训练集真实图片开始。每一步读取当前 x 和 t，输出速度，更新到下一时刻；最终状态再交给 VAE 或像素解码器。若使用图像 latent，VAE 的缩放与解码范围也必须与 tokenizer 训练一致。</p>
+  <p>步数减少时，误差可能来自模型速度不准、轨迹曲率或积分步长，而不是简单的“模型太小”。可以固定模型输出做解析求解器测试，再固定求解器比较不同模型，以区分这些误差来源。</p>
+  <p>如果使用 CFG 或条件生成，需明确条件是在速度网络中生效，而不是在最后解码器才添加。采样中的温度/随机性也应与所选用法一致，不能将确定性 ODE 与随机采样混写。</p>
+</section>
+
+<section class="doc-block" id="implementation-checklist">
+  <h2>附录 L：完成实现后应如何验收</h2>
+  <p>先用二维混合分布验证训练能否覆盖多个模式，再检查生成轨迹是否落在目标区域；随后用固定端点验证速度公式，用常数/线性速度验证求解器；最后才进入高分辨率图像。</p>
+  <p>发布结果时应记录：模型与 tokenizer 版本、配对策略、训练步数、采样器、时间网格、实际网络调用次数、随机种子和评价协议。只有这样，读者才能知道结果来自哪个完整系统，而不是只看一个“Rectified Flow”名称。</p>
+<p>这份记录也是后续复现与比较的边界：论文结果、官方代码行为、本文教学实现和本地实测必须分别说明。</p>
+</section>
+
+<section class="doc-block doc-sources" id="sources">
+  <h2>14. 原文与官方实现</h2>
+  <ul class="source-links">
+    <li><a href="https://arxiv.org/abs/2209.03003">Flow Straight and Fast: Learning to Generate and Transfer Data with Rectified Flow</a>，重点为插值、速度回归、reflow 与少步生成。</li>
+    <li><a href="https://github.com/gnobitab/RectifiedFlow">gnobitab/RectifiedFlow 官方实现</a>。</li>
+    <li>源码定位：<a href="https://github.com/gnobitab/RectifiedFlow/blob/main/ImageGeneration/losses.py">losses.py</a>、<a href="https://github.com/gnobitab/RectifiedFlow/blob/main/ImageGeneration/sampling.py">sampling.py</a>、<a href="https://github.com/gnobitab/RectifiedFlow/blob/main/ImageGeneration/run_lib_reflow.py">run_lib_reflow.py</a>。</li>
+  </ul>
+  <p>本文已阅读原论文与官方源码；未运行训练或生成，不声称复现论文指标。教学实现不隶属于作者官方代码。</p>
+</section></main>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const nav = document.querySelector('.toc-rail');
+  const targets = [...document.querySelectorAll('section[id]')].filter(
+    section => !section.classList.contains('no-toc') && section.querySelector(':scope > h2')
+  );
+  const title = document.createElement('div');
+  title.className = 'toc-title';
+  title.textContent = document.body.dataset.toc || '本文目录';
+  const links = targets.map(target => {
+    const a = document.createElement('a');
+    a.href = '#' + target.id;
+    a.dataset.target = target.id;
+    a.textContent = target.querySelector(':scope > h2').textContent.trim();
+    a.title = a.textContent;
+    a.setAttribute('aria-label', a.textContent);
+    return a;
+  });
+  if (nav) nav.replaceChildren(title, ...links);
+  const setActive = id => links.forEach(a => a.classList.toggle('active', a.dataset.target === id));
+  if (targets[0]) setActive(targets[0].id);
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries.filter(e => e.isIntersecting).sort(
+        (a,b) => Math.abs(a.boundingClientRect.top)-Math.abs(b.boundingClientRect.top))[0];
+      if (visible) setActive(visible.target.id);
+    }, {rootMargin:'-12% 0px -68% 0px',threshold:.01});
+    targets.forEach(t => observer.observe(t));
+  }
+  const fallback = text => {
+    const area = document.createElement('textarea');
+    area.value = text; area.style.position='fixed'; area.style.opacity='0';
+    document.body.appendChild(area); area.select(); document.execCommand('copy'); area.remove();
+  };
+  document.querySelectorAll('.code-block').forEach(block => {
+    const code = block.querySelector('pre code'); if (!code) return;
+    const button = document.createElement('button');
+    button.type='button'; button.className='copy-code'; button.textContent='复制';
+    block.appendChild(button);
+    button.addEventListener('click', async () => {
+      try {
+        if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(code.innerText);
+        else fallback(code.innerText);
+        button.textContent='已复制';
+      } catch (_) {
+        try { fallback(code.innerText); button.textContent='已复制'; }
+        catch (_) { button.textContent='复制失败'; }
+      }
+      setTimeout(() => button.textContent='复制',1600);
+    });
+  });
+});
+</script>
+</body></html>
