@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Consistency Models：学习任意噪声到数据的映射｜论文深度精读</title><style>
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Consistency Models：一致性映射与少步生成｜深度精读</title><style>
 :root {
   --page: #ffffff;
   --ink: #2f302d;
@@ -668,7 +668,7 @@ a:hover {
   }
 }
 
-  
+
 
     .doc-page { --code-bg: #151922; }
     .doc-block h3 { margin: 32px 0 10px; color: var(--ink); font-size: 19px; line-height: 1.45; }
@@ -712,20 +712,399 @@ a:hover {
       .code-block { break-inside: avoid; }
       .math-scroll { overflow: visible; }
     }
-   .doc-page{max-width:1520px}.doc-block h3{margin:28px 0 10px;font-size:19px}.reading-note{color:var(--muted);font-size:14px}.lead{font-size:17px}.paper-nav{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;font-size:13px}.math-scroll{width:fit-content;max-width:100%;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;margin:14px 0}.math{padding:13px 16px;width:max-content;font-family:"Cambria Math",Cambria,serif;font-size:17px;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0;background:#151922;border-radius:14px;overflow:hidden}.code-block pre{padding:47px 20px 20px;overflow:auto;max-width:100%;color:#e5e7eb;font-size:13px;line-height:1.65}.code-label{position:absolute;top:12px;left:18px;color:#9aa4b2;font-size:12px}.copy-code{position:absolute;right:9px;top:8px;background:#202633;color:#cbd5e1;border:1px solid #3a4352;border-radius:7px;padding:4px 9px;font-size:12px;cursor:pointer}.table-frame{width:100%;overflow:auto;border:1px solid var(--line);border-radius:14px}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px}.doc-data-table th,.doc-data-table td{padding:11px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}.doc-data-table th{background:var(--soft)}.doc-warning{padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;margin:20px 0}.diagram-frame{padding:18px;overflow:auto;border:1px solid var(--line);border-radius:14px}.figure-svg{width:100%;min-width:650px;height:auto}.svg-title{font-size:16px;font-weight:600;fill:#2f302d}.svg-small{font-size:12px;fill:#5c6470}.figure-caption{color:var(--muted);font-size:14px}.file-ref{font-size:13px;color:#526d8c;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0}.checklist li{padding-left:23px;position:relative;margin:8px 0}.checklist li:before{content:'✓';position:absolute;left:0;color:#0f766e}@media print{.toc-rail,.copy-code{display:none}.doc-page{margin:0;width:100%;max-width:none}}</style></head><body><nav class="toc-rail"></nav><main class="doc-page"><header class="doc-title" id="top"><h1>Consistency Models：学习任意噪声到数据的映射</h1><p class="doc-subtitle">通过自一致性约束实现一步或少步生成，区分 consistency distillation 与独立训练。</p><p class="reading-note">本页依据 <a href="https://arxiv.org/abs/2303.01469">arXiv:2303.01469</a> 原文与公开实现资料整理。代码块为解释论文机制的教学实现/伪代码，未标为作者官方源码；未执行模型训练或生成。</p><div class="paper-nav"><a href="../index.html">论文精读首页</a><a href="../categories/generative-foundations.html">所属分类</a></div></header><section class="doc-block" id="problem"><h2>1. 论文要解决的问题</h2><p>通过自一致性约束实现一步或少步生成，区分 consistency distillation 与独立训练。</p><p>一致性训练比较相邻时刻到 clean endpoint 的预测，配合 EMA 与边界条件；蒸馏依赖 teacher，独立训练则直接从数据构造监督。</p><p>阅读这篇工作时，应先分清它改变的是表示、训练目标、网络结构还是推理算法；同一个名称常被用于不同实现，不能把后续模型的新增能力自动归入原论文。</p></section><section class="doc-block" id="principle"><h2>2. 核心原理与数学表达</h2><p>Consistency Models 学习同一 ODE 轨迹上不同噪声状态到 clean endpoint 的一致映射。可由预训练扩散模型蒸馏，也可独立训练；与直接回归单步噪声不是同一目标。</p><div class="math-scroll"><div class="math">f(x_t,t)=f(x_s,s)<span class="equation-number">(1)</span></div></div><p>公式中的每个量都应对应输入、网络状态或监督信号。实现时要额外核对时间索引、batch 维、损失 reduction 与条件 dropout，否则即使公式看起来一致，训练语义也可能不同。</p></section><section class="doc-block" id="structure"><h2>3. 网络结构与数据流</h2><p>一致性训练比较相邻时刻到 clean endpoint 的预测，配合 EMA 与边界条件；蒸馏依赖 teacher，独立训练则直接从数据构造监督。</p><div class="diagram-frame"><svg class="figure-svg" viewBox="0 0 1000 260" role="img" aria-label="Consistency Models：学习任意噪声到数据的映射 的输入、模型与输出数据流"><rect x="25" y="75" width="235" height="85" rx="12" fill="#eef5ff" stroke="#257de0"/><text x="142" y="111" text-anchor="middle" class="svg-title">输入 / 条件</text><text x="142" y="137" text-anchor="middle" class="svg-small">数据、状态或控制信号</text><path d="M260 117 H370" stroke="#788493" fill="none"/><rect x="375" y="75" width="260" height="85" rx="12" fill="#eefaf6" stroke="#00a887"/><text x="505" y="111" text-anchor="middle" class="svg-title">核心模型 / 条件融合</text><text x="505" y="137" text-anchor="middle" class="svg-small">Consistency Models 的关键变换</text><path d="M635 117 H745" stroke="#788493" fill="none"/><rect x="750" y="75" width="225" height="85" rx="12" fill="#fffaf0" stroke="#d28e05"/><text x="862" y="111" text-anchor="middle" class="svg-title">训练目标 / 生成输出</text><text x="862" y="137" text-anchor="middle" class="svg-small">按论文定义验证</text></svg></div><p class="figure-caption">图 1：本工作的计算骨架。具体通道、patch、码本和采样循环需结合论文及代码实现。</p></section><section class="doc-block" id="code"><h2>4. 具体代码：核心模块与损失</h2><p>以下代码把论文的核心计算写成可读的 PyTorch 结构，重点是输入、输出、监督路径与梯度位置。它不是完整训练框架，也不冒充作者仓库实现。</p><div class="code-block"><span class="code-label">教学实现 / 伪代码 · 非官方源码</span><pre><code># 教学伪代码 · 非官方源码：一致性蒸馏
-x_next = teacher_ode_step(x_t,t,t_next)
-student_output = student(x_t,t)
+
+.doc-page{max-width:1520px}.doc-block h3{margin:30px 0 10px;color:var(--ink);font-size:19px;line-height:1.45}.lead{font-size:17px;line-height:1.85}.reading-note{margin-top:20px;color:var(--muted);font-size:14px}.paper-nav,.paper-meta{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px;font-size:13px}.paper-nav a,.paper-meta a,.paper-meta span{padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:#526071}.paper-meta a{color:var(--accent)}.math-scroll{width:fit-content;max-width:100%;margin:15px 0 20px;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;border-radius:0 10px 10px 0}.math{width:max-content;padding:13px 16px;color:#27364a;font-family:"Cambria Math","STIX Two Math",Cambria,serif;font-size:17px;line-height:1.75;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0 24px;overflow:hidden;border:1px solid #242b38;border-radius:14px;background:#151922}.code-block pre{max-width:100%;max-height:680px;margin:0;padding:48px 20px 20px;overflow:auto;color:#e5e7eb;font-size:13px;line-height:1.65;tab-size:4}.code-block code{font-family:"Cascadia Code",Consolas,monospace}.code-label{position:absolute;top:12px;left:18px;max-width:calc(100% - 100px);overflow:hidden;color:#9aa4b2;font-size:12px;text-overflow:ellipsis;white-space:nowrap}.copy-code{position:absolute;top:8px;right:9px;padding:4px 9px;border:1px solid #3a4352;border-radius:7px;background:#202633;color:#cbd5e1;font:inherit;font-size:12px;cursor:pointer}.doc-warning{margin:22px 0;padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;color:#5b4b2f}.table-frame,.table-scroll{width:100%;max-width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:#fff}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.45}.doc-data-table th,.doc-data-table td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.doc-data-table th{background:var(--soft);color:#566173}.diagram-frame{padding:18px}.figure-svg{display:block;width:100%;height:auto;min-width:620px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}.svg-title{fill:#2f302d;font-size:16px;font-weight:600}.svg-small{fill:#5c6470;font-size:12px}.figure-caption{margin-top:9px;color:var(--muted);font-size:14px}.figure-caption strong,.figure-caption span{display:block}.file-ref{display:inline-block;margin:-8px 0 20px;color:#526d8c;font-size:13px;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0!important}.checklist li{position:relative;padding-left:25px;margin:8px 0}.checklist li::before{content:"✓";position:absolute;left:0;color:#0f766e}.doc-sources li{margin:10px 0;overflow-wrap:anywhere}.toc-rail{padding:28px 16px 36px;scrollbar-width:thin;scrollbar-color:#d5d9e1 transparent}.toc-title{padding:0 12px 16px;margin-bottom:8px;border-bottom:1px solid var(--line);font-size:14px;line-height:1.45}.toc-rail a{display:block;padding:8px 11px 8px 15px;border-left:2px solid transparent;border-radius:0 7px 7px 0;font-size:12.5px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:1180px){.doc-page{width:100%;margin-left:0;padding:40px 22px 60px}.toc-rail{display:none}}
+@media print{.toc-rail,.copy-code{display:none!important}.doc-page{width:100%;margin:0;padding:24px;max-width:none}.code-block,.table-frame,.diagram-frame{break-inside:avoid}}
+</style></head><body data-toc="Consistency Models：一致性映射与少步生成"><nav class="toc-rail"></nav><main class="doc-page"><header class="doc-title" id="top">
+  <h1>Consistency Models：让不同噪声时刻都指向同一个干净端点</h1>
+  <p class="doc-subtitle">从概率流 ODE、端点约束和相邻时刻一致性，到一致性蒸馏、独立训练、EMA target network 与多步采样；逐函数读懂官方 openai/consistency_models。</p>
+  <p class="reading-note">本文依据 Song、Dhariwal、Chen、Sutskever 的 <a href="https://arxiv.org/abs/2303.01469">Consistency Models</a> 原文与官方 <a href="https://github.com/openai/consistency_models">openai/consistency_models</a> 实现进行静态阅读。未运行模型训练或生成；论文指标与官方资源声明不写作本地实测。文中“官方源码”与“教学实现”分别标注，后者不隶属于作者仓库。</p>
+  <div class="paper-nav"><a href="../index.html">← 论文精读首页</a><a href="../categories/generative-foundations.html">所属分类：生成模型与基础架构</a></div>
+</header>
+
+<div class="table-scroll diagram-frame"><svg class="figure-svg" viewBox="0 0 1120 610" role="img" aria-labelledby="cm-diagram-title cm-diagram-desc"><title id="cm-diagram-title">Consistency Models 的训练与少步采样结构</title><desc id="cm-diagram-desc">真实样本和噪声形成较晚状态；CD 用教师 Heun 求解器构造较早状态，CT 用同一真实样本与噪声直接构造。在线网络和 EMA 目标网络预测同一个干净端点，训练后支持一步与多步加噪去噪采样。</desc>
+<rect x="30" y="30" width="1060" height="400" rx="16" fill="#fbfcfe" stroke="#d4d8df"/>
+<text x="55" y="63" class="svg-title">训练：相邻噪声状态必须预测同一个端点</text>
+<rect x="60" y="100" width="210" height="75" rx="12" fill="#eef5ff" stroke="#257de0"/><text x="165" y="130" text-anchor="middle" class="svg-title">真实样本 x 与噪声 z</text><text x="165" y="153" text-anchor="middle" class="svg-small">形状 [B,C,H,W]</text>
+<rect x="330" y="85" width="240" height="75" rx="12" fill="#fff5ed" stroke="#f47230"/><text x="450" y="115" text-anchor="middle" class="svg-title">较晚高噪状态</text><text x="450" y="139" text-anchor="middle" class="svg-small">x + t(n+1)z</text>
+<rect x="330" y="205" width="240" height="100" rx="12" fill="#fffaf0" stroke="#d28e05"/><text x="450" y="233" text-anchor="middle" class="svg-title">较早低噪状态</text><text x="450" y="257" text-anchor="middle" class="svg-small">CD：教师 Heun ODE</text><text x="450" y="280" text-anchor="middle" class="svg-small">CT：x + t(n)z（同一 z）</text>
+<path d="M270 122 H305 V122 H330" stroke="#788493" fill="none" stroke-width="1.6"/><path d="M270 150 H295 V255 H330" stroke="#788493" fill="none" stroke-width="1.6"/><path d="M305 119 l9 3 -9 3" stroke="#788493" fill="none" stroke-width="1.6"/><path d="M324 252 l6 3 -6 3" stroke="#788493" fill="none" stroke-width="1.6"/>
+<rect x="650" y="85" width="230" height="75" rx="12" fill="#eef5ff" stroke="#257de0"/><text x="765" y="115" text-anchor="middle" class="svg-title">online fθ：正常反向传播</text><text x="765" y="139" text-anchor="middle" class="svg-small">输入 c_in·x，输出跳连合成</text>
+<rect x="650" y="205" width="230" height="100" rx="12" fill="#eefaf6" stroke="#00a887"/><text x="765" y="233" text-anchor="middle" class="svg-title">EMA target fθ⁻</text><text x="765" y="257" text-anchor="middle" class="svg-small">no_grad + detach</text><text x="765" y="280" text-anchor="middle" class="svg-small">θ⁻ ← μθ⁻ + (1−μ)θ</text>
+<path d="M570 122 H650 M570 255 H650" stroke="#788493" fill="none" stroke-width="1.6"/><path d="M644 119 l6 3 -6 3 M644 252 l6 3 -6 3" stroke="#788493" fill="none" stroke-width="1.6"/>
+<rect x="940" y="140" width="120" height="90" rx="12" fill="#fff5ed" stroke="#f47230"/><text x="1000" y="174" text-anchor="middle" class="svg-title">端点距离</text><text x="1000" y="198" text-anchor="middle" class="svg-small">L1 / L2 / LPIPS</text>
+<path d="M880 122 H915 V165 H940 M880 255 H915 V205 H940" stroke="#788493" fill="none" stroke-width="1.6"/><path d="M934 162 l6 3 -6 3 M934 202 l6 3 -6 3" stroke="#788493" fill="none" stroke-width="1.6"/>
+<path d="M765 160 V205" stroke="#00a887" fill="none" stroke-width="1.6" stroke-dasharray="5 5"/><text x="780" y="190" class="svg-small">参数 EMA</text>
+<text x="450" y="355" text-anchor="middle" class="svg-title">端点约束：fθ(x, ε) = x</text><text x="450" y="382" text-anchor="middle" class="svg-small">c_skip(ε)=1，c_out(ε)=0；不是要求两个 noisy 输入相同</text>
+<rect x="30" y="465" width="1060" height="110" rx="16" fill="#fbfcfe" stroke="#d4d8df"/>
+<text x="55" y="497" class="svg-title">推理：同一个已训练模型</text>
+<rect x="65" y="515" width="205" height="42" rx="9" fill="#eef5ff" stroke="#257de0"/><text x="167" y="542" text-anchor="middle" class="svg-small">T·高斯噪声 → 一次端点预测</text>
+<rect x="350" y="515" width="330" height="42" rx="9" fill="#fffaf0" stroke="#d28e05"/><text x="515" y="542" text-anchor="middle" class="svg-small">多步：端点 → 加噪到 τ → 再预测端点</text>
+<rect x="760" y="515" width="270" height="42" rx="9" fill="#eefaf6" stroke="#00a887"/><text x="895" y="542" text-anchor="middle" class="svg-small">少次模型调用；不是完整扩散链</text>
+<path d="M270 536 H350 M680 536 H760" stroke="#788493" fill="none" stroke-width="1.6"/><path d="M344 533 l6 3 -6 3 M754 533 l6 3 -6 3" stroke="#788493" fill="none" stroke-width="1.6"/>
+</svg></div><p class="figure-caption">图 1：Consistency Models 的两条训练路线与少步采样。CD 的教师只负责相邻 ODE 状态，EMA target 才负责端点目标；CT 不需要教师。图中虚线表示参数平均，不是损失梯度。</p>
+
+<section class="doc-block" id="intuition">
+  <h2>1. 小白直觉：不是慢慢走，而是学会直接跳到终点</h2>
+  <p>普通扩散模型从一张高噪声图开始，沿很多小步逐渐去噪。Consistency Model 想问：如果我已经知道一条概率流 ODE 的轨迹，能不能让轨迹上任意时刻的点都直接映射到同一个干净终点？训练完成后，给定一张很噪的输入，网络一次前向就估计最终图像，而不必逐格走完剩余路线。</p>
+  <p>可以把轨迹想成从山脚到山顶的一条路线：无论你在中途哪个位置，都希望地图直接告诉你最终山顶在哪里，而不是必须走完剩下的每一步。但“知道山顶”不等于知道整条路。模型输出的对象是轨迹起点的 clean sample，而不是某个中间去噪状态。</p>
+  <p>为什么这比简单的“噪声到图像回归”更有结构？因为监督来自<strong>同一条轨迹上的两个相邻状态</strong>：稍噪的状态和稍干净的状态应当预测同一个端点。模型不是只在一个固定噪声级别记忆答案，而是在整个时间区间学习一致的映射。</p>
+  <p>论文还同时给出两条训练路线：Consistency Distillation（CD）利用预训练扩散教师构造相邻轨迹状态；Consistency Training（CT）不用教师，直接用真实样本与同一噪声构造两个状态。它们的目标相似，但误差来源与训练配置不同，不能混写成“都需要教师”。</p>
+</section>
+
+<section class="doc-block" id="probability-flow">
+  <h2>2. 概率流 ODE：一致性函数建立在哪条轨迹上</h2>
+  <p>先回顾连续时间扩散。前向 SDE 给数据逐步加噪，其对应概率流 ODE（PF ODE）使每个时刻的边际分布与扩散过程一致，却用确定性轨迹连接状态。论文采用可以写成如下形式的经验 PF ODE：</p>
+  <div class="math-scroll"><div class="math">dx/dt = −t · s<sub>φ</sub>(x,t) = (x−D<sub>φ</sub>(x,t))/t<span class="equation-number">(1)</span></div></div>
+  <p>这里 s<sub>φ</sub>(x,t) 是教师对 score ∇log p<sub>t</sub>(x) 的估计，D<sub>φ</sub> 是相应的去噪器。x 是高维图像向量，t 是噪声尺度，dx/dt 是沿 ODE 的瞬时变化率。时间从数据端的小噪声 ε 指向高噪端 T，因此采样积分方向是从 T 回到 ε。</p>
+  <p>对同一条 ODE 轨迹，定义从任意时刻 t 的状态 x<sub>t</sub> 回到数据端的流映射：</p>
+  <div class="math-scroll"><div class="math">f(x<sub>t</sub>,t) := x<sub>ε</sub>，&nbsp;&nbsp; f(x<sub>ε</sub>,ε)=x<sub>ε</sub><span class="equation-number">(2)</span></div></div>
+  <p>理想函数满足 f(x<sub>t</sub>,t)=f(x<sub>s</sub>,s)=x<sub>ε</sub>。这里“一致”指<strong>输出端点相同</strong>，不是说输入 x<sub>t</sub> 和 x<sub>s</sub> 相同，也不是把噪声图直接当成标签。不同 t 的输入分布不同，网络必须利用时间嵌入区分它们。</p>
+  <h3>为什么不能把每条前向加噪链都当成同一条 ODE 轨迹</h3>
+  <p>训练里常见的 x+t z 是给定真实数据 x 和固定噪声 z 的条件路径，一般并不是完整 ODE 的精确解。CT 正是利用这种便宜的构造，在间隔趋小时逼近基于真实 score 的一致性目标；CD 则显式借助教师 ODE 求解器构造相邻状态。这一区别也是后文两条算法分叉的根源。</p>
+  <p>对于任意两条不同数据轨迹，理想端点当然不同。因此一致性必须限定在同一条流轨迹上；若随意抽两张图、两种噪声并强迫输出一致，就会得到不合理的跨样本约束。</p>
+</section>
+
+<section class="doc-block" id="parameterization">
+  <h2>3. 端点参数化：边界条件怎样写进网络</h2>
+  <p>若直接用一个自由网络表示 f<sub>θ</sub>(x,t)，理论上可能出现平凡解：无论输入什么都输出同一个常数，也能让任意两个状态的结果一致。论文把边界条件写入输出层：</p>
+  <div class="math-scroll"><div class="math">f<sub>θ</sub>(x,t)=c<sub>skip</sub>(t)x+c<sub>out</sub>(t)F<sub>θ</sub>(c<sub>in</sub>(t)x,t)<span class="equation-number">(3)</span></div></div>
+  <p>要求 c<sub>skip</sub>(ε)=1、c<sub>out</sub>(ε)=0，于是 f<sub>θ</sub>(x,ε)=x，与 F<sub>θ</sub> 的取值无关。这排除了在整个区间完全忽略输入的常数解，并借用了 EDM 的输入预条件与跳连结构。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · karras_diffusion.py：端点条件的系数</span><pre><code>def get_scalings_for_boundary_condition(self, sigma):
+    c_skip = self.sigma_data**2 / (
+        (sigma-self.sigma_min)**2+self.sigma_data**2)
+    c_out = ((sigma-self.sigma_min)*self.sigma_data /
+             (sigma**2+self.sigma_data**2)**0.5)
+    c_in = 1/(sigma**2+self.sigma_data**2)**0.5
+    return c_skip, c_out, c_in</code></pre></div>
+  <p>设官方默认值 σ<sub>data</sub>=0.5、σ<sub>min</sub>=0.002。代入 σ=σ<sub>min</sub>：c<sub>skip</sub>=0.25/0.25=1，c<sub>out</sub>=0，所以输出恰好是 x。再取 σ=1 作数量级检查：c<sub>in</sub>=1/√1.25≈0.894，输入被归一到更合适的尺度；c<sub>out</sub>=0.998×0.5/√1.25≈0.447，网络修正与 skip 支路同时存在。</p>
+  <p>注意这里不是恒等式 c<sub>skip</sub>+c<sub>out</sub>=1，也不是 Softmax 权重。三项各自承担不同职责：c<sub>in</sub> 缩放网络输入，c<sub>skip</sub> 保留 noisy input，c<sub>out</sub> 控制主干修正量。把它们混为 attention 权重会破坏边界条件。</p>
+  <h3>张量形状与官方 denoise 包装</h3>
+  <p>对图像输入 x<sub>t</sub>∈R<sup>[B,3,H,W]</sup>，sigma 的形状是 [B]。<code>append_dims(sigma, x_t.ndim)</code> 将其变成 [B,1,1,1]，才能逐样本广播到整个图像。主干输出也是 [B,3,H,W]，所以最终 denoised 不改变空间形状。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · karras_diffusion.py：c_in 与双支路输出</span><pre><code>if self.distillation:
+    c_skip,c_out,c_in = [
+        append_dims(v,x_t.ndim)
+        for v in self.get_scalings_for_boundary_condition(sigmas)]
+rescaled_t = 1000 * 0.25 * th.log(sigmas + 1e-44)
+model_output = model(c_in * x_t, rescaled_t, **model_kwargs)
+denoised = c_out * model_output + c_skip * x_t
+return model_output, denoised</code></pre></div>
+  <p>UNet 并不直接接收原始 σ，而是接收 250·log(σ+10<sup>−44</sup>) 的连续时间值，再进入正弦时间嵌入。复现时要同时核对 c<sub>in</sub> 与这个 rescaled_t：只把 t 换成 σ，却忘记时间编码变换，会导致网络看到从未训练过的时间尺度。</p>
+</section>
+
+<section class="doc-block" id="distillation">
+  <h2>4. 一致性蒸馏 CD：三个模型分别做什么</h2>
+  <p>CD 需要一个已经训练好的扩散/EDM 教师。先从数据集取 x，采样噪声 z 和较晚时间 t<sub>n+1</sub>，构造 x<sub>t<sub>n+1</sub></sub>=x+t<sub>n+1</sub>z。再用教师定义的 PF ODE 向较小噪声时刻推一步：</p>
+  <div class="math-scroll"><div class="math">x̂<sub>t<sub>n</sub></sub><sup>φ</sup>=x<sub>t<sub>n+1</sub></sub>+(t<sub>n</sub>−t<sub>n+1</sub>)Φ(x<sub>t<sub>n+1</sub></sub>,t<sub>n+1</sub>;φ)<span class="equation-number">(4)</span></div></div>
+  <p>Φ 是教师 ODE 的数值更新函数。教师参数 φ 固定，输出的是相邻状态估计，不是最终图像标签。随后 online network f<sub>θ</sub> 处理较晚状态，EMA target network f<sub>θ⁻</sub> 处理较早状态：</p>
+  <div class="math-scroll"><div class="math">L<sub>CD</sub><sup>N</sup>=E[λ(t<sub>n</sub>)d(f<sub>θ</sub>(x<sub>t<sub>n+1</sub></sub>,t<sub>n+1</sub>),f<sub>θ⁻</sub>(x̂<sub>t<sub>n</sub></sub><sup>φ</sup>,t<sub>n</sub>))]<span class="equation-number">(5)</span></div></div>
+  <p>三个模型的职责是：<strong>teacher</strong> 产生 ODE 相邻状态；<strong>online</strong> 接收梯度并更新 θ；<strong>target</strong> 用 θ⁻ 给出停止梯度的一致性目标。把 target 叫成 teacher 会掩盖训练里真正有两条教师来源的事实。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · consistency_losses：时间与分支构造</span><pre><code>indices = th.randint(0,num_scales-1,(x_start.shape[0],),
+                     device=x_start.device)
+t = (sigma_max**(1/rho)+indices/(num_scales-1)*
+     (sigma_min**(1/rho)-sigma_max**(1/rho)))**rho
+t2 = (sigma_max**(1/rho)+(indices+1)/(num_scales-1)*
+      (sigma_min**(1/rho)-sigma_max**(1/rho)))**rho
+x_t = x_start + noise * append_dims(t,dims)
+distiller = denoise_fn(x_t,t)
+if teacher_model is None:
+    x_t2 = euler_solver(x_t,t,t2,x_start).detach()
+else:
+    x_t2 = heun_solver(x_t,t,t2,x_start).detach()
+distiller_target = target_denoise_fn(x_t2,t2).detach()</code></pre></div>
+  <p>这段代码里 t 对应较晚的高噪时刻，t2 对应更早的低噪时刻，因此 t2≤t。变量名 next_t 不是“绝对时间上更晚”，而是 ODE 求解器向数据端迈出的下一步。按数组下标增长理解成加噪方向，会把整个算法读反。</p>
+  <h3>一次 CD 更新的逐步形状</h3>
+  <ol>
+    <li>x_start 与 noise 都是 [B,3,H,W]；indices 是 [B]，所以每个样本可以选择不同相邻区间。</li>
+    <li>x_t、教师求解的 x_t2 都保持 [B,3,H,W]，target 与 online 的端点输出也保持该形状。</li>
+    <li>只有 online 前向建立训练计算图。教师与 target 均在 no_grad 下运行，其结果还显式 detach。</li>
+    <li>L2 时 mean_flat 对 C,H,W 求均值，得到 [B]；乘以时间权重 [B]，外层再对 batch 求均值。</li>
+  </ol>
+  <div class="algorithm"><strong>CD 的紧凑算法（对应论文 Algorithm 2）</strong><ol><li>初始化 θ⁻←θ；教师 φ 固定。</li><li>采样 x、n 与 x<sub>t<sub>n+1</sub></sub>。</li><li>教师 ODE 求解得到 x̂<sub>t<sub>n</sub></sub><sup>φ</sup>。</li><li>比较 online 与 target 的端点预测，只对 θ 反向传播。</li><li>优化 θ 后，用 EMA 更新 θ⁻，重复直到收敛。</li></ol></div>
+</section>
+
+<section class="doc-block" id="solvers">
+  <h2>5. Euler 与 Heun：教师轨迹误差如何进入目标</h2>
+  <p>EDM 形式下 ODE 斜率可直接由去噪器写成 d=(x−D(x,t))/t。Euler 只用当前点斜率：</p>
+  <div class="math-scroll"><div class="math">x′=x+d·Δt，&nbsp;&nbsp; Δt=t<sub>n</sub>−t<sub>n+1</sub><span class="equation-number">(6)</span></div></div>
+  <p>Heun 先用 Euler 走到预测点，再评估预测点斜率，用首尾斜率平均：</p>
+  <div class="math-scroll"><div class="math">x<sub>pred</sub>=x+dΔt；&nbsp;&nbsp; x′=x+(d+d<sub>pred</sub>)Δt/2<span class="equation-number">(7)</span></div></div>
+  <div class="code-block"><span class="code-label">官方源码节选 · consistency_losses 内的 Heun 目标更新</span><pre><code>denoiser = teacher_denoise_fn(x,t)
+d = (x-denoiser)/append_dims(t,dims)
+samples = x+d*append_dims(next_t-t,dims)
+denoiser_next = teacher_denoise_fn(samples,next_t)
+next_d = (samples-denoiser_next)/append_dims(next_t,dims)
+samples = x+(d+next_d)*append_dims((next_t-t)/2,dims)
+return samples</code></pre></div>
+  <p>用一个标量例子看差异。设 t=2、next_t=1，教师第一次去噪输出 D=0.4，则 d=(2−0.4)/2=0.8，Euler 预测为 2+0.8×(−1)=1.2。若教师在新状态给出 D_next=0.3，则 next_d=(1.2−0.3)/1=0.9，Heun 最终为 2+(0.8+0.9)×(−1)/2=1.15。这个 0.05 的差别会直接进入 target 输入，不是可以忽略的实现细节。</p>
+  <p>Euler 的局部误差为二阶、全局误差为一阶；Heun 在适当光滑条件下提高阶数，但需要两次教师去噪。论文定理 1 在 Lipschitz 与局部误差等假设下，给出零一致性损失时端点误差 O((Δt)<sup>p</sup>)，p 是求解器阶数。这个结论描述离散间隔趋小时的渐近行为，不是有限训练图像质量的无条件保证。</p>
+  <p>因此比较实验时必须同时记录 N、求解器与教师调用次数。固定 N 时 Heun 通常增加训练成本；只报告“用了多少离散步”而忽略每步调用数，会高估它的训练效率。</p>
+</section>
+
+<section class="doc-block" id="ema">
+  <h2>6. EMA target：目标为什么必须慢半拍且停止梯度</h2>
+  <p>online 参数 θ 每一步都在改变。若 target 与 online 始终相同且允许双向梯度，一致性损失可能让两支同时向容易优化的方向移动，训练不稳定。论文使用：</p>
+  <div class="math-scroll"><div class="math">θ⁻ ← stopgrad(μθ⁻+(1−μ)θ)<span class="equation-number">(8)</span></div></div>
+  <p>μ 越接近 1，target 跟随越慢。例如旧 target 参数为 1.0、online 为 0.8、μ=0.95，则新 target=0.95×1.0+0.05×0.8=0.99。它只向 online 移动了 0.01，因此不会在一次优化后完全追随新答案。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · nn.py 与 train_util.py：EMA 和参数冻结</span><pre><code>def update_ema(target_params, source_params, rate=0.99):
+    for targ,src in zip(target_params,source_params):
+        targ.detach().mul_(rate).add_(src,alpha=1-rate)
+
+# CMTrainLoop 初始化与每次有效优化后：
+self.target_model.requires_grad_(False)
+with th.no_grad():
+    update_ema(target_model_master_params,
+               self.mp_trainer.master_params,rate=target_ema)</code></pre></div>
+  <p>官方 target 是独立创建的 UNet，并从 online 参数复制初始化；不是引用同一个 Python 对象。训练时 target_model.train()，所以 dropout 等行为仍是训练模式。consistency_losses 在 online 前向前保存 RNG 状态，再在 target 前向前恢复，目的是让两边使用一致的 dropout 随机性，避免额外噪声破坏配对。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · 相邻分支的 dropout 随机状态</span><pre><code>dropout_state = th.get_rng_state()
+distiller = denoise_fn(x_t,t)
+# 教师求解器在这里构造 x_t2。
+th.set_rng_state(dropout_state)
+distiller_target = target_denoise_fn(x_t2,t2)
+distiller_target = distiller_target.detach()</code></pre></div>
+  <p>还有两个 EMA 容易混淆：CMTrainLoop 的 _update_target_ema 更新一致性 target；从父类继承的 _update_ema 还会维护用于保存 checkpoint 的若干 online EMA 参数。启动参数 ema_rate 与 start_ema/target_ema_mode 控制的不是同一份状态。</p>
+  <p>理论上论文讨论优化收敛时 θ⁻ 与 θ 接近；实际训练中 target 始终带有历史滞后。若错误地对 target 做反向传播，或者每次直接复制 online 而不做 EMA，损失数值与优化轨迹都不再对应论文算法。</p>
+</section>
+
+<section class="doc-block" id="independent-training">
+  <h2>7. 独立 Consistency Training：同一 x、同一 z 的配对</h2>
+  <p>CT 不需要预训练 score 模型。对真实样本 x 与同一个 z∼N(0,I)，直接构造：</p>
+  <div class="math-scroll"><div class="math">x<sub>t<sub>n+1</sub></sub>=x+t<sub>n+1</sub>z，&nbsp;&nbsp; x<sub>t<sub>n</sub></sub>=x+t<sub>n</sub>z<span class="equation-number">(9)</span></div></div>
+  <div class="math-scroll"><div class="math">L<sub>CT</sub><sup>N</sup>=E[λ(t<sub>n</sub>)d(f<sub>θ</sub>(x+t<sub>n+1</sub>z,t<sub>n+1</sub>),f<sub>θ⁻</sub>(x+t<sub>n</sub>z,t<sub>n</sub>))]<span class="equation-number">(10)</span></div></div>
+  <p>“同一 z”非常关键：若两侧独立采样噪声，两个状态不再来自同一条件路径，损失会迫使模型把无关输入映射到一起。官方实现只构造一次 x_t，随后 teacher_model=None 时把 denoiser 设为真实 x_start；Euler 更新正好化简为 x_start+t2·noise。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：可检查形状的 CT 训练步</span><pre><code>z = torch.randn_like(x)                       # [B,C,H,W]
+t_later,t_earlier = adjacent_sigmas(x.shape[0])  # [B],[B]
+x_later = x+t_later[:,None,None,None]*z
+x_earlier = x+t_earlier[:,None,None,None]*z
+online_pred = online(x_later,t_later)
 with torch.no_grad():
-    target = student_ema(x_next,t_next)
-loss = F.mse_loss(student_output,target)
-ema_update(student_ema,student)
-# 输出层使用 boundary condition 参数化，保证 t=epsilon 时近似恒等。</code></pre></div></section><section class="doc-block" id="training"><h2>5. 训练流程与推理步骤</h2><ol><li>准备与原任务一致的数据、条件和预处理，固定坐标/时间/帧序约定。</li><li>按论文选择训练阶段、损失、条件 dropout 与可训练参数。</li><li>用小 batch 验证前向 shape、loss 有限性和梯度是否进入新增模块。</li><li>推理从正确先验/初始状态开始，按对应采样器更新，不把训练捷径直接搬到推理。</li><li>分别评估质量、控制或效率指标，记录采样步数、上下文长度、batch 和硬件。</li></ol></section><div class="code-block"><span class="code-label">训练/推理诊断 · 教学检查代码（非官方源码）</span><pre><code># 每个实现都应先通过这类基础诊断，再讨论模型效果。
-with torch.autograd.set_detect_anomaly(True):
-    output = model(sample_input,condition)
-    loss = objective(output,target)
-    assert torch.isfinite(loss)
-    loss.backward()
-for name,param in model.named_parameters():
-    if param.requires_grad:
-        assert param.grad is not None, f&quot;no gradient: {name}&quot;
-# 采样时确认：time direction、guidance、mask、dtype、设备与 reduction。</code></pre></div></section><section class="doc-block" id="limitations"><h2>6. 局限与易混淆点</h2><p>本页的教学代码不能替代完整官方训练配置，尤其是数据治理、分布式训练、权重、EMA、数值稳定性和评估协议。论文声明的效果来自其特定数据与实验条件，不应当作本地实测。</p><p>如果原文没有公开完整实现，应该将“论文机制”与“可复现源码”分开描述；若有后续版本，也要核对原始论文与当前代码仓库是否仍相同。</p></section><section class="doc-block" id="reproduce"><h2>7. 实现与复现清单</h2><ul class="checklist"><li>写清输入输出、张量维度、概率分布/目标和时间索引。</li><li>对核心数学操作写独立单元测试，不依赖生成结果“看起来正常”。</li><li>检查冻结/训练参数列表、条件 dropout 与空条件语义。</li><li>分离质量、控制精度和推理成本指标。</li><li>保留原文、代码版本、数据预处理和训练超参数。</li></ul></section><section class="doc-block doc-sources" id="sources"><h2>8. 原文与核对范围</h2><ul><li><a href="https://arxiv.org/abs/2303.01469">论文原文与版本记录</a></li><li><a href="https://arxiv.org/html/2303.01469">论文 HTML 全文</a>：公式、结构与实验细节。</li></ul><p>本页为基于论文的阅读笔记，教学代码不隶属于论文作者。当前页面未声称核验完整官方训练源码，后续可继续扩展为逐文件源码导读。</p></section><section class="doc-block"><h2>返回分类</h2><div class="paper-nav"><a href="../index.html">论文精读首页</a><a href="../categories/generative-foundations.html">生成模型与基础架构</a></div></section></main><script>document.addEventListener('DOMContentLoaded',()=>{const nav=document.querySelector('.toc-rail'),ts=[...document.querySelectorAll('section[id]')].filter(x=>x.querySelector('h2'));if(nav){const title=document.createElement('div');title.className='toc-title';title.textContent='代表论文深度精读';const links=ts.map(t=>{let a=document.createElement('a');a.href='#'+t.id;a.textContent=t.querySelector('h2').textContent;a.dataset.target=t.id;return a});nav.replaceChildren(title,...links);const obs=new IntersectionObserver(es=>{let v=es.filter(e=>e.isIntersecting).sort((a,b)=>Math.abs(a.boundingClientRect.top)-Math.abs(b.boundingClientRect.top))[0];if(v)links.forEach(a=>a.classList.toggle('active',a.dataset.target===v.target.id))},{rootMargin:'-12% 0px -68% 0px'});ts.forEach(t=>obs.observe(t))}document.querySelectorAll('.code-block').forEach(b=>{let c=b.querySelector('code'),btn=document.createElement('button');btn.textContent='复制';btn.className='copy-code';b.appendChild(btn);btn.onclick=async()=>{try{await navigator.clipboard.writeText(c.innerText);btn.textContent='已复制'}catch(_){btn.textContent='请手动复制'}setTimeout(()=>btn.textContent='复制',1600);}});});</script></body></html>
+    target_pred = target(x_earlier,t_earlier)
+loss = metric(online_pred,target_pred).mean()
+optimizer.zero_grad(); loss.backward(); optimizer.step()
+ema_update(target,online,mu)</code></pre></div>
+  <h3>为什么不用教师仍有理论联系</h3>
+  <p>对 x<sub>t</sub>=x+t z，有 E[(x<sub>t</sub>−x)/t²|x<sub>t</sub>]=−∇log p<sub>t</sub>(x<sub>t</sub>)。也就是说，给定带噪状态，真实数据残留项的条件期望可以估计 score，而无需先训练教师。论文定理 2 在光滑性、二阶矩、真实 score 匹配等条件下说明：使用 Euler 且 Δt→0 时，CD 损失与 CT 损失相差 o(Δt)。</p>
+  <p>这不是说任意有限 N 下二者逐样本相等，也不是说 CT 完全没有偏差。CD 的目标依赖教师质量和 ODE 求解误差；CT 省去教师，却承担相邻间隔和目标网络带来的近似。实际选择要看是否有高质量教师、训练资源以及目标任务。</p>
+  <p>官方 CT 使用 progressive scales 与 adaptive EMA。N(k) 随训练增大，相邻间隔随之缩小；μ(k)=exp(−c/N(k))，其中 c=−log(μ₀)N₀。若 N 增大而 μ 不适配，target 的时间尺度可能与离散间隔不再匹配，导致收敛速度或稳定性下降。</p>
+</section>
+
+<section class="doc-block" id="sampling">
+  <h2>8. 一步与多步采样：加噪为什么不是倒退</h2>
+  <p>一步生成从 x̂<sub>T</sub>=T·z 开始，其中 z 是标准高斯噪声，然后一次得到：</p>
+  <div class="math-scroll"><div class="math">x̂<sub>ε</sub>=f<sub>θ</sub>(x̂<sub>T</sub>,T)<span class="equation-number">(11)</span></div></div>
+  <p>若希望用更多计算换质量，可在中间时刻 τ 对当前 clean 估计重新加噪，再映射回端点：</p>
+  <div class="math-scroll"><div class="math">x̂<sub>τ</sub>=x+√(τ²−ε²)z，&nbsp;&nbsp; x←f<sub>θ</sub>(x̂<sub>τ</sub>,τ)<span class="equation-number">(12)</span></div></div>
+  <p>为什么加的是 √(τ²−ε²)，不是 τ？因为 x 被视作近似位于 ε 的干净端点，而目标状态总方差需要达到 τ²；已有端点对应 ε²，新增独立高斯项补足剩余方差。若直接把 x+τz 送入模型，等效噪声尺度会变成 √(τ²+ε²)，与传入时间不一致。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · karras_sample 与一步/多步入口</span><pre><code>x_T = generator.randn(*shape,device=device) * sigma_max
+sample_fn = {'onestep':sample_onestep,
+             'multistep':stochastic_iterative_sampler}[sampler]
+# sample_onestep 只在 sigmas[0]（即 sigma_max）调用一次。
+return distiller(x,sigmas[0]*x.new_ones([x.shape[0]]))</code></pre></div>
+  <div class="code-block"><span class="code-label">官方源码节选 · stochastic_iterative_sampler 的实际循环</span><pre><code>for i in range(len(ts)-1):
+    t = (t_max**(1/rho)+ts[i]/(steps-1)*
+         (t_min**(1/rho)-t_max**(1/rho)))**rho
+    x0 = distiller(x,t*s_in)
+    next_t = (t_max**(1/rho)+ts[i+1]/(steps-1)*
+              (t_min**(1/rho)-t_max**(1/rho)))**rho
+    next_t = np.clip(next_t,t_min,t_max)
+    x = x0+generator.randn_like(x)*np.sqrt(next_t**2-t_min**2)
+return x</code></pre></div>
+  <p>官方 <code>--ts 0,22,39 --steps 40</code> 的 CD 例子包含三次索引，却只循环两次：第一次从 T 调用模型，加噪到 τ<sub>1</sub>；第二次从 τ<sub>1</sub> 调用模型，最后加噪到 t_min。末端这个近乎零的噪声用于返回算法的约定输出，并不意味着多调用了一次网络。</p>
+  <p>论文时间点 τ<sub>1</sub>&gt;…&gt;τ<sub>N−1</sub>，通过贪心与 ternary search 针对 FID 搜索；官方 scripts/ternary_search.py 对应这一流程。因此不能把官方启动脚本里的具体索引当成所有 checkpoint 的通用最优值，也不能把多步 consistency sampling 与 DDPM/Heun 完整 ODE 采样混为一谈。</p>
+</section>
+
+<section class="doc-block" id="network">
+  <h2>9. UNet 结构、条件与计算成本</h2>
+  <p>官方 create_model 构造的是图像 UNetModel，不是 DiT。以 ImageNet-64 启动配置为例，输入 [B,3,64,64]，num_channels=192、num_res_blocks=3、channel_mult=(1,2,3,4)，注意力分辨率设置为 32、16、8。主干通过下采样/上采样与 skip connection 保持输出空间大小，时间嵌入经 ResBlock 注入特征。</p>
+  <p>class_cond=True 时模型额外接收 1000 类标签，类别嵌入与时间嵌入共同进入 UNet。生成时 model_kwargs 必须同时传给 teacher、online 和 target，不能让 online 有类别而 target 没有，否则比较的就不是同一条件分布下的端点。</p>
+  <p>论文的核心改动主要是输出参数化与训练/采样目标，而不是发明新的注意力层。直接复用扩散 UNet 的好处是可以从教师参数初始化 online，并共享成熟的预条件设计；代价是一步生成仍需一次完整大 UNet，延迟并非“接近零”。</p>
+  <p>训练成本也要拆看：CT 每个 microbatch 至少 online 与 target 两次前向，但只有 online 反向；CD 还增加教师的 Heun 两次前向。多步推理按模型调用数增加，而 FID 搜索时间点本身还要生成大量评估样本，这部分成本不包含在一次最终推理里。</p>
+  <div class="table-scroll"><table class="doc-data-table"><thead><tr><th>对象</th><th>CD</th><th>CT</th><th>是否训练</th></tr></thead><tbody><tr><td>预训练 teacher</td><td>Heun 构造相邻 ODE 状态</td><td>不需要</td><td>否，评估模式</td></tr><tr><td>online UNet</td><td>处理 t 的 noisy input</td><td>处理较晚条件路径状态</td><td>是</td></tr><tr><td>target UNet</td><td>处理教师给出的较早状态</td><td>处理 x+t2·z</td><td>不反向，仅 EMA</td></tr></tbody></table></div>
+</section>
+
+<section class="doc-block" id="official-source">
+  <h2>10. 官方源码调用链：从入口到 loss 再到保存</h2>
+  <p>建议按下面顺序读，而不是只打开 karras_diffusion.py 的一个函数。启动命令进入 scripts/cm_train.py，脚本创建 EMA/尺度调度与模型，然后交给 CMTrainLoop；每次 forward_backward 根据 training_mode 调 consistency_losses，优化后更新 target，并把 online、EMA、optimizer、target 分别保存。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · train_util.py：训练模式的实际分派</span><pre><code>if self.training_mode == 'consistency_distillation':
+    compute_losses = functools.partial(
+        self.diffusion.consistency_losses,self.ddp_model,micro,num_scales,
+        target_model=self.target_model,teacher_model=self.teacher_model,
+        teacher_diffusion=self.teacher_diffusion,model_kwargs=micro_cond)
+elif self.training_mode == 'consistency_training':
+    compute_losses = functools.partial(
+        self.diffusion.consistency_losses,self.ddp_model,micro,num_scales,
+        target_model=self.target_model,model_kwargs=micro_cond)</code></pre></div>
+  <p>scripts/cm_train.py 在有 teacher_model_path 时载入教师并设为 eval、冻结参数，还把 online 初始化为教师参数。没有路径时 teacher_model=None，consistency_losses 走无教师 Euler 分支。虽然 launch.sh 的 CT 示例仍写了 teacher_model_path，但 consistency_training 分派并没有把 teacher 传入损失，因此不能据此声称 CT 使用教师训练。</p>
+  <p>script_util.py 的 create_ema_and_scales_fn 实现 fixed、progressive 和 adaptive 组合；create_model_and_diffusion 设置 distillation=True，使 denoise 使用边界条件系数。karras_diffusion.py 中 get_scalings 则服务于普通 EDM，二者不能换错。</p>
+  <p>scripts/image_sample.py 组装采样入口，karras_sample 选择 onestep 或 multistep；scripts/ternary_search.py 搜索时间点；scripts/launch.sh 提供 ImageNet/LSUN 的完整超参数。阅读公开仓库的 checkpoint 时还应核对 model-card.md 与许可证，不能把下载到权重当成已经复现实验。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · script_util.py：渐进 N 与自适应 μ</span><pre><code>scales = np.ceil(np.sqrt(
+    (step/total_steps)*((end_scales+1)**2-start_scales**2)
+    +start_scales**2)-1).astype(np.int32)
+scales = np.maximum(scales,1)
+c = -np.log(start_ema)*start_scales
+target_ema = np.exp(-c/scales)
+return float(target_ema),int(scales+1)</code></pre></div>
+  <p>这里返回的 scales 还 +1，而 μ 用加一之前的 scales 计算，是公开实现的具体索引约定。写独立复现时不要随意改这一段再声称与原实验等价；至少应固定 step、N₀、N_end 做数值对照。</p>
+</section>
+
+<section class="doc-block" id="implementation">
+  <h2>11. 从零实现：可运行的最小核心与边界测试</h2>
+  <p>下面的 NumPy 教学代码只实现系数、Karras 时间表与一次一维 CT 配对，便于不用深度模型也能手算核对。它不是官方代码，也不会训练图像生成器。重点是把公式、数组形状和时间方向放在同一个可检查例子中。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：NumPy 数值检查</span><pre><code>import numpy as np
+
+def scalings(sigma,sigma_data=.5,sigma_min=.002):
+    sigma=np.asarray(sigma,dtype=np.float64)
+    skip=sigma_data**2/((sigma-sigma_min)**2+sigma_data**2)
+    out=(sigma-sigma_min)*sigma_data/np.sqrt(sigma**2+sigma_data**2)
+    cin=1/np.sqrt(sigma**2+sigma_data**2)
+    return skip,out,cin
+
+def schedule(n,n_max=80.,n_min=.002,rho=7.):
+    i=np.arange(n,dtype=np.float64)
+    return (n_max**(1/rho)+i/(n-1)*
+            (n_min**(1/rho)-n_max**(1/rho)))**rho
+
+skip,out,cin=scalings(.002)
+assert np.isclose(skip,1.) and np.isclose(out,0.)
+t=schedule(4); assert np.all(t[1:]&lt;t[:-1])
+x=np.array([2.]); z=np.array([.5])
+x_later=x+t[0]*z; x_earlier=x+t[1]*z
+# 理想一致性函数应让两个不同输入都输出真实端点 x=2。</code></pre></div>
+  <p>真实 PyTorch 实现还需 UNet、LPIPS、RAdam、混合精度、分布式梯度同步、数据与 FID。建议先验证这个小核心，再接模型；否则若端点或时间表已经错误，长时间训练只会掩盖问题。</p>
+  <h3>一个完整的一维配对例子</h3>
+  <p>设真实数据 x=2、固定噪声 z=0.5、t_later=4、t_prev=2，则两侧输入分别为 4 和 3。理想一致性函数应满足 online(4,4)≈2、target(3,2)≈2。CT 的 3 恰好由 x+t_prev z 得到；CD 的 3 若来自教师 ODE，则只是估计值，应写成 x̂，不能当作真实标签 2。</p>
+  <p>若错误地给两侧分别采样 z=0.5 和 z=−0.5，第二输入就变成 2−1=1，与第一输入不属于同一条件路径。即使 loss 下降，也不能据此证明模型学到了原论文的一致性映射。</p>
+</section>
+
+<section class="doc-block" id="design-rationale">
+  <h2>12. 设计理由、损失度量与误差边界</h2>
+  <p>论文比较 L2、L1、LPIPS 等度量。L2 对逐像素平方差敏感，L1 更抗离群值，LPIPS 比较预训练感知特征；生成图像的感知质量与像素误差并不总是一致。官方 LPIPS 分支把 [−1,1] 输出映射到 [0,1]，并在图像小于 256 时双线性缩放到 224；输入范围和尺寸是损失语义的一部分。</p>
+  <p>时间权重由 snrs=σ<sup>−2</sup> 与 weight_schedule 决定。Karras 权重为 σ<sup>−2</sup>+1/σ_data²，uniform 则全为 1。不同噪声尺度对总损失的贡献不同，不能只比较 loss 标量就判断模型在每个 σ 上都改善。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · L1/L2/LPIPS 的分支与 reduction</span><pre><code>if self.loss_norm == 'l2':
+    loss = mean_flat((distiller-distiller_target)**2)*weights
+elif self.loss_norm == 'lpips':
+    if x_start.shape[-1] &lt; 256:
+        distiller = F.interpolate(distiller,size=224,mode='bilinear')
+        distiller_target = F.interpolate(distiller_target,size=224,
+                                         mode='bilinear')
+    loss = self.lpips_loss((distiller+1)/2,
+             (distiller_target+1)/2)*weights
+# mean_flat 对非 batch 维求均值；最终 batch loss 在训练循环中再 mean。</code></pre></div>
+  <p>定理 1 的 O((Δt)<sup>p</sup>) 需要 Lipschitz 网络、均匀局部求解误差和零一致性损失等条件；定理 2 的 CD/CT 渐近关系也需要真实 score、Euler 与光滑性等条件。它们提供设计解释，不应简化成“N 越大 FID 必然越低”或“CT 与 CD 永远等价”。</p>
+  <p>独立 CT 中，小 N 的间隔大、优化较容易但离散偏差更明显；大 N 缩小间隔，却让两个输入更接近、目标学习更困难。progressive N 与 adaptive μ 的组合是在训练可达性与渐近精度之间折中，不是任意附加技巧。</p>
+</section>
+
+<section class="doc-block" id="debugging">
+  <h2>13. 失败调试：按症状定位到具体变量</h2>
+  <div class="table-scroll"><table class="doc-data-table"><thead><tr><th>症状</th><th>优先检查</th><th>为什么</th></tr></thead><tbody>
+  <tr><td>σ=ε 输出不等于输入</td><td>是否用了 boundary_condition 系数；σ_min 是否一致</td><td>端点约束错误会让参数化失去论文保证</td></tr>
+  <tr><td>训练突然发散</td><td>target 是否冻结、detach、独立 EMA；两侧 dropout RNG</td><td>移动目标或额外随机性会破坏配对监督</td></tr>
+  <tr><td>CT 损失异常低但样本无意义</td><td>两侧是否使用同一个 z，online/target 是否同一对象</td><td>配对错误或共享双向优化可能得到退化解</td></tr>
+  <tr><td>多步比一步差</td><td>ts 顺序、sqrt 参数、模型训练覆盖的 σ 区间</td><td>加噪幅度不匹配或外推会累积误差</td></tr>
+  <tr><td>Heun 训练远慢于 Euler</td><td>teacher NFE 与 no_grad</td><td>Heun 每个目标步调用两次教师</td></tr>
+  <tr><td>loss 是 NaN</td><td>sqrt(τ²−ε²)、log σ、FP16 主参数与 LPIPS 输入</td><td>负平方根、零对数和溢出都可能出现</td></tr></tbody></table></div>
+  <p>推荐定位顺序：先在单样本、float32、无 dropout 下验证端点系数；再固定 x,z 检查两个时间状态；然后关闭教师测试 CT 配对；最后恢复分布式、混合精度与 LPIPS。每一步打印形状、最小/最大值和梯度范数，而不是靠肉眼观察几张样本。</p>
+  <p>若恢复 checkpoint 后结果漂移，应检查 target_model 和 optimizer 是否一并恢复，global_step 是否继续驱动 N/μ 调度。只加载 online 权重会改变 target 的历史状态和训练阶段，严格说不是同一训练过程的续跑。</p>
+</section>
+
+<section class="doc-block" id="unit-tests">
+  <h2>14. 单元测试与复现检查清单</h2>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：PyTorch 梯度与 EMA 测试</span><pre><code>online = torch.nn.Linear(2,2,bias=False)
+target = copy.deepcopy(online).requires_grad_(False)
+x_later = torch.ones(1,2,requires_grad=True)
+x_earlier = torch.ones(1,2)*.5
+pred = online(x_later)
+with torch.no_grad(): ref = target(x_earlier)
+pred.square().sum().backward()
+assert pred.requires_grad and not ref.requires_grad
+assert all(p.grad is None for p in target.parameters())
+with torch.no_grad():
+    for p,q in zip(target.parameters(),online.parameters()):
+        before=p.clone(); p.mul_(.95).add_(q,alpha=.05)
+        assert torch.allclose(p,.95*before+.05*q)
+# 另测：sigma 广播后形状为 [B,1,1,1]，tau&gt;=epsilon。</code></pre></div>
+  <ul class="checklist">
+    <li>端点：σ=σ_min 时 c_skip=1、c_out=0，任意 Fθ 输出都不改变 fθ(x,ε)=x。</li>
+    <li>时间表：σ 从 σ_max 单调下降到 σ_min，t2≤t；相邻索引不会越界。</li>
+    <li>配对：CT 两侧由同一 x 和同一 z 生成，batch 内每样本索引形状正确。</li>
+    <li>教师：CD 中教师参数无梯度且 eval，Heun 有两次去噪调用。</li>
+    <li>目标：target 独立于 online、无梯度，优化之后才执行 EMA 更新。</li>
+    <li>采样：初始噪声乘 σ_max，τ≥ε，每轮重新采样噪声，记录真实 NFE。</li>
+    <li>评估：区分论文报告与本地结果；固定样本数、参考集、checkpoint、时间点和数据预处理。</li>
+    <li>恢复：同时保存 online、target、optimizer、global_step 和 EMA/尺度配置。</li>
+  </ul>
+</section>
+
+<section class="doc-block" id="limitations">
+  <h2>15. 局限、适用边界与常见误解</h2>
+  <p>Consistency Models 并不自动保证任意任务一步高质量生成。性能受教师质量、主干容量、度量、离散间隔、数据与采样时间点影响。一步推理速度快，但训练 CD 需要教师与 target 多次前向，不能把推理 NFE 直接当作全流程计算成本。</p>
+  <p>一致性函数依赖 PF ODE 的定义；换用不同噪声调度、预测参数化或条件分布时，需要重新核对相应系数与目标。把后续 Latent Consistency Models、视频一致性蒸馏或实时世界模型的结构、数据和性能全部归入 2023 年原论文，是不正确的。</p>
+  <p>多步采样不是传统扩散的完整反向链，也不是单调增加步数就必然更好。时间点通过特定数据集的 FID 搜索获得，可能过拟合评价协议；FID 改善也不等于每一种编辑任务、语义保真度或人类偏好都改善。</p>
+  <p>本文只进行论文与源码静态阅读，未执行训练或生成，也不声称复现任何论文指标。官方代码中的具体实现细节、公开权重许可与论文理论假设应分别核对。</p>
+</section>
+
+<section class="doc-block doc-sources" id="sources">
+  <h2>16. 原文与官方实现</h2>
+  <ul class="source-links">
+    <li><a href="https://arxiv.org/abs/2303.01469">Consistency Models</a>：重点阅读式 (1)–(10)、Algorithm 1–3、Theorem 1–2 与消融实验。</li>
+    <li><a href="https://github.com/openai/consistency_models">openai/consistency_models 官方实现</a>：本文静态核对 main 分支公开代码；未运行训练、推理或模型下载。</li>
+    <li>核心源码：<a href="https://github.com/openai/consistency_models/blob/main/cm/karras_diffusion.py">karras_diffusion.py</a>、<a href="https://github.com/openai/consistency_models/blob/main/cm/script_util.py">script_util.py</a>、<a href="https://github.com/openai/consistency_models/blob/main/cm/train_util.py">train_util.py</a>、<a href="https://github.com/openai/consistency_models/blob/main/cm/nn.py">nn.py</a>。</li>
+    <li>训练与采样入口：<a href="https://github.com/openai/consistency_models/blob/main/scripts/cm_train.py">cm_train.py</a>、<a href="https://github.com/openai/consistency_models/blob/main/scripts/image_sample.py">image_sample.py</a>、<a href="https://github.com/openai/consistency_models/blob/main/scripts/launch.sh">launch.sh</a>、<a href="https://github.com/openai/consistency_models/blob/main/scripts/ternary_search.py">ternary_search.py</a>。</li>
+  </ul>
+  <p>证据边界：官方源码节选用于解释函数关系，部分片段为节省宽度略去无关分支；NumPy/PyTorch 单元测试为本文教学实现。所有论文性能结论均属于原作者实验，不是本地实测。</p>
+</section></main>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const nav = document.querySelector('.toc-rail');
+  const targets = [...document.querySelectorAll('section[id]')].filter(
+    section => !section.classList.contains('no-toc') && section.querySelector(':scope > h2')
+  );
+  const title = document.createElement('div');
+  title.className = 'toc-title';
+  title.textContent = document.body.dataset.toc || '本文目录';
+  const links = targets.map(target => {
+    const a = document.createElement('a');
+    a.href = '#' + target.id;
+    a.dataset.target = target.id;
+    a.textContent = target.querySelector(':scope > h2').textContent.trim();
+    a.title = a.textContent;
+    a.setAttribute('aria-label', a.textContent);
+    return a;
+  });
+  if (nav) nav.replaceChildren(title, ...links);
+  const setActive = id => links.forEach(a => a.classList.toggle('active', a.dataset.target === id));
+  if (targets[0]) setActive(targets[0].id);
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries.filter(e => e.isIntersecting).sort(
+        (a,b) => Math.abs(a.boundingClientRect.top)-Math.abs(b.boundingClientRect.top))[0];
+      if (visible) setActive(visible.target.id);
+    }, {rootMargin:'-12% 0px -68% 0px',threshold:.01});
+    targets.forEach(t => observer.observe(t));
+  }
+  const fallback = text => {
+    const area = document.createElement('textarea');
+    area.value = text; area.style.position='fixed'; area.style.opacity='0';
+    document.body.appendChild(area); area.select(); document.execCommand('copy'); area.remove();
+  };
+  document.querySelectorAll('.code-block').forEach(block => {
+    const code = block.querySelector('pre code'); if (!code) return;
+    const button = document.createElement('button');
+    button.type='button'; button.className='copy-code'; button.textContent='复制';
+    block.appendChild(button);
+    button.addEventListener('click', async () => {
+      try {
+        if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(code.innerText);
+        else fallback(code.innerText);
+        button.textContent='已复制';
+      } catch (_) {
+        try { fallback(code.innerText); button.textContent='已复制'; }
+        catch (_) { button.textContent='复制失败'; }
+      }
+      setTimeout(() => button.textContent='复制',1600);
+    });
+  });
+});
+</script>
+</body></html>
