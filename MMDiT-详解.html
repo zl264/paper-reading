@@ -924,7 +924,8 @@ figcaption, .figcap, .diagram-caption {
   <a href="#ch8-2" class="lvl2">8.2 Euler 采样循环</a>
   <a href="#ch9">9 SD3 / SD3.5 / FLUX 的架构差异</a>
   <a href="#ch10">10 总结</a>
-  <a href="#ch11">参考资料</a>
+  <a href="#ch11">11 训练条件、版本差异与单元测试</a>
+  <a href="#ch12">参考资料</a>
 </nav>
 
 <!-- ================= 正文 ================= -->
@@ -971,7 +972,7 @@ figcaption, .figcap, .diagram-caption {
       <td><strong>MMDiT</strong></td>
       <td>SD3 / SD3.5</td>
       <td>文本 token 与图像 token 在每个 block 内做<strong>一次联合自注意力</strong>,双向交换信息;两种模态各持一套权重</td>
-      <td>计算量随序列长度平方增长,需要 QK-Norm 等稳定化设计</td>
+      <td>计算量随序列长度平方增长；大规模训练可用 QK-Norm 等提高稳定性</td>
     </tr>
   </table>
   </div>
@@ -1107,7 +1108,7 @@ figcaption, .figcap, .diagram-caption {
       <path d="M118,205 C 250,290 520,300 648,100" stroke="#b0b0c0" stroke-width="1.8" fill="none" stroke-dasharray="6,5"/>
       <text x="250" y="292" font-size="12" fill="#8a8a94">传统扩散的随机路径(弯曲、步数多)</text>
     </svg>
-    <figcaption>图 2-1:Rectified Flow 用直线连接数据与噪声,目标速度为常量;采样沿直线路径积分,所需步数更少。</figcaption>
+    <figcaption>图 2-1:Rectified Flow 用直线连接数据与噪声,目标速度为常量;路径更直不保证固定少步就更好，实际采样仍受速度网络与 ODE 求解误差影响。</figcaption>
   </figure>
 
   <div class="callout warn doc-callout doc-note">
@@ -1124,7 +1125,7 @@ figcaption, .figcap, .diagram-caption {
   <p>SD3 的完整推理管线包含五个部分,其中只有 MMDiT 是训练出来的去噪骨干,其余都是冻结的预训练模块:</p>
   <ol>
     <li><strong>三个文本编码器</strong>(冻结):CLIP-L、OpenCLIP-bigG、T5-XXL。前两个 CLIP 各产出 token 序列和一个池化向量;T5-XXL 产出语义更强的长 token 序列。</li>
-    <li><strong>文本序列拼接</strong>:三个编码器的 token 序列被投影到统一维度后沿序列维拼接,形成 MMDiT 的文本流输入。</li>
+    <li><strong>文本序列拼接</strong>：论文中 CLIP-L 与 OpenCLIP-bigG 的 penultimate token 特征先在通道维拼成 [B,77,2048]，再在通道维补零到 4096；T5-XXL 为 [B,77,4096]，二者沿序列维拼成 [B,154,4096]，最后由可学习投影进入模型宽度 D。不是三路各投影后直接拼接。</li>
     <li><strong>VAE 编码器</strong>(仅训练 VAE 时使用;推理生图时用不到):把真实图像压成 16 通道 latent。</li>
     <li><strong>MMDiT 主干</strong>:在带噪 latent 上做速度场预测,这是本文的主角。</li>
     <li><strong>VAE 解码器</strong>(冻结):把去噪完成的 latent 还原成像素图像。</li>
@@ -1151,8 +1152,8 @@ figcaption, .figcap, .diagram-caption {
       <text x="340" y="138" font-size="12" fill="#55555f" text-anchor="middle">T5-XXL → token 序列</text>
 
       <rect x="490" y="82" width="180" height="40" rx="10" fill="#efeafd" stroke="#5845e6"/>
-      <text x="580" y="99" font-size="12.5" fill="#3d2fb3" text-anchor="middle">投影 + 拼接</text>
-      <text x="580" y="115" font-size="11" fill="#3d2fb3" text-anchor="middle">文本 token c_txt [B, M, D]</text>
+      <text x="580" y="99" font-size="12.5" fill="#3d2fb3" text-anchor="middle">CLIP 通道拼接 + 补零，再与 T5 序列拼接</text>
+      <text x="580" y="115" font-size="11" fill="#3d2fb3" text-anchor="middle">论文：c_ctxt [B,154,4096] → D</text>
 
       <!-- 图像侧 -->
       <rect x="24" y="200" width="170" height="46" rx="10" fill="#fdeaea" stroke="#c62828"/>
@@ -1211,7 +1212,7 @@ figcaption, .figcap, .diagram-caption {
     <tr><td><code class="inl">H, W</code></td><td>latent 的空间尺寸</td><td>64×64(对应 512×512 图像)</td></tr>
     <tr><td><code class="inl">p</code></td><td>patch 边长</td><td>2</td></tr>
     <tr><td><code class="inl">N</code></td><td>图像 token 数 = (H/p)·(W/p)</td><td>32×32 = 1024</td></tr>
-    <tr><td><code class="inl">M</code></td><td>文本 token 数(三编码器拼接后)</td><td>例如 77+77+256 ≈ 410(具体随实现)</td></tr>
+    <tr><td><code class="inl">M</code></td><td>论文 SD3 的文本上下文 token 数</td><td>77+77=154；原始上下文为 4096 维，再投影到 D</td></tr>
     <tr><td><code class="inl">h</code></td><td>注意力头数</td><td>24(head_dim = D/h = 64)</td></tr>
   </table>
   </div>
@@ -1225,10 +1226,11 @@ figcaption, .figcap, .diagram-caption {
     </div>
   </div>
 
-  <p><strong>文本侧</strong>:各文本编码器输出维数不同(CLIP-L 768、bigG 1280、T5-XXL 4096),先各自线性投影到统一维度再拼接:</p>
+  <p><strong>文本侧</strong>：论文先把 CLIP-L 的 768 维与 bigG 的 1280 维 penultimate token 特征沿通道维拼接为 [B,77,2048]，再在通道末端补零为 [B,77,4096]；T5-XXL 为 [B,77,4096]。两组沿 token 维拼接后才是 [B,154,4096]，最后投影到 MMDiT 宽度 D：</p>
   <div class="formula math-scroll">
     <div class="math">
-    concat(proj_L, proj_G, proj_T5) → <strong>x_txt ∈ [B, M, D]</strong>
+    concat_seq(zero_pad_channel(concat_channel(CLIP_L,CLIP_bigG),4096),T5)
+→ [B,154,4096] → Linear(4096,D) → <strong>x_txt ∈ [B,154,D]</strong>
     <span class="flabel">文本流 token;不同模态使用不同位置编码策略,文本通常不加 2D 位置编码</span>
   
     </div>
@@ -1700,15 +1702,15 @@ class PatchEmbed(nn.Module):
     SD3 Medium 对应 depth=24, dim=1536;SD3.5 Large 对应 depth=38, dim=2432。"""
 
     def __init__(self, depth=8, dim=512, heads=8,
-                 in_ch=16, patch=2, img_size=64, txt_len=256):
+                 in_ch=16, patch=2, img_size=64, txt_len=154):
         super().__init__()
         self.patch = patch
         self.in_ch = in_ch
         self.patch_embed = PatchEmbed(in_ch, patch, dim, img_size)
-        self.txt_proj = nn.Linear(dim, dim)   # 教学简化:假设文本编码器输出已是 dim
+        self.txt_proj = nn.Linear(4096, dim)   # 论文输入 [B,154,4096]；实际可变 token 长由 padding/mask 处理
         self.t_embed = TimestepEmbedder(dim)
         # 教学简化:池化文本向量用一个可学习投影代替 CLIP 池化拼接
-        self.pool_proj = nn.Linear(dim, dim)
+        self.pool_proj = nn.Linear(2048, dim)
 
         self.blocks = nn.ModuleList(
             [MMDiTBlock(dim, heads) for _ in range(depth)]
@@ -1838,7 +1840,7 @@ def sample(model, txt_tokens, txt_pooled, uncond_tokens, uncond_pooled,
 </code></pre>
   </div>
 
-  <p>Rectified Flow 的一个漂亮性质:如果速度场学得完美且数据-噪声对是直线插值,理论上一两步就能走到终点。实际中模型学到的是所有数据-噪声对的<strong>边缘平均速度场</strong>,路径仍有曲率,但比 DDPM 直得多——这就是 SD3 用 28 步左右即可出图的原因,也是蒸馏版(Turbo 类)能把步数压到 1~4 步的理论基础。</p>
+  <p>Rectified Flow 的直线条件路径和更简单的速度目标是其重要性质，但网络实际学习的是所有数据—噪声对的条件平均速度场，ODE 积分的截断误差也不会消失。论文比较不同时间采样与 5/50 步求解表现，不能简单归因成“SD3 必然用 28 步”。Turbo/蒸馏版的 1–4 步还依赖额外训练，不是原 MMDiT 架构自动带来的能力。</p>
 </section>
 
 <!-- ================= 第 9 章 ================= -->
@@ -1896,8 +1898,34 @@ def sample(model, txt_tokens, txt_pooled, uncond_tokens, uncond_pooled,
   </div>
 </section>
 
+<section id="ch11" class="doc-block">
+  <h2><span class="ch-no">11</span>训练条件、版本差异与单元测试</h2>
+  <p>论文 SD3 的 pooled vector 是 768+1280=2048 维，上下文为 154×4096；这与 SD3.5 Medium 可能移除 T5 的模型卡/实现配置不同。不能把一个生态版本的 token 长度或文本编码器数量写成整个 MMDiT 架构的固定定义。</p>
+  <p>训练时 QK-RMSNorm 作用于两个模态的 Q/K，并有可学习缩放；论文在大模型 bf16 训练中配合 AdamW 的 ε=10⁻¹⁵。它不是训练稳定性的普遍保证。可变分辨率还涉及二维频率位置网格的扩展/插值、bucketed aspect ratio 与 timestep schedule shift，不能仅把输入 H/W 改大就认为完成适配。</p>
+  <p>论文部分实验为 classifier-free guidance 分别独立将三个文本编码器输出置零，概率各 46.4%，使三者同时为零的概率约 0.464³≈10%。这说明 dropout 作用在输入条件的表示层，而不是训练时随机丢弃 MMDiT block。推理 CFG 则在相同 z_t、t 下分别计算条件/无条件速度，再做 v_u+g(v_c−v_u)，两路的 token 顺序和 batch 必须对齐。</p>
+  <div class="codeblock code-block"><div class="codehead code-label"><span class="fname">教学单元测试 · 非官方源码</span><span class="lang">Python</span></div><pre><code class="language-python">def test_sd3_text_shapes(clip_l,clip_g,t5):
+    # [B,77,768] 与 [B,77,1280] 先通道拼接，而非序列拼接。
+    clip = torch.cat([clip_l,clip_g],dim=-1)
+    assert clip.shape==(clip_l.shape[0],77,2048)
+    clip = F.pad(clip,(0,4096-2048))
+    context = torch.cat([clip,t5],dim=1)
+    assert context.shape==(clip_l.shape[0],154,4096)
+    assert torch.equal(context[:,77:,:],t5)
+    return context
+
+def euler_step(z,v,t_now,t_next):
+    # v=ε−x 指向噪声端；从 t_now 到较小 t_next 要乘负 Δt。
+    assert t_next &lt; t_now
+    return z+(t_next-t_now)*v
+
+# 单元测试还应覆盖：联合注意力按 N/M 拆分；Q/K norm 沿 head_dim；
+# AdaLN gate 零初始化；输出 unpatchify 后仍为 [B,16,H,W]。</code></pre></div>
+  <p>排错顺序建议：先验证文本 154×4096 与池化 2048；再验证 patchify/unpatchify 互逆；然后固定相同 z 检查 CFG 的正负分支；最后才调 guidance 与 Euler 步数。若输出语义弱，先检查文本 token 是否错位；若 bf16 不稳定，先检查 QK 归一化和 AdamW ε，而不是只换更大 batch。</p>
+  <p>本页没有实际运行 SD3 模型或完整训练，教学测试用于说明应验证的不变量。SD3.5、FLUX 与 diffusers 的类名和规模是后续资料，不属于原论文的直接实验结论；使用具体 checkpoint 时应再读其模型卡与固定版本源码。</p>
+</section>
+
 <!-- ================= 参考资料 ================= -->
-<section id="ch11" class="refs doc-block doc-sources">
+<section id="ch12" class="refs doc-block doc-sources">
   <h2><span class="ch-no">§</span>参考资料</h2>
   <ul>
     <li>Esser et al., <em>Scaling Rectified Flow Transformers for High-Resolution Image Synthesis</em>, arXiv:2403.03206, 2024(MMDiT / SD3 原论文)。<a href="https://arxiv.org/abs/2403.03206">https://arxiv.org/abs/2403.03206</a></li>
