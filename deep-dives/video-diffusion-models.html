@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Video Diffusion Models：从图像扩散到时空视频建模｜论文深度精读</title><style>
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Video Diffusion Models：时空分解的视频扩散｜深度精读</title><style>
 :root {
   --page: #ffffff;
   --ink: #2f302d;
@@ -668,7 +668,7 @@ a:hover {
   }
 }
 
-  
+
 
     .doc-page { --code-bg: #151922; }
     .doc-block h3 { margin: 32px 0 10px; color: var(--ink); font-size: 19px; line-height: 1.45; }
@@ -712,24 +712,589 @@ a:hover {
       .code-block { break-inside: avoid; }
       .math-scroll { overflow: visible; }
     }
-   .doc-page{max-width:1520px}.doc-block h3{margin:28px 0 10px;font-size:19px}.reading-note{color:var(--muted);font-size:14px}.lead{font-size:17px}.paper-nav{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;font-size:13px}.math-scroll{width:fit-content;max-width:100%;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;margin:14px 0}.math{padding:13px 16px;width:max-content;font-family:"Cambria Math",Cambria,serif;font-size:17px;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0;background:#151922;border-radius:14px;overflow:hidden}.code-block pre{padding:47px 20px 20px;overflow:auto;max-width:100%;color:#e5e7eb;font-size:13px;line-height:1.65}.code-label{position:absolute;top:12px;left:18px;color:#9aa4b2;font-size:12px}.copy-code{position:absolute;right:9px;top:8px;background:#202633;color:#cbd5e1;border:1px solid #3a4352;border-radius:7px;padding:4px 9px;font-size:12px;cursor:pointer}.table-frame{width:100%;overflow:auto;border:1px solid var(--line);border-radius:14px}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px}.doc-data-table th,.doc-data-table td{padding:11px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}.doc-data-table th{background:var(--soft)}.doc-warning{padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;margin:20px 0}.diagram-frame{padding:18px;overflow:auto;border:1px solid var(--line);border-radius:14px}.figure-svg{width:100%;min-width:650px;height:auto}.svg-title{font-size:16px;font-weight:600;fill:#2f302d}.svg-small{font-size:12px;fill:#5c6470}.figure-caption{color:var(--muted);font-size:14px}.file-ref{font-size:13px;color:#526d8c;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0}.checklist li{padding-left:23px;position:relative;margin:8px 0}.checklist li:before{content:'✓';position:absolute;left:0;color:#0f766e}@media print{.toc-rail,.copy-code{display:none}.doc-page{margin:0;width:100%;max-width:none}}</style></head><body><nav class="toc-rail"></nav><main class="doc-page"><header class="doc-title" id="top"><h1>Video Diffusion Models：从图像扩散到时空视频建模</h1><p class="doc-subtitle">视频扩散将图像扩散网络扩展到时间维。</p><p class="reading-note">依据 <a href="https://arxiv.org/abs/2204.03458">arXiv:2204.03458</a> 原文与公开资料阅读。本页代码为解释机制的教学实现/伪代码，未标为官方源码；未执行模型训练或推理。</p><div class="paper-nav"><a href="../index.html">论文精读首页</a><a href="../categories/video-generation.html">所属分类：视频生成与时空一致性</a></div></header>
-<section class="doc-block" id="problem"><h2>1. 任务与核心问题</h2><p>视频扩散将图像扩散网络扩展到时间维。</p><p>时空 U-Net、视频与图像联合训练、条件视频生成与采样。。视频模型不仅需要图像质量，还要处理时序、内容和条件的同步；不能把单帧指标当成完整视频能力。</p><div class="doc-note"><p><strong>范围提醒：</strong>原论文与后续版本可能采用不同骨干、训练数据或推理配置。本页聚焦标题对应工作，不将后续功能混入原始方法。</p></div></section>
-<section class="doc-block" id="principle"><h2>2. 原理与条件建模</h2><p>视频扩散将图像扩散网络扩展到时间维。 时空 U-Net、视频与图像联合训练、条件视频生成与采样。。可将条件视频生成概括为：</p><div class="math-scroll"><div class="math">x<sub>1:T</sub> ∼ p<sub>θ</sub>(x<sub>1:T</sub> | c<sub>content</sub>,c<sub>motion</sub>,h<sub>history</sub>)<span class="equation-number">(1)</span></div></div><p>其中 content、motion 与 history 的具体形式依方法不同。需要明确它是否逐帧自回归、是否同时生成整段、是否使用外部几何或历史，以及训练与推理时这些信息是否相同。</p></section>
-<section class="doc-block" id="architecture"><h2>3. 详细结构与数据流</h2><p>时空 U-Net、视频与图像联合训练、条件视频生成与采样。。实现时先把输入视频转换为 latent/token，再经过时间或跨视角交互，最后通过相应解码器输出帧。每一阶段的帧数、空间分辨率和条件来源必须一致。</p><div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>组件</th><th>输入</th><th>输出与检查点</th></tr></thead><tbody><tr><td>编码/压缩</td><td>RGB、文本、参考图或历史</td><td>视频 latent/token；空间和时间压缩率</td></tr><tr><td>时空/条件交互</td><td>noisy token、条件、mask/cache</td><td>交换时间与内容信息，避免未来泄漏</td></tr><tr><td>预测与解码</td><td>去噪状态或下一帧分布</td><td>噪声/速度/token，再经 VAE 或像素头</td></tr></tbody></table></div><div class="diagram-frame"><svg class="figure-svg" viewBox="0 0 1000 250" role="img" aria-label="Video Diffusion Models：从图像扩散到时空视频建模 的数据流"><rect x="20" y="70" width="225" height="85" rx="12" fill="#eef5ff" stroke="#257de0"/><text x="132" y="107" text-anchor="middle" class="svg-title">视频 / 文本 / 控制条件</text><text x="132" y="134" text-anchor="middle" class="svg-small">输入与历史状态</text><path d="M245 112 H375" stroke="#788493"/><rect x="380" y="70" width="250" height="85" rx="12" fill="#eefaf6" stroke="#00a887"/><text x="505" y="107" text-anchor="middle" class="svg-title">时空生成与条件融合</text><text x="505" y="134" text-anchor="middle" class="svg-small">Video Diffusion Models</text><path d="M630 112 H755" stroke="#788493"/><rect x="760" y="70" width="220" height="85" rx="12" fill="#fffaf0" stroke="#d28e05"/><text x="870" y="107" text-anchor="middle" class="svg-title">输出视频 / 评价</text><text x="870" y="134" text-anchor="middle" class="svg-small">质量、同步、时延</text></svg></div></section>
-<section class="doc-block" id="implementation"><h2>4. 具体实现：核心计算代码</h2><p>下面的代码突出论文机制的输入、状态和输出，不是完整官方训练框架。真实实现还需模型权重、VAE/tokenizer、条件预处理、分布式训练与评估。</p><div class="code-block"><span class="code-label">教学实现 / 伪代码 · 非官方源码</span><pre><code># 教学实现 · 非官方源码：视频帧作为额外时间轴
-# 输入 [B,C,T,H,W]，卷积在空间上逐帧处理，时间注意力交换帧间特征。
-x = spatial_resnet_video(x,t_emb)
-x = rearrange(x,&#x27;b c t h w -&gt; (b h w) t c&#x27;)
-x = temporal_attention(x)+x
-x = rearrange(x,&#x27;(b h w) t c -&gt; b c t h w&#x27;,h=H,w=W)
-# 仍按视频扩散目标预测噪声；联合图像训练可令 T=1。</code></pre></div></section>
-<section class="doc-block" id="training"><h2>5. 训练与推理算法</h2><ol><li>构造同步的视频、文本/运动/历史条件，先验证时间对齐。</li><li>根据方法训练扩散、token 或自回归目标；区分 teacher forcing 与模型自身历史。</li><li>推理按同一控制接口输入，逐段或整段采样；注意条件切换、随机种子和缓存更新。</li><li>输出前分别检查画面质量、时序一致性、条件遵循和实际延迟。</li></ol><div class="code-block"><span class="code-label">教学检查 · 非官方源码</span><pre><code># 最小训练/推理检查
-assert video.shape[time_dim] == condition.shape[time_dim]
-assert torch.isfinite(loss)
-loss.backward()
-assert any(p.grad is not None for p in trainable_modules)
-# 若使用因果 cache，检查当前 chunk 无法读取未来帧。
-# 若使用 CFG，明确负分支保留哪些条件。</code></pre></div></section>
-<section class="doc-block" id="comparison"><h2>6. 与相关方法的区别</h2><p>本工作的主要技术边界是：时空 U-Net、视频与图像联合训练、条件视频生成与采样。。它不应与只做文本到视频的模型、只控制相机的模型或纯逐场景 3D 重建混为一谈。比较时应固定骨干、帧数、分辨率和评价指标。</p></section>
-<section class="doc-block" id="limits"><h2>7. 局限、成本与复现检查</h2><ul class="checklist"><li>长时误差、动作幅度、身份保持和跨镜头/跨视角一致性需分别评价。</li><li>推理速度必须说明硬件、采样步数、视频长度、VAE 与缓存成本。</li><li>公开代码缺失时，不应声称已核验官方训练源码；教学实现只用于理解。</li><li>数据版权、人物肖像、驾驶/医疗数据的适用范围需要单独核对。</li></ul></section>
-<section class="doc-block doc-sources" id="sources"><h2>8. 原文与来源</h2><ul><li><a href="https://arxiv.org/abs/2204.03458">论文与版本记录</a></li><li><a href="https://arxiv.org/html/2204.03458">论文 HTML：结构、公式与实验</a></li></ul><p>本页为中文技术阅读笔记，不声称执行论文训练或性能复现。</p></section><section class="doc-block"><h2>返回分类</h2><div class="paper-nav"><a href="../index.html">论文精读首页</a><a href="../categories/video-generation.html">生成模型与基础架构</a></div></section></main><script>document.addEventListener('DOMContentLoaded',()=>{const nav=document.querySelector('.toc-rail'),ts=[...document.querySelectorAll('section[id]')].filter(x=>x.querySelector('h2'));if(nav){const title=document.createElement('div');title.className='toc-title';title.textContent='代表论文深度精读';const links=ts.map(t=>{let a=document.createElement('a');a.href='#'+t.id;a.textContent=t.querySelector('h2').textContent;a.dataset.target=t.id;return a});nav.replaceChildren(title,...links);const obs=new IntersectionObserver(es=>{let v=es.filter(e=>e.isIntersecting).sort((a,b)=>Math.abs(a.boundingClientRect.top)-Math.abs(b.boundingClientRect.top))[0];if(v)links.forEach(a=>a.classList.toggle('active',a.dataset.target===v.target.id))},{rootMargin:'-12% 0px -68% 0px'});ts.forEach(t=>obs.observe(t))}document.querySelectorAll('.code-block').forEach(b=>{let c=b.querySelector('code'),btn=document.createElement('button');btn.textContent='复制';btn.className='copy-code';b.appendChild(btn);btn.onclick=async()=>{try{await navigator.clipboard.writeText(c.innerText);btn.textContent='已复制'}catch(_){btn.textContent='请手动复制'}setTimeout(()=>btn.textContent='复制',1600);}});});</script></body></html>
+
+.doc-page{max-width:1520px}.doc-block h3{margin:30px 0 10px;color:var(--ink);font-size:19px;line-height:1.45}.lead{font-size:17px;line-height:1.85}.reading-note{margin-top:20px;color:var(--muted);font-size:14px}.paper-nav,.paper-meta{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px;font-size:13px}.paper-nav a,.paper-meta a,.paper-meta span{padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:#526071}.paper-meta a{color:var(--accent)}.math-scroll{width:fit-content;max-width:100%;margin:15px 0 20px;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;border-radius:0 10px 10px 0}.math{width:max-content;padding:13px 16px;color:#27364a;font-family:"Cambria Math","STIX Two Math",Cambria,serif;font-size:17px;line-height:1.75;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0 24px;overflow:hidden;border:1px solid #242b38;border-radius:14px;background:#151922}.code-block pre{max-width:100%;max-height:680px;margin:0;padding:48px 20px 20px;overflow:auto;color:#e5e7eb;font-size:13px;line-height:1.65;tab-size:4}.code-block code{font-family:"Cascadia Code",Consolas,monospace}.code-label{position:absolute;top:12px;left:18px;max-width:calc(100% - 100px);overflow:hidden;color:#9aa4b2;font-size:12px;text-overflow:ellipsis;white-space:nowrap}.copy-code{position:absolute;top:8px;right:9px;padding:4px 9px;border:1px solid #3a4352;border-radius:7px;background:#202633;color:#cbd5e1;font:inherit;font-size:12px;cursor:pointer}.doc-warning{margin:22px 0;padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;color:#5b4b2f}.table-frame,.table-scroll{width:100%;max-width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:#fff}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.45}.doc-data-table th,.doc-data-table td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.doc-data-table th{background:var(--soft);color:#566173}.diagram-frame{padding:18px}.figure-svg{display:block;width:100%;height:auto;min-width:620px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}.svg-title{fill:#2f302d;font-size:16px;font-weight:600}.svg-small{fill:#5c6470;font-size:12px}.figure-caption{margin-top:9px;color:var(--muted);font-size:14px}.figure-caption strong,.figure-caption span{display:block}.file-ref{display:inline-block;margin:-8px 0 20px;color:#526d8c;font-size:13px;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0!important}.checklist li{position:relative;padding-left:25px;margin:8px 0}.checklist li::before{content:"✓";position:absolute;left:0;color:#0f766e}.doc-sources li{margin:10px 0;overflow-wrap:anywhere}.toc-rail{padding:28px 16px 36px;scrollbar-width:thin;scrollbar-color:#d5d9e1 transparent}.toc-title{padding:0 12px 16px;margin-bottom:8px;border-bottom:1px solid var(--line);font-size:14px;line-height:1.45}.toc-rail a{display:block;padding:8px 11px 8px 15px;border-left:2px solid transparent;border-radius:0 7px 7px 0;font-size:12.5px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:1180px){.doc-page{width:100%;margin-left:0;padding:40px 22px 60px}.toc-rail{display:none}}
+@media print{.toc-rail,.copy-code{display:none!important}.doc-page{width:100%;margin:0;padding:24px;max-width:none}.code-block,.table-frame,.diagram-frame{break-inside:avoid}}
+</style></head><body data-toc="Video Diffusion Models：时空分解的视频扩散"><nav class="toc-rail"></nav><main class="doc-page"><header class="doc-title" id="top">
+  <h1>Video Diffusion Models：把图像扩散扩成时空分解的 3D U-Net</h1>
+  <p class="doc-subtitle">从连续时间高斯扩散与 ε/v 预测，逐层追到 [B,T,C,H,W]、空间/时间注意力、独立图像帧、classifier-free guidance、祖先采样和重建引导；并严格说明官方代码快照的实际边界。</p>
+  <p class="reading-note">精读对象：Jonathan Ho、Tim Salimans、Alexey Gritsenko、William Chan、Mohammad Norouzi、David J. Fleet，<a href="https://arxiv.org/abs/2204.03458">Video Diffusion Models</a>，arXiv:2204.03458v2，2022-06-22。本文已读取原论文正文及附录，并对本地 <code>google-research-master</code> 压缩快照执行 <code>ZipFile.testzip()</code>（通过）与路径/文本静态检索。未运行安装脚本、训练或推理，不声称本地复现指标，也不存在本文验证过的官方完整 checkpoint。</p>
+  <div class="paper-nav"><a href="../index.html">← 论文精读首页</a><a href="../categories/video-generation.html">所属分类：视频生成与时空一致性</a></div>
+</header>
+
+<section class="doc-block" id="scope-and-problem">
+  <h2>1. 论文真正解决的问题：整段去噪，而非逐帧美化</h2>
+  <p>给定一段视频 <span class="mi">x</span>，模型要一次学习固定帧数、固定空间分辨率的联合分布 <span class="mi">p(x)</span> 或条件分布 <span class="mi">p(x|c)</span>。单帧看起来真实还不够：人物的位置、刚体运动、遮挡和光照必须跨帧协调。作者保留高斯扩散模型“给真实数据逐步加噪，再学习去噪”的基本框架，主要改动落在能装下视频的网络，以及把短片段扩展成长视频的条件采样。</p>
+  <p>一个有用但有限的类比是：空间网络像逐页修图的绘图员，时间注意力像把同一位置的连续画格摊在桌上核对的动画师。二者交替工作，最后交付整段影片，而不是把每张独立图片拼起来。类比失效之处在于：空间与时间并不是语义上完全独立的两个人；它们只是对同一个可微特征张量的不同轴向计算，梯度会在整个 U-Net 中共同传播。</p>
+  <div class="doc-warning"><strong>源码边界必须先讲清。</strong>用户提供的 <code>source.zip</code> 是 Google Research 多项目大仓的快照。它含 <code>frechet_video_distance/</code> 等视频相关工具，但不含 <code>video_diffusion/</code>，对论文题名、arXiv:2204.03458 和 reconstruction guidance 的文本检索，没有本论文模型实现命中（唯一后者命中在无关的 <code>nf_diffusion/</code> 多视图项目）。故下文没有“论文官方 3D U-Net 文件 → 函数 → 训练入口”这条可诚实给出的调用链。论文机制与标注为“教学实现”的 PyTorch 代码严格分开，绝不把 <code>autoregressive_diffusion/</code>、<code>nf_diffusion/</code> 或后续视频仓库冒充本作。</div>
+  <p>论文结尾还明确说作者决定<strong>不发布模型</strong>。因此不能把网上的同名权重、演示页面或第三方实现写成“Ho 等人的官方完整 checkpoint”。本文所有核心网络代码都是依据论文结构重写的教学实现，用来暴露形状和计算关系，而不是声称恢复作者隐藏的超参数、数据管线或训练细节。</p>
+</section>
+
+<section class="doc-block" id="forward-and-objective">
+  <h2>2. 从一条视频到一个训练样本：前向加噪与预测目标</h2>
+  <p>论文采用连续时间记法：扩散时间 <span class="mi">t∈[0,1]</span>，<span class="mi">t=0</span> 接近数据端，<span class="mi">t=1</span> 接近标准高斯端。这里的 <span class="mi">t</span> 是<strong>噪声时间</strong>，不是视频帧号。对整段视频使用同一个 <span class="mi">t</span> 与同一个噪声调度；不同空间位置和视频帧有不同的随机噪声分量。</p>
+  <div class="math-scroll"><div class="math">z<sub>t</sub> = α<sub>t</sub>x + σ<sub>t</sub>ε，&nbsp; ε∼N(0,I)，&nbsp; λ<sub>t</sub>=log(α<sub>t</sub><sup>2</sup>/σ<sub>t</sub><sup>2</sup>)<span class="equation-number">(1)</span></div></div>
+  <p><span class="mi">x</span> 是干净视频，<span class="mi">z<sub>t</sub></span> 是与它同形状的带噪视频，<span class="mi">α<sub>t</sub></span> 控制保留的信号，<span class="mi">σ<sub>t</sub><sup>2</sup></span> 控制噪声方差；log-SNR <span class="mi">λ<sub>t</sub></span> 随 <span class="mi">t</span> 下降。前向马尔可夫转移还满足 <span class="mi">q(z<sub>t</sub>|z<sub>s</sub>)=N((α<sub>t</sub>/α<sub>s</sub>)z<sub>s</sub>, σ<sub>t|s</sub><sup>2</sup>I)</span>，其中 <span class="mi">s&lt;t</span>，<span class="mi">σ<sub>t|s</sub><sup>2</sup>=(1−e<sup>λ<sub>t</sub>−λ<sub>s</sub></sup>)σ<sub>t</sub><sup>2</sup></span>。训练时不必从 0 逐步模拟到 <span class="mi">t</span>，直接按式 (1) 采一个噪声时刻即可。</p>
+  <div class="math-scroll"><div class="math">L(θ)=E<sub>x,ε,t</sub>[w(λ<sub>t</sub>)‖x̂<sub>θ</sub>(z<sub>t</sub>,c)−x‖<sub>2</sub><sup>2</sup>]，&nbsp; x̂<sub>θ</sub>=(z<sub>t</sub>−σ<sub>t</sub>ε<sub>θ</sub>)/α<sub>t</sub><span class="equation-number">(2)</span></div></div>
+  <p>实际以 ε 预测时，网络输出与 <span class="mi">x</span> 同形的噪声张量，MSE 目标是 <span class="mi">ε</span>，再由上式还原 clean prediction。最小二乘的意义是逼近条件均值 <span class="mi">E[x|z<sub>t</sub>,c]</span>；它不是直接输出一条“确定的运动轨迹”。条件 <span class="mi">c</span> 可以是文本，也可为空；<span class="mi">λ<sub>t</sub></span> 经嵌入后告诉网络当前噪声尺度。</p>
+  <p>论文对 BAIR、Kinetics 等部分模型还使用 <span class="mi">v</span>-prediction。若采用满足 <span class="mi">α<sub>t</sub><sup>2</sup>+σ<sub>t</sub><sup>2</sup>=1</span> 的常见 VP 记法，可定义 <span class="mi">v=α<sub>t</sub>ε−σ<sub>t</sub>x</span>，于是 <span class="mi">x=α<sub>t</sub>z<sub>t</sub>−σ<sub>t</sub>v</span>，<span class="mi">ε=σ<sub>t</sub>z<sub>t</sub>+α<sub>t</sub>v</span>。这是一组代数转换，不是另一种视频架构。若实现不满足单位范数约束，就不能盲用这组式子。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：整段视频加噪与 ε/v 目标</span><pre><code>import torch
+
+def broadcast(a, x):
+    # a: [B], x: [B,T,C,H,W] -> [B,1,1,1,1]
+    return a.to(dtype=x.dtype, device=x.device)[:, None, None, None, None]
+
+def make_training_example(x, cond, denoiser, alpha, sigma, target="eps"):
+    # x: [B,T,C,H,W]; 同一样本的全部帧共享扩散时刻。
+    B = x.shape[0]
+    t = torch.rand(B, device=x.device)       # 论文：均匀采 t
+    a, s = broadcast(alpha(t), x), broadcast(sigma(t), x)
+    eps = torch.randn_like(x)                # 每帧、每像素独立分量
+    z = a * x + s * eps
+    pred = denoiser(z, t, cond)              # [B,T,C,H,W]
+    if target == "eps":
+        goal = eps
+        x_hat = (z - s * pred) / a.clamp_min(1e-5)
+    elif target == "v":                     # 仅适用于 alpha²+sigma²=1
+        goal = a * eps - s * x
+        x_hat = a * z - s * pred
+    else:
+        raise ValueError(target)
+    return ((pred - goal) ** 2).mean(), z, x_hat
+# 权重调度、EMA、分布式采样及真实 BERT 条件需另行实现。</code></pre></div>
+  <p>这个块刻意让 <span class="mi">t</span> 的形状为 <span class="mi">[B]</span>，而不是 <span class="mi">[B,T]</span>。如果把视频帧号当扩散时间，或给每帧独立采 <span class="mi">t</span>，实现的就不是本论文的标准固定片段联合扩散设定。</p>
+</section>
+
+<section class="doc-block" id="tensor-conventions">
+  <h2>3. 张量布局是主线：论文 [T,H,W,C] 与本文 [B,T,C,H,W]</h2>
+  <p>论文图 1 把每个块画成 <span class="mi">frames × height × width × channels</span>，省略外层 batch；为了和现代深度学习实现对照，本文教学代码统一写成 <strong>[B,T,C,H,W]</strong>。两者只是轴排列不同，不代表更换模型。尤其在注意力前后，必须先转换布局，再合并 batch 轴；仅写一个 <code>reshape</code> 而不说明排列，很容易把相邻像素误当相邻帧。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table">
+    <thead><tr><th>计算阶段</th><th>逻辑输入</th><th>注意力/卷积实际布局</th><th>输出不变量</th></tr></thead>
+    <tbody>
+      <tr><td>视频输入与加噪</td><td>x、ε、z<sub>t</sub></td><td>[B,T,C,H,W]</td><td>形状完全相同；t 为 [B]</td></tr>
+      <tr><td>1×3×3 空间卷积</td><td>[B,T,C,H,W]</td><td>折叠为 [B·T,C,H,W]</td><td>仅改 C/H/W，不混合 T</td></tr>
+      <tr><td>空间注意力</td><td>每帧的 H·W 个位置</td><td>[B·T,H·W,C]</td><td>每个 (b,frame) 独立注意</td></tr>
+      <tr><td>时间注意力</td><td>每个空间位置的 T 帧</td><td>[B·H·W,T,C]</td><td>每个 (b,h,w) 独立注意</td></tr>
+      <tr><td>空间下采样第 i 级</td><td>[B,T,C<sub>i</sub>,H<sub>i</sub>,W<sub>i</sub>]</td><td>[B,T,M<sub>i</sub>C,H/2<sup>i</sup>,W/2<sup>i</sup>]</td><td>T 不变，H/W 减半</td></tr>
+      <tr><td>U-Net skip 拼接</td><td>decoder 与同尺度 encoder</td><td>通道轴拼接</td><td>通道约变 2M<sub>i</sub>C，T/H/W 对齐</td></tr>
+    </tbody>
+  </table></div>
+  <p><strong>具体数值跟踪。</strong>取 <span class="mi">B=2,T=16,C=3,H=W=64</span>，则输入有 <span class="mi">[2,16,3,64,64]</span>。空间卷积把前两轴合成 <span class="mi">[32,3,64,64]</span>；若首层把通道映射为 <span class="mi">D=256</span>，得到 <span class="mi">[32,256,64,64]</span>。空间注意力的 Q/K/V 为 <span class="mi">[32,4096,256]</span>，每个样本内是 4096 个空间 token 自注意。时间注意力则先看成 <span class="mi">[2,256,16,64,64]</span>，经 <code>permute(0,3,4,2,1)</code> 得到 <span class="mi">[2,64,64,16,256]</span>，再变为 <span class="mi">[8192,16,256]</span>。16 是序列长度，256 是特征宽度；8192 不是“8192 段视频”，而是两段视频的 4096 个空间位置。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：两种 batch 折叠及其严格逆变换</span><pre><code>def to_space(x):
+    # [B,T,C,H,W] -> [B*T,C,H,W]；只记录不变的 B,T。
+    B, T, C, H, W = x.shape
+    return x.reshape(B * T, C, H, W), (B, T)
+
+def from_space(x, meta):
+    B, T = meta
+    # 输出通道与 H/W 从实际卷积结果读取，支持空间下采样。
+    return x.reshape(B, T, x.shape[1], x.shape[2], x.shape[3])
+
+def to_time(x):
+    # 必须是 permute 后 reshape，不能直接重排元素编号。
+    B, T, C, H, W = x.shape
+    y = x.permute(0, 3, 4, 1, 2).contiguous()
+    return y.reshape(B * H * W, T, C), (B, C, H, W)
+
+def from_time(y, meta):
+    B, C, H, W = meta
+    T = y.shape[1]
+    x = y.reshape(B, H, W, T, C).permute(0, 3, 4, 1, 2)
+    return x.contiguous()                  # [B,T,C,H,W]
+
+# 不变量：from_time(to_time(x)[0], to_time(x)[1]) == x</code></pre></div>
+  <p>这一条 permute–reshape–permute 链是理解源码级实现的入口。空间轴与时间轴都暂时进入 batch，不是为了复制数据，而是让标准二维卷积/一维自注意力 kernels 只处理期望的轴。残差分支保存原形状，注意力输出按完全相同的路径折回。</p>
+</section>
+
+<section class="doc-block" id="unet-backbone">
+  <h2>4. 3D U-Net 到底“三维”在哪里：卷积只跨空间</h2>
+  <p>作者从图像 U-Net 出发，把每个 <span class="mi">3×3</span> 卷积替换为 <span class="mi">1×3×3</span>。按 <span class="mi">T×H×W</span> 的核顺序，时间核长为 1，所以它不是同时看前后帧的 <span class="mi">3×3×3</span> 卷积。真正的跨帧通信来自插入空间注意力之后的时间注意力。这种选择减少卷积本身的时空耦合，也把“独立图像模式”的实现简化成只改时间注意力 mask。</p>
+  <p>下采样支路经过 K 个空间分辨率级，每一级含残差块、空间注意力和时间注意力；下采样只把 <span class="mi">H×W</span> 减半。中间瓶颈处于最低空间分辨率，随后上采样支路恢复空间大小，并与下采样支路同尺度激活在通道维拼接。图 1 中的 <span class="mi">M<sub>1</sub>,…,M<sub>K</sub></span> 是通道倍率，不是帧倍率；上采样侧标示的 <span class="mi">2M<sub>i</sub></span> 正对应 skip 拼接后的通道增加，后续层再映射回所需宽度。</p>
+  <p>噪声 log-SNR <span class="mi">λ<sub>t</sub></span> 与可选条件 <span class="mi">c</span> 形成嵌入向量，经若干 MLP 层后加进每个残差块。论文没有把这个文本路径描述为后来常见的逐层 cross-attention，因此本文也不擅自添加。文本实验使用 BERT-large embeddings，再经 attention pooling；这与 BERT 如何训练、是否开源权重是另一层问题。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：空间残差块与时空块的装配位置</span><pre><code>import torch.nn as nn
+
+class SpaceOnlyConv3d(nn.Conv3d):
+    def __init__(self, cin, cout):
+        # PyTorch Conv3d 接收 [N,C,D,H,W]，D 对应帧轴 T。
+        super().__init__(cin, cout, kernel_size=(1, 3, 3),
+                         padding=(0, 1, 1), bias=False)
+
+class VideoResidualBlock(nn.Module):
+    def __init__(self, cin, cout, emb_dim):
+        super().__init__()
+        self.conv1 = SpaceOnlyConv3d(cin, cout)
+        self.conv2 = SpaceOnlyConv3d(cout, cout)
+        self.norm1 = nn.GroupNorm(32, cout)
+        self.norm2 = nn.GroupNorm(32, cout)
+        self.emb = nn.Linear(emb_dim, cout)
+        self.skip = nn.Conv3d(cin, cout, 1) if cin != cout else nn.Identity()
+        self.act = nn.SiLU()
+
+    def forward(self, x, cond_time_emb):
+        # x: [B,C,T,H,W]；逐帧 norm，避免 GroupNorm 跨 T 统计。
+        h = self.conv1(x)
+        B, C, T, H, W = h.shape
+        h = h.permute(0, 2, 1, 3, 4).reshape(B*T, C, H, W)
+        h = self.norm1(self.act(h))
+        h = h.reshape(B, T, C, H, W).permute(0, 2, 1, 3, 4)
+        e = self.emb(cond_time_emb)[:, :, None, None, None]
+        h = self.conv2(self.act(h + e))
+        h = h.permute(0, 2, 1, 3, 4).reshape(B*T, C, H, W)
+        h = self.norm2(h).reshape(B, T, C, H, W).permute(0, 2, 1, 3, 4)
+        return h + self.skip(x)
+
+# 论文顺序：空间卷积残差块 -> 空间注意力 -> 时间注意力。
+# 本块不宣称复刻作者归一化、初始化或融合的全部工程细节。</code></pre></div>
+  <p>PyTorch 的 <code>Conv3d</code> 接口是 <span class="mi">[B,C,T,H,W]</span>，与本文公共布局不同，所以真实模块入口需要 <code>transpose(1,2)</code>，出口再转回。也可以把 T 折入 batch 后使用 <code>Conv2d(3×3)</code>；两者在“不在时间轴卷积”这一点上等价。无论采用哪种写法，关键都不是名字里有没有“3D”，而是时间核为 1、空间降采样不改变 T。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：显式跟踪空间下采样、skip 与上采样</span><pre><code>import torch.nn.functional as F
+
+def space_down(x, down_weight):
+    # [B,T,C,H,W]；权重只在二维空间卷积。
+    # down_weight: [M*C,C,3,3]，通道由权重而非时间轴改变。
+    B, T, C, H, W = x.shape
+    y, meta = to_space(x)
+    y = F.conv2d(y, down_weight, stride=2, padding=1)  # [B*T,M*C,H/2,W/2]
+    return from_space(y, meta)
+
+def up_and_skip(decoder_x, encoder_x, merge_weight):
+    # 公共布局的通道在 dim=2；绝不能 cat(dim=1) 拼接帧数。
+    B, T, C, h, w = decoder_x.shape
+    assert encoder_x.shape[:2] == (B, T)
+    assert encoder_x.shape[3:] == (2*h, 2*w)
+    y, _ = to_space(decoder_x)
+    y = F.interpolate(y, size=encoder_x.shape[3:], mode="nearest")
+    y = from_space(y, (B, T))
+    y = torch.cat([y, encoder_x], dim=2)              # [B,T,C+Cskip,2h,2w]
+    y, meta = to_space(y)
+    y = F.conv2d(y, merge_weight, kernel_size=1)
+    return from_space(y, meta)
+
+# 例：[2,16,256,16,16] 上采样，与 [2,16,256,32,32] skip
+# 拼成 [2,16,512,32,32]，再 1×1 映射；不是扩成 32 帧。</code></pre></div>
+  <p>这个骨架把论文图 1 的 skip concat 落实为可断言的轴：decoder 先空间上采样，再与 encoder 特征在 C 维拼接。真实实现会用学习到的转置卷积或其他上采样、残差变换和注意力；这里选择 nearest + 1×1 仅为清晰说明形状，不宣称作者采用这一具体上采样器。</p>
+  <p>附录提供的是可核对的模型规模而非万能默认配置：UCF101 大模型 base channels=256，channel multipliers=1,2,4,8，每分辨率 2 块，attention head dimension=64；大型 9×128×128 文本模型 base channels=128，multipliers=1,2,4,8,16，head dimension=128。不能将这些不同任务的数字混成一个 checkpoint 配置。</p>
+</section>
+
+<section class="doc-block" id="factorized-attention">
+  <h2>5. 空间注意力、时间注意力与 factorized space-time</h2>
+  <p>空间注意力在一个固定帧内部进行：对样本 b、帧 τ，令 token 索引 <span class="mi">p=(h,w)</span>，标准缩放点积为 <span class="mi">Attn(Q,K,V)=softmax(QK<sup>T</sup>/√d)V</span>。它不直接读取其他帧。时间注意力则固定 b 和空间位置 p，让 <span class="mi">τ=0,…,T−1</span> 的特征互相读取；它也不直接比较不同像素位置。两个算子串联后，信息可以沿“先空间、再时间、再空间”的路径传播，而非一次构造全部 <span class="mi">T·H·W</span> token 的稠密注意力。</p>
+  <div class="math-scroll"><div class="math">S<sub>b,τ</sub>=Attn(Q<sub>b,τ</sub>,K<sub>b,τ</sub>,V<sub>b,τ</sub>)，&nbsp; U<sub>b,p</sub>=Attn(Q<sub>b,p</sub>,K<sub>b,p</sub>,V<sub>b,p</sub>;R<sub>rel</sub>)<span class="equation-number">(3)</span></div></div>
+  <p>式中 R<sub>rel</sub> 概括时间注意力中的相对位置机制，论文引用 Shaw 等人的 relative position embeddings，用于区分帧的顺序而不绑定绝对视频时间。这里没有规定它一定以加法同时进入 Q/K，也不把 R<sub>rel</sub> 简化成某一个未经论文指定的代码公式。时间自注意力是片段内部的双向注意，不是逐帧因果解码；因此本节没有 KV cache，也不存在“未来帧泄漏”这种自回归训练约束。生成长视频时的自回归发生在<strong>片段级外层循环</strong>。</p>
+  <p>若暂时忽略线性投影和多头拆分，空间注意力的成对分数规模约为 <span class="mi">O(B·T·(HW)<sup>2</sup>)</span>，时间注意力约为 <span class="mi">O(B·HW·T<sup>2</sup>)</span>；联合全注意则是 <span class="mi">O(B·(THW)<sup>2</sup>)</span>。对 <span class="mi">T=16,H=W=64</span>，单个 b 的全注意成对项约为 <span class="mi">(65536)<sup>2</sup>≈42.9 亿</span>；分解后约为 <span class="mi">16·4096<sup>2</sup>+4096·16<sup>2</sup>≈2.70 亿</span>，约为其 1/16。这里比较的是注意力对数，不包括卷积、通道投影、下采样、多层级与实际 kernel 开销。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：空间/时间注意力的真实轴向</span><pre><code>import torch
+import torch.nn.functional as F
+
+def split_heads(x, heads):
+    # [N,L,C] -> [N,heads,L,d]
+    N, L, C = x.shape
+    return x.reshape(N, L, heads, C // heads).transpose(1, 2)
+
+def attention(x, qkv_weight, out_weight, heads, time_mask=None):
+    # qkv_weight: [3C,C]，out_weight: [C,C]；函数式参数便于追踪权重。
+    N, L, C = x.shape
+    assert C % heads == 0
+    d = C // heads
+    qkv = F.linear(x, qkv_weight).reshape(N, L, 3, heads, d)
+    q, k, v = (qkv[:, :, i].transpose(1, 2) for i in range(3))
+    bias = None
+    if time_mask is not None:
+        # [L,L] True 表示禁止；浮点 mask 的 True 语义无歧义。
+        bias = torch.zeros(L, L, dtype=q.dtype, device=q.device)
+        bias = bias.masked_fill(time_mask, float("-inf"))
+        bias = bias[None, None]
+    y = F.scaled_dot_product_attention(q, k, v, attn_mask=bias)
+    y = y.transpose(1, 2).contiguous().reshape(N, L, C)
+    return F.linear(y, out_weight)
+
+def spatial_attention(x, space_qkv, space_out, heads=8):
+    B, T, C, H, W = x.shape
+    y = x.permute(0, 1, 3, 4, 2).reshape(B*T, H*W, C)
+    y = attention(y, space_qkv, space_out, heads)
+    return x + y.reshape(B, T, H, W, C).permute(0, 1, 4, 2, 3)
+
+def temporal_attention(x, time_qkv, time_out, forbidden=None, heads=8):
+    B, T, C, H, W = x.shape
+    y = x.permute(0, 3, 4, 1, 2).reshape(B*H*W, T, C)
+    y = attention(y, time_qkv, time_out, heads, forbidden)
+    y = y.reshape(B, H, W, T, C).permute(0, 3, 4, 1, 2)
+    return x + y
+
+# 参数通常注册在 nn.Module 内；此处为突出 QKV/输出投影与形状而显式传入。
+# 相对位置、norm、dropout 未在此简化块中展开，不冒充完整网络。</code></pre></div>
+  <p>注意力的输入输出保持 <span class="mi">[N,L,C]</span>，残差加回原输入；多头只把通道 C 分成 <span class="mi">heads×d</span>，不改变 token 数和帧数。若把 T 放进空间注意力的序列长度，或把 H·W 放进时间注意力的序列长度，即使张量元素总数不变，模型含义也已彻底不同。</p>
+</section>
+
+<div class="table-scroll diagram-frame">
+<svg class="figure-svg" viewBox="0 0 1180 940" role="img" aria-labelledby="vdm-diagram-title vdm-diagram-desc">
+  <title id="vdm-diagram-title">Video Diffusion Models：时空分解 3D U-Net、联合图像训练与条件采样</title>
+  <desc id="vdm-diagram-desc">原创结构图。第一行展示视频张量通过空间残差块、空间注意力和时间注意力；第二行展示空间 U-Net 下采样、瓶颈、上采样及 skip；第三行展示空间与时间注意力的 batch 转换；底部展示独立图像 mask、CFG 双分支和重建引导回路。</desc>
+  <defs><style>
+    .box{stroke-width:1.5}.blue{fill:#eef5ff;stroke:#3578bd}.orange{fill:#fff3e9;stroke:#d97832}.green{fill:#edf8f4;stroke:#188a72}.gold{fill:#fff8df;stroke:#aa7d18}.gray{fill:#f6f7f9;stroke:#8491a0}.violet{fill:#f4f0fc;stroke:#7960a9}
+    .head{fill:#293340;font-size:19px;font-weight:650}.label{fill:#293340;font-size:15px;font-weight:600}.small{fill:#536171;font-size:13px}.tiny{fill:#596775;font-size:12px}.mono{fill:#334155;font-size:13px;font-family:Consolas,monospace}.wire{stroke:#738296;stroke-width:1.7;fill:none}.dash{stroke-dasharray:6 5}.strong{stroke-width:2.2}.dashdot{stroke-dasharray:8 4 2 4}
+  </style></defs>
+  <rect x="12" y="12" width="1156" height="916" rx="20" fill="#ffffff" stroke="#e0e5eb"/>
+  <text x="34" y="46" class="head">A. 单个时空块：先空间，再时间；输出与原视频同形</text>
+  <rect class="box blue" x="34" y="66" width="158" height="84" rx="12"/>
+  <text x="113" y="96" text-anchor="middle" class="label">带噪视频 z_t</text><text x="113" y="120" text-anchor="middle" class="mono">[B,T,C,H,W]</text><text x="113" y="140" text-anchor="middle" class="tiny">一个样本共享扩散 t</text>
+  <path class="wire" d="M192 108 H224"/>
+  <rect class="box orange" x="224" y="66" width="184" height="84" rx="12"/>
+  <text x="316" y="94" text-anchor="middle" class="label">空间残差块</text><text x="316" y="118" text-anchor="middle" class="small">1×3×3 卷积</text><text x="316" y="140" text-anchor="middle" class="tiny">λ_t 与 c 嵌入后注入</text>
+  <path class="wire" d="M408 108 H440"/>
+  <rect class="box green" x="440" y="66" width="184" height="84" rx="12"/>
+  <text x="532" y="94" text-anchor="middle" class="label">空间注意力</text><text x="532" y="118" text-anchor="middle" class="mono">[B·T, HW, C]</text><text x="532" y="140" text-anchor="middle" class="tiny">每帧内部互相读取</text>
+  <path class="wire" d="M624 108 H656"/>
+  <rect class="box violet" x="656" y="66" width="184" height="84" rx="12"/>
+  <text x="748" y="94" text-anchor="middle" class="label">时间注意力</text><text x="748" y="118" text-anchor="middle" class="mono">[B·HW, T, C]</text><text x="748" y="140" text-anchor="middle" class="tiny">相对位置 + 残差</text>
+  <path class="wire" d="M840 108 H872"/>
+  <rect class="box gold" x="872" y="66" width="270" height="84" rx="12"/>
+  <text x="1007" y="94" text-anchor="middle" class="label">进入同分辨率下一块 / 尺度转换</text><text x="1007" y="118" text-anchor="middle" class="small">卷积时间核为 1，T 不缩短</text><text x="1007" y="140" text-anchor="middle" class="tiny">末层输出 ε̂ 或 v̂：[B,T,C,H,W]</text>
+  <text x="34" y="198" class="head">B. U-Net 只下采样 H、W；skip 在通道维拼接</text>
+  <rect class="box blue" x="48" y="224" width="194" height="75" rx="11"/><text x="145" y="253" text-anchor="middle" class="label">尺度 1：H×W</text><text x="145" y="279" text-anchor="middle" class="mono">C₁=M₁·C</text>
+  <rect class="box orange" x="322" y="250" width="194" height="75" rx="11"/><text x="419" y="279" text-anchor="middle" class="label">尺度 2：H/2×W/2</text><text x="419" y="305" text-anchor="middle" class="mono">C₂=M₂·C</text>
+  <rect class="box violet" x="596" y="276" width="194" height="75" rx="11"/><text x="693" y="305" text-anchor="middle" class="label">瓶颈：H/K×W/K</text><text x="693" y="331" text-anchor="middle" class="mono">C_K=M_K·C</text>
+  <rect class="box green" x="870" y="250" width="236" height="75" rx="11"/><text x="988" y="279" text-anchor="middle" class="label">上采样 + skip + 时空块</text><text x="988" y="305" text-anchor="middle" class="small">逐级恢复，T 始终不变</text>
+  <path class="wire strong" d="M242 262 H280 V288 H322"/><path class="wire strong" d="M516 288 H554 V314 H596"/><path class="wire strong" d="M790 314 H830 V288 H870"/><path class="wire dash" d="M145 224 V195 H988 V250"/>
+  <text x="566" y="187" text-anchor="middle" class="small">encoder activation ─ ─ → decoder 同尺度 skip concat</text>
+  <rect class="box gray" x="870" y="365" width="236" height="54" rx="10"/><text x="988" y="388" text-anchor="middle" class="label">回到 H×W</text><text x="988" y="409" text-anchor="middle" class="tiny">输出不是类别 logits</text><path class="wire" d="M988 325 V365"/>
+  <text x="60" y="355" class="small">空间下采样：</text><text x="60" y="380" class="mono">[B,T,C,H,W] → [B,T,C′,H/2,W/2]</text><text x="60" y="408" class="small">不是时序 VAE；不压缩帧数，也不生成视频 token。</text>
+  <text x="34" y="468" class="head">C. 同一个特征张量的两种视角：折叠的是 batch，不是序列语义</text>
+  <rect class="box gray" x="48" y="492" width="250" height="106" rx="12"/><text x="173" y="521" text-anchor="middle" class="label">公共存储</text><text x="173" y="549" text-anchor="middle" class="mono">x[B,T,C,H,W]</text><text x="173" y="578" text-anchor="middle" class="tiny">permute 必须配套逆 permute</text>
+  <path class="wire" d="M298 529 H354 V502 H410"/><path class="wire" d="M298 561 H354 V584 H410"/>
+  <rect class="box green" x="410" y="482" width="330" height="83" rx="12"/><text x="575" y="511" text-anchor="middle" class="label">空间视角：每一帧一张图</text><text x="575" y="537" text-anchor="middle" class="mono">[B,T,H,W,C] → [B·T,HW,C]</text><text x="575" y="555" text-anchor="middle" class="tiny">QKᵀ 在 H·W 个位置之间</text>
+  <rect class="box violet" x="410" y="576" width="330" height="83" rx="12"/><text x="575" y="605" text-anchor="middle" class="label">时间视角：每个像素一段序列</text><text x="575" y="631" text-anchor="middle" class="mono">[B,H,W,T,C] → [B·HW,T,C]</text><text x="575" y="649" text-anchor="middle" class="tiny">QKᵀ 在 T 个帧位置之间</text>
+  <rect class="box blue" x="804" y="492" width="338" height="144" rx="12"/><text x="973" y="521" text-anchor="middle" class="label">数值例：B=2,T=16,H=W=64,C=256</text><text x="973" y="550" text-anchor="middle" class="mono">空间：N=32，L=4096</text><text x="973" y="578" text-anchor="middle" class="mono">时间：N=8192，L=16</text><text x="973" y="609" text-anchor="middle" class="small">元素总数不变，注意力连接集合不同</text><text x="973" y="629" text-anchor="middle" class="tiny">8192 = 2·64·64，不是视频数量</text>
+  <text x="34" y="710" class="head">D. 训练与推理的三条控制路径（不要混为一个 mask）</text>
+  <rect class="box green" x="34" y="734" width="350" height="162" rx="12"/><text x="209" y="762" text-anchor="middle" class="label">视频 + K 张独立图像：联合训练</text><text x="209" y="789" text-anchor="middle" class="mono">[video T frames ; image₁ ; … ; image_K]</text><text x="209" y="817" text-anchor="middle" class="small">视频区双向注意；每张图像仅自注意</text><text x="209" y="842" text-anchor="middle" class="small">mask 截断时间通信，不删除图像 loss</text><text x="209" y="873" text-anchor="middle" class="tiny">共享空间层；增加独立样本以降低梯度方差</text>
+  <rect class="box gold" x="415" y="734" width="330" height="162" rx="12"/><text x="580" y="762" text-anchor="middle" class="label">Classifier-free guidance：条件采样</text><text x="580" y="790" text-anchor="middle" class="mono">ε_c = model(z_t,t,c)</text><text x="580" y="815" text-anchor="middle" class="mono">ε_u = model(z_t,t,0)</text><text x="580" y="842" text-anchor="middle" class="mono">ε̃ = (1+w)ε_c − wε_u</text><text x="580" y="873" text-anchor="middle" class="tiny">同一 z_t；两次前向，非额外分类器</text>
+  <rect class="box orange" x="776" y="734" width="370" height="162" rx="12"/><text x="961" y="762" text-anchor="middle" class="label">已知帧：replacement + 重建引导</text><text x="961" y="790" text-anchor="middle" class="mono">z_sᵃ ← q(z_sᵃ | xᵃ)</text><text x="961" y="817" text-anchor="middle" class="mono">∇_(z_tᵇ) ||xᵃ − x̂ᵃ(z_t)||²</text><text x="961" y="842" text-anchor="middle" class="small">祖先预测 → 可选 Langevin → 替换 a</text><text x="961" y="873" text-anchor="middle" class="tiny">loss 在 a，梯度经时空注意传回未知 b</text>
+  <path class="wire dashdot" d="M1110 734 V705 H1148 V190 H1030 V224"/><text x="1158" y="452" text-anchor="end" class="tiny">条件信息进入反向采样循环</text>
+</svg></div>
+<p class="figure-caption"><strong>图 1：Video Diffusion Models 的张量与控制路径。</strong><span>依据论文第 2、3、3.1、4.3.1 节与图 1 原创重绘；它总结机制而非声称对应某个公开官方源码函数。空间与时间分解不压缩 T，联合图像训练只屏蔽时间注意，已知帧条件的重建梯度通过去噪器回传到未知帧。</span></p>
+
+<section class="doc-block" id="joint-image-video">
+  <h2>6. 视频与图像联合训练：不是简单把两个 batch 混合</h2>
+  <p>论文第 4.3.1 节给出了很具体的数据组织：从同一数据集的随机视频中抽独立图像帧，把它们<strong>拼接到每段视频末尾</strong>，并在时间注意力里屏蔽真实视频与独立图像之间、以及各独立图像之间的信息混合，同时保留真实视频片段内部的时间注意。空间卷积、空间注意力和其余参数仍由所有位置共同训练。若原片段 16 帧、额外图像 8 帧，网络实际处理 24 个时间位置，只是后 8 个位置在时间注意力中各自孤立。</p>
+  <div class="math-scroll"><div class="math">A<sub>ij</sub>=1 当且仅当 i,j 都属于同一真实视频片段，或 i=j（独立图像）<span class="equation-number">(4)</span></div></div>
+  <p>等价地，对真实视频部分使用普通全注意，对每个附加图像采用 identity attention：Q 只匹配同位置的 K。屏蔽的是<strong>时间通信</strong>，不是从 loss 中删掉图像，也不是把图像变成 batch 维。图像位置仍预测自己的 ε/v 并产生 MSE 梯度。论文把收益解释为降低 minibatch 梯度方差，代价是对视频目标引入一些偏置，也是在内存受限时容纳更多独立样本的方式。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：拼接独立图像与构造块对角时间 mask</span><pre><code>def append_independent_images(video, images):
+    # video: [B,T,C,H,W]；images: [B,K,C,H,W]，K 张图来自随机视频。
+    assert video.shape[0] == images.shape[0]
+    assert video.shape[2:] == images.shape[2:]
+    return torch.cat([video, images], dim=1)       # [B,T+K,C,H,W]
+
+def joint_temporal_forbidden(T, K, device):
+    L = T + K
+    allowed = torch.zeros(L, L, dtype=torch.bool, device=device)
+    allowed[:T, :T] = True                        # 视频内部双向注意
+    for j in range(T, L):
+        allowed[j, j] = True                      # 图像只注意自身
+    forbidden = ~allowed                          # True -> 注意力禁止
+    return forbidden
+
+# 对 B=2,T=16,K=8：网络时间长度 24；
+# forbidden [24,24] 被 2*H*W 个空间位置复用。
+x = append_independent_images(video, independent_images)
+forbidden = joint_temporal_forbidden(16, 8, x.device)
+h = temporal_attention(x, time_qkv, time_out, forbidden)
+# 训练 loss 对 24 个位置均有效；推理纯视频时用 K=0。</code></pre></div>
+  <p>当 K=0 时 forbidden 全为 False，退化为普通视频注意；当 T=1、K&gt;0 时，没有任何跨帧通信。第 3 节“独立图像模式”本质上是 identity 时间注意力，不是把 T 删除后空间层就突然不能运行。还要注意 K 张独立图像不是同一个短视频的连续 K 帧；把它们随机从其他视频抽出，才有增加独立样本的意义。</p>
+  <p>附录同时表明联合训练并不只用于文本模型：UCF101、BAIR、Kinetics 均列每视频 8 张独立图像；大型 16×64×64 文本模型也是 8，大型 9×128×128 模型为 7，因而总时间位置为 16。不能据一个示例就把“16+8”当所有模型固定输入。</p>
+</section>
+
+<section class="doc-block" id="conditioning">
+  <h2>7. 条件从何处进入：文本、log-SNR 与 frame conditioning 的区别</h2>
+  <p>本文应区分至少三类“条件”。第一，文本 <span class="mi">c</span>：论文文本实验使用 1000 万条带 caption 的视频，以 BERT-large 表征 caption，再用 attention pooling 得到网络条件。第二，噪声条件 <span class="mi">λ<sub>t</sub></span>：没有它，同一网络无法知道当前 z 属于哪个噪声尺度。第三，<strong>frame conditioning</strong>：已知一段已生成或真实的帧 <span class="mi">x<sup>a</sup></span>，希望补出未知帧 <span class="mi">x<sup>b</sup></span>。论文的第 3.1 节并没有采用现代视频模型常见的“额外 clean frame channel 直接拼输入”作为核心方案，而是用无条件联合模型的条件采样来完成。</p>
+  <p>在无条件训练模型的视角下，一个片段可写为 <span class="mi">x=[x<sup>a</sup>,x<sup>b</sup>]</span>。a 可以是最前面的若干帧（视频预测/外推）、稀疏低帧率帧（时间插值），也可以表示低分辨率视频（空间超分）。b 是待生成部分。训练仍以完整片段做联合去噪，不需要单独训练一个 <span class="mi">p(x<sup>b</sup>|x<sup>a</sup>)</span>；采样时才把 a 的约束注入。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table">
+    <thead><tr><th>条件类型</th><th>训练时</th><th>采样时</th><th>不要混淆</th></tr></thead>
+    <tbody>
+      <tr><td>caption c</td><td>BERT-large + attention pooling，进入去噪器</td><td>同一 caption；CFG 另有空条件分支</td><td>不是逐帧 token 拼接</td></tr>
+      <tr><td>λ<sub>t</sub></td><td>随机 t 得到 log-SNR，嵌入进残差块</td><td>沿时间网格从 1 到 0</td><td>不是视频帧索引</td></tr>
+      <tr><td>已知帧 x<sup>a</sup></td><td>模型仍按完整视频无条件训练</td><td>每步替换其 noisy latent，并加重建梯度</td><td>不是 teacher forcing 的下一帧分类</td></tr>
+      <tr><td>低分辨率 x<sup>a</sup></td><td>高分辨率模型仍做无条件去噪</td><td>可微下采样 x̂ 后与低分辨率目标比较</td><td>不是另训一个 pixel decoder</td></tr>
+    </tbody>
+  </table></div>
+  <p>因此“frame conditioning”在这篇论文中首先是一个<strong>条件分布与采样问题</strong>，不是某种特殊的帧编码器名词。若自己的实现另外拼接条件帧通道，那可以是一种替代设计，但必须标成对原方法的改动，不能回写成论文源码事实。</p>
+</section>
+
+<section class="doc-block" id="cfg">
+  <h2>8. Classifier-free guidance：一个模型，两个条件分支</h2>
+  <p>CFG 不训练外部分类器。训练时让同一去噪网络同时能处理有条件和无条件输入；若条件是嵌入向量，论文指出可用 <span class="mi">c=0</span> 表示无条件。采样时对同一个 <span class="mi">z<sub>t</sub></span> 分别算条件预测和无条件预测，然后外推两者的差。</p>
+  <div class="math-scroll"><div class="math">ε̃<sub>θ</sub>(z<sub>t</sub>,c)=(1+w)ε<sub>θ</sub>(z<sub>t</sub>,c)−wε<sub>θ</sub>(z<sub>t</sub>) = ε<sub>u</sub>+(1+w)(ε<sub>c</sub>−ε<sub>u</sub>)<span class="equation-number">(5)</span></div></div>
+  <p>这里沿用论文的 <span class="mi">w</span>：<span class="mi">w=0</span> 是普通条件预测，<span class="mi">w&gt;0</span> 加强条件方向。论文原式还把 <span class="mi">ε<sub>θ</sub>(z<sub>t</sub>,c)</span> 写成 <span class="mi">(z<sub>t</sub>−x̂<sub>θ</sub>)/σ<sub>t</sub></span>。它与第 2 节 <span class="mi">x̂=(z−σε)/α</span> 在一般 <span class="mi">α≠1</span> 时并不代数相容：两式一致反解应含 <span class="mi">α</span>，而不是只在 z 的系数上省略。本文不擅自宣称作者意图或排版修正，教学代码统一采用第 2 节的路径定义，并对同一种输出空间做 guidance，避免把 x̂ 与 ε 混算。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：CFG 双分支及 batch 合并</span><pre><code>def guided_prediction(z, t, text_cond, denoiser, w):
+    # 最直观版本：同一 z、同一 t，只有 cond 不同。
+    eps_c = denoiser(z, t, text_cond)
+    zero_cond = torch.zeros_like(text_cond)
+    eps_u = denoiser(z, t, zero_cond)
+    return (1.0 + w) * eps_c - w * eps_u
+
+# 吞吐优化可把 batch 合并，但顺序必须与 split 一致。
+def guided_prediction_batched(z, t, text_cond, denoiser, w):
+    zz = torch.cat([z, z], dim=0)
+    tt = torch.cat([t, t], dim=0)
+    cc = torch.cat([text_cond, torch.zeros_like(text_cond)], dim=0)
+    eps_c, eps_u = denoiser(zz, tt, cc).chunk(2, dim=0)
+    return eps_u + (1.0 + w) * (eps_c - eps_u)
+# 输出仍是 [B,T,C,H,W]；CFG 的两个分支共享 z 与 t。
+# 每个预测步的祖先/校正噪声另行抽取，不由这两路分支复制。</code></pre></div>
+  <p>如果网络原生预测 v，则可先对 v 做相应外推再转换为 x̂，或在两个分支分别转 ε 后按式 (5) 合成；重要的是全程使用一致的变换和 scale。朴素 CFG 每个采样时刻要两次网络前向，合并 batch 减少 kernel 调度却通常不减少理论计算量。</p>
+  <p>论文表 5 不是“w 越大越好”的证据：frameskip=1 的大模型中，w=1,2,5 的 FVD 分别为 41.65/43.70、50.19/48.79、163.74/160.21（训练/验证参考集），IS-avg 的第一项则从 10.80 上升到 14.80。FID-avg 第一项在 w=2 时最低 10.53，w=5 又升至 13.54。也就是说，更强 guidance 可提高 IS 类分数，却可能损害分布距离与多样性；这正是不能只报单一指标的原因。</p>
+</section>
+
+<section class="doc-block" id="sampling-chain">
+  <h2>9. 从 z₁ 到视频：祖先采样、方差插值与 Langevin 校正</h2>
+  <p>采样从 <span class="mi">z<sub>1</sub>∼N(0,I)</span> 开始，按从 1 到 0 的均匀时间序列逐步反向。若已知真实 x，前向过程的逆条件 <span class="mi">q(z<sub>s</sub>|z<sub>t</sub>,x)</span> 是高斯；实际用网络重建 <span class="mi">x̂<sub>θ</sub>(z<sub>t</sub>)</span> 替代 x，就得到祖先预测的均值。</p>
+  <div class="math-scroll"><div class="math">μ̃<sub>s|t</sub>=e<sup>λ<sub>t</sub>−λ<sub>s</sub></sup>(α<sub>s</sub>/α<sub>t</sub>)z<sub>t</sub> +(1−e<sup>λ<sub>t</sub>−λ<sub>s</sub></sup>)α<sub>s</sub>x̂<sub>θ</sub>(z<sub>t</sub>)<span class="equation-number">(6)</span></div></div>
+  <div class="math-scroll"><div class="math">z<sub>s</sub>=μ̃<sub>s|t</sub>+√((σ̃<sub>s|t</sub><sup>2</sup>)<sup>1−γ</sup>(σ<sub>t|s</sub><sup>2</sup>)<sup>γ</sup>)·η，&nbsp; σ̃<sub>s|t</sub><sup>2</sup>=(1−e<sup>λ<sub>t</sub>−λ<sub>s</sub></sup>)σ<sub>s</sub><sup>2</sup><span class="equation-number">(7)</span></div></div>
+  <p><span class="mi">γ</span> 在下界方差与上界方差之间做几何插值，控制随机性；<span class="mi">η</span> 是每一步的新高斯噪声，不是训练时那一个 ε 的复用。UCF101 附录为 256 步、γ=0.1；大型文本模型为 256 步、γ=0.3；BAIR/Kinetics 为 γ=0 并额外使用 Langevin 校正。这些不是同一实验的任意超参数。</p>
+  <div class="math-scroll"><div class="math">z<sub>s</sub>←z<sub>s</sub>−½δσ<sub>s</sub>ε<sub>θ</sub>(z<sub>s</sub>)+√δ·σ<sub>s</sub>η′，&nbsp; δ=0.1<span class="equation-number">(8)</span></div></div>
+  <p>预测—校正采样器先做祖先预测，再在当前 <span class="mi">z<sub>s</sub></span> 上做 Langevin 校正。符号看起来是减去 ε，是因为 <span class="mi">ε≈−σ∇logp(z)</span>，负的 ε 对应沿 score 的方向。校正会再调用网络，故“256 个预测步 + 256 个校正”不能按 256 次模型前向来估算；若再加双分支 CFG，调用成本继续叠加。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：祖先预测与 Langevin 校正</span><pre><code>@torch.no_grad()
+def ancestral_step(z, t, s, schedule, predict_eps, gamma=0.0, is_final=False):
+    # predict_eps 可已经包含 CFG；返回与 z 同形的 ε̃。
+    a_t, s_t, logsnr_t = schedule(t)
+    a_s, s_s, logsnr_s = schedule(s)
+    eps = predict_eps(z, t)
+    x_hat = (z - s_t * eps) / a_t.clamp_min(1e-5)
+    rho = torch.exp(logsnr_t - logsnr_s)       # s < t 时通常 rho < 1
+    mean = rho * (a_s / a_t) * z + (1-rho) * a_s * x_hat
+    var_upper = (1-rho) * s_s.square()
+    var_lower = (1-rho) * s_t.square()
+    var = var_upper.pow(1-gamma) * var_lower.pow(gamma)
+    z_s = mean
+    if not is_final:
+        z_s = z_s + var.clamp_min(0).sqrt() * torch.randn_like(z)
+    return z_s, s_s
+
+@torch.no_grad()
+def langevin_correct(z_s, s, schedule, predict_eps, delta=0.1):
+    _, sigma_s, _ = schedule(s)
+    eps = predict_eps(z_s, s)
+    return (z_s - 0.5 * delta * sigma_s * eps
+            + (delta ** 0.5) * sigma_s * torch.randn_like(z_s))
+
+# 完整循环：z~N(0,I)；for (t,s) in pairwise(reverse(grid)):
+# predictor；若配置要求则 corrector；最后一步不额外注入终端噪声。</code></pre></div>
+  <p>这段代码把 schedule 的逐样本广播细节留给封装，重点是 s、t 的方向、两种方差的来源和 corrector 的额外输入时刻。原论文直接对整段像素视频建模，没有在本文方法中引入必须调用的 latent VAE 解码器；最终输出需要按既定数据范围转换为视频帧，而不是擅自接入 Stable Diffusion 的 VAE。</p>
+</section>
+
+<section class="doc-block" id="replacement-limit">
+  <h2>10. 为什么只做 replacement 会断裂：缺失的是条件 score</h2>
+  <p>最直观的 frame conditioning 是 replacement/imputation：每轮反向采样得到 <span class="mi">z<sub>s</sub>=[z<sub>s</sub><sup>a</sup>,z<sub>s</sub><sup>b</sup>]</span> 后，把已知部分的 <span class="mi">z<sub>s</sub><sup>a</sup></span> 替换为 <span class="mi">q(z<sub>s</sub><sup>a</sup>|x<sup>a</sup>)</span> 的前向样本，未知部分 b 保留模型采样结果。这样 a 的边际分布确实正确，但去噪网络给出的未知部分仍近似 <span class="mi">E[x<sup>b</sup>|z<sub>t</sub>]</span>，而不是真正需要的 <span class="mi">E[x<sup>b</sup>|z<sub>t</sub>,x<sup>a</sup>]</span>。</p>
+  <div class="math-scroll"><div class="math">E[x<sup>b</sup>|z<sub>t</sub>,x<sup>a</sup>] = E[x<sup>b</sup>|z<sub>t</sub>] + (σ<sub>t</sub><sup>2</sup>/α<sub>t</sub>)∇<sub>z<sub>t</sub><sup>b</sup></sub>log q(x<sup>a</sup>|z<sub>t</sub>)<span class="equation-number">(9)</span></div></div>
+  <p>第二项衡量：如果微调未知部分的 noisy latent，能否让网络对已知部分 a 的重建更像真实 x<sup>a</sup>。replacement 只“覆盖状态”，没有把这股力加到 b 的去噪预测上。所以单独看每个新块都可能清晰，但块间的角色、背景或运动可能跳变。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：replacement 只替换 a，不等价于重建引导</span><pre><code>def replacement_latent(z_s, known_x, known_mask, s, schedule):
+    # known_mask: [1,T,1,1,1]，已知帧为 True。
+    a_s, sigma_s, _ = schedule(s)
+    q_known = a_s * known_x + sigma_s * torch.randn_like(known_x)
+    return torch.where(known_mask, q_known, z_s)
+
+# 每个采样步：denoise -> replacement_latent。
+# 此函数没有 x_hat 对 z_unknown 的梯度；论文正是指出其不足。</code></pre></div>
+  <p>论文也提到从 <span class="mi">q(z<sub>s</sub><sup>a</sup>|x<sup>a</sup>,z<sub>t</sub><sup>a</sup>)</span> 采 replacement 状态的变体，它能利用正确的条件转移而非仅边际，但仍不自动补上式 (9) 中对 b 的条件 guidance 项。不要把“a 的分布采样得更正确”误解为“b 已严格服从给定 a 的条件分布”。</p>
+</section>
+
+<section class="doc-block" id="reconstruction-guidance">
+  <h2>11. 重建引导：把“已知帧重建得像不像”反向传到未知帧</h2>
+  <p>作者用去噪器自己的重建构造近似：<span class="mi">q(x<sup>a</sup>|z<sub>t</sub>)≈N(x̂<sub>θ</sub><sup>a</sup>(z<sub>t</sub>),(σ<sub>t</sub><sup>2</sup>/α<sub>t</sub><sup>2</sup>)I)</span>。在理想模型且 <span class="mi">t→0</span> 时近似趋于精确；较大 t 下是否够好则靠实验检验。把这个高斯代入式 (9)：log 密度关于 z<sup>b</sup> 的梯度为 <span class="mi">(α<sub>t</sub><sup>2</sup>/σ<sub>t</sub><sup>2</sup>)∇<sub>z<sup>b</sup></sub>[−½‖x<sup>a</sup>−x̂<sup>a</sup>‖²]</span>，再乘 <span class="mi">σ<sub>t</sub><sup>2</sup>/α<sub>t</sub></span>，系数化为 <span class="mi">−α<sub>t</sub>/2</span> 乘重建平方误差梯度。加入经验权重 <span class="mi">w<sub>r</sub></span>，得到调整后的未知部分预测。</p>
+  <div class="math-scroll"><div class="math">x̃<sub>θ</sub><sup>b</sup>(z<sub>t</sub>)=x̂<sub>θ</sub><sup>b</sup>(z<sub>t</sub>)−(w<sub>r</sub>α<sub>t</sub>/2)∇<sub>z<sub>t</sub><sup>b</sup></sub>‖x<sup>a</sup>−x̂<sub>θ</sub><sup>a</sup>(z<sub>t</sub>)‖<sub>2</sub><sup>2</sup><span class="equation-number">(10)</span></div></div>
+  <p>计算图必须是 <span class="mi">z<sup>b</sup> → denoiser → x̂<sup>a</sup> → MSE(x<sup>a</sup>)</span>。即使 loss 只在 a 上评估，时间注意力和空间注意力的跨位置连接也会使它对 b 有非零梯度。若错误地对 <span class="mi">x̂<sup>a</sup></span> <code>detach()</code>，引导项就消失；若把 x<sup>a</sup> 本身参与梯度，也没有意义，因为它是固定观测。这里需要<strong>采样时对 noisy latent 求导</strong>，不是更新网络 θ，也不是普通 <code>no_grad</code> 采样能直接完成的操作。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：对 z 的重建引导，不更新网络参数</span><pre><code>def reconstruction_guided_x(z, t, known_x, known_mask,
+                            x0_predictor, schedule, w_r):
+    # x0_predictor 统一返回 x̂；可由 ε/v 转换，并按需在外层实现 CFG。
+    if not known_mask.any():
+        raise ValueError("reconstruction guidance needs observed entries")
+    with torch.enable_grad():
+        # 只求 latent 梯度；不调用优化器，不更新模型参数。
+        z = z.detach().requires_grad_(True)
+        x_hat = x0_predictor(z, t)
+        known_x = known_x.expand_as(x_hat)
+        residual = (known_x - x_hat).masked_select(known_mask)
+        recon_loss = residual.square().sum()         # 论文写 L2 平方
+        grad_z, = torch.autograd.grad(recon_loss, z)
+    alpha_t, _, _ = schedule(t)
+    while alpha_t.ndim &lt; z.ndim:                    # [B] -&gt; [B,1,1,1,1]
+        alpha_t = alpha_t.unsqueeze(-1)
+    guided = x_hat.detach() - 0.5 * w_r * alpha_t * grad_z
+    # 只把未知部分用于后续 sampler；a 部分仍按 replacement 处理。
+    return torch.where(known_mask, x_hat.detach(), guided)
+
+# 症状定位：若 grad_z 在未知帧恒为 0，先检查时空注意力/mask 计算图；
+# 若每个模块图像模式仍开启，独立图像之间按设计不会有这条梯度路径。</code></pre></div>
+  <p>空间超分把同一思想换成可微下采样 <span class="mi">D</span>：高分辨率去噪器输出 x̂，计算 <span class="mi">D(x̂)</span>，与低分辨率视频 x<sup>a</sup> 比较，再对整个高分辨率 z 求梯度。由此可以在高分辨率上同时做空间超分和自回归续写。论文图 2 的具体链路是：16×64×64、frameskip=4 模型先生成低频低分辨率片段；9×128×128、frameskip=1 模型把它扩展为 64×128×128。9 帧模型不是一次直接输出 64 帧，而是逐段扩展。</p>
+  <p>BAIR 的 reconstruction guidance weight 为 50，Kinetics 为 9；这说明权重不能跨任务盲抄。论文还报告 <span class="mi">w<sub>r</sub>&gt;1</span> 常有质量收益，尤其是与带 Langevin 的 predictor-corrector 结合。代价是每步额外反向图与梯度计算，显存/时间不再是纯前向采样的水平。</p>
+</section>
+
+<section class="doc-block" id="long-video-algorithm">
+  <h2>12. 长视频与视频预测的完整采样链</h2>
+  <p>基础模型只学固定 16 帧或 9 帧。生成更长视频时，先采第一块 <span class="mi">x<sup>a</sup></span>，再将它作为已知条件生成下一块 <span class="mi">x<sup>b</sup></span>，随后把已生成历史向前推进。若 a 是前一块的末尾若干帧、b 是后续帧，就是块级自回归外推；若 a 是稀疏低帧率帧、b 是中间帧，就是时间超分/插值。同一思想还能把低分辨率完整视频作为 a。</p>
+  <div class="code-block"><span class="code-label">教学伪代码 · 非官方源码：块级自回归 + replacement + reconstruction guidance</span><pre><code>blocks = [sample_first_video_block(caption)]  # 例如 16x64x64
+for block_index in range(number_of_extensions):
+    known_x = select_conditioning_frames(blocks[-1])
+    z = randn_like(next_block_template)         # 未知部分从 N(0,I) 开始
+    for t, s in reversed_diffusion_pairs:
+        # 1. 由当前完整 z 得到条件/无条件预测，按需 CFG。
+        # 2. 计算 x̂；对已知 a 的 MSE 关于 z^b 求导，形成 x̃^b。
+        x_tilde = reconstruction_guidance(z, t, known_x, caption)
+        # 3. 用 x̃ 转成 ε̃，再执行 ancestral predictor。
+        z_s = ancestral_predict(z, t, s, x_tilde)
+        # 4. 可选 Langevin corrector，仍要维持相同条件定义。
+        if use_corrector:
+            z_s = langevin_correct_with_guidance(z_s, s, known_x)
+        # 5. 已知区域重新由 q(z_s^a|x^a) 采样；未知区域保留 z_s^b。
+        z = replace_known_latents(z_s, known_x, s)
+    blocks.append(decode_or_rescale_pixels(z))
+return concatenate_without_duplicate_overlap(blocks)</code></pre></div>
+  <p>这里没有逐帧 AR cache，也不是每个新生成帧单独跑一条二维图像扩散链。每次内层循环仍在对一个完整视频块去噪，外层才沿块推进。条件重叠帧如何选、b 的大小如何嵌入固定 T 模型、拼接时是否去掉重复帧，都是实现必须明确的问题；论文说明思想与示例，但公开快照无法提供更细函数级答案。</p>
+  <p>BAIR 任务给定 1 帧、预测后续 15 帧；Kinetics 给定随机子序列 5 帧、预测后续 11 帧，模型本身仍是无条件 16×64×64 视频模型。论文表 2 中 ancestral 512 步 FVD=68.19，Langevin 256 步 FVD=66.92；表 3 的 Kinetics ancestral 256 步 FVD=18.6，Langevin 128 步 FVD=16.2±0.34。这些是论文评价，不是本文本地采样结果。</p>
+</section>
+
+<section class="doc-block" id="training-and-experiments">
+  <h2>13. 训练算法、消融与配置：结果背后具体改了什么</h2>
+  <div class="algorithm"><strong>依据论文可还原的训练流程</strong><ol>
+    <li>按任务读取固定长度、固定分辨率的 RGB 视频；文本模型准备 BERT-large + attention pooling 条件。模型在像素视频上联合去噪，不借用后来的 latent video tokenizer。</li>
+    <li>需要联合训练时，从同数据集随机视频抽取 K 张独立图像，沿帧轴拼到 T 帧视频后，并构造块对角时间注意 mask。</li>
+    <li>对每个 batch 样本采 t、ε，按 cosine schedule 形成 z<sub>t</sub>；附录的 log-SNR 范围为 [−20,20]。整个片段共用 t。</li>
+    <li>运行空间残差块、空间注意力、带相对位置的时间注意力及空间 U-Net 上下采样；输出 ε 或 v 预测。</li>
+    <li>计算对应 MSE，反向传播到所有未被隔离的路径，用 Adam 更新；按任务配置 EMA、dropout、weight decay。重建引导是采样方法，不在这段训练里增加第二网络。</li>
+  </ol></div>
+  <p>联合图像消融很能说明“更多独立样本”并非空话。文本条件 16×64×64 小模型中，额外图像帧从 0→4→8 时，FVD 从 202.28/205.42 降到 68.11/70.74、57.84/60.72；FID-avg 从 37.52/37.40 降到 18.62/18.42、15.57/15.44。改动同时改善视频和图像指标，支持作者关于梯度方差降低的解释，但它不是单独证明所有数据集上 K 越大越好。</p>
+  <p>计算资源也属于结论边界：UCF101 训练 60,000 步、batch 128、128 TPU-v4 chips；Kinetics 220,000 步、batch 256、256 TPU-v4 chips；大型 16×64×64 文本模型 700,000 步、128 TPU-v4 chips，大型 9×128×128 模型 800,000 步。Adam 的 β₂ 在 UCF/文本/Kinetics 为 0.99，BAIR 为 0.999；UCF/文本大型模型 EMA 0.9999，BAIR EMA 0.999。将一组超参数包装成通用默认实现会丢失这些差异。</p>
+  <p>与逐帧自回归或逐帧图像扩散加 RNN 的方案相比，本作的片段内部是<strong>联合</strong>生成，时间注意能同时看整个块；与全时空稠密注意力相比，分解结构降低成对注意规模；与独立图像训练后再简单串帧相比，联合 mask 保留共享空间参数且允许同一优化步增加独立图像。这三种比较分别对应时序归纳偏置、计算复杂度和数据统计效率，而不是笼统的“结构更先进”。</p>
+</section>
+
+<section class="doc-block" id="official-fvd-source">
+  <h2>14. 快照中真正能逐行核验的官方源码：FVD，而不是 3D U-Net</h2>
+  <p>本地快照的 <code>frechet_video_distance/frechet_video_distance.py</code> 是 FVD 最小参考实现，其论文是 Unterthiner 等人的 2018 年 FVD 工作，不是 Ho 等人的视频扩散模型源码。它接收 <span class="mi">[number_of_videos,num_frames,height,width,3]</span>，即 channels-last；<code>preprocess</code> 先把视频数与帧数折叠为图像 batch，resize 后恢复，再映射到 [−1,1]。这个折叠与本文空间 batch 的思想相似，但用途是评价预处理，不是时空 U-Net。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · frechet_video_distance/frechet_video_distance.py · preprocess</span><pre><code>videos_shape = videos.shape.as_list()
+all_frames = tf.reshape(videos, [-1] + videos_shape[-3:])
+resized_videos = tf.image.resize_bilinear(
+    all_frames, size=target_resolution)
+target_shape = [videos_shape[0], -1] + list(target_resolution) + [3]
+output_videos = tf.reshape(resized_videos, target_shape)
+scaled_videos = 2. * tf.cast(output_videos, tf.float32) / 255. - 1
+return scaled_videos</code></pre></div>
+  <a class="file-ref" href="https://github.com/google-research/google-research/blob/215d34f3e54ac2151a866002fdbe6243a6a04631/frechet_video_distance/frechet_video_distance.py#L47-L53">固定提交源码定位：preprocess（本地静态核对）</a>
+  <p><code>create_id3_embedding</code>（原函数名如此，虽实际指 I3D）加载 TF Hub 的 <code>deepmind/i3d-kinetics-400/1</code>，检查值域与 batch=16，然后取 <code>RGB/inception_i3d/Mean:0</code> 作为 embedding；<code>calculate_fvd</code> 再调用 tensorflow-gan 的 Fréchet classifier distance。这里既需要 I3D 特征器，也需要真实/生成两组 embedding 的统计量，不是逐视频相似度。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · frechet_video_distance/frechet_video_distance.py · calculate_fvd</span><pre><code>def calculate_fvd(real_activations,
+                  generated_activations):
+  """Returns a list of ops that compute metrics as funcs of activations.
+
+  Args:
+    real_activations: &lt;float32&gt;[num_samples, embedding_size]
+    generated_activations: &lt;float32&gt;[num_samples, embedding_size]
+  """
+  return tfgan.eval.frechet_classifier_distance_from_activations(
+      real_activations, generated_activations)</code></pre></div>
+  <a class="file-ref" href="https://github.com/google-research/google-research/blob/215d34f3e54ac2151a866002fdbe6243a6a04631/frechet_video_distance/frechet_video_distance.py#L131-L143">固定提交源码定位：calculate_fvd（本地静态核对）</a>
+  <p>必须区分评价工具的版本：该快照 FVD 文件写 2026 年版权并使用 Kinetics-400 I3D，而 Video Diffusion Models 的不同实验还有自己的协议。UCF101 用 C3D 计算 FID/IS，不是此处 FVD；BAIR 用 I3D FVD，对 256 个评价样本生成 100×256 个模型样本；Kinetics 则在 50,000 个测试视频上评价。文本模型对 4096 个样本报告 FVD、逐帧平均 FID/IS 和首帧 FID/IS。把不同特征器、样本数、预处理或参考集的分数横向混排，不构成公平比较。</p>
+</section>
+
+<section class="doc-block" id="failure-debugging">
+  <h2>15. 失败模式与定位：从“全是噪声”到“单块好、跨块跳”</h2>
+  <ul>
+    <li><strong>输出全是噪声或颜色发散：</strong>先检查 s/t 是否从 1→0、α/σ 是否广播到 [B,1,1,1,1]、ε→x̂ 的除法与符号，再检查 ε 和 v 的目标有没有混用。不要先盲目增加训练步数。</li>
+    <li><strong>每帧清楚但闪烁：</strong>检查时间注意力是否被 reshape 成空间序列、相对位置是否真正生效、联合训练 mask 是否误把视频段也切成 identity。对一段常数输入，不同帧的时间注意输出应保持可预测的对应关系。</li>
+    <li><strong>独立图像互相污染：</strong>构造两张极端不同的图像，K&gt;0 时观察交叉注意力权重；除自身外必须全部被 mask。还要检查 forbidden 的 True 语义是否被 backend 解释为“允许”。</li>
+    <li><strong>CFG 反而严重失真：</strong>确认两路共享 z 和 t、batch 拆分顺序为 conditional/unconditional、w 使用论文尺度，并同时看 FVD/FID/IS，而不是仅看单帧锐度。</li>
+    <li><strong>replacement 的块内质量尚可但跨块不连贯：</strong>这正是论文讨论的典型症状。检查是否只替换了已知 latent，却没有重建梯度；再把式 (10) 的梯度幅值按未知帧和采样时刻记录，观察是否为零、爆炸或只集中在已知帧。</li>
+    <li><strong>重建引导显存突增：</strong>普通 no_grad 采样不保存反向图，重建引导却必须对 denoiser 计算图求 ∇<sub>z</sub>。可将 CFG、引导和 corrector 的调用次数及峰值内存分开记录；不能把该开销遗漏后宣称同样的采样成本。</li>
+  </ul>
+  <p>最有效的排查顺序是：先固定伪 denoiser 验证形状和采样公式，再用小 T/H/W 测 mask 和梯度，最后才进入大模型训练。若变换可逆性和 mask 在小例子上已失败，TPU 数量和训练时长都无法补救。</p>
+</section>
+
+<section class="doc-block" id="unit-tests">
+  <h2>16. 可直接编写的单元测试与实现验收清单</h2>
+  <ul class="checklist">
+    <li><strong>布局可逆：</strong>用 <code>torch.arange(B*T*C*H*W)</code> 构造非重复元素，空间和时间折叠再恢复后必须逐项等于原张量；仅比较 shape 不够。</li>
+    <li><strong>空间独立性：</strong>关闭时间注意，只修改第 0 帧，其他帧的空间卷积/空间注意输出应保持不变（无跨帧归一化的前提下）。</li>
+    <li><strong>时间通信：</strong>开启时间注意，修改某空间位置的一帧，检查同位置其他帧能收到梯度，而其他 batch 不串扰。</li>
+    <li><strong>联合 mask：</strong>对 T=16,K=8 检查允许矩阵是左上 16×16 全 1，其余只有 8 个对角 1；K=0 时全注意，T=1 时每个位置只看自己。</li>
+    <li><strong>UNet 尺度：</strong>每次空间下采样断言 T 不变、H/W 减半；skip 拼接前 T/H/W 完全相等，拼接只发生在通道轴。</li>
+    <li><strong>参数化转换：</strong>在 α²+σ²=1 网格上随机生成 x、ε，验证 x↔ε↔v 的往返误差在浮点容差内；非单位范数调度应拒绝该简化。</li>
+    <li><strong>CFG 边界：</strong>w=0 时输出严格等于 conditional；w=−1 时在该记法下退化为 unconditional；两路输出 shape 必须都是 [B,T,C,H,W]。</li>
+    <li><strong>方差与端点：</strong>祖先采样 γ=0/1 分别命中所选方差边界，终端不加无定义噪声；确认 corrector 的 δ=0.1 与模型调用时刻一致。</li>
+    <li><strong>重建梯度：</strong>已知 mask 全 False 时损失为空需显式处理；mask 有 True 且时空路径存在时，未知帧梯度不应机械地恒为 0。对 θ 做前后快照，确认引导没有更新网络参数。</li>
+    <li><strong>评价协议：</strong>记录帧数、frameskip、分辨率、样本数、特征器、数据预处理、参考集、采样器、γ、CFG/w<sub>r</sub>、实际 NFE 和 EMA；论文数字与任何新结果分表呈现。</li>
+  </ul>
+  <p>若要称为“完整复现”，还缺真实数据读取、文本嵌入/池化实现、完整网络超参数对应关系、训练与分布式细节、作者权重及逐实验采样配置。当前证据只支持原理和教学形状验证，不支持“已经成功复现官方模型”的结论。</p>
+</section>
+
+<section class="doc-block" id="limits-and-misconceptions">
+  <h2>17. 局限与常见误解：不要借用现代模型替它补全</h2>
+  <p><strong>误解一：它是潜空间视频扩散。</strong>不是本文设定。论文直接在固定帧数、固定分辨率的视频 x 上构造 z<sub>t</sub>，没有稳定扩散式 latent VAE、3D causal VAE 或 DiT patchify。把后续模型组件加进来会改变表示和计算成本。</p>
+  <p><strong>误解二：3D U-Net 就是用 3×3×3 卷积混合所有帧。</strong>不是。作者特意将 3×3 改为 1×3×3；时间通信由每个空间注意后的时间注意完成。时间相对位置嵌入让模型区分帧序，而不是单纯把时间当普通 batch 后假定网络自然学会运动。</p>
+  <p><strong>误解三：一次可以生成长视频。</strong>模型训练只覆盖短固定片段，长视频靠块级自回归、时间插值或空间超分。条件误差、长时身份漂移和误差累积仍可能随块数增加；重建引导改善的是条件一致性，不是对任意长时序的严格保证。</p>
+  <p><strong>误解四：官方大仓提供了本文全部网络与 checkpoint。</strong>所给本地快照和论文的“不发布模型”声明均不支持这一说法；本文不把未公开源码的存在性当作事实。论文还明确不发布模型。真正读到的是 FVD 工具等旁支；没有实际训练/推理就不能提供官方 FID、FVD、速度或显存的本地实测。</p>
+  <p>计算上，空间注意在高分辨率下仍随 <span class="mi">(HW)<sup>2</sup></span> 增长，时间注意随 T² 增长；U-Net 多尺度、K 张附加图像、CFG 双分支、Langevin 额外前向以及重建引导的反向图会叠加成本。方法也继承训练数据偏差和生成伪造内容、骚扰与错误信息的风险，这些是论文结论中明确讨论的限制，而非本文附加的模型能力声明。</p>
+</section>
+
+<section class="doc-block doc-sources" id="sources">
+  <h2>18. 原始来源、证据清单与阅读结论</h2>
+  <ul class="source-links">
+    <li><a href="https://arxiv.org/abs/2204.03458">Ho et al., Video Diffusion Models, arXiv:2204.03458v2</a>：本文公式 (1)–(10)、3D U-Net、联合训练、CFG、replacement 与 reconstruction guidance 的主要依据。</li>
+    <li><a href="https://arxiv.org/html/2204.03458v2">论文 HTML v2</a>：图 1 张量布局、实验表 4–6 与附录 A 超参数。</li>
+    <li><a href="https://video-diffusion.github.io/">作者论文补充材料页面</a>：论文给出的 samples 与 additional results 入口；页面展示不等同于可下载官方完整权重。</li>
+    <li><a href="https://github.com/google-research/google-research/tree/215d34f3e54ac2151a866002fdbe6243a6a04631/frechet_video_distance">Google Research / frechet_video_distance</a>：本地压缩快照中实际读取并引用的官方评价工具；不是本论文的 3D U-Net 实现。</li>
+    <li>本地静态证据：<code>remaining_references/papers/video-diffusion-models/paper.txt</code>、<code>paper.html</code>，以及 <code>remaining_references/repos/video-diffusion-models/source.zip</code>。ZIP 含 26,983 个条目，<code>testzip()</code> 返回 None，ZIP 注释中的提交为 <code>215d34f3e54ac2151a866002fdbe6243a6a04631</code>；选择性检索未发现本论文对应网络源码，未执行任何仓库安装或模型代码。</li>
+  </ul>
+  <p>把整篇论文压缩成一条实现主线，就是：对 [B,T,C,H,W] 的整段视频共享扩散时间并加噪；用空间卷积/注意处理每帧，用时间注意连接同一空间位置的各帧；用空间 U-Net 保留多尺度细节；训练时可用 mask 拼接独立图像，采样时按需做 CFG、祖先预测和 Langevin 校正；对已知帧不只 replacement，还将重建误差的梯度传回未知帧。每一步都能落到具体轴、公式和可测试的不变量，而不必假借未公开源码或现代视频模型来填补空白。</p>
+  <p class="source-scope">本文完成的是原论文与所给仓库快照的静态源码级精读；所有未标为官方源码节选的代码均为教学实现/伪代码，未运行模型训练、生成或性能复现。</p>
+</section>
+</main>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const nav = document.querySelector('.toc-rail');
+  const targets = [...document.querySelectorAll('section[id]')].filter(
+    section => !section.classList.contains('no-toc') && section.querySelector(':scope > h2')
+  );
+  const title = document.createElement('div');
+  title.className = 'toc-title';
+  title.textContent = document.body.dataset.toc || '本文目录';
+  const links = targets.map(target => {
+    const a = document.createElement('a');
+    a.href = '#' + target.id;
+    a.dataset.target = target.id;
+    a.textContent = target.querySelector(':scope > h2').textContent.trim();
+    a.title = a.textContent;
+    a.setAttribute('aria-label', a.textContent);
+    return a;
+  });
+  if (nav) nav.replaceChildren(title, ...links);
+  const setActive = id => links.forEach(a => a.classList.toggle('active', a.dataset.target === id));
+  if (targets[0]) setActive(targets[0].id);
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries.filter(e => e.isIntersecting).sort(
+        (a,b) => Math.abs(a.boundingClientRect.top)-Math.abs(b.boundingClientRect.top))[0];
+      if (visible) setActive(visible.target.id);
+    }, {rootMargin:'-12% 0px -68% 0px',threshold:.01});
+    targets.forEach(t => observer.observe(t));
+  }
+  const fallback = text => {
+    const area = document.createElement('textarea');
+    area.value = text; area.style.position='fixed'; area.style.opacity='0';
+    document.body.appendChild(area); area.select(); document.execCommand('copy'); area.remove();
+  };
+  document.querySelectorAll('.code-block').forEach(block => {
+    const code = block.querySelector('pre code'); if (!code) return;
+    const button = document.createElement('button');
+    button.type='button'; button.className='copy-code'; button.textContent='复制';
+    block.appendChild(button);
+    button.addEventListener('click', async () => {
+      try {
+        if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(code.innerText);
+        else fallback(code.innerText);
+        button.textContent='已复制';
+      } catch (_) {
+        try { fallback(code.innerText); button.textContent='已复制'; }
+        catch (_) { button.textContent='复制失败'; }
+      }
+      setTimeout(() => button.textContent='复制',1600);
+    });
+  });
+});
+</script>
+</body></html>
