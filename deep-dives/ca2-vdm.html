@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ca2-VDM：因果生成与缓存共享的视频扩散｜论文深度精读</title><style>
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ca2-VDM：因果视频扩散与缓存共享｜深度精读</title><style>
 :root {
   --page: #ffffff;
   --ink: #2f302d;
@@ -668,7 +668,7 @@ a:hover {
   }
 }
 
-  
+
 
     .doc-page { --code-bg: #151922; }
     .doc-block h3 { margin: 32px 0 10px; color: var(--ink); font-size: 19px; line-height: 1.45; }
@@ -712,26 +712,538 @@ a:hover {
       .code-block { break-inside: avoid; }
       .math-scroll { overflow: visible; }
     }
-   .doc-page{max-width:1520px}.doc-block h3{margin:28px 0 10px;font-size:19px}.reading-note{color:var(--muted);font-size:14px}.lead{font-size:17px}.paper-nav{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;font-size:13px}.math-scroll{width:fit-content;max-width:100%;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;margin:14px 0}.math{padding:13px 16px;width:max-content;font-family:"Cambria Math",Cambria,serif;font-size:17px;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0;background:#151922;border-radius:14px;overflow:hidden}.code-block pre{padding:47px 20px 20px;overflow:auto;max-width:100%;color:#e5e7eb;font-size:13px;line-height:1.65}.code-label{position:absolute;top:12px;left:18px;color:#9aa4b2;font-size:12px}.copy-code{position:absolute;right:9px;top:8px;background:#202633;color:#cbd5e1;border:1px solid #3a4352;border-radius:7px;padding:4px 9px;font-size:12px;cursor:pointer}.table-frame{width:100%;overflow:auto;border:1px solid var(--line);border-radius:14px}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px}.doc-data-table th,.doc-data-table td{padding:11px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}.doc-data-table th{background:var(--soft)}.doc-warning{padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;margin:20px 0}.diagram-frame{padding:18px;overflow:auto;border:1px solid var(--line);border-radius:14px}.figure-svg{width:100%;min-width:650px;height:auto}.svg-title{font-size:16px;font-weight:600;fill:#2f302d}.svg-small{font-size:12px;fill:#5c6470}.figure-caption{color:var(--muted);font-size:14px}.file-ref{font-size:13px;color:#526d8c;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0}.checklist li{padding-left:23px;position:relative;margin:8px 0}.checklist li:before{content:'✓';position:absolute;left:0;color:#0f766e}@media print{.toc-rail,.copy-code{display:none}.doc-page{margin:0;width:100%;max-width:none}}</style></head><body><nav class="toc-rail"></nav><main class="doc-page"><header class="doc-title" id="top"><h1>Ca2-VDM：因果生成与缓存共享的高效视频扩散</h1><p class="doc-subtitle">Ca2-VDM 研究自回归视频扩散中的因果特征与缓存复用。</p><p class="reading-note">依据 <a href="https://arxiv.org/abs/2411.16375">arXiv:2411.16375</a> 原文与公开资料阅读。本页代码为解释机制的教学实现/伪代码，未标为官方源码；未执行模型训练或推理。</p><div class="paper-nav"><a href="../index.html">论文精读首页</a><a href="../categories/video-generation.html">所属分类：视频生成与时空一致性</a></div></header>
-<section class="doc-block" id="problem"><h2>1. 任务与核心问题</h2><p>Ca2-VDM 研究自回归视频扩散中的因果特征与缓存复用。</p><p>因果时序、cache sharing、分段去噪与推理效率。。视频模型不仅需要图像质量，还要处理时序、内容和条件的同步；不能把单帧指标当成完整视频能力。</p><div class="doc-note"><p><strong>范围提醒：</strong>原论文与后续版本可能采用不同骨干、训练数据或推理配置。本页聚焦标题对应工作，不将后续功能混入原始方法。</p></div></section>
-<section class="doc-block" id="principle"><h2>2. 原理与条件建模</h2><p>Ca2-VDM 研究自回归视频扩散中的因果特征与缓存复用。 因果时序、cache sharing、分段去噪与推理效率。。可将条件视频生成概括为：</p><div class="math-scroll"><div class="math">x<sub>1:T</sub> ∼ p<sub>θ</sub>(x<sub>1:T</sub> | c<sub>content</sub>,c<sub>motion</sub>,h<sub>history</sub>)<span class="equation-number">(1)</span></div></div><p>其中 content、motion 与 history 的具体形式依方法不同。需要明确它是否逐帧自回归、是否同时生成整段、是否使用外部几何或历史，以及训练与推理时这些信息是否相同。</p></section>
-<section class="doc-block" id="architecture"><h2>3. 详细结构与数据流</h2><p>因果时序、cache sharing、分段去噪与推理效率。。实现时先把输入视频转换为 latent/token，再经过时间或跨视角交互，最后通过相应解码器输出帧。每一阶段的帧数、空间分辨率和条件来源必须一致。</p><div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>组件</th><th>输入</th><th>输出与检查点</th></tr></thead><tbody><tr><td>编码/压缩</td><td>RGB、文本、参考图或历史</td><td>视频 latent/token；空间和时间压缩率</td></tr><tr><td>时空/条件交互</td><td>noisy token、条件、mask/cache</td><td>交换时间与内容信息，避免未来泄漏</td></tr><tr><td>预测与解码</td><td>去噪状态或下一帧分布</td><td>噪声/速度/token，再经 VAE 或像素头</td></tr></tbody></table></div><div class="diagram-frame"><svg class="figure-svg" viewBox="0 0 1000 250" role="img" aria-label="Ca2-VDM：因果生成与缓存共享的高效视频扩散 的数据流"><rect x="20" y="70" width="225" height="85" rx="12" fill="#eef5ff" stroke="#257de0"/><text x="132" y="107" text-anchor="middle" class="svg-title">视频 / 文本 / 控制条件</text><text x="132" y="134" text-anchor="middle" class="svg-small">输入与历史状态</text><path d="M245 112 H375" stroke="#788493"/><rect x="380" y="70" width="250" height="85" rx="12" fill="#eefaf6" stroke="#00a887"/><text x="505" y="107" text-anchor="middle" class="svg-title">时空生成与条件融合</text><text x="505" y="134" text-anchor="middle" class="svg-small">Ca2-VDM</text><path d="M630 112 H755" stroke="#788493"/><rect x="760" y="70" width="220" height="85" rx="12" fill="#fffaf0" stroke="#d28e05"/><text x="870" y="107" text-anchor="middle" class="svg-title">输出视频 / 评价</text><text x="870" y="134" text-anchor="middle" class="svg-small">质量、同步、时延</text></svg></div></section>
-<section class="doc-block" id="implementation"><h2>4. 具体实现：核心计算代码</h2><p>下面的代码突出论文机制的输入、状态和输出，不是完整官方训练框架。真实实现还需模型权重、VAE/tokenizer、条件预处理、分布式训练与评估。</p><div class="code-block"><span class="code-label">教学实现 / 伪代码 · 非官方源码</span><pre><code># 教学实现 · 非官方源码：缓存共享的因果片段
-cache = None
-for chunk in video_chunks:
-    noisy = add_noise(chunk)
-    for t in denoise_steps:
-        features,cache = causal_temporal_block(
-            noisy,t,cache=cache,use_cache=True)
-    # 只缓存可复用的历史特征；不能把未来帧放入因果 mask。
-# 评价需报告去噪步数、cache 命中率与实际延迟。</code></pre></div></section>
-<section class="doc-block" id="training"><h2>5. 训练与推理算法</h2><ol><li>构造同步的视频、文本/运动/历史条件，先验证时间对齐。</li><li>根据方法训练扩散、token 或自回归目标；区分 teacher forcing 与模型自身历史。</li><li>推理按同一控制接口输入，逐段或整段采样；注意条件切换、随机种子和缓存更新。</li><li>输出前分别检查画面质量、时序一致性、条件遵循和实际延迟。</li></ol><div class="code-block"><span class="code-label">教学检查 · 非官方源码</span><pre><code># 最小训练/推理检查
-assert video.shape[time_dim] == condition.shape[time_dim]
-assert torch.isfinite(loss)
-loss.backward()
-assert any(p.grad is not None for p in trainable_modules)
-# 若使用因果 cache，检查当前 chunk 无法读取未来帧。
-# 若使用 CFG，明确负分支保留哪些条件。</code></pre></div></section>
-<section class="doc-block" id="comparison"><h2>6. 与相关方法的区别</h2><p>本工作的主要技术边界是：因果时序、cache sharing、分段去噪与推理效率。。它不应与只做文本到视频的模型、只控制相机的模型或纯逐场景 3D 重建混为一谈。比较时应固定骨干、帧数、分辨率和评价指标。</p></section>
-<section class="doc-block" id="limits"><h2>7. 局限、成本与复现检查</h2><ul class="checklist"><li>长时误差、动作幅度、身份保持和跨镜头/跨视角一致性需分别评价。</li><li>推理速度必须说明硬件、采样步数、视频长度、VAE 与缓存成本。</li><li>公开代码缺失时，不应声称已核验官方训练源码；教学实现只用于理解。</li><li>数据版权、人物肖像、驾驶/医疗数据的适用范围需要单独核对。</li></ul></section>
-<section class="doc-block doc-sources" id="sources"><h2>8. 原文与来源</h2><ul><li><a href="https://arxiv.org/abs/2411.16375">论文与版本记录</a></li><li><a href="https://arxiv.org/html/2411.16375">论文 HTML：结构、公式与实验</a></li></ul><p>本页为中文技术阅读笔记，不声称执行论文训练或性能复现。</p></section><section class="doc-block"><h2>返回分类</h2><div class="paper-nav"><a href="../index.html">论文精读首页</a><a href="../categories/video-generation.html">生成模型与基础架构</a></div></section></main><script>document.addEventListener('DOMContentLoaded',()=>{const nav=document.querySelector('.toc-rail'),ts=[...document.querySelectorAll('section[id]')].filter(x=>x.querySelector('h2'));if(nav){const title=document.createElement('div');title.className='toc-title';title.textContent='代表论文深度精读';const links=ts.map(t=>{let a=document.createElement('a');a.href='#'+t.id;a.textContent=t.querySelector('h2').textContent;a.dataset.target=t.id;return a});nav.replaceChildren(title,...links);const obs=new IntersectionObserver(es=>{let v=es.filter(e=>e.isIntersecting).sort((a,b)=>Math.abs(a.boundingClientRect.top)-Math.abs(b.boundingClientRect.top))[0];if(v)links.forEach(a=>a.classList.toggle('active',a.dataset.target===v.target.id))},{rootMargin:'-12% 0px -68% 0px'});ts.forEach(t=>obs.observe(t))}document.querySelectorAll('.code-block').forEach(b=>{let c=b.querySelector('code'),btn=document.createElement('button');btn.textContent='复制';btn.className='copy-code';b.appendChild(btn);btn.onclick=async()=>{try{await navigator.clipboard.writeText(c.innerText);btn.textContent='已复制'}catch(_){btn.textContent='请手动复制'}setTimeout(()=>btn.textContent='复制',1600);}});});</script></body></html>
+
+.doc-page{max-width:1520px}.doc-block h3{margin:30px 0 10px;color:var(--ink);font-size:19px;line-height:1.45}.lead{font-size:17px;line-height:1.85}.reading-note{margin-top:20px;color:var(--muted);font-size:14px}.paper-nav,.paper-meta{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px;font-size:13px}.paper-nav a,.paper-meta a,.paper-meta span{padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:#526071}.paper-meta a{color:var(--accent)}.math-scroll{width:fit-content;max-width:100%;margin:15px 0 20px;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;border-radius:0 10px 10px 0}.math{width:max-content;padding:13px 16px;color:#27364a;font-family:"Cambria Math","STIX Two Math",Cambria,serif;font-size:17px;line-height:1.75;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0 24px;overflow:hidden;border:1px solid #242b38;border-radius:14px;background:#151922}.code-block pre{max-width:100%;max-height:680px;margin:0;padding:48px 20px 20px;overflow:auto;color:#e5e7eb;font-size:13px;line-height:1.65;tab-size:4}.code-block code{font-family:"Cascadia Code",Consolas,monospace}.code-label{position:absolute;top:12px;left:18px;max-width:calc(100% - 100px);overflow:hidden;color:#9aa4b2;font-size:12px;text-overflow:ellipsis;white-space:nowrap}.copy-code{position:absolute;top:8px;right:9px;padding:4px 9px;border:1px solid #3a4352;border-radius:7px;background:#202633;color:#cbd5e1;font:inherit;font-size:12px;cursor:pointer}.doc-warning{margin:22px 0;padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;color:#5b4b2f}.table-frame,.table-scroll{width:100%;max-width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:#fff}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.45}.doc-data-table th,.doc-data-table td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.doc-data-table th{background:var(--soft);color:#566173}.diagram-frame{padding:18px}.figure-svg{display:block;width:100%;height:auto;min-width:620px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}.svg-title{fill:#2f302d;font-size:16px;font-weight:600}.svg-small{fill:#5c6470;font-size:12px}.figure-caption{margin-top:9px;color:var(--muted);font-size:14px}.figure-caption strong,.figure-caption span{display:block}.file-ref{display:inline-block;margin:-8px 0 20px;color:#526d8c;font-size:13px;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0!important}.checklist li{position:relative;padding-left:25px;margin:8px 0}.checklist li::before{content:"✓";position:absolute;left:0;color:#0f766e}.doc-sources li{margin:10px 0;overflow-wrap:anywhere}.toc-rail{padding:28px 16px 36px;scrollbar-width:thin;scrollbar-color:#d5d9e1 transparent}.toc-title{padding:0 12px 16px;margin-bottom:8px;border-bottom:1px solid var(--line);font-size:14px;line-height:1.45}.toc-rail a{display:block;padding:8px 11px 8px 15px;border-left:2px solid transparent;border-radius:0 7px 7px 0;font-size:12.5px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:1180px){.doc-page{width:100%;margin-left:0;padding:40px 22px 60px}.toc-rail{display:none}}
+@media print{.toc-rail,.copy-code{display:none!important}.doc-page{width:100%;margin:0;padding:24px;max-width:none}.code-block,.table-frame,.diagram-frame{break-inside:avoid}}
+</style></head><body data-toc="Ca2-VDM：因果视频扩散与缓存共享"><nav class="toc-rail"></nav><main class="doc-page"><header class="doc-title" id="top">
+  <h1>Ca2-VDM：真正可复用的不是历史视频，而是干净前缀的逐层 K/V</h1>
+  <p class="doc-subtitle">从块级自回归、双向历史的冗余前向出发，逐行追踪 partial-causal 时间注意力、prefix-enhanced 空间注意力、跨全部去噪步的干净 KV 共享、有界队列与 Cyclic-TPE；以原论文和作者固定提交为准，给出训练、推理、调试和单元测试。</p>
+  <p class="reading-note"><strong>版本与证据边界：</strong>依据 Kaifeng Gao、Jiaxin Shi、Hanwang Zhang、Chunping Wang、Jun Xiao、Long Chen 的 <a href="https://arxiv.org/abs/2411.16375v2">arXiv:2411.16375v2</a>（2025-05-21，ICML 2025）正文及附录 A–F，以及 <a href="https://github.com/Dawn-LX/CausalCache-VDM/tree/6b35151887a20cf81f3f1aa4bd493dbccd30995a">Dawn-LX/CausalCache-VDM 固定提交 6b35151887a20cf81f3f1aa4bd493dbccd30995a</a>（默认分支 release，2025-05-22）。源码 ZIP 已通过完整性检查并只读阅读。<strong>未安装依赖、未加载权重、未运行模型训练/推理、未执行仓库 GPU 测试</strong>；所有质量、加速、FLOPs 和显存数字均是论文报告或本文静态推导，不是本地实测。官方节选之外的张量参考和测试代码明确标为教学实现。</p>
+  <div class="paper-nav"><a href="../index.html">← 论文精读首页</a><a href="../categories/video-generation.html">所属分类：视频生成与时空一致性</a></div>
+</header>
+
+<div class="table-scroll diagram-frame">
+<svg class="figure-svg" viewBox="0 0 1180 1140" role="img" aria-label="Ca2-VDM 原创机制图：干净前缀与带噪块的双时间嵌入、逐层时间 KV 队列、仅最近前缀的空间缓存、去噪后干净写入与 Cyclic-TPE 循环">
+  <title>Ca2-VDM：块级自回归、跨去噪步缓存共享与 Cyclic-TPE</title>
+  <desc>图 A 区分视频块轴 k 与去噪时间轴 t；图 B 展示一个 CausalSTDiT2Block 中空间、时间和文本注意力的缓存路径；图 C 展示最大长度 25 的时间队列淘汰以及长度 3 的空间缓存覆盖；图 D 展示第 k 块的完整去噪循环、干净缓存写入和输出，强调 cache 跨块复用而不是仅跨去噪步。</desc>
+  <style>
+    .bg{fill:#fbfcfe}.panel{fill:#fff;stroke:#d8e0ea;stroke-width:1.5}.pt{font:700 21px 'Microsoft YaHei','PingFang SC',sans-serif;fill:#172033}.title{font:700 16px 'Microsoft YaHei','PingFang SC',sans-serif;fill:#172033}.small{font:400 13px 'Microsoft YaHei','PingFang SC',sans-serif;fill:#46536a}.tiny{font:400 12px 'Microsoft YaHei','PingFang SC',sans-serif;fill:#536075}.code{font:600 13px Consolas,monospace;fill:#24334a}.arrow{fill:none;stroke:#66778c;stroke-width:2}.dash{fill:none;stroke:#66778c;stroke-width:1.7;stroke-dasharray:6 5}.head{fill:#24334a}.blue{fill:#edf5ff;stroke:#377ac2;stroke-width:1.5}.green{fill:#ecf8f3;stroke:#238a68;stroke-width:1.5}.orange{fill:#fff4e8;stroke:#d77b24;stroke-width:1.5}.purple{fill:#f5f0ff;stroke:#8761bc;stroke-width:1.5}.red{fill:#fff0ed;stroke:#c66052;stroke-width:1.5}.note{fill:#f6f8fb;stroke:#d9e0e8}.old{fill:#f0f2f5;stroke:#9aa5b4;stroke-width:1.2;stroke-dasharray:4 3}.clean{fill:#eaf7f1;stroke:#27886a;stroke-width:1.4}.noisy{fill:#fff3e6;stroke:#c5762c;stroke-width:1.4}
+  </style>
+  <rect class="bg" x="0" y="0" width="1180" height="1140"/>
+  <text class="pt" x="34" y="40">Ca2-VDM：只有干净历史进入可复用缓存</text>
+  <text class="small" x="34" y="66">依据 arXiv:2411.16375v2 与官方 release@6b351518；原创机制图，不是论文原图复刻</text>
+
+  <rect class="panel" x="24" y="86" width="1132" height="252" rx="15"/>
+  <text class="pt" x="44" y="118">A　两条时间轴：去噪循环藏在每一个 AR 块里面</text>
+  <text class="small" x="44" y="148">视频轴 k：先写首帧 z₀⁰ → 块 0 得 z₀¹:⁹ → 块 1 得 z₀⁹:¹⁷ → 块 2 得 z₀¹⁷:²⁵（l=8）</text>
+  <rect class="clean" x="44" y="174" width="140" height="58" rx="8"/><text class="title" x="114" y="199" text-anchor="middle">干净前缀 Pₖ</text><text class="tiny" x="114" y="219" text-anchor="middle">固定 tEmb(0)</text>
+  <path class="arrow" d="M184 203 H215"/><path class="head" d="M215 203 l-8 -5 v10 z"/>
+  <rect class="noisy" x="217" y="174" width="208" height="58" rx="8"/><text class="title" x="321" y="199" text-anchor="middle">新块 z_t，长度 l</text><text class="tiny" x="321" y="219" text-anchor="middle">tEmb(t) 每步改变</text>
+  <path class="arrow" d="M425 203 H456"/><path class="head" d="M456 203 l-8 -5 v10 z"/>
+  <rect class="blue" x="458" y="166" width="255" height="74" rx="9"/><text class="title" x="585" y="190" text-anchor="middle">100 步 improved DDPM</text><text class="tiny" x="585" y="211" text-anchor="middle">同一份干净 cache 只读复用</text><text class="tiny" x="585" y="230" text-anchor="middle">Q/K/V(当前带噪块) 每步重算</text>
+  <path class="arrow" d="M713 203 H744"/><path class="head" d="M744 203 l-8 -5 v10 z"/>
+  <rect class="green" x="746" y="166" width="177" height="74" rx="9"/><text class="title" x="834" y="190" text-anchor="middle">得到干净 z₀ 新块</text><text class="tiny" x="834" y="211" text-anchor="middle">去噪阶段不写历史缓存</text><text class="tiny" x="834" y="230" text-anchor="middle">不是 t=0 提前保存带噪 KV</text>
+  <path class="arrow" d="M923 203 H954"/><path class="head" d="M954 203 l-8 -5 v10 z"/>
+  <rect class="purple" x="956" y="166" width="179" height="74" rx="9"/><text class="title" x="1045" y="190" text-anchor="middle">cache writing</text><text class="tiny" x="1045" y="211" text-anchor="middle">以 t=0 再前向一次</text><text class="tiny" x="1045" y="230" text-anchor="middle">append 到下一 AR 块</text>
+  <path class="dash" d="M1045 240 V268 H114 V232"/><path class="head" d="M114 232 l-5 8 h10 z"/>
+  <rect class="note" x="44" y="278" width="1091" height="42" rx="7"/>
+  <text class="small" x="60" y="304">共享范围：块 k 的 100 个去噪步 + 后续所有 AR 块；每块额外一次干净写入。没有提示切换 recache、frame sink 或 DMD 少步蒸馏。</text>
+
+  <rect class="panel" x="24" y="360" width="1132" height="317" rx="15"/>
+  <text class="pt" x="44" y="392">B　逐层真实数据流：K/V 是 qkv 线性投影的切片，不是 VAE 帧副本</text>
+  <rect class="blue" x="44" y="417" width="178" height="70" rx="9"/><text class="title" x="133" y="443" text-anchor="middle">x: [B,T·S,C]</text><text class="tiny" x="133" y="466" text-anchor="middle">tEmbed → AdaLN 调制</text>
+  <path class="arrow" d="M222 452 H256"/><path class="head" d="M256 452 l-8 -5 v10 z"/>
+  <rect class="orange" x="258" y="417" width="198" height="70" rx="9"/><text class="title" x="357" y="443" text-anchor="middle">帧内空间注意力</text><text class="tiny" x="357" y="466" text-anchor="middle">[B·T,S,C] · 无缓存</text>
+  <path class="arrow" d="M456 452 H490"/><path class="head" d="M490 452 l-8 -5 v10 z"/>
+  <rect class="purple" x="492" y="417" width="236" height="70" rx="9"/><text class="title" x="610" y="443" text-anchor="middle">prefix-enhanced 空间</text><text class="tiny" x="610" y="466" text-anchor="middle">P′=3 · 仅最近块上下文</text>
+  <path class="arrow" d="M728 452 H762"/><path class="head" d="M762 452 l-8 -5 v10 z"/>
+  <rect class="green" x="764" y="417" width="371" height="70" rx="9"/><text class="title" x="949" y="443" text-anchor="middle">时间注意力 [B·S,T,C]</text><text class="tiny" x="949" y="466" text-anchor="middle">历史 cache ⊕ 当前 KV；首个块加 Cyclic-TPE</text>
+  <path class="arrow" d="M949 487 V515"/><path class="head" d="M949 515 l-5 -8 h10 z"/>
+  <rect class="blue" x="764" y="517" width="371" height="66" rx="9"/><text class="title" x="949" y="542" text-anchor="middle">cross-attention → MLP → 下一块</text><text class="tiny" x="949" y="565" text-anchor="middle">文本条件可选；论文关注 temporal/spatial KV</text>
+  <rect class="note" x="44" y="521" width="684" height="136" rx="9"/>
+  <text class="title" x="64" y="548">当前块去噪：Q_t ∈ R^(l×C′)</text>
+  <text class="small" x="64" y="574">K̃=[K₀^history, K_t^current]，Ṽ 同理；当前 l 行允许彼此看，不能读未来块。</text>
+  <text class="small" x="64" y="600">干净写入：当前块的 Q/K/V 都取 t=0，使用 causal=True；</text>
+  <text class="small" x="64" y="626">只提交每层 kv_before_norm=[K|V]，形状 [D,B,l,S,2C]。</text>
+  <text class="tiny" x="764" y="616">S=(H/2)(W/2)；256×256 且 VAE 8× 下采样时 S=256，D=28，C=1152。</text>
+  <text class="tiny" x="764" y="641">缓存张量维度的官方顺序是 [D,B,T,S,2C]，不是把每层多头 K、V 存成 LLM 的 [B,H,T,d]。</text>
+
+  <rect class="panel" x="24" y="699" width="1132" height="247" rx="15"/>
+  <text class="pt" x="44" y="731">C　SkyTimelapse 例：P_max=25、l=8 的时间队列与 Cyclic-TPE</text>
+  <text class="small" x="44" y="759">达到上限后，加入全局帧 25–32 会淘汰最早的 0–7；K 与 V 同步左滚 8 帧，历史缓存位置不可重新赋值。</text>
+  <text class="title" x="44" y="793">写入前</text>
+  <rect class="clean" x="137" y="770" width="176" height="53" rx="6"/><text class="small" x="225" y="801" text-anchor="middle">0 | TPE 0</text>
+  <rect class="clean" x="317" y="770" width="176" height="53" rx="6"/><text class="small" x="405" y="801" text-anchor="middle">1–8 | TPE 1–8</text>
+  <rect class="clean" x="497" y="770" width="176" height="53" rx="6"/><text class="small" x="585" y="801" text-anchor="middle">9–16 | TPE 9–16</text>
+  <rect class="clean" x="677" y="770" width="176" height="53" rx="6"/><text class="small" x="765" y="801" text-anchor="middle">17–24 | TPE 17–24</text>
+  <rect class="noisy" x="882" y="770" width="223" height="53" rx="6"/><text class="small" x="993" y="801" text-anchor="middle">新块 25–32 | TPE 25–32</text>
+  <text class="title" x="44" y="867">写入后</text>
+  <rect class="old" x="137" y="841" width="176" height="53" rx="6"/><text class="small" x="225" y="872" text-anchor="middle">淘汰 0–7，保留 8</text>
+  <rect class="clean" x="317" y="841" width="176" height="53" rx="6"/><text class="small" x="405" y="872" text-anchor="middle">9–16 | TPE 9–16</text>
+  <rect class="clean" x="497" y="841" width="176" height="53" rx="6"/><text class="small" x="585" y="872" text-anchor="middle">17–24 | TPE 17–24</text>
+  <rect class="clean" x="677" y="841" width="176" height="53" rx="6"/><text class="small" x="765" y="872" text-anchor="middle">25–32 | TPE 25–32</text>
+  <text class="tiny" x="886" y="859">下一块 33–40：</text><text class="tiny" x="886" y="881">TPE 0,1,…,7（模 33）</text>
+  <text class="tiny" x="44" y="924">空间缓存与上例不同：[D,B,3,S,2C] 每块直接覆盖；它不是另一个 25 帧队列，也不含永久的首帧 sink。</text>
+
+  <rect class="panel" x="24" y="968" width="1132" height="148" rx="15"/>
+  <text class="pt" x="44" y="1000">D　加速来自哪里：历史只作为 K/V 进入时间注意力</text>
+  <rect class="red" x="44" y="1024" width="310" height="66" rx="8"/><text class="title" x="199" y="1049" text-anchor="middle">OS-Ext：重算历史整网络</text><text class="tiny" x="199" y="1072" text-anchor="middle">P 增长时，每层空间/文本/时间成本增长</text>
+  <rect class="green" x="386" y="1024" width="387" height="66" rx="8"/><text class="title" x="579" y="1049" text-anchor="middle">Ca2-VDM：当前 l 帧跑完整网络</text><text class="tiny" x="579" y="1072" text-anchor="middle">空间与文本长度固定；时间读取 Pₖ+l</text>
+  <rect class="note" x="805" y="1024" width="330" height="66" rx="8"/><text class="title" x="970" y="1049" text-anchor="middle">容量不随去噪步 T 翻倍</text><text class="tiny" x="970" y="1072" text-anchor="middle">clean tEmb(0) 固定 ⇒ K₀/V₀ 与当前 t 无关</text>
+</svg>
+</div>
+<p class="figure-caption"><strong>原创图：Ca2-VDM 的块级自回归与双类缓存。</strong><span>A 说明 cache sharing 同时跨去噪步和跨 AR 块；B 对应官方 <code>AttentionWithContext</code> 与 <code>CausalSTDiT2Block.forward_kv_cache</code>；C 的 TPE 周期为 33，而物理时间缓存仅 25 帧；D 解释固定空间/文本成本与仍增长的时间注意力。图中形状由论文配置和固定源码联合确定，未运行模型。</span></p>
+
+
+<section class="doc-block" id="core-problem">
+  <h2>1. 先给结论：Ca2-VDM 到底缓存什么，又在哪里复用</h2>
+  <p>Ca2-VDM 的全名是“Efficient Autoregressive Video Diffusion Model with Causal Generation and Cache Sharing”。它解决的不是把普通短视频 DiT 无限拉长，也不是少步蒸馏或交互提示切换，而是<strong>自回归视频扩散重复计算历史条件</strong>：第 k 次生成新块时，此前已生成帧还要和新带噪块拼成完整序列，逐层重新计算空间注意力、时间注意力、可选文本交叉注意力和 MLP。随着历史变长，这部分重复工作主导时间成本。</p>
+  <p>答案可以压缩成一条不变量：<strong>只有已经确定的历史干净 latent，使用 tEmb(0) 产生的逐层 K/V 才能进入缓存；当前正在去噪的新块不覆盖历史缓存。</strong>第 k 块从随机噪声开始，经过 100 步 improved DDPM 才成为 ẑ₀，然后以 t=0 再前向一次执行 cache writing。已有历史缓存既在当前块的每个去噪步共享，也跨到后续 AR 块继续使用；当前块则只在定稿后把自身写入。因此问“跨去噪步还是跨块”不是二选一：<strong>它同时跨两者，跨步共享是省显存，跨块复用是省历史重算。</strong></p>
+  <p>类比成舞台剧的分场续写：已演出内容被整理成固定笔记，新一场排练时演员反复修改草稿，但不会每次把旧戏重演一遍；草稿定稿后，才把它整理进笔记。这个类比只到“干净版本入库”为止。真实缓存不是 RGB 图、视频摘要或 VAE latent 本体，而是每个 Transformer 块特定注意力支路经线性投影得到的 K、V 张量；历史 latent 的隐藏表示还依赖更早的缓存。</p>
+  <div class="doc-note"><p><strong>不要套用另一篇工作的机制。</strong>本文没有 LongLive 的 KV-recache、prompt 切换、3+9 frame sink、DMD 四步学生，也没有通用 LLM 那种每生成一个 token 就在同一前向内追加一个 KV 的简单故事。Ca2-VDM 的 AR 单位是 l 帧块；每个块内部还有完整的多步扩散采样与一次干净写入。</p></div>
+</section>
+
+<section class="doc-block" id="task-and-dataflow">
+  <h2>2. 任务形式化与完整输入输出：先分清 P、l、k、t</h2>
+  <p>给定输入首帧 x₀⁰，预训练 VAE 编码为 z₀⁰。每步 AR 新生成 l 帧 latent，所以 l 是 chunk length，而不是去噪步数。若第 k 步已有 Pₖ 帧干净历史，当前目标是 z_t^{Pₖ:Pₖ+l}；扩散时间 t 从训练域的 1000 个时刻经 improved DDPM 重间隔采样为推理 100 步。k 与 t 必须分开：k 推动视频时间，t 只推动当前块的噪声水平。</p>
+  <div class="math-scroll"><div class="math">z_t = √(ᾱ_t) z₀ + √(1−ᾱ_t) ε，　ᾱ_t=∏ᵢ₌₁ᵗ(1−βᵢ)<span class="equation-number">(1)</span></div></div>
+  <div class="math-scroll"><div class="math">训练/生成目标：p_θ(z₀^{P:L} | z₀^{0:P})；　第 k 块：z_{t−1}^{Pₖ:Pₖ+l} ∼ p_θ(· | z_t^{Pₖ:Pₖ+l}, z₀^{0:Pₖ})<span class="equation-number">(2)</span></div></div>
+  <p>式 (1) 是前向加噪，ᾱ_t 是噪声日程的累乘，不是视频位置；式 (2) 中 a:b 是含 a、不含 b 的半开区间。训练时 z 来自真实视频 VAE，推理时历史是模型自己此前生成的 latent。数据帧序按半开区间精确计数，避免把 0:25 说成 26 帧。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>对象</th><th>具体输入 / 输出</th><th>形状或计数</th><th>去向</th></tr></thead><tbody>
+    <tr><td>初始条件</td><td>首帧路径，也可在公开推理入口传短帧序列</td><td>RGB [B,3,P₀,256,256]；官方 VAE 时间 patch=1</td><td>VAE → 干净历史 latent</td></tr>
+    <tr><td>文本</td><td>T2V 的 prompt；视频预测可为 None</td><td>T5 编码；纯预测关闭 cross-attn</td><td>cross-attention 的 K/V，不是本文的 temporal KV queue</td></tr>
+    <tr><td>当前新块</td><td>高斯噪声或 scheduler 当前状态</td><td>[B,C,l,H,W]</td><td>100 次去噪，当前 K/Q/V 每次重算</td></tr>
+    <tr><td>干净历史</td><td>首帧 + 已生成 latent</td><td>最多 P_max 帧进入时间队列</td><td>逐层 temporal K/V；空间只留最近 P′</td></tr>
+    <tr><td>最终输出</td><td>首帧和全部新块 concat</td><td>[B,C,P₀+N·l,H,W] → RGB 视频</td><td>VAE 解码；公开入口 fps=8 保存</td></tr>
+  </tbody></table></div>
+  <p>论文主配置中，T2V 使用 l=16、P_max=1+3l=49，最大训练长度 65；SkyTimelapse 视频预测使用 l=8、P_max=25，最大训练长度 33。首帧占一个特殊位置，所以历史长度不是简单 3l，而是 1+3l。忽略这个 1，会造成 prefix sampler、TPE 起点和队列测试全部偏一位。</p>
+</section>
+
+<section class="doc-block" id="bidirectional-bottleneck">
+  <h2>3. 为什么双向 VDM 不能直接搬入 KV cache</h2>
+  <p>普通自回归 VDM 虽在外层按块生成，但每个 DiT block 的时间注意力是双向的。历史帧 z₀^{0:P} 的隐状态也会读取未来带噪块 z_t^{P:P+l}。于是历史的 K/V 不但依赖 P 个历史帧，还依赖尚未生成完的新块和当前扩散时刻 t。把上一步的 K/V 原样拿来，会悄悄删除“历史读取当前块”这条信息流，数学对象已变。</p>
+  <div class="math-scroll"><div class="math">双向：K_hist^(r)=f_r(z₀^{0:P}, z_t^{P:P+l}, t)；　因果：K_hist^(r)=f_r(z₀^{0:P}, tEmb(0))<span class="equation-number">(3)</span></div></div>
+  <p>式 (3) 是缓存可复用的核心。左侧说明同一历史在 t=999 和 t=900 可得到不同 K/V，无法安全共享；右侧切断未来到历史的方向，再让历史始终使用 tEmb(0)，K/V 就与当前块当前 t 无关。这里依赖的不仅是 lower-triangular mask，而是<strong>所有能造成未来回流的路径都要受控</strong>，包括空间前缀增强的构造和时间嵌入。</p>
+  <p>作者提出三件套来配合：causal temporal attention 限制可见性；prefix-enhanced spatial attention 加强历史条件的空间引导，避免仅时间注意力的条件信号太弱；cache sharing 则利用干净历史的时间嵌入固定性，把存储从“每个 denoising t 一份”降为“一份干净缓存”。这三者不是三个可以互换名字的加速开关。</p>
+  <p>论文的 OS-Fix 与 OS-Ext 是理解收益的对照。OS-Fix 固定 P，计算不随块数扩展，但每次仍重算条件；OS-Ext 让 P 增长以获得长上下文，在达到 P_max 前，历史全序列的网络前向越来越大。Ca2-VDM 的目标是保留 OS-Ext 的可扩展上下文，而把非时间支路的处理长度固定为当前 l 帧。它并没有把 l×(Pₖ+l) 的时间注意力矩阵也变成常数，这是后文复杂度分析必须保留的边界。</p>
+</section>
+
+<section class="doc-block" id="tensor-shapes">
+  <h2>4. 一个可算清的张量例：SkyTimelapse 中 8 帧如何进入 28 层 STDiT</h2>
+  <p>公开源码的 <code>CausalSTDiT2-XL/2</code> 给出 hidden_size=1152、depth=28、num_heads=16、patch_size=(1,2,2)，pred_sigma=True。SkyTimelapse 的 256×256 RGB 经 VAE 后 H=W=32；时间 patch=1，所以 l=8 仍是 8 个 latent 帧，空间 patch 后 S=16×16=256，每个新块的 token 数为 T·S=2048。主干 token 为 [B,2048,1152]；预测输出因同时预测噪声和方差而为 [B,2C_vae,8,32,32]。不要把 hidden C=1152 和 VAE latent 通道混写。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>模块</th><th>逻辑输入</th><th>中间形状 / 输出</th><th>条件与缓存</th></tr></thead><tbody>
+    <tr><td>PatchEmbed3D + SPE</td><td>[B,C_vae,8,32,32]</td><td>[B,8·256,1152]</td><td>固定正弦空间位置；时间位置在首块时间支路</td></tr>
+    <tr><td>空间注意力</td><td>[B,2048,1152]</td><td>重排 [B·8,256,1152]</td><td>帧内双向，无时间混合</td></tr>
+    <tr><td>PE 空间支路</td><td>当前帧 Q；最近 P′=3 帧 K/V</td><td>注意力映射 256×((3+1)·256)=256×1024</td><td>缓存 [28,B,3,256,2304]；当前自 K/V 另算</td></tr>
+    <tr><td>时间注意力</td><td>每空间网格的 [B·256,8,1152]</td><td>Q 长 8，K/V 长 min(Pₖ,25)+8</td><td>每层历史 K/V 前置拼接</td></tr>
+    <tr><td>缓存物理张量</td><td>每层 K|V 合并通道</td><td>[28,B,25,256,2·1152]</td><td>多头在 attention 内 view；缓存含 16 头合计维度</td></tr>
+    <tr><td>末层输出</td><td>[B,2048,1152]</td><td>unpatchify → [B,2C_vae,8,32,32]</td><td>噪声/方差拆分后进 scheduler</td></tr>
+  </tbody></table></div>
+  <p>具体跟踪一步：当 Pₖ=17，时间 K/V 的长度是 17+8=25，映射为 8×25；当已有 25 帧而队列已满，仍是 8×33，而不是把所有已生成帧都塞进去。空间支路仍是 256×1024，不随 Pₖ 从 1 增到 25 而改变。若 CFG 开启，batch 实际复制为 2B，缓存分配也按 2B，这是源码明确处理而公式省略的维度。</p>
+  <p>按源码缓冲区容量粗算，B=1、float16 时，25 帧 temporal cache 是 28×1×25×256×2304×2 bytes≈0.77 GiB；空间 P′=3 另约 0.092 GiB，总计约 0.86 GiB，与论文表 5 的 0.77/0.86 GB 高度吻合。这是<strong>缓冲区静态形状推导</strong>，不是本地显存采样，也不包含模型、激活、VAE 和内存分配器余量。</p>
+</section>
+
+<section class="doc-block" id="causal-attention-code">
+  <h2>5. Causal Temporal Attention：公式、cache 版 mask 与官方实现的关键分岔</h2>
+  <p>训练/无缓存的抽象公式为：每个空间网格独立把帧当序列，Q,K,V∈R^{L×C′}，在 QKᵀ/√C′ 上加下三角 M，再 softmax 乘 V。若 i&lt;j 则 Mᵢⱼ=−∞，所以第 i 帧不能读取第 j 个未来帧；i=j 保留自注意力。L 是训练片段长度或缓存后可见的帧数，不是 l 的别名。</p>
+  <div class="math-scroll"><div class="math">CausalAttn(Q,K,V)=Softmax(QKᵀ/√C′+M)V；　Mᵢⱼ=−∞ (i&lt;j)，否则 0<span class="equation-number">(4)</span></div></div>
+  <p>固定提交的 <code>partial_causal_flash_attn</code> 比一句 <code>causal=True</code> 更精确：训练/无缓存时先对整个序列分别执行 causal 与 non-causal FlashAttention，再把前 P 行取 causal、后 l 行取 full。后 l 行可读取历史与本块任意位置，但不能读未来是因为序列根本没有未来块；前 P 行则严格不能读后面的当前带噪块，保证缓存语义。若直接把整段设 causal，当前块内第 0 帧看不到第 1–7 帧，虽也可训练，却是比官方实现更强的约束。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/Dawn-LX/CausalCache-VDM/blob/6b35151887a20cf81f3f1aa4bd493dbccd30995a/opensora/models/causal_stdit2/attention.py#L20-L66">opensora/models/causal_stdit2/attention.py:20–66</a> · partial_causal_flash_attn</span><pre><code>if use_partial:  # 训练或不带 KV-cache 的推理
+    T_c = kwargs.pop("cond_len")
+    x1 = flash_attn_func(q, k, v, causal=True, **kwargs)
+    x2 = flash_attn_func(q, k, v, causal=False, **kwargs)
+    x = torch.cat([x1[:, :T_c], x2[:, T_c:]], dim=1)
+else:  # 带 KV-cache 的推理
+    if is_clean_x := kwargs.pop("is_clean_x"):
+        causal = True   # 定稿块写缓存：干净序列只能看过去
+    else:
+        causal = False  # 去噪当前 l 帧：历史+当前 l 帧均可见
+    x = flash_attn_func(q, k, v, causal=causal, **kwargs)</code></pre></div>
+  <p>cache 去噪时，Q_t 长 l，缓存 K₀/V₀ 在前，当前 K_t/V_t 在后。官方用 <code>causal=False</code>，因为传入的 Q 只有当前 l 行、所有 K/V 又都属于历史或当前块；它不等价于把整段未来都暴露。cache writing 时当前块变干净、必须与历史拼接后参与后续缓存，<code>causal=True</code> 防止新块后半影响前半的 K/V。这个分支比论文式 (5) 的矩形 mask 更直接地体现真实实现。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/Dawn-LX/CausalCache-VDM/blob/6b35151887a20cf81f3f1aa4bd493dbccd30995a/opensora/models/causal_stdit2/attention.py#L100-L172">attention.py:100–172</a> · 缓存返回位置与 K/V 拼接（保留原语义，注释略）</span><pre><code>qkv = self.qkv(x)
+if return_kv:
+    # 原始 packed K|V；不是 softmax 权重，也不是 attention 输出。
+    kv_before_norm = qkv[:, :, C:].clone()  # [B,N,2C]
+qkv = qkv.view(B, N, 3, self.num_heads, self.head_dim)
+qkv = qkv.permute(2, 0, 1, 3, 4)
+q, k, v = qkv.unbind(0)
+if context is not None and is_ctx_as_kv:
+    kv = context.view(B, context.shape[1], 2,
+                      self.num_heads, self.head_dim)
+    kv = kv.permute(2, 0, 1, 3, 4)
+    extra_k, extra_v = kv.unbind(0)
+    k = torch.cat([extra_k, k], dim=1)  # 历史必须在前
+    v = torch.cat([extra_v, v], dim=1)
+# 若使用 RoPE 模式，官方在取出缓存后再施加 RoPE；
+# 论文主叙述的 Cyclic-TPE 则是在第一个 block 前加到时间 token。</code></pre></div>
+  <p>调用链是 <code>CausalSTDiT2.forward / forward_kv_cache → CausalSTDiT2Block.forward / forward_kv_cache → AttentionWithContext.forward → partial_causal_flash_attn 或 flash_attn_func</code>。多头形状和 packed 2C 是源码必须遵守的接口；论文的 C′ 是单头投影视角，不能直接拿 C′=72 去覆盖官方缓冲区最后的 2304。</p>
+</section>
+
+<section class="doc-block" id="prefix-enhanced-spatial">
+  <h2>6. Prefix-Enhanced Spatial Attention：短空间记忆为什么不是第二个长队列</h2>
+  <p>纯时间注意力让相同空间坐标跨帧交互，但条件信号可能不够强。作者在空间注意力中把最近的 P′ 个干净前缀帧与当前帧沿空间维拼接：当前帧 query 为 HW，K/V 为 (P′+1)HW。注意是“同一 query 帧读最近历史的空间位置”，不是把历史帧也当 query 重新输出。P′=3 时计算量随 P′ 线性增大，所以作者不复制全部历史。</p>
+  <div class="math-scroll"><div class="math">i≥P：K̄(i)=W_K[h₀^{P−P′};…;h₀^{P−1};h_t^i]；　i&lt;P：K̄(i)=W_K[h₀^i;…;h₀^i]<span class="equation-number">(5)</span></div></div>
+  <p>式 (5) 的分号表示空间拼接。训练时干净前缀帧使用 self-repeat，保证它们不会借其他未来前缀获取表示；目标帧读取最近的 P′ 前缀。源码 <code>forward</code> 用 <code>mask_channel</code> 找 prefix_len，并倒序收集 <code>prefix_len−1−i</code>；短前缀时用 0 截断，因此 1 帧条件会重复同一首帧。训练与写缓存都用同一 <code>attn_cf</code> 投影，不是额外 T5 cross-attention。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/Dawn-LX/CausalCache-VDM/blob/6b35151887a20cf81f3f1aa4bd493dbccd30995a/opensora/models/causal_stdit2/causal_stdit2.py#L301-L336">causal_stdit2.py:301–336</a> · 训练期最近前缀选择</span><pre><code>prefix_len = mask_channel.sum(dim=[1, 2, 3, 4]).long()
+prev_prefix = []
+for i in range(prev_L):  # 例如 prev_frames_3
+    idx = prefix_len - 1 - i
+    idx = torch.maximum(idx, torch.zeros_like(idx))
+    prev_prefix.append(x_s_[range(B), idx, :, :])
+prev_prefix = torch.cat(prev_prefix, dim=1)  # [B,P′·S,C]
+spatial_cond = torch.where(
+    mask_channel[:, 0].expand_as(x_s_.repeat(1, 1, prev_L, 1)).bool(),
+    x_s_.repeat(1, 1, prev_L, 1),           # 干净前缀：自身重复
+    prev_prefix[:, None].repeat(1, T, 1, 1)) # 目标：最近 P′ 前缀
+x_s_ = self.attn_cf(x_s_, context=spatial_cond, is_ctx_as_kv=False)</code></pre></div>
+  <p>推理时 <code>forward_kv_cache</code> 的 denoise 路径把 [B,P′,S,2C] 展开为 [B,P′S,2C]、复制到当前 T 个 query 帧。然后 <code>AttentionWithContext</code> 先拼接 cached 与当前 K/V，但此支路传了 <code>debug_info="attn_cf_with_kv_cache"</code>，在固定提交中会执行 <code>k=extra_k; v=extra_v</code>，最终只保留 cached K/V。这个选择对应源码明确的“denoising chunk conditioned on cached spatial-kv”，但它与论文式 (4) 写出当前项的拼接表面不同；复现时必须保留并单独测试，不能为追求公式整齐而擅自删掉当前分支。</p>
+  <p>写缓存路径则对当前干净帧 self-repeat，通过 <code>return_kv=True</code> 得到每帧自己的 K/V，再取最后 P′ 帧；首帧不足 P′ 时 repeat 补齐。<code>spatial_ctx_kv</code> 每层固定为 P′ 帧，随后整块覆盖，所以 P′&lt;l 且只依赖最近生成块时不需要时间队列。固定提交另保留 <code>first_frame</code> 实验模式，但 SkyTimelapse 配置用 <code>cross_frame_attn="prev_prefix_3"</code> 转成 prev_frames_3；不能把实验模式当论文默认永久 sink。</p>
+</section>
+
+<section class="doc-block" id="block-and-conditioning">
+  <h2>7. CausalSTDiT2Block 全链路：条件在哪进入，梯度走哪里</h2>
+  <p>官方 block 的顺序是：时间嵌入 AdaLN 调制 → 普通帧内空间注意力 → 可选 prefix-enhanced 空间注意力 → 时间注意力 → 可选文本 cross-attention → MLP，各主要支路有残差与 gate。源码先计算 <code>scale_shift_table + t.reshape(B,6,−1)</code>，拆成 shift/scale/gate 六组。若训练传 [B,T] 时刻，则广播到所有 S 个空间 token，再形成每 token 的调制；这与整段统一 t 的普通 Open-Sora 行为不同。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>条件</th><th>实际注入位置</th><th>形状 / 值</th><th>为何不能少</th></tr></thead><tbody>
+    <tr><td>扩散时间 t</td><td>t_embedder → t_block → AdaLN 与 final layer</td><td>历史 t=0、目标 t；训练 [B,T]</td><td>共享干净 K/V 的时间不变量</td></tr>
+    <tr><td>mask_channel</td><td>首块时间支路前，经 attn_temp_pre_merge</td><td>[B,1,T,1,1] → [B·S,T,1]；1=prefix</td><td>告知当前 latent 是条件还是目标</td></tr>
+    <tr><td>时间位置</td><td>仅 i=0 block 的时间注意力输入</td><td>[1,T,1152]，Cyclic 时按 start % max_tpe_len</td><td>让缓存 K/V 保留不可变的位置语义</td></tr>
+    <tr><td>空间位置</td><td>PatchEmbed 后全 token 加 SPE</td><td>[1,T·S,1152]</td><td>二维位置不随历史滚动改变</td></tr>
+    <tr><td>文本</td><td>block 末段的 cross-attention</td><td>视频 Q、文本 K/V；T2V CFG 可双 batch</td><td>与 temporal/spatial 视频 KV 缓存职责不同</td></tr>
+  </tbody></table></div>
+  <p>训练时 <code>mask_channel</code> 既用于选择 prefix-enhanced 的来源，也在第一个时间注意力前通过 C+1→C 线性层合并。初始化代码把该线性层设为单位扩展、把 temporal 和 prefix-enhanced 的输出投影置零；模型随后从 Open-Sora 加载预训练权重。加载函数允许非严格匹配，实际复现必须记录缺失键，不能看到 <code>from_pretrained</code> 就默认所有新增层都成功载入。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/Dawn-LX/CausalCache-VDM/blob/6b35151887a20cf81f3f1aa4bd493dbccd30995a/opensora/models/causal_stdit2/causal_stdit2.py#L1144-L1189">causal_stdit2.py:1144–1189</a> · 带缓存去噪时的条件构造</span><pre><code># forward_kv_cache 内：只传当前带噪块，历史在缓存而不是 x_cond。
+mask_channel = torch.zeros_like(x[:, :1, :, :1, :1])
+t_mlp = self.t_block(self.t_embedder(timestep, dtype=x.dtype))
+cached_kv_s, cached_kv_t = self._fetch_kv_cache()
+L_cache_accu = self.cache_indicator.sum().item()  # 全局累计量
+assert cached_kv_t is not None
+for i, block in enumerate(self.blocks):
+    if i == 0:
+        tpe = self.get_relative_tpe(
+            chunk_len=num_temporal, chunk_start_idx=L_cache_accu,
+            with_kv_cache=True)
+        mask_channel_input = mask_channel  # 当前全是 0
+    else:
+        tpe = None
+        mask_channel_input = (mask_channel
+            if self.temp_extra_in_all_block else None)
+    x = block.forward_kv_cache(
+        x, y, t_mlp, y_lens, tpe, mask_channel_input,
+        cached_kv=(cached_kv_s[i], cached_kv_t[i]), return_kv=False)</code></pre></div>
+  <p>训练梯度从 masked MSE 和 VLB 传回当前 denoise 预测，沿目标帧时间注意力进入干净历史特征，再传到注意力与 mask merge 参数；历史 latent 由 VAE no_grad 得到，不是从训练数据中再建一个可学习编码图。推理的 <code>forward_kv_cache</code> 与 <code>write_latents_to_cache</code> 都有 no_grad，缓存 buffer 不要求梯度。这里没有跨块 BPTT，也没有像流式长调优那样把自生成 rollout 的梯度保存下来。</p>
+  <div class="doc-note"><p><strong>调度实现细节：</strong>100 步来自 IDDPM 对原 1000 步的 timestep respacing；单步更新沿用 improved DDPM 的预测噪声/学习方差与后验均值，不是 DDIM、DPM-Solver、LCM 或蒸馏调度。缓存复用不改变这些数学更新，只改变模型如何获得历史上下文。</p></div>
+</section>
+
+<section class="doc-block" id="training-objective">
+  <h2>8. 部分加噪与训练目标：损失只看目标，方差学习也有 mask</h2>
+  <p>训练从视频中随机取 P∈{1,1+l,…,1+nl} 个干净前缀，再加 l 个目标帧，构成 L=P+l。目标按 t 加噪，前缀不加噪，模型输入 [z₀^{0:P},z_t^{P:L}]。时间向量 t_i=0 (i&lt;P)，t_i=t (i≥P)，loss mask 则相反：前缀 0、目标 1。前者控制网络时间调制，后者控制优化统计，两个 mask 不能互换。</p>
+  <div class="math-scroll"><div class="math">L̃_simple=E‖(ε_θ([z₀^{0:P},z_t^{P:L}],t_vec)−ε)⊙m‖²₂，　L=L̃_simple+L̃_vlb<span class="equation-number">(6)</span></div></div>
+  <p>模型实际预测 ε 与可学习方差。官方 <code>CleanPrefixIDDPM</code> 把 2C 输出拆为 mean 部分和 var 部分；VLB 路径将 mean 预测 detach，使 VLB 训练方差而不反向修改均值，MSE 则训练噪声预测。两项都用同一 loss mask，且按 mask 元素和归一化，而非把被遮挡前缀的零误差计入平均分母。这是附录“同 mask”在代码中的真实落点。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/Dawn-LX/CausalCache-VDM/blob/6b35151887a20cf81f3f1aa4bd493dbccd30995a/opensora/schedulers/iddpm/__init__.py#L316-L401">opensora/schedulers/iddpm/__init__.py:316–401</a> · 干净前缀与双重损失</span><pre><code>x_clean = x_start.clone().detach()
+x_t = self.q_sample(x_start, t, noise=noise)
+x_clean_mask = mask_channel.expand_as(x_t).bool()
+x_t = torch.where(x_clean_mask, x_clean, x_t)
+t_input = model_kwargs.pop("t_input", t)
+model_output = model(x_t, t_input, **model_kwargs)
+model_output, model_var_values = torch.split(model_output, C, dim=1)
+frozen_out = torch.cat([model_output.detach(), model_var_values], dim=1)
+vb_loss = self._vb_terms_bpd_keep_dim(
+    model=lambda *args, r=frozen_out: r,
+    x_start=x_start, x_t=x_t, t=t, clip_denoised=False)["output"]
+terms["vb"] = sum_flat(vb_loss * loss_mask) / sum_flat(loss_mask)
+target = noise  # 默认 ModelMeanType.EPSILON
+mse_loss = (target - model_output) ** 2
+terms["mse"] = sum_flat(mse_loss * loss_mask) / sum_flat(loss_mask)
+terms["loss"] = terms["mse"] + terms["vb"]</code></pre></div>
+  <p><code>scripts/train.py</code> 先 no_grad 编 VAE/T5，再由 <code>PrefixLenSampler</code> 选择 pL，截到 pL+l，构造 mask，采 t，调用上述损失，做梯度累积、HybridAdam 更新和 EMA。论文报告所有训练用 AdamW lr=2e−5，DDPM T=1000、β₁=1e−4、β_T=0.02。公开训练脚本实际优化器名为 ColossalAI <code>HybridAdam</code>，这是源码配置与论文概括的差异，应如实记录而非强行写成 torch.optim.AdamW。</p>
+  <p>官方 demo 的 <code>prefix_perturb_t</code> 额外把 prefix 加噪到小 t（训练示例 100，推理示例 50），然后才让历史写缓存。这与论文定义的“clean prefix/t=0”是额外工程选项，不应混为同一个噪声状态：输入 latent 有轻微扰动，而缓存写入 timestep embedding 仍为 0。论文没有把它列为核心贡献，也没有给出它的独立消融，因此本文把它视为源码差异与可调试项，不宣称它是所有主实验的必要条件。</p>
+</section>
+
+<section class="doc-block" id="training-stages">
+  <h2>9. 完整训练流程与超参数：不是把 49 帧条件一次性从噪声预训练</h2>
+  <p>T2V 先在不带 clean prefix 的 32 帧视频上训练因果建模，再在最长 65 帧上加入 clean prefix；后者覆盖 l=16、P_max=49。两阶段 batch 分别 288、144，步数分别 32k、21k。OS-Fix 固定 P=l=16，L_train=32，batch=288 训练 20k；它更快收敛是因为不用学各种前缀长度与 Cyclic-TPE，而不是推理时没有缓存就训练天然更快的一般定律。</p>
+  <p>SkyTimelapse 的 Ca2-VDM 与 OS-Ext 均 l=8、P_max=25、L_train=33，OS-Fix 用 P=8、L_train=16，三者 batch=8 训练 11k。公开 <code>train_SkyTimelapse_demo.py</code> 是演示配置，batch=4、accumulation_steps=2、epochs=10，并不等同论文主表训练。复现不能用 demo 跑出的结果替代论文数字。</p>
+  <div class="algorithm"><strong>按论文与固定训练入口可确认的完整训练步骤：</strong><ol>
+    <li>准备 VAE、T5（T2V）和 Open-Sora v1.0 初始化；构造 CausalSTDiT2，选择 causal 与空间 prefix 模式。</li>
+    <li>对 T2V 先执行 32 帧无前缀因果阶段，再执行最长 65 帧条件阶段；视频预测按 33 帧上限构造样本。</li>
+    <li>读取 batch，no_grad 编码真实视频和文本，按 l 的倍数随机选 P，仅保留 P+l。</li>
+    <li>构造 mask_channel=prefix、loss_mask=target、t_input=[0…0,t…t]，并按 max_tpe_len 对训练 TPE 做随机循环偏移。</li>
+    <li>部分加噪、前向预测噪声/方差，masked MSE+VLB 反传；累积梯度并更新模型与 EMA。</li>
+    <li>验证时才进入 AR sampler：100 步、缓存队列与训练相同的长度/位置协议，保存 latent 解码视频。</li>
+  </ol></div>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/Dawn-LX/CausalCache-VDM/blob/6b35151887a20cf81f3f1aa4bd493dbccd30995a/scripts/train.py#L274-L374">scripts/train.py:274–374</a> · prefix、时刻与优化（省略日志/分布式）</span><pre><code>with torch.no_grad():
+    x = vae.encode(batch.pop("video"))
+pL = prefix_len_sampler.random_choose(actual_length.min().item())
+denoise_len = min(cfg.ar_size, actual_length.min().item())
+x = x[:, :, :pL + denoise_len]
+loss_mask = torch.zeros_like(x)
+loss_mask[:, :, pL:] = 1
+mask_channel = torch.zeros_like(x[:, 0:1, :, :1, :1])
+mask_channel[:, :, :pL] = 1
+t = torch.randint(0, scheduler.num_timesteps, (x.shape[0],))
+t_input = t[:, None].repeat(1, x.shape[2])
+t_input[:, :pL] = 0
+model_kwargs.update(mask_channel=mask_channel, loss_mask=loss_mask,
+                    t_input=t_input, prefix_perturb_t=cfg.prefix_perturb_t)
+loss_dict = scheduler.training_losses_clean_prefix(model, x, t, model_kwargs)
+loss = loss_dict["loss"].mean() / cfg.accumulation_steps
+booster.backward(loss=loss, optimizer=optimizer)
+# 累积边界：optimizer.step(); zero_grad(); update_ema(...)</code></pre></div>
+  <p>论文没有完整披露 4.9M InternVid 子集的筛选阈值、每步 wall-clock、所有随机种子和 checkpoint 对应训练状态；仓库含通用数据/训练工具，但没有把论文主表一键训练复现所需全部资产集中成权威脚本。冻结选项虽存在于类中，demo <code>freeze=None</code>，所以不能声称作者默认只训练 temporal 或 text。相反，公开默认是没有指定冻结，参数范围需按实际 checkpoint 和配置记录。</p>
+</section>
+
+<section class="doc-block" id="temporal-cache-queue">
+  <h2>10. 时间 KV-cache queue：有界物理窗口和累计计数必须分开</h2>
+  <p><code>register_kv_cache</code> 为每个 block 预分配 [D,B,max_seq_len,S,2C]；<code>cache_indicator</code> 的物理长度也是 max_seq_len。写首帧后填 1 个槽，写每个 l 帧块后填 l 个槽。达到 P_max 后继续写，不再扩展张量，而按 <code>n_dequeue</code> 向左 roll，把新块写到尾部。这保证每层 K 和 V 同步淘汰，并保留一个有限的最近历史窗口。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/Dawn-LX/CausalCache-VDM/blob/6b35151887a20cf81f3f1aa4bd493dbccd30995a/opensora/models/causal_stdit2/causal_stdit2.py#L905-L1029">causal_stdit2.py:905–1029</a> · 预分配与满队列淘汰</span><pre><code>cache_kv = torch.zeros(
+    size=(self.depth, B, max_seq_len, S, C * 2),
+    device=device, dtype=dtype)
+self.register_buffer("cache_kv", cache_kv, persistent=False)
+self.register_buffer("cache_indicator",
+    torch.zeros(max_seq_len, device=device, dtype=torch.long), persistent=False)
+# _write_kv_cache：
+L_cache_accu = self.cache_indicator.sum().item()
+if L_cache_accu + len_to_write &gt; len(self.cache_indicator):
+    if L_cache_accu &lt; len(self.cache_indicator):
+        n_dequeue = L_cache_accu + len_to_write - len(self.cache_indicator)
+    else:
+        n_dequeue = len_to_write
+    self.cache_kv = torch.roll(self.cache_kv, -n_dequeue, dims=2)
+    self.cache_kv[:, :B, -len_to_write:] = temporal_kv
+    self.cache_indicator[-len_to_write:] += 1
+else:
+    self.cache_kv[:, :B, L_cache_accu:L_cache_accu + len_to_write] = temporal_kv
+    self.cache_indicator[L_cache_accu:L_cache_accu + len_to_write] += 1</code></pre></div>
+  <p>以 P_max=25 为例，写首帧 0，再写 1–8、9–16、17–24，队列刚好 25。下一次写 25–32 时，n_dequeue=8，物理队列保留 8、9–16、17–24、25–32（共 25 帧），完全淘汰最早的 0–7。此时 <code>cache_indicator.sum()</code> 会从 25 变 33，因为它记录累计写入数；_fetch 将读取长度钳到 25。下一块的 TPE 起点也用这个累计值，而不是物理队列长度 25。</p>
+  <p>这个计数器设计是源码级调试重点。它不是普通“有效元素布尔 mask”：槽位可以被 +=1 多次，所以 sum 可大于物理容量。把它重写成 <code>count_nonzero</code> 会破坏后续 TPE；反之，在读取 cache 时忘记 min(capacity,sum) 会越界。<code>kv_cache_dequeue</code> 参数虽被保存，但 _write_kv_cache 主路径没有另写“满时禁止淘汰”的完整分支，复现不要只凭配置名推断支持任意无界队列。</p>
+  <p>队列对保存长上下文有用，但不是无损历史压缩。最早 K/V 被淘汰后，后续新帧不能直接从 temporal attention 读它；旧内容对中间层已写入特征的影响可能间接残留，却不能替代精确访问。论文选择它的依据是新帧主要受最近外观/运动影响，而不是证明任何场景下丢早期帧都不降低质量。</p>
+</section>
+
+<section class="doc-block" id="cyclic-tpe">
+  <h2>11. Cyclic-TPE：缓存键已经带位置，不能在淘汰时重新编号</h2>
+  <p>无缓存基线在队列淘汰后可以重新把当前窗口编号为 0…L_train−1，使输入总是匹配训练长度。缓存模式不能这么做：历史 K/V 是在之前 AR 步加入当时的 TPE 后算出的，旧 key 已绑定旧位置。如果淘汰后把剩余历史重新编号，却不重算历史，网络看到的是“缓存中的旧位置 + 查询中的新位置”错位。</p>
+  <div class="math-scroll"><div class="math">TPE(i)=pos_embed_temporal[i mod L_train]；　训练：随机 offset；推理：offset=全局累计写入位置<span class="equation-number">(7)</span></div></div>
+  <p>SkyTimelapse 中 L_train=max_tpe_len=33，而物理历史队列 P_max=25。前几个新块的起点为 1、9、17、25；第 33 帧起点处使用 33 mod 33=0，因此 33–40 的 TPE 是 0…7。队列里的旧 K/V 保持 9–16、17–24、25–32 各自原 TPE，不能全部刷新成 0…24。这里 33 是<strong>位置周期</strong>，25 是<strong>物理缓存窗口</strong>，两者绝不等价。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/Dawn-LX/CausalCache-VDM/blob/6b35151887a20cf81f3f1aa4bd493dbccd30995a/opensora/models/causal_stdit2/causal_stdit2.py#L667-L749">causal_stdit2.py:667–749</a> · get_relative_tpe 的训练/推理对齐（非独立函数，以下缩进可粘贴回 elif 分支）</span><pre><code>if mode == "cyclic":
+    if self.training:
+        assert chunk_start_idx is None or chunk_start_idx == 0
+        if chunk_len &lt; self.max_tpe_len:
+            tpe_start = 0  # 短序列不强迫训练所有循环偏移
+        else:
+            tpe_start = random.randint(0, max_tpe_len - 1)
+    else:
+        tpe_start = chunk_start_idx
+    tpe_ids = [i % max_tpe_len
+               for i in range(tpe_start, tpe_start + chunk_len)]
+    tpe = self.pos_embed_temporal[:, tpe_ids, :]
+assert tpe.shape[1] == chunk_len</code></pre></div>
+  <p><code>pos_embed_temporal</code> 是固定 1D sin/cos 表，requires_grad=False，TPE 只加在 i=0 block 的时间支路输入；后续层靠残差和已缓存特征携带位置影响。训练达到 max_tpe_len 时随机 offset，短于最大长度则固定从 0 开始，源码注释明确说这是为减少不必要的组合学习。由于 P 取 1+nl，达到 33 的帧序列恰好是 P=25 加 l=8 的训练窗口。</p>
+  <p>仓库还提供 <code>relative_tpe_mode="rope"</code> 的备选，<code>RotaryEmbForCacheQueue</code> 在读取缓存后再对 Q/K 施加 RoPE。它属于源码支持的不同位置方案，不应和论文主推的 additive Cyclic-TPE 混写。使用 RoPE 时缓存保存的是 q_norm/k_norm 之前、RoPE 之前的 packed K/V； additive 模式则 TPE 已在输入特征里，缓存保存投影后的 K/V。调试必须先确认模式。</p>
+</section>
+
+<section class="doc-block" id="cache-writing">
+  <h2>12. 干净写入为什么不是多一次无谓前向：逐层读旧缓存、写当前层</h2>
+  <p>新块完成 100 步去噪后，<code>write_latents_to_cache</code> 将 clean_x 转为模型 dtype，mask_channel 全 1、timestep 全 0，重新 patch + SPE，再逐层执行 forward_kv_cache。每层读取“此前层已存在的历史缓存”作为 temporal context，当前新块使用 causal 干净路径产生 K/V。注意不能把全部 28 层先同时取旧缓存、再在结尾统一算新特征：第 i 层输入来自第 i−1 层当前新块输出，所以计算本身仍严格逐层。</p>
+  <p>源码在每层返回 <code>(x, spatial_kv, temporal_kv)</code>，最后一块传 <code>return_kv_only=True</code>，在拿到最后一层 K/V 后跳过不必要的 cross-attn/MLP。随后 stack 为 [D,B,T,S,2C]，统一交给 _write_kv_cache 更新空间缓存与时间队列。缓存 buffer persistent=False，意味着它不是普通 checkpoint 参数；加载模型后必须重新从首帧与已生成前缀构建，不应当把它误当权重保存/恢复。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/Dawn-LX/CausalCache-VDM/blob/6b35151887a20cf81f3f1aa4bd493dbccd30995a/opensora/models/causal_stdit2/causal_stdit2.py#L1054-L1123">causal_stdit2.py:1054–1123</a> · 定稿块的缓存写入</span><pre><code>@torch.no_grad()
+def write_latents_to_cache(self, clean_x, y, mask):
+    mask_channel = torch.ones_like(clean_x[:, :1, :, :1, :1])
+    timestep = torch.zeros_like(clean_x[:, 0, 0, 0, 0])  # 全部 t=0
+    x = self.x_embedder(clean_x.to(self.x_embedder.proj.weight.dtype))
+    # 加 SPE、tEmb(0)，随后进入每层；省略 embedding 展开。
+    cached_kv_s, cached_kv_t = self._fetch_kv_cache()
+    cached_kv_s = None  # 空间写缓存不依赖旧空间 K/V
+    L_cache_accu = self.cache_indicator.sum().item()
+    kv_cache_to_write = []
+    for i, block in enumerate(self.blocks):
+        tpe = self.get_relative_tpe(num_temporal,
+            chunk_start_idx=L_cache_accu, with_kv_cache=True) if i == 0 else None
+        kv_t = None if cached_kv_t is None else cached_kv_t[i]
+        x, spatial_kv, temporal_kv = block.forward_kv_cache(
+            x, y, t_mlp, y_lens, tpe, mask_channel,
+            cached_kv=(None, kv_t), return_kv=True,
+            return_kv_only=(i == len(self.blocks) - 1))
+        kv_cache_to_write.append((spatial_kv, temporal_kv))
+    self._write_kv_cache(stack_spatial(kv_cache_to_write),
+                         stack_temporal(kv_cache_to_write))</code></pre></div>
+  <p>为什么当前带噪块每步也会产生 temporal_kv，却不立即覆盖历史？因为 <code>forward_kv_cache(...return_kv=False)</code> 的返回值只取 x，块内虽为了统一接口生成 K/V，外层没有调用 _write_kv_cache。这既防止带噪 K/V 混入下一步，也明确“共享”不是“所有计算都缓存”：当前 l 帧的 QKV、空间/文本注意力和 MLP 仍在每个 t 重算。</p>
+  <p>成本上每个 l 帧块约有 T 次 denoise forward 加 1 次 cache-writing forward；100 步时粗看约多 1% 的当前块模型调用，但最后一层提前返回，且它消除了历史全序列反复前向。因此 cache writing 不是免费，而是通常远小于其节省。论文的端到端时间已经涵盖这条路径，不能把 100 步直接写成恰好 100 次所有历史的前向。</p>
+</section>
+
+<section class="doc-block" id="inference-algorithm">
+  <h2>13. 推理完整算法：从首帧、100 步 improved DDPM 到 VAE 解码</h2>
+  <p>公开调用链是 <code>scripts/inference.py:main → validation_visualize → autoregressive_sample_kv_cache → scheduler.sample_v2 / IDDPM.p_sample_loop → forward_with_cfg_v2 → model.forward（内部按已注册缓存分派）→ write_latents_to_cache → VAE.decode</code>。训练中的 validation 也复用同一 sampler，因此缓存行为可以在训练验证阶段暴露，而不是另有一套独立伪代码。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/Dawn-LX/CausalCache-VDM/blob/6b35151887a20cf81f3f1aa4bd493dbccd30995a/opensora/utils/video_gen.py#L118-L244">opensora/utils/video_gen.py:118–244</a> · AR 主循环（省略可选 prefix perturb 和日志）</span><pre><code>model.register_kv_cache(bsz * 2 if do_cfg else bsz,
+    max_seq_len=kv_cache_max_seqlen, kv_cache_dequeue=kv_cache_dequeue)
+z_predicted = cond_frame_latents.clone().float()
+model.write_latents_to_cache(
+    torch.cat([z_predicted] * 2) if do_cfg else z_predicted, **model_kwargs)
+init_noise = torch.randn(final_size, generator=generator,
+                         device=z_predicted.device, dtype=torch.float32)
+for ar_step in range(ar_steps):
+    start = z_predicted.shape[2]
+    noise_chunk = init_noise[:, :, start:start + chunk_len]
+    samples = scheduler.sample_v2(model, z=noise_chunk,
+        prompts=prompts, device=z_predicted.device,
+        model_kwargs=model_kwargs, progress_bar=verbose)
+    # 仅在 100 步去噪完成后写入；历史不在循环中被当前噪声覆盖。
+    model.write_latents_to_cache(
+        torch.cat([samples] * 2) if do_cfg else samples, **model_kwargs)
+    z_predicted = torch.cat([z_predicted, samples], dim=2)
+return z_predicted, elapsed, z_predicted.shape[2] - num_given_frames</code></pre></div>
+  <p>逐步展开：编码首帧并构造 prompts；按 CFG 是否开启决定缓存 batch；注册 P_max 容量并写首帧；为最终总长度一次性生成随机噪声，但每块只切自己的 l 帧；对当前块执行 100 个重间隔后的 DDPM 更新；得到干净 samples；以 t=0 写入；拼接历史；循环 N 次，最后 VAE 解码。如果 progressive_alpha&gt;0，初始噪声会基于最后条件帧额外构造，这是可选项，不是 cache sharing 的定义。</p>
+  <p>T2V 论文 CFG=7.5，<code>forward_with_cfg_v2</code> 对同一当前 x 复制无条件/文本条件两份，合并为 uncond+s(cond−uncond)，方差不做 CFG。缓存注册为 2B，写首帧和当前块也复制两份，避免两条路径互相写污染。SkyTimelapse 视频预测 CFG=1.0，不复制；这解释为什么显存对比表中的 B=1 不应直接推广到 CFG=7.5 的文本生成。</p>
+  <div class="doc-warning"><strong>缓存初始化不可跳过。</strong><code>forward_kv_cache</code> 断言 cache_indicator.sum()&gt;0 且 cached_kv_t 非空。若忘记先 write_latents_to_cache，程序不是“自动退化为无缓存”，而是直接断言失败。若无首帧、想纯文本启动，需要明确其他模式或 BOV 逻辑；本文所述 cache sampler 假定 cond_frame_latents 存在并访问其 device，不能用 None 照搬。</div>
+</section>
+
+<section class="doc-block" id="complexity-and-speed">
+  <h2>14. 复杂度、定量加速与显存：收益不是“全部变成 O(1)”</h2>
+  <p>令 R 是固定网络深度相关成本，当前块长 l，历史有效长度 P=min(Pₖ,P_max)。无缓存 OS-Ext 每次要处理 P+l 的完整 block，空间/文本/MLP 都随 P 增长；Ca2-VDM 完整网络只处理 l，只有 temporal attention 的 query-key 内积为 l(P+l)。达到上限后，P 固定，整体每块成本稳定；未达上限时仍有线性增长的 temporal 项。把所有 AR 步累计，OS-Ext 在增长区间呈论文所称随 AR 步二次增长，Ca2-VDM 仍因时间项累加而可有二次成分，只是常数和历史重算显著减少，并更早进入稳定窗口。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>论文报告对象</th><th>方法与协议</th><th>数值</th><th>正确解读</th></tr></thead><tbody>
+    <tr><td>80 帧、256²、100 步、单 A100</td><td>OS-Fix，P=8</td><td>77.5 s</td><td>固定短条件仍每步重算</td></tr>
+    <tr><td>同上</td><td>OS-Ext，P_max=25</td><td>130.1 s</td><td>可扩展历史更贵</td></tr>
+    <tr><td>同上</td><td>Ca2-VDM，P_max=25</td><td>52.1 s</td><td>比 OS-Fix 快约 1.49×、比 OS-Ext 快约 2.50×（由报告时间相除）</td></tr>
+    <tr><td>同设备/分辨率，作者引其 GitHub</td><td>StreamT2V</td><td>150 s</td><td>约 2.88×；不是同代码库控制变量实验</td></tr>
+    <tr><td>56 帧、7 AR、仅 1 denoise 步</td><td>Figure 9 FLOPs 组件对比</td><td>时间项小增，空间/文本恒定</td><td>不是完整 100 步墙钟时间</td></tr>
+    <tr><td>50 步显存比较</td><td>Ca2-VDM w/ PE / w/o PE</td><td>cache 0.86/0.77 GB，总 4.79/3.95 GB</td><td>论文经验统计；shape 与本地粗算吻合</td></tr>
+  </tbody></table></div>
+  <p>这些定量加速是<strong>quantitative wall-clock results</strong>；Figure 7/8 和正文还给出 OS-Ext 与 Ca2-VDM 的画面定性比较，结论是质量相当而更高效，并不是“视觉上精确逐像素证明加速”。Figure 9 是量化 FLOPs，不是定性证据。对于缓存机制，最关键定性事实是历史条件从完整输入变为 K/V 上下文；最关键定量事实是 52.1 秒、内存不随去噪步数翻倍。</p>
+  <p>表 5 的 Live2diff 使用 UNet 和 pipeline denoising，batch=T；T 从 4 到 50，其 KV-cache 从 1.42 GB 增到 17.70 GB，总显存 10.90→29.46 GB。Ca2-VDM 50 步 cache shape 第一维仍为 1。这支持 cache sharing 省约 T 份缓存存储，但作者明确说两者架构不严格对齐，不能把 4.79 对 29.46 GB 解读为纯注意力模块在所有场景的通用 6.15× 省显存结论。</p>
+</section>
+
+<section class="doc-block" id="quality-and-error">
+  <h2>15. 质量、长时一致性与误差累积：缓存没有消除自回归漂移</h2>
+  <p>论文表 1 的 zero-shot FVD（16×256×256）为 MSR-VTT 181、UCF101 277.7，T+I 条件；表 2 在 UCF101 finetune 后为 184.5。它们与不同模型、条件、训练集和分辨率的数字并列，只能说明论文协议下有竞争力，不能推断普遍优于所有双向模型。FVD 用预训练 I3D 特征与 StyleGAN-V 统计代码，MSR-VTT 为 2990 条、每视频随机一 caption；UCF101 生成 2048 条且类别均匀。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>证据</th><th>OS-Fix / OS-Ext</th><th>Ca2-VDM</th><th>能说明什么</th></tr></thead><tbody>
+    <tr><td>MSR-VTT chunk-wise FVD，AR i=2→6</td><td>OS-Fix: 182.9→315.1</td><td>160.6→304.7</td><td>长条件有帮助，但距离首段仍明显漂移</td></tr>
+    <tr><td>VBench，SkyTimelapse，P_max=25、6 AR</td><td>Aesthetic 44.39；Imaging 50.74；Motion 98.93；Flickering 98.57</td><td>44.30；50.55；97.59；97.14</td><td>相当且 Ca2-VDM 略低，并非所有质量都更好</td></tr>
+    <tr><td>PE 消融，P_max=25，chunk 1/2/3</td><td>无 PE: 274.8/244.5/275.1</td><td>有 PE: 257.4/216.5/238.5</td><td>空间前缀增强在此协议改善 FVD</td></tr>
+    <tr><td>PE 消融，P_max=41</td><td>无 PE: 187.3/209.3/263.2</td><td>有 PE: 185.0/202.9/240.5</td><td>更长历史与 PE 共同有益，但仍未零漂移</td></tr>
+  </tbody></table></div>
+  <p>误差累积有三个来源。其一，训练历史多为真实 VAE latent，推理历史是自己生成的 latent，存在 exposure bias；其二，队列淘汰早期信息，长时外观/场景约束可能减弱；其三，100 步采样的近似误差和随机性随块传递。缓存本身不是额外噪声源的理想定义——若精确实现因果训练对应的 K/V，应与重算得到相同结果——但浮点、模式分支、prefix perturb 和 cache/TPE 错位可造成实现级漂移。</p>
+  <p>附录 Figure 13 直接比较 long-term content drift，结论是 Ca2-VDM 与 OS-Ext 有相似误差累积。因此不要写“Ca2-VDM 通过 KV cache 解决误差累积”。更准确的是：可扩展队列和 PE 改善部分长时一致性，同时保持与双向扩展基线相当的漂移；论文附录把长期外观变化和质量退化列为未解决问题。</p>
+  <div class="doc-warning"><strong>原文附录有计数/表号交叉疑点。</strong>正文 Table 3 明确是 MSR-VTT 第 1 与第 i 个 AR step 的 FVD；正文 Table 4 明确是 48 帧、6 AR、l=8 的三个 16 帧 chunk。附录 D.2 却把“48 帧、6 AR、l=8”写给 Table 3，把“96 帧、6 AR、l=16，各 AR 对第 1 段”写给 Table 4，与正文表题和数据维度矛盾。本文采用正文表题与正文 4.2 的说明，并把该不一致公开标出，不利用错置文字推导新的样本数。</div>
+</section>
+
+<section class="doc-block" id="debugging">
+  <h2>16. 失败调试：优先证明 cache 等价，再讨论模型画质</h2>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>症状</th><th>可能原因</th><th>定位顺序 / 最小检查</th></tr></thead><tbody>
+    <tr><td>第二个块起画面突然变化</td><td>把当前 noisy K/V 写入；历史 t 用成当前 t；首帧未 prefill</td><td>固定 seed 逐块比较 cache/no-cache；记录写入 timestep 全 0、mask 全 1；确认首帧先写</td></tr>
+    <tr><td>队列满后突然漂移或位置错乱</td><td>把有效缓存数当全局位置；TPE 重编号；K/V roll 不同步</td><td>打印 indicator.sum、物理长度、n_dequeue、start_id、tpe_ids；检查 25/33 的边界</td></tr>
+    <tr><td>空间引导弱或 OOM 略增</td><td>PE 分支被关；误把全部历史当空间 K/V；多头 reshape 错</td><td>检查 spatial_ctx_kv=[D,B,3,S,2C]，不是 25；确认 prev_prefix_3→prev_frames_3</td></tr>
+    <tr><td>CFG 时串样本/显存翻倍异常</td><td>缓存 B 未分配 2B；只复制 latent 未复制文本；负正顺序错</td><td>记录 y/null 顺序、cache B、noise_pred chunk；先关 CFG 做等价测试</td></tr>
+    <tr><td>关闭 FlashAttention 后报错或结果不同</td><td>partial 非 Flash 路径有 TODO/拼写分支；mask device/shape</td><td>用固定提交 enable_flashattn=True；若要改后端，为 partial/full 单独写布尔参考测试</td></tr>
+    <tr><td>长视频越来越模糊/内容漂移</td><td>自生成历史分布偏移、早期队列淘汰、模型本身限制</td><td>先通过等价性排除 bug，再与 OS-Ext 同 seed/同窗口对照；不要盲目加长 P_max</td></tr>
+  </tbody></table></div>
+  <p>仓库的 <code>tests/debug_kv_cache_output_eq.py</code> 保存无缓存的整段 x 与有缓存的 clean/noisy 分支，比较中间特征和 tEmb；<code>debug_kv_cache_sample_eq.py</code> 比较最终每块 latent 与 RGB absdiff。它们不是自动 pytest 套件，很多函数要手动改 <code>__main__</code> 和本地 tensor 路径；其中注释还保留某些旧配置误差较大的记录，不能把文件存在当作当前提交已经全绿。</p>
+  <p>推荐用单一小 block 做“整段 partial causal 对 cache 两次前向”的等价实验：先以 t=0 对干净历史 prefill；再以同一当前块同一 t 分别跑完整拼接和 cached Q；要求当前输出在明确 atol 下接近，历史输出不变。然后在每个 denoising t 重跑当前块，断言缓存指针和缓存张量 checksum 完全不变。最后令当前块变为干净结果写一次，检查只增加 l 个全局计数。</p>
+  <p>一个容易漏掉的问题是 prefix perturb：论文概念上历史是 clean z₀，公开配置却把 prefix 以 50 或 100 的小 t 扰动后写缓存，tEmb 仍为 0。如果比较论文严格无扰动基线和公开 demo，即便缓存逻辑完全正确，也会看到差异。调试应同时记录 latent noise state 与 timestep embedding，不要只打印“t=0”便声称 latent 完全无噪。</p>
+</section>
+
+<section class="doc-block" id="tests-and-reproduction">
+  <h2>17. 单元测试、复现清单与原始来源</h2>
+  <p>以下两段为<strong>教学实现，不是官方源码</strong>。第一段用 NumPy 检验 cache/no-cache 的布尔可见性、跨 t 缓存不变量和 Cyclic-TPE/队列边界；第二段给出接入官方小模型时应执行的 PyTorch 断言。它们不加载作者权重，也不证明端到端画质。本文未运行这些模型测试；代码用于读者在隔离环境中复验。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：队列、Cyclic-TPE 与 cache 只读不变量</span><pre><code>import numpy as np
+
+def temporal_reference(history, current, capacity=25):
+    """元素是帧 id；返回物理 K/V 窗口及全局累计位置。"""
+    all_frames = history + current
+    window = all_frames[-capacity:]
+    # 训练/无缓存时历史行严格 causal，当前 l 行看整个已给序列。
+    P, l = len(history), len(current)
+    mask = np.tril(np.ones((P + l, P + l), dtype=bool))
+    mask[P:, :] = True
+    assert mask.shape == (P + l, P + l)
+    assert not mask[:P, P:].any()  # 历史绝不能看带噪当前块
+    assert mask[P:, P:].all()      # 当前块内联合去噪
+    return window, len(all_frames)
+
+def cyclic_ids(start, length, train_len=33):
+    return [(i % train_len) for i in range(start, start + length)]
+
+history = [0] + list(range(1, 25))       # 25 帧
+window, global_end = temporal_reference(history, list(range(25, 33)))
+assert window == list(range(9, 33)) and global_end == 33
+assert cyclic_ids(global_end, 8) == list(range(8))
+# 所有 denoise t 中，写入前缓存必须 bitwise 不变。
+cache_checksum = np.array(window, dtype=np.int64).tobytes()
+for t in (999, 900, 700, 0):
+    assert np.array(window, dtype=np.int64).tobytes() == cache_checksum</code></pre></div>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：官方 PyTorch 接入点的测试规范（需自行准备小模型）</span><pre><code>import torch
+
+def assert_cache_contract(model, clean_history, noisy_chunk, t, y=None):
+    model.eval()
+    model.register_kv_cache(bsz=1, max_seq_len=25, kv_cache_dequeue=True)
+    model.write_latents_to_cache(clean_history, y=y, mask=None)
+    before = model.cache_kv.detach().clone()
+    total_before = int(model.cache_indicator.sum())
+    with torch.no_grad():
+        out1 = model.forward_kv_cache(noisy_chunk, t, y=y, mask=None)
+        out2 = model.forward_kv_cache(noisy_chunk, t + 1, y=y, mask=None)
+    assert torch.equal(before, model.cache_kv), "denoise 不得写历史缓存"
+    assert int(model.cache_indicator.sum()) == total_before
+    assert out1.shape[2] == out2.shape[2] == noisy_chunk.shape[2]
+    assert model.spatial_ctx_kv.shape[2] == 3
+    # 还需用相同 seed/关闭随机性的完整无缓存 forward 比较 out1；
+    # 仅检查 shape 和 checksum 不足以证明数值等价。</code></pre></div>
+  <ul class="checklist"><li>固定论文 v2 与官方提交 6b351518；保存推理 YAML/Python 配置、权重来源、dtype、FlashAttention/ColossalAI 版本。</li><li>先以 l=8、P_max=25、max_tpe_len=33 的小例子验证首帧 0、块 1–8、9–16、17–24、25–32 和下一周期 0–7。</li><li>分别记录视频轴 k、去噪轴 t、latent 帧数、RGB 帧数、C_vae、hidden C=1152、S=256 与多头 d=72，禁止混用。</li><li>逐项比较 cache/no-cache 的中间 x、tEmb、K/V、scheduler 更新与最终 latent；测试噪声、dropout、CFG 和 prefix perturb 必须固定。</li><li>满队列时断言物理张量不增长、K/V 同步、空间缓存只覆盖最近 3 帧、历史 TPE 不重写。</li><li>评价时锁定 100 步 improved DDPM、CFG、分辨率、首帧/文本、种子、样本数、I3D/FVD 代码与硬件；论文 52.1 秒不是本地复测。</li></ul>
+  <p><strong>主要原始来源：</strong><a href="https://arxiv.org/abs/2411.16375v2">Ca2-VDM arXiv v2 记录</a>；<a href="https://arxiv.org/html/2411.16375v2">论文完整 HTML（3.1–3.3、附录 A–F）</a>；<a href="https://github.com/Dawn-LX/CausalCache-VDM/tree/6b35151887a20cf81f3f1aa4bd493dbccd30995a">作者官方仓库固定提交</a>；<a href="https://github.com/Dawn-LX/CausalCache-VDM/blob/6b35151887a20cf81f3f1aa4bd493dbccd30995a/README.md">官方 README：公开范围、训练 demo 与 cache 声明</a>；<a href="https://github.com/Dawn-LX/CausalCache-VDM/tree/6b35151887a20cf81f3f1aa4bd493dbccd30995a/configs/causal_stdit">causal_stdit 训练/推理配置</a>；<a href="https://github.com/Dawn-LX/CausalCache-VDM/tree/6b35151887a20cf81f3f1aa4bd493dbccd30995a/tests">官方调试测试目录</a>。</p>
+  <p><strong>基座与指标来源：</strong>论文明确基于 Open-Sora v1.0、Stable Diffusion VAE、T5，训练用 improved-DDPM 风格的可学习方差目标，推理 100 步；FVD 使用 I3D 与 StyleGAN-V 统计实现。正文只引用它们与 Ca2-VDM 的关系，不把上游源码或后续 Live2diff/LongLive 的机制冒充本工作。公开仓库 README 仍写“The code is preparing”，因此虽已存在大量真实实现，也应把它视为有限公开工程而非完整主实验复现包。</p>
+  <div class="doc-warning"><strong>最终结论与执行声明：</strong>Ca2-VDM 的本质是“干净历史的因果可缓存性 + tEmb(0) 带来的跨去噪步共享 + 有界队列与 Cyclic-TPE 带来的跨块续写”。官方源码已公开并用于逐行核验；本文没有运行模型或性能测试，未发布、未提交 Git。两个指定交付文件为本地正文片段与原创 SVG 图页。</div>
+</section>
+</main>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const nav = document.querySelector('.toc-rail');
+  const targets = [...document.querySelectorAll('section[id]')].filter(
+    section => !section.classList.contains('no-toc') && section.querySelector(':scope > h2')
+  );
+  const title = document.createElement('div');
+  title.className = 'toc-title';
+  title.textContent = document.body.dataset.toc || '本文目录';
+  const links = targets.map(target => {
+    const a = document.createElement('a');
+    a.href = '#' + target.id;
+    a.dataset.target = target.id;
+    a.textContent = target.querySelector(':scope > h2').textContent.trim();
+    a.title = a.textContent;
+    a.setAttribute('aria-label', a.textContent);
+    return a;
+  });
+  if (nav) nav.replaceChildren(title, ...links);
+  const setActive = id => links.forEach(a => a.classList.toggle('active', a.dataset.target === id));
+  if (targets[0]) setActive(targets[0].id);
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries.filter(e => e.isIntersecting).sort(
+        (a,b) => Math.abs(a.boundingClientRect.top)-Math.abs(b.boundingClientRect.top))[0];
+      if (visible) setActive(visible.target.id);
+    }, {rootMargin:'-12% 0px -68% 0px',threshold:.01});
+    targets.forEach(t => observer.observe(t));
+  }
+  const fallback = text => {
+    const area = document.createElement('textarea');
+    area.value = text; area.style.position='fixed'; area.style.opacity='0';
+    document.body.appendChild(area); area.select(); document.execCommand('copy'); area.remove();
+  };
+  document.querySelectorAll('.code-block').forEach(block => {
+    const code = block.querySelector('pre code'); if (!code) return;
+    const button = document.createElement('button');
+    button.type='button'; button.className='copy-code'; button.textContent='复制';
+    block.appendChild(button);
+    button.addEventListener('click', async () => {
+      try {
+        if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(code.innerText);
+        else fallback(code.innerText);
+        button.textContent='已复制';
+      } catch (_) {
+        try { fallback(code.innerText); button.textContent='已复制'; }
+        catch (_) { button.textContent='复制失败'; }
+      }
+      setTimeout(() => button.textContent='复制',1600);
+    });
+  });
+});
+</script>
+</body></html>
