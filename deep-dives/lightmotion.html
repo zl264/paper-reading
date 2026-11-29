@@ -675,7 +675,7 @@ a:hover {
     .doc-block h4 { margin: 23px 0 8px; color: var(--ink); font-size: 16px; }
     .doc-block li { color: #4b5059; }
     .lead { font-size: 17px; line-height: 1.85; }
-    .reading-note { margin-top: 22px; color: var(--muted); font-size: 14px; }
+    .reading-note { margin-top: 22px; color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
     .math-scroll { width: fit-content; max-width: 100%; margin: 15px 0 20px; overflow-x: auto; border-left: 3px solid #dce5f3; background: #f8fafc; border-radius: 0 10px 10px 0; }
     .math { width: max-content; min-width: 0; padding: 13px 16px; color: #27364a; font-family: "Cambria Math", "STIX Two Math", Cambria, serif; font-size: 17px; line-height: 1.75; white-space: nowrap; }
     .mi { font-family: "Cambria Math", "STIX Two Math", Cambria, serif; white-space: nowrap; }
@@ -1312,7 +1312,7 @@ def test_full_schedule_without_model_weights():
     <li>采样器原始来源：Song、Meng、Ermon，<a href="https://arxiv.org/abs/2010.02502">Denoising Diffusion Implicit Models</a>。本文式(3)为便于实现的 η=0 写法，不替代具体基座 scheduler。</li>
     <li>注意力与背景细化相关原始来源：Hertz 等，<a href="https://arxiv.org/abs/2208.01892">Prompt-to-Prompt Image Editing with Cross Attention Control</a>；Lin、Lin、Zhao、Ji，<a href="https://arxiv.org/abs/2308.06437">AccDiffusion</a>。LightMotion 借其注意力空间相关性与 mask 细化思路，不等于复用其全部方法。</li>
   </ol>
-  <div class="doc-warning"><strong>未实测声明与交付边界。</strong>本文只完成原论文与官方静态资料核验、原创图解、教学实现设计和文档结构检查。未运行真实 LightMotion/AnimateDiff 生成、未测量速度/显存、未复现 FVD/CLIP/用户研究，也未把教学单元测试当作论文结果。分类链接指向 ../categories/camera-pose.html；本次不发布、不提交 git，不宣称站点已经上线。</div>
+  <div class="doc-warning"><strong>未实测声明与交付边界。</strong>本文完成原论文与官方静态资料核验、原创图解、教学实现设计、HTMLParser/唯一 ID/原始来源链接检查、教学 Python AST 与页面 JavaScript 语法检查，并在本地 Edge 验证了桌面目录、复制按钮和 390px 窄屏布局。<strong>当前 Python 环境无 PyTorch，文中小张量单元测试未执行</strong>；也未运行真实 LightMotion/AnimateDiff 生成、未测量速度/显存、未复现 FVD/CLIP/用户研究。分类链接按要求指向 ../categories/camera-pose.html，但该本地目标文件目前不存在；本次不发布、不提交 git、不修改分类索引，不宣称站点已经上线。</div>
 </section>
 </main>
 <script>
