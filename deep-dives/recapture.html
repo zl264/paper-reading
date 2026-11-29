@@ -1,0 +1,1265 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ReCapture：用户视频的生成式重运镜｜深度精读</title><style>
+:root {
+  --page: #ffffff;
+  --ink: #2f302d;
+  --muted: #6b7280;
+  --faint: #9aa1ad;
+  --line: #e6e8ec;
+  --line-strong: #d4d8df;
+  --soft: #f7f8fa;
+  --soft-2: #f1f4f7;
+  --accent: #2563eb;
+  --teal: #0f766e;
+  --rose: #b83f58;
+  --gold: #b7791f;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--page);
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.72;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+.doc-page {
+  width: calc(100% - 284px);
+  max-width: none;
+  margin: 0 0 0 284px;
+  padding: 56px 56px 80px;
+}
+
+.doc-title {
+  margin-bottom: 32px;
+}
+
+.doc-title h1 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 36px;
+  line-height: 1.18;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+
+.doc-subtitle {
+  margin: 18px 0 0;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1.7;
+}
+
+.doc-block {
+  margin: 36px 0;
+  scroll-margin-top: 28px;
+}
+
+.doc-block h2,
+.doc-chart h2,
+.doc-table h2,
+.doc-diagram h2 {
+  margin: 0 0 12px;
+  color: var(--ink);
+  font-size: 23px;
+  line-height: 1.35;
+  font-weight: 620;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+
+.doc-block p,
+.doc-chart p,
+.doc-table p,
+.doc-diagram p {
+  margin: 10px 0 16px;
+  color: #4b5059;
+  text-wrap: pretty;
+}
+
+.doc-block ul,
+.doc-block ol {
+  margin: 10px 0 0;
+  padding-left: 24px;
+}
+
+.doc-block li {
+  margin: 8px 0;
+}
+
+.doc-block strong,
+.doc-callout strong,
+.doc-note strong {
+  color: var(--ink);
+  font-weight: 620;
+}
+
+.doc-callout {
+  margin: 28px 0 34px;
+  padding: 16px 18px;
+  border: 1px solid #dfe5e2;
+  border-radius: 16px;
+  background: #f7faf8;
+}
+
+.doc-callout p {
+  margin: 6px 0 0;
+  color: #46534f;
+}
+
+.doc-note {
+  margin: 22px 0;
+  padding: 13px 15px;
+  border-left: 3px solid var(--line-strong);
+  border-radius: 0 16px 16px 0;
+  background: var(--soft);
+  color: #535a66;
+}
+
+.doc-note p {
+  margin: 0;
+}
+
+.doc-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 30px 0 42px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.doc-metric {
+  min-width: 0;
+  padding: 16px 17px;
+}
+
+.doc-metric + .doc-metric {
+  border-left: 1px solid var(--line);
+}
+
+.doc-metric span {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.doc-metric strong {
+  display: block;
+  margin: 6px 0 3px;
+  color: var(--ink);
+  font-size: 23px;
+  line-height: 1.18;
+  font-weight: 640;
+}
+
+.doc-metric small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.doc-chart,
+.doc-table,
+.doc-diagram {
+  margin: 46px 0;
+  scroll-margin-top: 28px;
+}
+
+.chart-frame,
+.table-frame,
+.diagram-frame {
+  position: relative;
+  margin-top: 18px;
+}
+
+.mermaid-frame {
+  width: fit-content;
+  max-width: 100%;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.mermaid {
+  margin: 0;
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+
+.mermaid svg {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+}
+
+.diagram-zoom-trigger {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 1px 2px rgba(32, 33, 36, 0.04);
+  opacity: 0;
+  transition: opacity 140ms ease, color 140ms ease, background 140ms ease;
+}
+
+.lucide-icon {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  pointer-events: none;
+}
+
+.mermaid-frame:hover .diagram-zoom-trigger,
+.mermaid-frame:focus-within .diagram-zoom-trigger {
+  opacity: 1;
+}
+
+.diagram-zoom-trigger:hover,
+.diagram-zoom-trigger:focus-visible {
+  background: #fff;
+  color: var(--ink);
+  outline: none;
+}
+
+.diagram-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: none;
+  padding: 34px;
+  background: rgba(25, 28, 34, 0.62);
+}
+
+.diagram-lightbox.open {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.diagram-lightbox-panel {
+  position: relative;
+  width: min(1120px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 22px 60px rgba(15, 23, 42, 0.28);
+  padding: 28px;
+}
+
+.diagram-lightbox-content {
+  min-width: 880px;
+  padding-top: 6px;
+}
+
+.diagram-lightbox-content svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.diagram-lightbox-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+}
+
+.diagram-lightbox-close:hover,
+.diagram-lightbox-close:focus-visible {
+  background: var(--soft);
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-menu {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.chart-frame:hover .chart-menu,
+.chart-frame:focus-within .chart-menu {
+  opacity: 1;
+}
+
+.chart-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 1px 2px rgba(32, 33, 36, 0.04);
+}
+
+.chart-menu-trigger span {
+  display: block;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.chart-menu-trigger:hover,
+.chart-menu-trigger:focus-visible {
+  background: #fff;
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-menu-popover {
+  display: none;
+  position: absolute;
+  right: 0;
+  top: 34px;
+  width: 156px;
+  padding: 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 8px 18px rgba(32, 33, 36, 0.12);
+}
+
+.chart-menu:hover .chart-menu-popover,
+.chart-menu:focus-within .chart-menu-popover {
+  display: block;
+}
+
+.chart-menu-popover button {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+
+.chart-menu-popover button.active,
+.chart-menu-popover button:hover,
+.chart-menu-popover button:focus-visible {
+  background: var(--soft-2);
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-canvas {
+  width: 100%;
+  height: 390px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.figure-caption {
+  margin-top: 9px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.48;
+}
+
+.figure-caption strong {
+  display: block;
+  color: #343941;
+  font-weight: 620;
+}
+
+.figure-caption span {
+  display: block;
+  margin-top: 2px;
+}
+
+.table-scroll {
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.doc-data-table {
+  width: auto;
+  min-width: 0;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.doc-data-table th,
+.doc-data-table td {
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.doc-data-table th {
+  background: var(--soft);
+  color: #566173;
+  font-weight: 620;
+}
+
+.doc-data-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.doc-data-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.diagram-flow {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto 1fr;
+  gap: 10px;
+  align-items: stretch;
+  min-width: 640px;
+}
+
+.diagram-node {
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.diagram-node strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--ink);
+  font-weight: 620;
+}
+
+.diagram-node span {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.diagram-arrow {
+  display: flex;
+  align-items: center;
+  color: var(--faint);
+  font-size: 22px;
+}
+
+.doc-sources {
+  margin-top: 48px;
+  padding-top: 4px;
+}
+
+.source-links {
+  margin: 16px 0 0;
+  padding-left: 22px;
+  color: #535a66;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.source-links li {
+  margin: 7px 0;
+}
+
+.toc-rail {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 10;
+  width: 284px;
+  padding: 28px 18px 40px;
+  overflow-y: auto;
+  border-right: 1px solid #e3e4ec;
+  background: #ffffff;
+}
+
+.toc-title {
+  padding: 0 10px 14px;
+  color: #4636c4;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: .5px;
+}
+
+.toc-rail a {
+  display: block;
+  margin: 1px 0;
+  padding: 5px 10px;
+  border-left: 3px solid transparent;
+  border-radius: 7px;
+  color: #5a6070;
+  font-size: 13.5px;
+  line-height: 1.45;
+  text-decoration: none;
+  transition: all .15s ease;
+}
+
+.toc-rail a:hover {
+  background: #eeecfc;
+  color: #5845e6;
+  text-decoration: none;
+}
+
+.toc-rail a.active {
+  border-left-color: #5845e6;
+  background: #eeecfc;
+  color: #4636c4;
+  font-weight: 600;
+}
+
+@media (max-width: 1180px) {
+  .toc-rail {
+    display: none;
+  }
+
+  .doc-page {
+    width: 100%;
+    margin-left: 0;
+    padding: 40px 22px 60px;
+  }
+}
+
+@media (max-width: 820px) {
+  .doc-page {
+    width: 100%;
+    padding-top: 44px;
+  }
+
+  .doc-title h1 {
+    font-size: 30px;
+  }
+
+  .doc-subtitle {
+    font-size: 16px;
+  }
+
+  .doc-metrics {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .doc-metric:nth-child(odd) {
+    border-left: 0;
+  }
+
+  .doc-metric:nth-child(n + 3) {
+    border-top: 1px solid var(--line);
+  }
+
+  .chart-canvas {
+    height: 360px;
+  }
+
+  .diagram-lightbox {
+    padding: 18px;
+  }
+
+  .diagram-lightbox-panel {
+    width: calc(100vw - 24px);
+    max-height: calc(100vh - 24px);
+    padding: 22px;
+  }
+
+  .diagram-lightbox-content {
+    min-width: 760px;
+  }
+}
+
+@media (max-width: 560px) {
+  .doc-page {
+    width: 100%;
+  }
+
+  .doc-title h1 {
+    font-size: 27px;
+  }
+
+  .doc-block h2,
+  .doc-chart h2,
+  .doc-table h2,
+  .doc-diagram h2 {
+    font-size: 21px;
+  }
+
+  .doc-metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .doc-metric,
+  .doc-metric + .doc-metric {
+    border-left: 0;
+  }
+
+  .doc-metric + .doc-metric {
+    border-top: 1px solid var(--line);
+  }
+
+  .chart-canvas {
+    height: 320px;
+  }
+}
+
+
+
+    .doc-page { --code-bg: #151922; }
+    .doc-block h3 { margin: 32px 0 10px; color: var(--ink); font-size: 19px; line-height: 1.45; }
+    .doc-block h4 { margin: 23px 0 8px; color: var(--ink); font-size: 16px; }
+    .doc-block li { color: #4b5059; }
+    .lead { font-size: 17px; line-height: 1.85; }
+    .reading-note { margin-top: 22px; color: var(--muted); font-size: 14px; }
+    .math-scroll { width: fit-content; max-width: 100%; margin: 15px 0 20px; overflow-x: auto; border-left: 3px solid #dce5f3; background: #f8fafc; border-radius: 0 10px 10px 0; }
+    .math { width: max-content; min-width: 0; padding: 13px 16px; color: #27364a; font-family: "Cambria Math", "STIX Two Math", Cambria, serif; font-size: 17px; line-height: 1.75; white-space: nowrap; }
+    .mi { font-family: "Cambria Math", "STIX Two Math", Cambria, serif; white-space: nowrap; }
+    .math small { color: var(--muted); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; white-space: normal; }
+    .code-block { position: relative; width: fit-content; max-width: 100%; margin: 18px 0 24px; overflow: hidden; border: 1px solid #242b38; border-radius: 14px; background: var(--code-bg); }
+    .code-block pre { max-width: 100%; margin: 0; padding: 48px 20px 20px; overflow: auto; color: #e5e7eb; font-size: 13px; line-height: 1.65; tab-size: 4; }
+    .code-block code { font-family: "Cascadia Code", "SFMono-Regular", Consolas, "Liberation Mono", monospace; }
+    .code-label { position: absolute; top: 12px; left: 18px; z-index: 1; max-width: calc(100% - 100px); overflow: hidden; color: #9aa4b2; font-size: 12px; letter-spacing: .025em; text-overflow: ellipsis; white-space: nowrap; }
+    .copy-code { position: absolute; top: 8px; right: 9px; z-index: 2; padding: 4px 9px; border: 1px solid #3a4352; border-radius: 7px; background: #202633; color: #cbd5e1; font: inherit; font-size: 12px; cursor: pointer; }
+    .copy-code:hover, .copy-code:focus-visible { background: #2a3343; color: #fff; outline: none; }
+    .algorithm { width: fit-content; max-width: 100%; margin: 18px 0; padding: 16px 18px; border: 1px solid var(--line); border-radius: 14px; background: #fbfcfd; }
+    .algorithm ol { margin: 8px 0 0; padding-left: 22px; }
+    .algorithm li { margin: 7px 0; color: #4b5059; }
+    .doc-data-table code, .doc-block p code, .doc-block li code, .doc-note code, .doc-callout code, .doc-sources code { padding: 2px 5px; border-radius: 5px; background: #f1f4f7; color: #334155; font-family: "Cascadia Code", Consolas, monospace; font-size: .88em; overflow-wrap: anywhere; }
+    .code-block code { padding: 0; background: transparent; color: inherit; }
+    .file-ref { display: inline-block; margin: -8px 0 20px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+    .file-ref a { color: #526d8c; }
+    .checklist { list-style: none; padding-left: 0 !important; }
+    .checklist li { position: relative; padding-left: 25px; }
+    .checklist li::before { content: "✓"; position: absolute; left: 0; color: var(--teal); font-weight: 700; }
+    .doc-sources li { margin: 10px 0; overflow-wrap: anywhere; }
+    .source-scope { color: var(--muted); font-size: 14px; }
+    .equation-number { float: right; color: var(--faint); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+    .no-toc { scroll-margin-top: 28px; }
+    .tree { white-space: pre; }
+    @media (max-width: 560px) {
+      .doc-block h3 { font-size: 17px; }
+      .math { font-size: 15px; padding: 12px 13px; }
+      .code-block pre { font-size: 12px; padding-left: 15px; padding-right: 15px; }
+      .lead { font-size: 16px; }
+    }
+    @media print {
+      .copy-code, .toc-rail { display: none !important; }
+      .code-block { break-inside: avoid; }
+      .math-scroll { overflow: visible; }
+    }
+
+.doc-page{max-width:1520px}.doc-block h3{margin:30px 0 10px;color:var(--ink);font-size:19px;line-height:1.45}.lead{font-size:17px;line-height:1.85}.reading-note{margin-top:20px;color:var(--muted);font-size:14px}.paper-nav,.paper-meta{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px;font-size:13px}.paper-nav a,.paper-meta a,.paper-meta span{padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:#526071}.paper-meta a{color:var(--accent)}.math-scroll{width:fit-content;max-width:100%;margin:15px 0 20px;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;border-radius:0 10px 10px 0}.math{width:max-content;padding:13px 16px;color:#27364a;font-family:"Cambria Math","STIX Two Math",Cambria,serif;font-size:17px;line-height:1.75;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0 24px;overflow:hidden;border:1px solid #242b38;border-radius:14px;background:#151922}.code-block pre{max-width:100%;max-height:680px;margin:0;padding:48px 20px 20px;overflow:auto;color:#e5e7eb;font-size:13px;line-height:1.65;tab-size:4}.code-block code{font-family:"Cascadia Code",Consolas,monospace}.code-label{position:absolute;top:12px;left:18px;max-width:calc(100% - 100px);overflow:hidden;color:#9aa4b2;font-size:12px;text-overflow:ellipsis;white-space:nowrap}.copy-code{position:absolute;top:8px;right:9px;padding:4px 9px;border:1px solid #3a4352;border-radius:7px;background:#202633;color:#cbd5e1;font:inherit;font-size:12px;cursor:pointer}.doc-warning{margin:22px 0;padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;color:#5b4b2f}.table-frame,.table-scroll{width:100%;max-width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:#fff}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.45}.doc-data-table th,.doc-data-table td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.doc-data-table th{background:var(--soft);color:#566173}.diagram-frame{padding:18px}.figure-svg{display:block;width:100%;height:auto;min-width:620px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}.svg-title{fill:#2f302d;font-size:16px;font-weight:600}.svg-small{fill:#5c6470;font-size:12px}.figure-caption{margin-top:9px;color:var(--muted);font-size:14px}.figure-caption strong,.figure-caption span{display:block}.file-ref{display:inline-block;margin:-8px 0 20px;color:#526d8c;font-size:13px;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0!important}.checklist li{position:relative;padding-left:25px;margin:8px 0}.checklist li::before{content:"✓";position:absolute;left:0;color:#0f766e}.doc-sources li{margin:10px 0;overflow-wrap:anywhere}.toc-rail{padding:28px 16px 36px;scrollbar-width:thin;scrollbar-color:#d5d9e1 transparent}.toc-title{padding:0 12px 16px;margin-bottom:8px;border-bottom:1px solid var(--line);font-size:14px;line-height:1.45}.toc-rail a{display:block;padding:8px 11px 8px 15px;border-left:2px solid transparent;border-radius:0 7px 7px 0;font-size:12.5px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:1180px){.doc-page{width:100%;margin-left:0;padding:40px 22px 60px}.toc-rail{display:none}}
+@media print{.toc-rail,.copy-code{display:none!important}.doc-page{width:100%;margin:0;padding:24px;max-width:none}.code-block,.table-frame,.diagram-frame{break-inside:avoid}}
+</style></head><body data-toc="ReCapture：用户视频的生成式重运镜"><nav class="toc-rail"></nav><main class="doc-page"><header class="doc-title" id="top">
+  <h1>ReCapture：给用户视频重新运镜，关键不是拼视频 token，而是带 mask 的单视频双 LoRA 微调</h1>
+  <p class="doc-subtitle">从逐帧深度点云或 CAT3D 生成 anchor，到源帧空间 LoRA、anchor 有效区时间 LoRA、SVD 时空张量重排与可选 SDEdit；把论文事实、真实基座源码、教学实现和未公开的推理细节逐项拆开。</p>
+  <p class="reading-note"><strong>版本、公开范围与未实测声明：</strong>本文精读 David Junhao Zhang、Roni Paiss、Shiran Zada 等作者的 <a href="https://arxiv.org/abs/2411.05003v1">arXiv:2411.05003v1</a>（2024-11-07，arXiv API 当前仍只有 v1），并核对 <a href="https://openaccess.thecvf.com/content/CVPR2025/html/Zhang_ReCapture_Generative_Video_Camera_Controls_for_User-Provided_Videos_using_Masked_CVPR_2025_paper.html">CVPR 2025 正式条目（pp. 2050–2062）及补充材料</a>。截至 2026-11-30，作者组织公开仓库 <a href="https://github.com/generative-video-camera-controls/generative-video-camera-controls.github.io/tree/1e7a03f8d1ab798b8410a0d35dedf4177b7e786d"><code>generative-video-camera-controls.github.io@1e7a03f</code></a> 的递归树共 69 项，只有展示 HTML、媒体与网页脚本，<strong>没有 ReCapture 的训练/推理 Python、配置或权重</strong>；项目页也仅提供 arXiv 链接。另静态读取 <a href="https://github.com/StaryMoon/ReCapture-Unofficial/tree/22a417ca0f2d43d63c3cf1ff9b1bd167d3f793c2">StaryMoon/ReCapture-Unofficial@22a417c</a>，它自述非官方且 README 明确“paper-specific training recipe”未完成，<code>model.py</code> 实为通用单图 TokenMixer，不包含本方法，因此不作为算法证据。下文“官方源码”只指 Stability-AI 的 <a href="https://github.com/Stability-AI/generative-models/tree/e8cd657656fa5d61688191730d0e03242bf4ed44">SVD 基座固定提交 e8cd6576</a> 的真实文件；所有 ReCapture 算法代码均标为教学实现。<strong>未安装依赖、未加载 SVD/CAT3D/ZoeDepth 权重、未训练、未运行生成，也未执行文中 PyTorch/pytest 代码；论文指标与 5 分钟耗时不是本地实测。</strong></p>
+  <div class="paper-nav"><a href="../index.html">← 论文精读首页</a><a href="../categories/camera-pose.html">所属分类：相机位姿可控视频生成</a></div>
+</header>
+
+<section class="doc-block" id="task-evidence">
+  <h2>1. 任务与证据边界：同一动态过程，换一个用户指定机位</h2>
+  <p>ReCapture 接受一个真实用户源视频 V=[I₀,…,I<sub>N−1</sub>]∈R<sup>N×3×H×W</sup> 和一条目标相机轨迹，输出尽量保留原有主体外观、背景上下文及逐帧动作、但从新轨迹观察的视频。与“文本生成一段正在环绕的视频”不同，输入中已经有人正在转身、物体正在碰撞或水正在流动；目标不是给源视频加普通视觉滤镜，而是改变产生透视与遮挡的观察坐标系。</p>
+  <p>这是先天欠定的任务。一张或多张单目视图不提供被遮挡表面、视野外区域及准确米制几何，故“补出背面”只意味着生成符合先验的合理内容，不能恢复唯一真实世界。ReCapture 的巧思是把任务拆成<strong>有大致运镜的坏视频 anchor</strong>与<strong>只针对当前视频适配的视频扩散模型</strong>：前者给出随目标相机变化的布局和动态代理，后者负责去闪烁、修形变和补未知区。它不建立精确可导出的 4D NeRF，也不要求同一动态过程由多台同步相机拍摄的配对训练集。</p>
+  <p>可以把它类比为：先用粗糙三维布景从不同机位拍一版分镜，再请熟悉原片人物外观的修片师和熟悉这版镜头运动的剪辑师联合重做。类比失效的地方恰好是算法边界：扩散网络不是物理渲染器，anchor 也不是可靠真值；过多欠观测会让“修片”变成自由创作，身份和几何没有严格保证。</p>
+  <div class="doc-warning"><strong>为什么本文不能写成“作者官方 train.py 逐行导读”。</strong>作者只公开论文、演示站与补充材料，而非方法代码。本文真实读过的基座文件包括 <code>scripts/sampling/simple_video_sample.py</code>、<code>scripts/sampling/configs/svd.yaml</code>、<code>sgm/models/diffusion.py</code>、<code>sgm/modules/video_attention.py</code>、<code>sgm/modules/attention.py</code>、<code>sgm/modules/diffusionmodules/{wrappers,sampling,loss,denoiser,denoiser_scaling}.py</code>。它们能证明 SVD 的条件、形状和采样接口，<strong>不能证明 ReCapture 作者选择了哪种 LoRA 注入工具、推理起点或 SDEdit 强度</strong>。后文所有补全实现都保留这条证据界线。</div>
+</section>
+
+<section class="doc-block" id="pipeline-map">
+  <h2>2. 总结构：anchor 是“新视角草稿”，两类 LoRA 学的是不同数据</h2>
+  <p>阶段 A 对每个源帧独立生成新视图。小旋转、平移、缩放可走 ZoeDepth → RGB-D 点云 → 外参变换 → 投影；大角度绕转可走 CAT3D 多视图图像扩散。两条路线都输出 V<sup>a</sup> 与二值有效性 mask M<sup>a</sup>∈{0,1}<sup>N×1×H×W</sup>。阶段 B 在预训练 SVD 上分别加入 rank-16 的 context-aware spatial LoRA 和 temporal motion LoRA：空间适配看<strong>源视频的随机增强单帧</strong>，时间适配看<strong>anchor 全段的有效区域</strong>。最后以两个 LoRA 生成，再可选地撤掉时间 LoRA，仅留空间 LoRA 做 SDEdit。</p>
+  <div class="table-scroll diagram-frame">
+  <svg class="figure-svg" viewBox="0 0 1180 820" role="img" aria-label="ReCapture 原创结构图：用户源视频通过深度点云或 CAT3D 产生 anchor 和有效 mask，源帧训练空间 LoRA，anchor 已知区训练时间 LoRA，SVD 联合生成并可选仅用空间 LoRA 做 SDEdit">
+    <defs><style>.rt{font:600 18px Arial,'Microsoft YaHei',sans-serif;fill:#27364a}.rn{font:600 14px Arial,'Microsoft YaHei',sans-serif;fill:#27364a}.rs{font:12px Arial,'Microsoft YaHei',sans-serif;fill:#526173}.rl{stroke:#64758a;stroke-width:2;fill:none}.rd{stroke:#a66b2c;stroke-width:2;stroke-dasharray:6 5;fill:none}</style></defs>
+    <rect x="8" y="8" width="1164" height="804" rx="18" fill="#fff" stroke="#dce3ec"/>
+    <text x="30" y="40" class="rt">ReCapture：两条 anchor 路径；两条训练梯度路径；没有源/目标视频 token 拼接</text>
+    <rect x="30" y="76" width="206" height="138" rx="12" fill="#eef5ff" stroke="#3276b1"/>
+    <text x="133" y="106" text-anchor="middle" class="rn">用户源视频 V</text><text x="133" y="133" text-anchor="middle" class="rs">N×3×H×W</text><text x="133" y="160" text-anchor="middle" class="rs">每帧保留原有动作 i</text><text x="133" y="187" text-anchor="middle" class="rs">目标轨迹 P₀…Pₙ₋₁</text>
+    <rect x="286" y="76" width="256" height="138" rx="12" fill="#eefaf6" stroke="#18836c"/>
+    <text x="414" y="104" text-anchor="middle" class="rn">A1 小运动：逐帧 RGB-D</text><text x="414" y="132" text-anchor="middle" class="rs">ZoeDepth → 点云 Pᵢ</text><text x="414" y="159" text-anchor="middle" class="rs">K、Pᵢ → 投影、z-buffer</text><text x="414" y="186" text-anchor="middle" class="rs">几何有效区=1，空洞=0</text>
+    <rect x="286" y="248" width="256" height="138" rx="12" fill="#f3efff" stroke="#7964b4"/>
+    <text x="414" y="276" text-anchor="middle" class="rn">A2 大绕转：CAT3D</text><text x="414" y="304" text-anchor="middle" class="rs">Iᵢ + Pcond + Pᵢ → Iᵢᵃ</text><text x="414" y="331" text-anchor="middle" class="rs">raymap 与图像通道拼接</text><text x="414" y="358" text-anchor="middle" class="rs">逐帧补全新视角但会闪</text>
+    <path d="M236 145H286M236 172H262V317H286" class="rl"/>
+    <rect x="602" y="148" width="254" height="150" rx="12" fill="#fff4eb" stroke="#c76a2c"/>
+    <text x="729" y="177" text-anchor="middle" class="rn">anchor Vᵃ 与 Mᵃ</text><text x="729" y="205" text-anchor="middle" class="rs">N×3×H×W / N×1×H×W</text><text x="729" y="232" text-anchor="middle" class="rs">I₀ᵃ 同时作为 SVD 图像 prompt</text><text x="729" y="259" text-anchor="middle" class="rs">黑边、孔洞、模糊、逐帧抖动</text><text x="729" y="283" text-anchor="middle" class="rs">M 是 loss 权重，不是输入拼接</text>
+    <path d="M542 145H575V223H602M542 317H575V275H602" class="rl"/>
+    <rect x="906" y="62" width="244" height="130" rx="12" fill="#eef5ff" stroke="#3276b1"/>
+    <text x="1028" y="91" text-anchor="middle" class="rn">B1 空间 LoRA：源帧</text><text x="1028" y="119" text-anchor="middle" class="rs">随机 Iᵢ + 图像增强</text><text x="1028" y="146" text-anchor="middle" class="rs">旁路时间层，Lspatial 无 mask</text><text x="1028" y="173" text-anchor="middle" class="rs">学身份、纹理与场景上下文</text>
+    <path d="M236 103H262V52H1028V62" class="rl"/>
+    <rect x="906" y="236" width="244" height="130" rx="12" fill="#fff4eb" stroke="#c76a2c"/>
+    <text x="1028" y="265" text-anchor="middle" class="rn">B2 时间 LoRA：anchor</text><text x="1028" y="293" text-anchor="middle" class="rs">整段加噪，空间 LoRA 参与前向</text><text x="1028" y="320" text-anchor="middle" class="rs">Mᵃ⊙误差；空间参数冻结</text><text x="1028" y="347" text-anchor="middle" class="rs">学新相机下动作与帧间关系</text>
+    <path d="M856 271H906" class="rl"/>
+    <rect x="214" y="448" width="744" height="134" rx="12" fill="#f7f8fc" stroke="#718198"/>
+    <text x="586" y="479" text-anchor="middle" class="rn">冻结 SVD 主干 + 当前视频空间/时间 LoRA（rank=16）</text><text x="586" y="507" text-anchor="middle" class="rs">空间 self-attention：[(B·N),H′W′,C]；时间 attention：[(B·H′W′),N,C]</text><text x="586" y="534" text-anchor="middle" class="rs">未知区无直接监督，但可借冻结空间/时间主干和空间 LoRA 的上下文被生成</text><text x="586" y="561" text-anchor="middle" class="rs">主采样如何用整段 anchor 初始化：论文/补充材料未给算法，不能补写成官方事实</text>
+    <path d="M1028 192V409H586V448M1028 366V409" class="rl"/>
+    <rect x="214" y="630" width="344" height="108" rx="12" fill="#eefaf6" stroke="#18836c"/>
+    <text x="386" y="658" text-anchor="middle" class="rn">生成：双 LoRA → 重运镜视频</text><text x="386" y="686" text-anchor="middle" class="rs">按目标轨迹重排布局，修复抖动与未知区</text><text x="386" y="713" text-anchor="middle" class="rs">不保证未知表面真实或身份绝不变</text>
+    <rect x="622" y="630" width="336" height="108" rx="12" fill="#f3efff" stroke="#7964b4"/>
+    <text x="790" y="658" text-anchor="middle" class="rn">可选后处理：仅空间 LoRA</text><text x="790" y="686" text-anchor="middle" class="rs">移除时间 LoRA，对生成结果 SDEdit</text><text x="790" y="713" text-anchor="middle" class="rs">减模糊；强度/步数未公开</text>
+    <path d="M586 582V606H386V630M558 684H622" class="rl"/>
+    <text x="30" y="784" class="rs">原创重绘。实线＝数据或条件路径；两类损失作用于不同参数组。具体教学调用链和未知项见正文。</text>
+  </svg></div>
+  <p class="figure-caption"><strong>图 1：ReCapture 的真实概念结构。</strong><span>独立扩展图位于 <code>parallel_diagrams/recapture.html</code>。注意空间 LoRA 不是从 anchor 学身份，时间 LoRA 也不是从源视频逐帧重放；mask 在论文中明确用于训练误差，而不是注意力 mask 或额外视频条件通道。</span></p>
+</section>
+
+<section class="doc-block" id="pointcloud-geometry">
+  <h2>3. 点云 anchor：从逐帧深度到可见像素，而不是把深度塞进 SVD</h2>
+  <p>论文式 (2) 写 𝒫ᵢ=φ([Iᵢ,Dᵢ],K)。这里 [Iᵢ,Dᵢ] 是 RGB-D 观测组合，φ 是反投影函数；它不是把深度通道拼到扩散 U-Net 的输入。为实现此式，采用 OpenCV 风格约定：像素齐次向量 (u,v,1)，Dᵢ(u,v) 表示沿相机 z 轴的深度，X<sup>c</sup>=DᵢK<sup>−1</sup>(u,v,1)<sup>T</sup>。若 Pᵢ=[Rᵢ|tᵢ] 是世界到目标相机（w2c），目标相机中的点为 RᵢX<sup>w</sup>+tᵢ；若初始源相机不是单位阵，还需先用其 c2w 把点转世界，论文未披露完整坐标约定，因此这里明确标作教学展开。</p>
+  <div class="math-scroll"><div class="math">X<sup>c</sup><sub>i,u,v</sub> = Dᵢ(u,v) K<sup>−1</sup>[u,v,1]<sup>T</sup>，　[ũ,ṽ,z]<sup>T</sup> = K(RᵢX<sup>w</sup>+tᵢ)，　(u′,v′)=(ũ/z,ṽ/z)<span class="equation-number">(1)</span></div></div>
+  <p>点投影后必须检查 z&gt;0、像素边界及多点的遮挡顺序。没有点命中的网格 M<sup>a</sup>=0；有点命中的网格 M<sup>a</sup>=1，即使其 RGB 恰好是黑色也不能误判成空洞。这一区分是后续 masked loss 的数据合同。逐帧深度独立估计意味着时间 i 对应自己的 𝒫ᵢ，不是把运动人物所有帧融成一个静态点云；后者会产生重影并破坏原动作。</p>
+  <p>数值例：f=100、c=(50,50)、X<sup>c</sup>=(0.1,−0.2,2)，投影是 (55,40)。纯相机向右平移 0.1（w2c 下 X−t）后为 (0,−0.2,2)，像素回 (50,40)。若错误把深度放大为 4，平移视差就减半；这类错误不能被 LoRA 当作“小画质问题”自动修正，因为它已改变 anchor 的运动幅度。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非 ReCapture 官方源码：式 (1) 的 RGB-D 点云和显式有效 mask</span><pre><code>import torch
+
+def unproject(rgb, depth, K):
+    # rgb [3,H,W]，depth [H,W]，K [3,3]；只表达论文 φ 的几何定义。
+    c, h, w = rgb.shape
+    assert c == 3 and depth.shape == (h, w)
+    yy, xx = torch.meshgrid(
+        torch.arange(h, device=rgb.device),
+        torch.arange(w, device=rgb.device), indexing="ij")
+    pixels = torch.stack((xx, yy, torch.ones_like(xx))).reshape(3, -1)
+    rays = torch.linalg.inv(K.float()) @ pixels.float()
+    xyz = rays * depth.reshape(1, -1)
+    valid = torch.isfinite(depth).reshape(-1) &amp; (depth.reshape(-1) &gt; 0)
+    return xyz[:, valid].T, rgb.reshape(3, -1)[:, valid].T
+
+def project(points, colors, w2c, K, H, W):
+    # 教学逐点 z-buffer；官方点尺寸、splat 与遮挡实现均未公开。
+    xyz = (w2c[:3,:3] @ points.T + w2c[:3,3:4]).T
+    z = xyz[:,2]
+    uvz = (K @ xyz.T).T
+    uv = uvz[:,:2] / z.clamp_min(1e-8)[:,None]
+    keep = ((z &gt; 0) &amp; (uv[:,0] &gt;= 0) &amp; (uv[:,0] &lt; W)
+            &amp; (uv[:,1] &gt;= 0) &amp; (uv[:,1] &lt; H))
+    image = colors.new_zeros(H,W,3)
+    known = torch.zeros(H,W,dtype=torch.bool,device=colors.device)
+    zbuf = torch.full((H,W), float("inf"), device=colors.device)
+    for p, color, zi in zip(uv[keep].round().long(), colors[keep], z[keep]):
+        x, y = p.tolist()
+        if zi &lt; zbuf[y,x]:
+            image[y,x], zbuf[y,x], known[y,x] = color, zi, True
+    return image.permute(2,0,1), known.unsqueeze(0), zbuf
+# M=known=1 是“有效观测”；孔洞与黑色 RGB 由不同张量表达。</code></pre></div>
+  <p>这段循环故意清楚而不追求速度。真正复现还要选择点 splat 半径、抗锯齿、深度过滤、浮点精度及空洞后处理；论文没有公开这些选项。mask 也不必机械扩张：扩张可排除 unreliable 边缘但会减少监督，腐蚀会保留更多像素却可能把裂缝当运动真值。应同时保存 V<sup>a</sup>、M<sup>a</sup>、z-buffer 和每帧有效率，而非只保存一个带黑边的 mp4。</p>
+</section>
+
+<section class="doc-block" id="camera-trajectory">
+  <h2>4. 相机轨迹变换：pan、tilt、zoom、truck 全是逐帧矩阵，不是文本标签</h2>
+  <p>论文的轨迹输入为 {P₁,…,P<sub>N−1</sub>}，每个 Pᵢ 包含旋转和平移；式 (3) 通过 ψ(𝒫ᵢ,K,Pᵢ) 获得 I<sup>a</sup><sub>i</sub>。pan/tilt 是相机原位改变朝向，truck/pedestal 是相机水平/垂直平移，zoom 可通过沿光轴移动或调整内参表现，orbit 是绕场景中心改变位置和朝向。动作名称只是用户界面；进入 anchor 生成器的是连续、逐帧对齐的外参。</p>
+  <div class="math-scroll"><div class="math">P<sup>rel</sup><sub>i</sub>=P₀<sup>−1</sup>Pᵢ（c2w 约定）　或　Δᵢ=PᵢP₀<sup>−1</sup>（同一 w2c 序列）；Rᵢ<sup>T</sup>Rᵢ=I，det(Rᵢ)=+1<span class="equation-number">(2)</span></div></div>
+  <p>这两个公式不可混着抄。c2w 是相机到世界，w2c 是世界到相机，它们的逆和乘法次序不同；把 c2w 数组直接传给上面的 w2c 渲染器，常见症状是左右反了、绕转冲出画面。本文教学实现选定 c2w：C₀ 为源首帧相机，C<sub>rel,i</sub>=C₀<sup>−1</sup>C<sub>target,i</sub>，目标 c2w 可写成 C<sub>src,i</sub>C<sub>rel,i</sub> 表示相机局部运动；渲染再求逆。原文只说旋转平移点云，并未公开其矩阵乘法次序，所以这不是作者官方公式扩展。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：合法 SO(3) 相对轨迹与帧位姿对齐</span><pre><code>import math
+import torch
+
+def axis_angle(axis, angle):
+    a = torch.as_tensor(axis, dtype=torch.float64)
+    a = a / a.norm().clamp_min(1e-12)
+    x,y,z = a
+    skew = torch.tensor([[0.,-z,y],[z,0.,-x],[-y,x,0.]], dtype=a.dtype)
+    I = torch.eye(3, dtype=a.dtype)
+    return I + math.sin(angle)*skew + (1-math.cos(angle))*(skew@skew)
+
+def trajectory_c2w(N, pan=0., tilt=0., translation=(0.,0.,0.)):
+    # 增量定义在首帧相机局部系；N 必须等于源/anchor 帧数。
+    if N &lt; 2: raise ValueError("need at least two frames")
+    result = []
+    for i in range(N):
+        s = i/(N-1)
+        C = torch.eye(4, dtype=torch.float64)
+        C[:3,:3] = (axis_angle((0,1,0), s*pan)
+                    @ axis_angle((1,0,0), s*tilt))
+        C[:3,3] = torch.as_tensor(translation, dtype=C.dtype)*s
+        result.append(C)
+    return torch.stack(result)  # [N,4,4]
+
+def render_frame(source_cloud_i, source_c2w_i, target_relative_c2w_i, K):
+    target_c2w = source_c2w_i @ target_relative_c2w_i
+    target_w2c = torch.linalg.inv(target_c2w)
+    return project(source_cloud_i, target_w2c, K)  # 接口示意，接上一节实现
+# 不要逐元素线性插值旋转矩阵；多轴旋转应使用四元数 slerp 或明确轴序。</code></pre></div>
+  <p>一个常被忽略的问题是源视频本身也可能在移动。ReCapture 的逐帧深度分支不需要估计完整源相机轨迹即可做近似重运镜，但这意味着 Pᵢ 更像对当前帧点云施加的代理变换，不能宣称恢复出全局物理一致的源、目标相机。与 ReCamMaster 直接给网络目标相机嵌入不同，ReCapture 在第二阶段没有新增 camera encoder；轨迹主要通过 anchor 图像和 M<sup>a</sup> 所定义的训练目标进入。</p>
+</section>
+
+<section class="doc-block" id="cat3d-anchor">
+  <h2>5. CAT3D 分支：大视角用图像多视图先验，mask 仍另由点云几何取得</h2>
+  <p>当轨迹包含大角度 orbit，单帧深度点云暴露出大片从未观测的表面，ψ 不再能提供足够可用的图像。ReCapture 因而逐帧调用 CAT3D，学习/采样条件分布 p(I<sup>a</sup><sub>i</sub>|Iᵢ,P<sub>cond</sub>,Pᵢ)。Iᵢ 是当前源帧条件视图，P<sub>cond</sub> 是其相机参数，Pᵢ 是目标相机参数；i 保留时间索引，因此每个目标帧对应同一时刻的源动态，而不是只从首帧生成整段视频。</p>
+  <div class="math-scroll"><div class="math">I<sup>a</sup><sub>i</sub> ∼ p(I<sup>a</sup><sub>i</sub> | Iᵢ,P<sub>cond</sub>,Pᵢ)，　V<sup>a</sup>=[I<sup>a</sup><sub>0</sub>,…,I<sup>a</sup><sub>N−1</sub>]<span class="equation-number">(3)</span></div></div>
+  <p>CAT3D 将 2D U-Net 的 self-attention 扩到二维空间和多个视图。由于条件帧准确位姿不易获得，论文沿用 CAT3D 的 raymap：相对首帧相机计算，与对应条件图同尺寸，并沿通道拼接。<strong>这里的“拼接”是 CAT3D 条件图像与 raymap 通道拼接，不是 ReCamMaster 的源视频 token 与目标视频 token 沿时间拼接。</strong>CAT3D 权重在 ReCapture 中不再调整。</p>
+  <p>更重要的是，CAT3D 会在每帧独立幻觉未见区域，所以即使单帧完整、漂亮，连播仍可能纹理跳变和结构抖动。论文说仍按点云渲染的方法得到 M<sup>a</sup>，用于标出相机移动造成的缺失区。这意味着大角度分支并没有从“CAT3D 输出了非黑色像素”推导出有效性，也没说深度要输入第二阶段 SVD；真正消费 mask 的是后续 masked fine-tuning。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>问题</th><th>点云 anchor</th><th>CAT3D anchor</th><th>第二阶段共同输入</th></tr></thead><tbody>
+    <tr><td>适合轨迹</td><td>pan、tilt、zoom、平移与小旋转</td><td>大角度 orbit 和显著视角改变</td><td>不由第二阶段重新选择几何路线</td></tr>
+    <tr><td>第 i 帧依据</td><td>Iᵢ+Dᵢ→𝒫ᵢ，再施加 Pᵢ</td><td>Iᵢ+Pcond+Pᵢ 的图像生成</td><td>V<sup>a</sup><sub>i</sub> 的像素/latent 监督</td></tr>
+    <tr><td>未知内容</td><td>无点命中直接成洞</td><td>生成模型可猜出，但逐帧不一致</td><td>M<sup>a</sup>=0 区不承担重构损失</td></tr>
+    <tr><td>主要伪影</td><td>深度错误、裂缝、模糊、视差异常</td><td>幻觉不一、闪变、视角/结构误差</td><td>靠冻结视频先验和双 LoRA 缓解</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="doc-block" id="svd-backbone">
+  <h2>6. SVD 基座真实数据流：4 通道 latent、8 通道 U-Net 输入与 anchor 首帧条件</h2>
+  <p>论文所有实验使用 Stable Video Diffusion（SVD），并明确因为它是 image-to-video 模型，使用 <strong>V<sup>a</sup><sub>0</sub>，即 anchor 首帧</strong>作为 image prompt。它不是把源视频 I₀ 直接当这个 prompt，也没有将 N 帧源视频和 N 帧目标噪声组成两路 token。Stability-AI 固定源码的默认 SVD 入口设 N=14、25 steps，输入 RGB 到 [-1,1]，F=8、C=4，latent shape=(N,4,H/8,W/8)。若 H=576、W=1024，单样本为 [14,4,72,128]。</p>
+  <div class="code-block"><span class="code-label">SVD 官方基座源码节选 · <a class="file-ref" href="https://github.com/Stability-AI/generative-models/blob/e8cd657656fa5d61688191730d0e03242bf4ed44/scripts/sampling/simple_video_sample.py#L177-L254">simple_video_sample.py:177–254</a> · 不是 ReCapture 作者实现</span><pre><code>image = image * 2.0 - 1.0
+H, W = image.shape[2:]
+F, C = 8, 4
+shape = (num_frames, C, H // F, W // F)
+value_dict["cond_frames_without_noise"] = image
+value_dict["cond_frames"] = image + cond_aug * torch.randn_like(image)
+# c/uc 的 crossattn、concat 再沿 N 复制，并 fold 到帧 batch。
+randn = torch.randn(shape, device=device)
+additional_model_inputs["image_only_indicator"] = torch.zeros(2, num_frames).to(device)
+def denoiser(input, sigma, c):
+    return model.denoiser(model.model, input, sigma, c, **additional_model_inputs)
+samples_z = model.sampler(denoiser, randn, cond=c, uc=uc)
+samples_x = model.decode_first_stage(samples_z)</code></pre></div>
+  <p>官方配置 <code>svd.yaml</code> 给 <code>in_channels: 8</code>、<code>out_channels: 4</code>。额外 4 通道来自 wrapper 把当前 noisy latent x 与 <code>c["concat"]</code> 的图像条件 VAE latent 沿通道连接；cross-attention 的图像 CLIP、fps、motion bucket、cond_aug 走 conditioner。<code>image_only_indicator</code> 为零表示视频模式。这些是 SVD 原本的条件接口，不是 ReCapture 发明的 mask 通道。</p>
+  <div class="code-block"><span class="code-label">SVD 官方基座源码节选 · <a class="file-ref" href="https://github.com/Stability-AI/generative-models/blob/e8cd657656fa5d61688191730d0e03242bf4ed44/sgm/modules/diffusionmodules/wrappers.py#L23-L45">wrappers.py:23–45</a> 与 <a class="file-ref" href="https://github.com/Stability-AI/generative-models/blob/e8cd657656fa5d61688191730d0e03242bf4ed44/sgm/models/diffusion.py#L117-L150">diffusion.py:117–150</a> · 条件 concat 与 VAE 缩放</span><pre><code># OpenAIWrapper.forward
+x = torch.cat((x, c.get("concat", torch.Tensor([]).type_as(x))), dim=1)
+return self.diffusion_model(x, timesteps=t,
+    context=c.get("crossattn", None), y=c.get("vector", None), **kwargs)
+# DiffusionEngine.encode_first_stage: 每批图像编码后
+z = self.scale_factor * z                 # svd.yaml: 0.18215
+# decode_first_stage
+z = 1.0 / self.scale_factor * z</code></pre></div>
+  <p>评价设置要与默认生成分开：论文 Kubric-4D 统一为 14 帧、384×256（宽×高），按同一 VAE 比例对应 [14,4,32,48]，而不是用默认 576×1024 的数字替代评测形状。论文没有发布主方法实际训练分辨率、VAE posterior 采样方式或 anchor 初始噪声映射，本文只能给基于公开 SVD 的可检验接口，不能宣布唯一作者配置。</p>
+</section>
+
+<section class="doc-block" id="spacetime-tokens">
+  <h2>7. 空间/时间注意力在哪里：SVD 真实 reshape 决定 LoRA 挂点</h2>
+  <p>SVD 的 <code>VideoUNet</code> 把 N 帧折入 batch，使卷积和空间 transformer 接收 [B·N,C,H′,W′]。<code>SpatialVideoTransformer</code> 再把空间展平为 [B·N,H′W′,D] 做空间注意力；随后 <code>VideoTransformerBlock</code> 转成 [(B·H′W′),N,D]，在每个空间位置看 N 个时刻。这个区分解释了两个 LoRA 为什么不能仅靠名字区分：必须根据模块路径和 reshape 后的语义选择 self-attention 线性层。</p>
+  <div class="code-block"><span class="code-label">SVD 官方基座源码节选 · <a class="file-ref" href="https://github.com/Stability-AI/generative-models/blob/e8cd657656fa5d61688191730d0e03242bf4ed44/sgm/modules/video_attention.py#L231-L301">video_attention.py:231–301</a> · 空间后接时间，真正时间轴是 N</span><pre><code># SpatialVideoTransformer.forward；x 初始为 [(B·N),C,H',W']
+x = self.norm(x)
+x = self.proj_in(x)  # use_linear=True 时实际先展平再调用 Linear
+x = rearrange(x, "b c h w -&gt; b (h w) c")
+for block, mix_block in zip(self.transformer_blocks, self.time_stack):
+    x = block(x, context=spatial_context)  # 空间 self/cross-attn
+    x_mix = x + emb                       # 帧位置编码
+    x_mix = mix_block(x_mix, context=time_context, timesteps=timesteps)
+    x = self.time_mixer(x_spatial=x, x_temporal=x_mix,
+                        image_only_indicator=image_only_indicator)
+# VideoTransformerBlock 内部：
+# [(B·N),S,D] → [(B·S),N,D]，再恢复原轴序。</code></pre></div>
+  <p>具体数值例：B=1、N=14，某层 H′=8、W′=12、D=640，空间注意力张量为 [14,96,640]，时间注意力为 [96,14,640]。rank r=16 的某线性 W∈R<sup>d<sub>out</sub>×d<sub>in</sub></sup> 只新增 A∈R<sup>r×d<sub>in</sub></sup>、B∈R<sup>d<sub>out</sub>×r</sup>，而非复制 d<sub>out</sub>×d<sub>in</sub> 的全权重。论文说空间 LoRA 加入 self-attention 层，时间 LoRA 加入 temporal attention 的线性层；但具体只包 q/k/v/out、还是也包前馈，以及 alpha/dropout/初始化，都未公开。下述 LoRA 选择 Q/K/V/O 是教学决策，不能贴“ReCapture 官方代码”标签。</p>
+  <p>源帧空间训练要求 bypass 时间层。基座 <code>AlphaBlender</code> 在 <code>learned_with_images</code> 且 <code>image_only_indicator=True</code> 时令 α=1，输出 x=αx<sub>spatial</sub>+(1−α)x<sub>temporal</sub>，于是时间混合输出被丢弃；<code>VideoResBlock</code> 也接收相同 indicator。<strong>这提供一种真实可走的图像模式接口，但不是 ReCapture 作者公开调用的证据。</strong>单纯把 N=1 并不能等价证明所有时间参数没有梯度，测试必须直接检查梯度和 indicator。</p>
+  <div class="code-block"><span class="code-label">SVD 官方基座源码节选 · <a class="file-ref" href="https://github.com/Stability-AI/generative-models/blob/e8cd657656fa5d61688191730d0e03242bf4ed44/sgm/modules/diffusionmodules/util.py#L371-L399">util.py:371–399</a> · 图像模式如何旁路时间输出</span><pre><code># AlphaBlender.get_alpha, merge_strategy="learned_with_images"
+alpha = torch.where(image_only_indicator.bool(),
+    torch.ones(1, 1, device=image_only_indicator.device),
+    rearrange(torch.sigmoid(self.mix_factor), "... -&gt; ... 1"))
+# forward
+x = (alpha.to(x_spatial.dtype) * x_spatial
+     + (1.0 - alpha).to(x_spatial.dtype) * x_temporal)</code></pre></div>
+</section>
+
+<section class="doc-block" id="lora-gradients">
+  <h2>8. 双 LoRA 的参数化与梯度：空间先学外观，时间前向还经过冻结的空间 LoRA</h2>
+  <p>论文式 (1) 写 W=W₀+BA。W₀ 属于冻结 SVD，A、B 为当前视频新学习的低秩因子。实际库常用 W₀+(α/r)BA 和 A 随机、B 置零，使初始 ΔW=0；论文未给 α 或初始化，因此教学实现选 α=r、尺度 1，并在注释中明示。若 W∈R<sup>640×640</sup>，全更新是 409,600 参数，rank-16 的 A+B 只有 2×640×16=20,480，约为 5%。这解释其低成本和一定正则化，但不是“不会过拟合”的证明。</p>
+  <div class="math-scroll"><div class="math">h′=W₀h+sB(Ah)，s=α/r；　∂L/∂A=sB<sup>T</sup>(∂L/∂ΔW)，　∂L/∂B=s(∂L/∂ΔW)A<sup>T</sup><span class="equation-number">(4)</span></div></div>
+  <p>空间分支优化 θ<sub>s</sub>，冻结 θ<sub>t</sub> 与 W₀；时间分支优化 θ<sub>t</sub>，冻结 θ<sub>s</sub> 与 W₀，但<strong>anchor 的特征必须通过已训练的 θ<sub>s</sub></strong>。这是兼容性的关键：若训练时绕开空间 LoRA、生成时才打开，时间 LoRA 所见特征分布不同；若时间训练仍更新 θ<sub>s</sub>，它又可能把身份学习扭曲到损坏 anchor 上。</p>
+  <p>原文最后说总扩散损失为 L<sub>temp</sub>+L<sub>spatial</sub>，同时引言和“after finishing training both LoRAs”又描述两类训练的分工。最稳妥的可实现读法是<strong>分阶段或交替两路前向</strong>，分别只更新所属参数组；不要天真地把两个 loss 相加后对所有 LoRA 一起 backward，这会让 masked temporal loss 更新空间 LoRA，与“spatial LoRA 不更新”句冲突。400 steps 如何分配给两路、是否交替，公开材料没有回答。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：rank-16 线性 LoRA 与严格参数组，不声称是作者注入器</span><pre><code>import math
+import torch
+from torch import nn
+
+class LoRALinear(nn.Module):
+    def __init__(self, base: nn.Linear, rank=16, alpha=16):
+        super().__init__()
+        self.base = base
+        for p in self.base.parameters(): p.requires_grad_(False)
+        self.A = nn.Parameter(torch.empty(rank, base.in_features))
+        self.B = nn.Parameter(torch.zeros(base.out_features, rank))
+        nn.init.kaiming_uniform_(self.A, a=math.sqrt(5))
+        self.scale = alpha / rank  # 教学默认；论文只写 W0+BA、rank=16。
+    def forward(self, x):
+        return self.base(x) + (x @ self.A.T @ self.B.T) * self.scale
+
+def attach_selected_loras(video_unet, rank=16):
+    # 仅教学选择：名字含 time_stack 的是时间 Q/K/V/O；其余 attn1 为空间。
+    # 未展开父子 module setattr；实际工程需同时替换模块并保持 checkpoint key。
+    raise NotImplementedError("选择挂点需用真实模型树，不能凭全局 'attention' 猜")
+
+def assert_grad_routes(unet, spatial_names, temporal_names):
+    for name, p in unet.named_parameters():
+        expected = name in spatial_names or name in temporal_names
+        assert p.requires_grad == expected
+    # 空间 step 前只启用 spatial_names；时间 step 前只启用 temporal_names。
+    # 时间 forward 必须调用含 spatial LoRA 的 block，只是其 requires_grad=False。</code></pre></div>
+  <p>真正的集成调用链应是“ReCapture 训练编排（未公开）→ 修改后的 <code>DiffusionEngine.shared_step/loss</code>（教学接入点）→ <code>Denoiser.forward</code> → <code>OpenAIWrapper</code> → <code>VideoUNet.forward</code> → <code>SpatialVideoTransformer</code> 中的 spatial/temporal LoRA”。公开基座本身没有这条 LoRA 链；本文列出它是为了说明改动必须落到哪里，而不是虚构现成函数名。</p>
+</section>
+
+<section class="doc-block" id="masked-loss">
+  <h2>9. masked video fine-tuning 的真正 mask：已知像素参与误差，未知像素不直接监督</h2>
+  <p>论文式 (5) 为 L<sub>temp</sub>=E<sub>ε,t</sub>[M<sup>a</sup>·‖ε−ε<sub>θ</sub>(V<sup>a</sup><sub>t</sub>,t,y)‖]。ε 是加入 anchor 的噪声，V<sup>a</sup><sub>t</sub> 是时刻 t 的 noisy anchor，y 是文本或图像条件；SVD 情形 y 包含 anchor 首帧 I<sup>a</sup><sub>0</sub>。M<sup>a</sup>=1 表示投影有效，0 表示相机移动后未知。核心不是把未知区域在 U-Net 输入里抠掉，也不是给 attention logits 加 −∞，而是<strong>不让未知区域的 noise-prediction residual 直接产生损失</strong>。</p>
+  <p>原式省略了平方、latent VAE、loss 权重和 reduction，范数写法也不足以唯一确定 PyTorch 实现。为可测试，本文把 ε 解释为基座表示下与网络输出同形的预测目标，逐元素平方误差 e∈R<sup>B×C×N×h×w</sup>，有效权重 m∈R<sup>B×1×N×h×w</sup>，定义：</p>
+  <div class="math-scroll"><div class="math">L<sub>temp</sub> = Σ<sub>b,c,n,x,y</sub> m<sub>b,n,x,y</sub> e<sub>b,c,n,x,y</sub> / (C·Σm + δ)<span class="equation-number">(5)</span></div></div>
+  <p>分母按有效元素数归一，避免空洞比例从 10% 变 70% 时梯度尺度骤变。这属于本文实现建议，论文没给归一化。若直接用 <code>(m*e).mean()</code>，损失同时混入大量零，等价地乘上有效占比，可能让大空洞样本学习率相对变小；若除以 <code>m.sum()</code> 而漏掉 C，则尺度多 4 倍。空 mask 应拒绝或跳过，不能 0/0。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：式 (5) 的 masked noise loss；m=1 为 known，未知梯度为零</span><pre><code>import torch
+import torch.nn.functional as F
+
+def temporal_masked_loss(eps_pred, eps_target, known, sigma_weight=None):
+    # eps_pred/target [B,C,N,h,w]；known [B,1,N,h,w]，C 通常为 4。
+    assert eps_pred.shape == eps_target.shape
+    B,C,N,h,w = eps_pred.shape
+    assert known.shape == (B,1,N,h,w)
+    assert ((known == 0) | (known == 1)).all()
+    if not known.any():
+        raise ValueError("empty known mask")
+    err = (eps_pred - eps_target).square()
+    if sigma_weight is not None:
+        err = err * sigma_weight.reshape(B,1,1,1,1)
+    denom = C * known.sum()
+    loss = (err * known).sum() / denom
+    # 梯度检查：某已知元素误差改变会更新；仅未知残差改变不改变 loss。
+    return loss
+
+def align_pixel_mask(known_rgb, latent_hw):
+    # 最近邻是保守教学选择；论文没有公布 RGB mask→VAE latent 的转换。
+    return F.interpolate(known_rgb.float(), size=latent_hw,
+                         mode="nearest")
+# 若论文实现直接在 RGB 域训练，则不需要此 latent 插值；SVD 潜空间实现必须说明。</code></pre></div>
+  <p>“未知区 loss=0”不代表“未知区没有梯度”。已知位置的 residual 通过空间/时间注意力依赖未知位置的输入特征，反向传播时这些未知位置的 hidden state 仍可能收到中间梯度；只是未知区没有自己的重构监督。生成时网络可以在全段生成内容，未知区由冻结的视频先验、空间身份适配及邻帧关系决定。这种区分能解释为何 ReCapture 不必把 mask 拼到网络输入：网络从带噪 anchor 内容和其已适配参数中学会补全，而非显式读取一个 known channel。</p>
+  <p>在真正 SVD latent 上，还要处理 [N,1,H,W] 到 [B,1,N,h,w] 的轴变换和 H/8、W/8 下采样。最近邻保留二值，但一个含 1 个有效像素的 8×8 cell 会被整体赋 0 或 1；软面积 mask 可保留覆盖比例却不再是二值。论文只说 validity masks 与 masked loss，<strong>没有公开这层映射</strong>，所以任何具体阈值、膨胀或插值都必须作为复现选择记录。</p>
+</section>
+
+<section class="doc-block" id="spatial-loss">
+  <h2>10. 空间 LoRA 与身份保留：训练数据是源帧，不是 anchor 或成对目标视频</h2>
+  <p>时间 LoRA 若单独学 anchor，能记住大致运动，但 anchor 本身有结构形变、逐帧幻觉和黑区。论文式 (6) 因而从源视频均匀采样 i∼U{0,…,N−1}，对源帧 Iᵢ 加噪得到 I<sub>i,t</sub>，绕过时间层，优化 L<sub>spatial</sub>=E‖ε−ε<sub>θ</sub>(I<sub>i,t</sub>,t,y)‖。这里没有 M<sup>a</sup>，因为源视频中没有相机重投影产生的空洞；也没有时间重构，因为每次只取单帧。</p>
+  <div class="math-scroll"><div class="math">L<sub>spatial</sub>=E<sub>ε,t,i∼U{0,…,N−1}</sub>‖ε−ε<sub>θ</sub>(I<sub>i,t</sub>,t,y)‖<sub>2</sub><sup>2</sup>，　θ<sub>s</sub>←θ<sub>s</sub>−η∇<sub>θs</sub>L<sub>spatial</sub><span class="equation-number">(6)</span></div></div>
+  <p>源帧保留原主体、衣服纹理、背景和真实细节，比 anchor 更适合身份适配。这就是“context-aware”的实质：并不是额外 face embedding、DINO loss 或身份分类器，而是 SVD 空间 self-attention 的低秩适配在当前视频源帧上学习外观上下文。生成时它既帮助修复 anchor 的已知结构，也使未知区域与原片色彩、主体和场景更一致。</p>
+  <p>论文提到 augmented frames，却没公开是随机裁剪、翻转、颜色抖动还是尺度变换。身份保留不等于像素锁定： augmentation 能增强泛化并减轻过拟合，但错误的大裁剪可能删除身份特征，颜色抖动过大也可能破坏外观。复现时应单独保存 augmentation 配置，不能用想象补齐。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：两路训练编排，空间 loss 不更新 temporal，temporal forward 使用 frozen spatial</span><pre><code>import torch
+
+def train_one_step(source_frames, anchor, known_rgb, components, opts, step):
+    # components 必须包含已挂 LoRA 的 SVD、VAE、条件器、噪声/损失调度。
+    # 此处是交替实现的示意，400 步如何分配并非论文公开事实。
+    if step % 2 == 0:
+        i = torch.randint(len(source_frames), (1,)).item()
+        image = components.augment(source_frames[i])  # 增强自行定义并披露
+        z = components.encode_image(image)
+        sigma = components.sample_sigma(z)
+        noise = torch.randn_like(z)
+        pred = components.denoise_image(z + sigma*noise, sigma,
+                    anchor_first=anchor[0], image_only=True)
+        loss = components.prediction_loss(pred, z, sigma)  # 全帧、无 mask
+        opts["spatial"].zero_grad(set_to_none=True)
+        loss.backward()
+        opts["spatial"].step()          # 只含 θs
+    else:
+        z = components.encode_video(anchor)
+        known = align_pixel_mask(known_rgb, z.shape[-2:])
+        sigma = components.sample_sigma(z)
+        noise = torch.randn_like(z)
+        pred = components.denoise_video(z + sigma*noise, sigma,
+                    anchor_first=anchor[0], use_spatial=True,
+                    freeze_spatial=True, use_temporal=True)
+        eps_pred, eps = components.as_epsilon_pair(pred, z, noise, sigma)
+        loss = temporal_masked_loss(eps_pred, eps, known)
+        opts["temporal"].zero_grad(set_to_none=True)
+        loss.backward()
+        opts["temporal"].step()         # 只含 θt
+    return loss.detach()
+# 真正代码还需实现 SVD v-prediction、EMA 是否使用、checkpoint 与混合精度。</code></pre></div>
+  <p>这段有意采用 <code>components.prediction_loss</code> 和 <code>as_epsilon_pair</code>，防止把论文 ε 语言直接套到 SVD 官方 v-scaling。标准 SVD <code>StandardDiffusionLoss</code> 实际用 <code>input + σ·noise</code> 前向加噪，并将 denoiser 输出与干净 input 比较；而 <code>VScalingWithEDMcNoise</code> 的网络包装决定输出是干净估计而非裸 ε。教学 masked loss 若要比较 ε，必须先从同一输出参数化转换出 ε，不能只看函数名叫 <code>noise_pred</code>。</p>
+</section>
+
+<section class="doc-block" id="conditions-not-recammaster">
+  <h2>11. 条件路径逐项核对：ReCapture 与 ReCamMaster 的“源/目标拼接”完全不同</h2>
+  <p>两篇都称“用户视频重拍”，但信息传递方式相反。ReCamMaster 公开 Wan2.1 参考实现把目标 noisy latent 与干净源 latent 沿时间维拼接，在每层全局时空 self-attention 中交换信息，并在 block 内注入目标相机 embedding。ReCapture 不这样做：它先在外部几何/多视图图像模型中得到 anchor，SVD 只通过当前视频的 LoRA、anchor 加噪训练目标和首帧 I2V 条件吸收运镜；主干不需要一条源视频分支。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>机制</th><th>ReCapture（本文）</th><th>不能混入的 ReCamMaster 机制</th></tr></thead><tbody>
+    <tr><td>源视频如何进入</td><td>随机源帧训练 spatial LoRA；源帧还用于产生 anchor</td><td>干净源视频 VAE token 与目标 token 拼接并逐层注意力</td></tr>
+    <tr><td>目标机位如何进入</td><td>Pᵢ 驱动点云/CAT3D 形成 V<sup>a</sup>；不新增 SVD camera encoder</td><td>相机 12 维向量经每块 camera encoder/projector 注入</td></tr>
+    <tr><td>mask</td><td>M<sup>a</sup> 为 anchor 有效区，排除 temporal loss</td><td>不是 ReCapture 这种逐帧点云有效性 mask</td></tr>
+    <tr><td>唯一 SVD 图像条件</td><td>论文明确 V<sup>a</sup><sub>0</sub> 作 image prompt</td><td>不是同时把整条 V 与 V<sup>a</sup> 当两个 SVD 视频条件</td></tr>
+    <tr><td>适配参数</td><td>空间、时间两个 rank-16 LoRA，单视频现场微调</td><td>成对多机位数据训练大规模模型</td></tr>
+  </tbody></table></div>
+  <p>此外，<code>OpenAIWrapper</code> 的 <code>torch.cat((x,c["concat"]),dim=1)</code> 也不是 ReCamMaster 的拼接：它只是在每帧当前 noisy latent 的 4 通道旁增加 SVD 图像条件 4 通道，N 不变，源视频序列不在里面。CAT3D 的 image+raymap 通道拼接同理。把三个 “concat” 写成同一个结构，会彻底改变模型假设和计算量。</p>
+  <p>还有一个容易混淆的对照：CVPR 补充材料第 7 节为了比较，另训练一个 Lumiere/SD-inpainting 式视频 inpainting 模型，输入 mask 和视频拼接条件。这是<strong>基线</strong>，不是 ReCapture 自身结构。ReCapture 的 masked fine-tuning 不把 M 作为额外输入条件；至少公开文字没有这样描述。若自行实现 masked-condition SVD，那是一个新增变体，必须单独消融。</p>
+</section>
+
+<section class="doc-block" id="complete-training">
+  <h2>12. 完整训练流程：单个输入视频、现场优化、冻结边界与公开超参数</h2>
+  <p>ReCapture 不是先在大规模配对视频上训练一个通用 checkpoint 再下载使用；每个输入视频都要现场生成 anchor 并 fine-tune。已公开且可靠的数字只有：CAT3D 原样使用，SVD 为视频扩散基座，I<sup>a</sup><sub>0</sub> 为图像 prompt，两个 LoRA rank=16，学习率 5×10<sup>−4</sup>，总 fine-tuning 400 steps，单张 80GB A100 约 5 分钟。没有公开 optimizer 名称、betas、weight decay、warmup、batch size、损失权重、梯度裁剪、混合精度、EMA、400 步分配或 SDEdit 参数。</p>
+  <ol>
+    <li><strong>解码与帧合同：</strong>按时间顺序读取 V=[I₀,…,I<sub>N−1</sub>]，统一 H、W、RGB 范围和 N；记录 N 与目标 Pᵢ 一一对应，避免把帧率和扩散 t 混为一谈。</li>
+    <li><strong>anchor 分支：</strong>小运动逐帧 ZoeDepth 和 RGB-D 投影；大运动逐帧 CAT3D。保存 V<sup>a</sup> 及同分辨率 M<sup>a</sup>，而不是只存 RGB。检查每帧有效率、z&gt;0、NaN 和遮挡顺序。</li>
+    <li><strong>基座初始化：</strong>载入冻结的 SVD 主干、VAE、CLIP 图像条件和 conditioner。用明确模块路径在空间 self-attention 和 temporal attention 线性层挂 rank-16 LoRA；两个参数组独立保存。</li>
+    <li><strong>空间适配：</strong>随机选源帧，做公开材料未具体说明的图像增强，VAE 编码；按基座 σ 采样加噪；置图像模式旁路时间输出；用普通扩散目标只更新 θ<sub>s</sub>。这一支没有 M<sup>a</sup>。</li>
+    <li><strong>时间适配：</strong>编码整段 V<sup>a</sup>，采样同一视频状态的噪声和 σ；空间 LoRA 打开且冻结，时间 LoRA 可训练，视频模式启用时间层。把 M<sup>a</sup> 映射到预测目标网格，对有效位置计算 masked residual，只更新 θ<sub>t</sub>。</li>
+    <li><strong>总损失的正确实现：</strong>若实现论文所说 L<sub>temp</sub>+L<sub>spatial</sub>，分别保存两路计算图和 optimizer 责任，不能让 temporal 梯度污染 θ<sub>s</sub>。可交替 step，也可先做空间再冻结后做时间；两者都是待披露的实现选择。</li>
+    <li><strong>保存与审计：</strong>分别导出 spatial/temporal LoRA、anchor、mask、实际帧数/分辨率、σ 调度、源码版本、seed 和每个分支损失。断言冻结 W₀、 conditioner、VAE、深度网络、CAT3D 在训练前后未改变。</li>
+  </ol>
+  <div class="code-block"><span class="code-label">SVD 官方基座源码节选 · <a class="file-ref" href="https://github.com/Stability-AI/generative-models/blob/e8cd657656fa5d61688191730d0e03242bf4ed44/sgm/modules/diffusionmodules/loss.py#L42-L100">loss.py:42–100</a> · 基座无 mask 的原始训练目标，ReCapture 需修改此处语义</span><pre><code>sigmas = self.sigma_sampler(input.shape[0]).to(input)
+noise = torch.randn_like(input)
+sigmas_bc = append_dims(sigmas, input.ndim)
+noised_input = self.get_noised_input(sigmas_bc, noise, input)  # input + sigma*noise
+model_output = denoiser(network, noised_input, sigmas, cond,
+                        **additional_model_inputs)
+w = append_dims(self.loss_weighting(sigmas), input.ndim)
+# L2 基线：对每样本所有元素直接 mean；没有 validity mask。
+return torch.mean((w * (model_output - target) ** 2)
+                  .reshape(target.shape[0], -1), 1)</code></pre></div>
+  <p>由此可以得到一个真实调试对照：若直接复用 <code>StandardDiffusionLoss</code> 而不改 reduction，得到的是 vanilla video fine-tuning，不是 masked video fine-tuning；若只 mask noisy input 而不 mask loss，黑色空洞仍会被当作要复原的目标；若只 mask loss 但 θ<sub>s</sub> 与 θ<sub>t</sub> 全在一个 optimizer 中，则又破坏空间 LoRA 的冻结语义。三者看起来都能“跑通”，却是不同算法。</p>
+</section>
+
+<section class="doc-block" id="complete-inference">
+  <h2>13. 完整推理流程与未公开起点：双 LoRA 主生成，spatial-only SDEdit 精修</h2>
+  <p><strong>论文事实：</strong>两个视频特定 LoRA 装备 SVD 后，模型“regenerates the anchor video”，填补 unknown、减轻闪烁、保留 anchor 运动与布局；条件首帧是 I<sup>a</sup><sub>0</sub>。完成后可撤去 temporal LoRA，仅保留 spatial LoRA 对生成视频做 SDEdit，以减轻仍存在的模糊。原文没有给主采样的 σ 起点、采样器步数、CFG、噪声 seed，也没有 Algorithm 1 式的逐像素 known replacement。</p>
+  <div class="doc-warning"><strong>不能从“regenerate”推出唯一代码。</strong>合理候选包括：从纯噪声开始但依靠微调重现 anchor；从 V<sup>a</sup> 的某个中间噪声状态开始；或在每个去噪步重新锚定 known 区。这三者的保真、自由度和计算不同。公开论文/补充材料未指定哪一种，更没写 <code>z←M⊙q(zᵃ)+(1−M)⊙z</code>。本文不提供“作者每步替换 known”的虚假结论。下方采用第二种作为一个完整、可测试的<strong>教学推理方案</strong>，不宣称与论文数值等价。</div>
+  <ol>
+    <li><strong>准备：</strong>读取同一视频的 V<sup>a</sup>、M<sup>a</sup>、两个 LoRA 与 SVD；将 I<sup>a</sup><sub>0</sub> 规范化到 [-1,1]，构造 SVD 的 cond/uc 图像 latent、CLIP cross-attention、fps、motion bucket、cond_aug。</li>
+    <li><strong>教学起点：</strong>逐帧编码 V<sup>a</sup> 并乘 0.18215，得到 z<sup>a</sup>∈R<sup>[N,4,h,w]</sup>；选择基座 EDM 的某个中间 σ<sub>start</sub>，采样同形 ξ，构造 x<sub>start</sub>=z<sup>a</sup>+σ<sub>start</sub>ξ。主推理不需要把 M 输入 U-Net；在此方案中 M 已完成训练职责。</li>
+    <li><strong>双 LoRA 去噪：</strong>θ<sub>s</sub>、θ<sub>t</sub> 均启用，W₀ 冻结；从 σ<sub>start</sub> 沿剩余 EDM 表到 0，网络经过 v-scaling、条件 concat、spatial/temporal attention 和 guider。不要调用标准 <code>prepare_sampling_loop</code> 再额外乘 √(1+σ<sub>max</sub>²)，那会破坏已经构造的中间起点。</li>
+    <li><strong>解码：</strong>按 <code>decoding_t</code> 分批 VAE 解码，除以 scale_factor 的逆关系遵循基座（实际 decode 先除 0.18215），反归一化到 [0,1]，按 N,H,W 保存。此处不执行逐步 known 替换，也没有源/目标 token 分支。</li>
+    <li><strong>可选 SDEdit：</strong>把主输出编码为 z<sub>out</sub>，选择较低噪声 σ<sub>edit</sub> 加噪；卸载或 disable θ<sub>t</sub>，仅 θ<sub>s</sub>+冻结 SVD 去噪并解码。目标是让通用去噪先验修模糊而空间适配保身份；σ<sub>edit</sub> 太大仍可能改动作与身份。该强度未公开，需要扫描而不是捏造默认值。</li>
+    <li><strong>记录：</strong>保存主输出与精修输出，不能只保留后者却把改善全部归给 LoRA。记录 σ<sub>start</sub>/σ<sub>edit</sub>、seed、CFG、LoRA scale 和实际步数，才能复现与消融。</li>
+  </ol>
+  <div class="code-block"><span class="code-label">SVD 官方基座源码节选 · <a class="file-ref" href="https://github.com/Stability-AI/generative-models/blob/e8cd657656fa5d61688191730d0e03242bf4ed44/sgm/modules/diffusionmodules/sampling.py#L41-L57">sampling.py:41–57,93–130</a> · EDM 起点预乘与 Euler 更新</span><pre><code># BaseDiffusionSampler.prepare_sampling_loop
+sigmas = self.discretization(num_steps, device=self.device)
+x *= torch.sqrt(1.0 + sigmas[0] ** 2.0)
+# EDMSampler.sampler_step
+denoised = self.denoise(x, denoiser, sigma_hat, cond, uc)
+d = to_d(x, sigma_hat, denoised)       # (x-denoised)/sigma
+dt = append_dims(next_sigma - sigma_hat, x.ndim)
+euler_step = self.euler_step(x, d, dt) # x + dt*d</code></pre></div>
+  <div class="code-block"><span class="code-label">教学伪代码 · 非 ReCapture 官方源码：从 anchor 中间 σ 开始的双 LoRA 采样与可选精修</span><pre><code>@torch.no_grad()
+def recapture_teaching_inference(anchor, spatial_lora, temporal_lora, base,
+                                 sigma_start, sigma_edit=None, seed=0):
+    # base 是适配后的 SVD；本函数不冒充论文已公开起点。
+    za = base.encode_video(anchor)                 # [N,4,h,w]，含 0.18215
+    cond, uc = base.image_conditions(anchor[0])   # 论文明确 I0a 作 prompt
+    g = torch.Generator(device=za.device).manual_seed(seed)
+    noise = torch.randn(za.shape, generator=g, device=za.device, dtype=za.dtype)
+    x = za + sigma_start * noise
+    remaining = base.edm_sigmas_from(sigma_start)  # 不再做最大 σ 的 prepare 预乘
+    with base.loras(spatial=spatial_lora, temporal=temporal_lora):
+        main_latent = base.sample_from(x, remaining, cond=cond, uc=uc)
+    main_video = base.decode_video(main_latent)
+    if sigma_edit is None:
+        return main_video, None
+    z = base.encode_video(main_video)
+    eps = torch.randn(z.shape, generator=g, device=z.device, dtype=z.dtype)
+    with base.loras(spatial=spatial_lora, temporal=None):
+        edited = base.sample_from(z + sigma_edit*eps,
+                    base.edm_sigmas_from(sigma_edit), cond=cond, uc=uc)
+    return main_video, base.decode_video(edited)
+# 缺失且须自行实现/核验：anchor VAE 编码约定、σ 选择、CFG、LoRA scale、分段长视频。</code></pre></div>
+  <p>教学方案的缓存边界也很明确：V<sup>a</sup>/M<sup>a</sup> 可按“源视频+轨迹+几何分支”缓存；θ<sub>s</sub>/θ<sub>t</sub> 只对当前视频和这条 anchor 有效，不能当作通用相机插件跨视频复用；改变轨迹必须重做 anchor 和时间适配，空间 LoRA 理论上可复用但需验证；主输出才可作为 SDEdit 的输入，不能拿原 anchor 直接精修后仍称主生成结果。</p>
+</section>
+
+<section class="doc-block" id="experiments-ablation">
+  <h2>14. 实验与消融怎么读：一致性提高，不代表动态幅度或真实几何也提高</h2>
+  <p>Kubric-4D 含 3,000 个合成场景，评估子集 100；每场景 16 个固定同步机位、60 帧 24 FPS、576×384，含 7–22 个动态物体。为遵循 Generative Camera Dolly 协议，统一到 14 帧、384×256。论文表 2 中 ReCapture 的 PSNR(all)=20.92、SSIM(all)=0.596、LPIPS(all)=0.402、PSNR(occ.)=18.92、SSIM(occ.)=0.541；Generative Camera Dolly 相应为 20.30/0.587/0.408/18.60/0.527。提升幅度存在但不大，且只对该协议有效，不能推广成所有真实视频身份保真。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>VBench 消融（论文表 3）</th><th>主体一致性↑</th><th>背景一致性↑</th><th>时间闪烁↑</th><th>动态程度</th><th>美学质量↑</th></tr></thead><tbody>
+    <tr><td>Anchor Video</td><td>82.41%</td><td>77.45%</td><td>64.50%</td><td>49.72%</td><td>34.94%</td></tr>
+    <tr><td>+ Temporal LoRAs w/ Masks</td><td>85.24%</td><td>90.88%</td><td>89.60%</td><td>49.64%</td><td>40.41%</td></tr>
+    <tr><td>++ Spatial LoRAs</td><td>86.02%</td><td>91.24%</td><td>90.02%</td><td>49.64%</td><td>49.18%</td></tr>
+    <tr><td>+++ SD-Edit</td><td>88.53%</td><td>92.02%</td><td>91.12%</td><td>49.03%</td><td>57.35%</td></tr>
+  </tbody></table></div>
+  <p>消融支持了各组件的设计目的：mask temporal LoRA 把闪烁从 64.50% 提到 89.60%；空间 LoRA 再提高外观与美学；SDEdit 美学从 49.18% 到 57.35%。但动态程度从 49.72% 缓降到 49.03%，说明更平滑、更少闪烁不是免费的，可能抹掉部分动态；不能仅用一致性指标宣称“完整保留全部原动作”。</p>
+  <p>VBench 35 个视频上，ReCapture 对 Generative Camera Dolly 的主体一致性 88.53% 对 83.02%，背景一致性 92.02% 对 80.42%，时间闪烁 91.12% 对 74.64%，运动平滑 98.24% 对 82.33%。VBench 使用 DINO、MUSIQ 等特征度量，不等于人脸身份准确率、3D 相机误差或物理重建精度。补充材料的 35 视频用户研究报告 ReCapture 相对 Camera Dolly 的视频质量偏好 96% 对 4%，相机跟随 92% 对 8%，原动作保留 92% 对 28%（原表如此列示）；仍需知道问卷样本数、显著性和界面，不能只取偏好数字作绝对成功率。</p>
+  <p>补充材料还比较了显式 mask+video 条件的 video inpainting、Pika 与 MonST3R。其意义是说明“把 anchor 当普通补洞输入”和“显式 4D 重建”都不等价于本方法。尤其是普通 inpainting 基线没有当前视频的 spatial/temporal LoRA 分工，也没有 masked anchor 适配的学习机制。</p>
+</section>
+
+<section class="doc-block" id="design-alternatives">
+  <h2>15. 设计取舍、失败调试与成本：先定位 anchor、mask、LoRA，再动采样器</h2>
+  <h3>15.1 为什么不用全量微调、纯点云或端到端配对训练</h3>
+  <p>全量 SVD 在单视频上容量大，容易把抖动和伪影也背下来并损伤通用视频先验；低秩 LoRA 用较少参数学习当前视频外观和运动，是容量与正则的折中，但不能保证不过拟合。纯点云具有明确几何和视差，却受单目深度、稀疏 splat 和遮挡限制；CAT3D 能猜新视角，却不保证逐帧一致。ReCapture 用二者只做 anchor，把最后的图像质量和时间一致性留给视频扩散先验。</p>
+  <p>端到端 V2V 需要同一动态场景在不同相机下的配对视频，现实数据很难采集；ReCapture 每视频优化避免这种监督，却付出每个样本 400 step 微调和 anchor 预处理。与直接训练 camera encoder 相比，它没有可跨视频一次部署的通用条件模块；优点是可以深度适配当前身份和运镜，缺点是每视频重复成本、超参数敏感和公开复现困难。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>症状</th><th>最可能层级与证据</th><th>定位与修复实验</th></tr></thead><tbody>
+    <tr><td>anchor 运镜方向相反、画面冲出界</td><td>c2w/w2c、P 乘法次序、resize 后 K 未缩放</td><td>用单点、纯 truck、纯 pan 解析测试；固定同一相机渲染 sanity，先不调 LoRA</td></tr>
+    <tr><td>主体随帧变形、视差跳动</td><td>逐帧 ZoeDepth 尺度/边缘错误，或 CAT3D 独立幻觉</td><td>保存深度与有效率序列；对比点云/CAT3D anchor；先减小轨迹幅度，必要时换 anchor 分支</td></tr>
+    <tr><td>空洞被学成固定黑块</td><td>mask 极性反了、只 mask 输入没 mask loss、mask 没有正确轴变换</td><td>已知区放人为大 residual，未知区放另一值检查梯度；打印 known.sum、输出 shape 与损失分母</td></tr>
+    <tr><td>时间适配后身份漂移</td><td>时间 step 意外更新 spatial、spatial 没经过时间 forward、源帧增强不当</td><td>哈希 θ<sub>s</sub>；检查 optimizer param groups；同输入对照 spatial on/off 和源帧重构</td></tr>
+    <tr><td>画面平滑但动作被抹掉</td><td>时间 LoRA 过拟合 anchor 或 SDEdit 太强，动态程度指标下降与此一致</td><td>降低训练步数/LoRA scale，扫描 σ<sub>edit</sub>；同时看光流/动作而非只看闪烁</td></tr>
+    <tr><td>anchor 很好但主生成偏离轨迹</td><td>起点 σ 太大、条件用了源首帧而非 I<sup>a</sup><sub>0</sub>、EDM 重复起点预乘</td><td>打印真实 sigma 序列和 cond 图像；固定 seed 扫 σ<sub>start</sub>；确认 sampler 不从最大 σ 重置</td></tr>
+    <tr><td>损失 NaN 或大空洞样本几乎不学</td><td>全零 mask、mean 包含大量零、VAE latent mask 对齐错误</td><td>空样本拒绝；用有效元素归一；画 latent mask 与 RGB mask 覆盖对照</td></tr>
+    <tr><td>显存溢出</td><td>N 帧同时建计算图、双路 loss 图未释放、VAE 解码全帧</td><td>交替 step 并释放图，gradient checkpoint；减小 decoding_t；不要仅把 batch=1 当充分条件</td></tr>
+  </tbody></table></div>
+  <h3>15.2 公开成本与未知成本</h3>
+  <p>论文报告 400 步、单张 80GB A100 约 5 分钟，仅是 fine-tuning 描述，不能据此推断完整管线 5 分钟。前面还有每帧深度、点云渲染或多次 CAT3D 采样，后面还有 SVD 主生成和可选 SDEdit。80GB 也不是最低显存要求；通过帧分块、checkpoint、较小分辨率可能降低，但需要实测。本文没有 GPU 测量，不能把论文时间写成“已复现耗时”。</p>
+  <p>失败边界包括：源视频太短或主体信息不足、遮挡面与视野外占比太大、深度尺度严重错误、快速运动超过 N 帧时序先验、相机轨迹与深度尺度不匹配、未知区域生成不符合真实身份，以及多目标互遮挡下的几何歧义。所有“合理补全”都应视为生成内容，不应用作测绘、法医证据或精确 3D 资产。</p>
+</section>
+
+<section class="doc-block" id="tests-sources">
+  <h2>16. 单元测试、复现验收与来源：先证明几何/梯度合同，再讨论视频指标</h2>
+  <p>以下是可执行形式的教学 pytest 建议，覆盖 RGB-D 投影往返、合法旋转、masked loss 极性、空 mask、归一化和时间形状。当前环境没有 PyTorch，<strong>这些测试没有运行</strong>；它们不是论文效果证明，也不包含真实 SVD 权重测试。落地时应把教学实现放入独立模块后 import，而不是从 HTML 复制多个同名函数后互相覆盖。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：几何、mask、梯度和形状不变量 pytest</span><pre><code>import math
+import pytest
+import torch
+
+def test_identity_projection_roundtrip():
+    rgb = torch.randn(3,4,5)
+    depth = torch.full((4,5),2.)
+    K = torch.tensor([[8.,0.,2.],[0.,8.,1.5],[0.,0.,1.]])
+    pts, colors = unproject(rgb, depth, K)
+    out, known, zbuf = project(pts, colors, torch.eye(4), K, 4, 5)
+    assert known.all()
+    assert torch.allclose(out, rgb, atol=1e-5)
+    assert torch.allclose(zbuf, depth)
+
+def test_rotation_and_frame_pose_alignment():
+    C = trajectory_c2w(14, pan=.3, translation=(.1,0,0))
+    R = C[:,:3,:3]
+    assert torch.allclose(R.transpose(1,2)@R,
+        torch.eye(3,dtype=R.dtype).expand(14,3,3), atol=1e-8)
+    assert torch.allclose(R.det(), torch.ones(14,dtype=R.dtype))
+    assert torch.equal(C[0], torch.eye(4,dtype=C.dtype))
+    with pytest.raises(ValueError): trajectory_c2w(1)
+
+def test_mask_excludes_only_direct_unknown_residual():
+    target = torch.zeros(1,4,2,2,2)
+    pred = torch.ones_like(target, requires_grad=True)
+    # 帧平面 0 整片未知：C×4 个有效网格。
+    known = torch.ones(1,1,2,2,2); known[:,:,0] = 0
+    loss = temporal_masked_loss(pred, target, known)
+    assert torch.isclose(loss, torch.tensor(1.))
+    pred.grad = None; loss.backward()
+    assert pred.grad is not None
+    # 把未知位置的 pred 改掉，loss 保持；不是声称隐藏状态无反传。
+    changed = pred.detach().clone(); changed[:,:,0] = 100
+    assert temporal_masked_loss(changed, target, known) == loss.detach()
+
+def test_empty_mask_and_channel_normalization():
+    x = torch.ones(1,4,1,2,2)
+    known = torch.ones(1,1,1,2,2)
+    # C=4、4 个有效网格 => 16 个等权残差，均值为 1，而非 4。
+    assert temporal_masked_loss(x, torch.zeros_like(x), known).item() == 1.
+    with pytest.raises(ValueError, match="empty known"):
+        temporal_masked_loss(x, torch.zeros_like(x), torch.zeros_like(known))
+
+def test_spacetime_axes_are_not_source_target_concat():
+    B,N,H,W,D = 1,14,8,12,640
+    x = torch.randn(B*N,H*W,D)
+    temporal = x.reshape(B,N,H*W,D).permute(0,2,1,3).reshape(B*H*W,N,D)
+    assert temporal.shape == (96,14,640)  # 帧轴仍为 N，没有变成 2N。</code></pre></div>
+  <p>完整复现还应增加：① θ<sub>s</sub> 在空间 step 改变而 θ<sub>t</sub>、W₀ 不变；② 时间 step 只有 θ<sub>t</sub> 改变且 spatial forward 确实执行；③ image_only indicator 打开时时间残差梯度为零；④ M 与 V<sup>a</sup> 的 N/H/W 一一对应；⑤ 同 ε 和目标参数化下 ε 恢复误差为零；⑥ 主 sampler 首项就是 σ<sub>start</sub>，未再次预乘最大 σ；⑦ temporal=None 时精修 state_dict 不加载时间键；⑧ 固定源、轨迹和 seed 分别输出 anchor、主视频、SDEdit 视频及诊断日志。</p>
+  <div class="doc-note"><p><strong>公开范围最后核对：</strong>论文/补充材料已足以确定任务、两条 anchor 路径、有效性 mask 的训练语义、双 LoRA 数据源、rank/lr/steps/A100 时间、首帧条件与可选 SDEdit；不足以确定官方 Python 文件、LoRA 具体线性层集合、mask 到 latent 的映射、空间增强、优化器与 EMA、两路 400 步调度、主采样起点、每步 known 锚定、CFG/步数/σ 以及长视频策略。本页没有把这些空白包装成官方复现，也没有修改分类文件、发布网页或提交 git。</p></div>
+  <h3>原始来源与真实源码</h3>
+  <ol class="doc-sources">
+    <li>Zhang et al.，<a href="https://arxiv.org/abs/2411.05003v1">ReCapture，arXiv:2411.05003v1</a>：式 (1)–(6)，§3.2 的两种 anchor，§3.3 双 LoRA 和 masked loss，§4.1–4.4 数据、消融、rank=16、5e−4、400 steps、80GB A100 约 5 分钟及 I<sup>a</sup><sub>0</sub> 条件。</li>
+    <li><a href="https://openaccess.thecvf.com/content/CVPR2025/html/Zhang_ReCapture_Generative_Video_Camera_Controls_for_User-Provided_Videos_using_Masked_CVPR_2025_paper.html">CVPR 2025 Open Access 条目</a>与<a href="https://openaccess.thecvf.com/content/CVPR2025/supplemental/Zhang_ReCapture_Generative_Video_CVPR_2025_supplemental.zip">补充材料 ZIP</a>：发表页码、video inpainting/Pika/MonST3R 对照及用户研究；补充 PDF 已只读提取并核对，不包含算法源码或主推理起点。</li>
+    <li><a href="https://generative-video-camera-controls.github.io/">作者项目页</a>与<a href="https://github.com/generative-video-camera-controls/generative-video-camera-controls.github.io/tree/1e7a03f8d1ab798b8410a0d35dedf4177b7e786d">官方展示站固定文件树</a>：gallery、点云/多视图说明与 arXiv 入口；69 项文件无 Python/YAML/README 算法实现。</li>
+    <li>Stability-AI <a href="https://github.com/Stability-AI/generative-models/tree/e8cd657656fa5d61688191730d0e03242bf4ed44">generative-models@e8cd6576</a>：实际读取 <a href="https://github.com/Stability-AI/generative-models/blob/e8cd657656fa5d61688191730d0e03242bf4ed44/scripts/sampling/simple_video_sample.py">simple_video_sample.py</a>、<a href="https://github.com/Stability-AI/generative-models/blob/e8cd657656fa5d61688191730d0e03242bf4ed44/scripts/sampling/configs/svd.yaml">svd.yaml</a>、<a href="https://github.com/Stability-AI/generative-models/blob/e8cd657656fa5d61688191730d0e03242bf4ed44/sgm/modules/video_attention.py">video_attention.py</a>、<a href="https://github.com/Stability-AI/generative-models/blob/e8cd657656fa5d61688191730d0e03242bf4ed44/sgm/modules/attention.py">attention.py</a>、<a href="https://github.com/Stability-AI/generative-models/blob/e8cd657656fa5d61688191730d0e03242bf4ed44/sgm/models/diffusion.py">diffusion.py</a>、<a href="https://github.com/Stability-AI/generative-models/blob/e8cd657656fa5d61688191730d0e03242bf4ed44/sgm/modules/diffusionmodules/sampling.py">sampling.py</a>、<a href="https://github.com/Stability-AI/generative-models/blob/e8cd657656fa5d61688191730d0e03242bf4ed44/sgm/modules/diffusionmodules/loss.py">loss.py</a> 与 denoiser/wrappers，仅作为基座事实。</li>
+    <li><a href="https://arxiv.org/abs/2302.12288">ZoeDepth</a>、<a href="https://cat3d.github.io/">CAT3D</a>、<a href="https://arxiv.org/abs/2311.15127">SVD 论文</a>与<a href="https://arxiv.org/abs/2108.01073">SDEdit</a>：论文明确使用的现成组件；没有把 CAT3D 的图像 raymap 或 SDEdit 当作 ReCapture 独有训练结构。</li>
+    <li><a href="https://github.com/StaryMoon/ReCapture-Unofficial/tree/22a417ca0f2d43d63c3cf1ff9b1bd167d3f793c2">StaryMoon/ReCapture-Unofficial@22a417c</a>：非官方包已做 ZIP CRC 检查并读取 README、<code>src/recapture_unofficial/model.py</code> 和 <code>configs/default.yaml</code>；其通用单图 MLP/MultiheadAttention 与默认 1000 steps 不是论文方法，未用作本文代码来源。</li>
+    <li><a href="https://arxiv.org/abs/2503.11647">ReCamMaster</a>：仅用于第 11 节方法边界。本文没有把它的源/目标 latent 时间拼接、逐块 camera encoder、Wan2.1 token 数或 Flow Matching 混入 ReCapture。</li>
+  </ol>
+</section>
+</main>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const nav = document.querySelector('.toc-rail');
+  const targets = [...document.querySelectorAll('section[id]')].filter(
+    section => !section.classList.contains('no-toc') && section.querySelector(':scope > h2')
+  );
+  const title = document.createElement('div');
+  title.className = 'toc-title';
+  title.textContent = document.body.dataset.toc || '本文目录';
+  const links = targets.map(target => {
+    const a = document.createElement('a');
+    a.href = '#' + target.id;
+    a.dataset.target = target.id;
+    a.textContent = target.querySelector(':scope > h2').textContent.trim();
+    a.title = a.textContent;
+    a.setAttribute('aria-label', a.textContent);
+    return a;
+  });
+  if (nav) nav.replaceChildren(title, ...links);
+  const setActive = id => links.forEach(a => a.classList.toggle('active', a.dataset.target === id));
+  if (targets[0]) setActive(targets[0].id);
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries.filter(e => e.isIntersecting).sort(
+        (a,b) => Math.abs(a.boundingClientRect.top)-Math.abs(b.boundingClientRect.top))[0];
+      if (visible) setActive(visible.target.id);
+    }, {rootMargin:'-12% 0px -68% 0px',threshold:.01});
+    targets.forEach(t => observer.observe(t));
+  }
+  const fallback = text => {
+    const area = document.createElement('textarea');
+    area.value = text; area.style.position='fixed'; area.style.opacity='0';
+    document.body.appendChild(area); area.select(); document.execCommand('copy'); area.remove();
+  };
+  document.querySelectorAll('.code-block').forEach(block => {
+    const code = block.querySelector('pre code'); if (!code) return;
+    const button = document.createElement('button');
+    button.type='button'; button.className='copy-code'; button.textContent='复制';
+    block.appendChild(button);
+    button.addEventListener('click', async () => {
+      try {
+        if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(code.innerText);
+        else fallback(code.innerText);
+        button.textContent='已复制';
+      } catch (_) {
+        try { fallback(code.innerText); button.textContent='已复制'; }
+        catch (_) { button.textContent='复制失败'; }
+      }
+      setTimeout(() => button.textContent='复制',1600);
+    });
+  });
+});
+</script>
+</body></html>
