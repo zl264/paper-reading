@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MotionCanvas：影视镜头设计与可控 I2V｜论文深度精读</title><style>
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MotionCanvas：可控镜头设计与视频生成｜深度精读</title><style>
 :root {
   --page: #ffffff;
   --ink: #2f302d;
@@ -668,7 +668,7 @@ a:hover {
   }
 }
 
-  
+
 
     .doc-page { --code-bg: #151922; }
     .doc-block h3 { margin: 32px 0 10px; color: var(--ink); font-size: 19px; line-height: 1.45; }
@@ -712,23 +712,639 @@ a:hover {
       .code-block { break-inside: avoid; }
       .math-scroll { overflow: visible; }
     }
-   .doc-page{max-width:1520px}.doc-block h3{margin:28px 0 10px;font-size:19px}.reading-note{color:var(--muted);font-size:14px}.lead{font-size:17px}.paper-nav{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;font-size:13px}.math-scroll{width:fit-content;max-width:100%;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;margin:14px 0}.math{padding:13px 16px;width:max-content;font-family:"Cambria Math",Cambria,serif;font-size:17px;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0;background:#151922;border-radius:14px;overflow:hidden}.code-block pre{padding:47px 20px 20px;overflow:auto;max-width:100%;color:#e5e7eb;font-size:13px;line-height:1.65}.code-label{position:absolute;top:12px;left:18px;color:#9aa4b2;font-size:12px}.copy-code{position:absolute;right:9px;top:8px;background:#202633;color:#cbd5e1;border:1px solid #3a4352;border-radius:7px;padding:4px 9px;font-size:12px;cursor:pointer}.table-frame{width:100%;overflow:auto;border:1px solid var(--line);border-radius:14px}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px}.doc-data-table th,.doc-data-table td{padding:11px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}.doc-data-table th{background:var(--soft)}.doc-warning{padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;margin:20px 0}.diagram-frame{padding:18px;overflow:auto;border:1px solid var(--line);border-radius:14px}.figure-svg{width:100%;min-width:650px;height:auto}.svg-title{font-size:16px;font-weight:600;fill:#2f302d}.svg-small{font-size:12px;fill:#5c6470}.figure-caption{color:var(--muted);font-size:14px}.file-ref{font-size:13px;color:#526d8c;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0}.checklist li{padding-left:23px;position:relative;margin:8px 0}.checklist li:before{content:'✓';position:absolute;left:0;color:#0f766e}@media print{.toc-rail,.copy-code{display:none}.doc-page{margin:0;width:100%;max-width:none}}</style></head><body><nav class="toc-rail"></nav><main class="doc-page"><header class="doc-title" id="top"><h1>MotionCanvas：影视镜头设计与可控 I2V</h1><p class="doc-subtitle">MotionCanvas 将电影分镜和相机运动意图转为图像到视频控制。</p><p class="reading-note">依据 <a href="https://arxiv.org/abs/2502.04299">arXiv:2502.04299</a> 原文与公开资料阅读。本页代码为解释机制的教学实现/伪代码，未标为官方源码；未执行模型训练或推理。</p><div class="paper-nav"><a href="../index.html">论文精读首页</a><a href="../categories/video-generation.html">所属分类：视频生成与时空一致性</a></div></header>
-<section class="doc-block" id="problem"><h2>1. 任务与核心问题</h2><p>MotionCanvas 将电影分镜和相机运动意图转为图像到视频控制。</p><p>镜头设计、相机轨迹、视觉参考与可控运动。。视频模型不仅需要图像质量，还要处理时序、内容和条件的同步；不能把单帧指标当成完整视频能力。</p><div class="doc-note"><p><strong>范围提醒：</strong>原论文与后续版本可能采用不同骨干、训练数据或推理配置。本页聚焦标题对应工作，不将后续功能混入原始方法。</p></div></section>
-<section class="doc-block" id="principle"><h2>2. 原理与条件建模</h2><p>MotionCanvas 将电影分镜和相机运动意图转为图像到视频控制。 镜头设计、相机轨迹、视觉参考与可控运动。。可将条件视频生成概括为：</p><div class="math-scroll"><div class="math">x<sub>1:T</sub> ∼ p<sub>θ</sub>(x<sub>1:T</sub> | c<sub>content</sub>,c<sub>motion</sub>,h<sub>history</sub>)<span class="equation-number">(1)</span></div></div><p>其中 content、motion 与 history 的具体形式依方法不同。需要明确它是否逐帧自回归、是否同时生成整段、是否使用外部几何或历史，以及训练与推理时这些信息是否相同。</p></section>
-<section class="doc-block" id="architecture"><h2>3. 详细结构与数据流</h2><p>镜头设计、相机轨迹、视觉参考与可控运动。。实现时先把输入视频转换为 latent/token，再经过时间或跨视角交互，最后通过相应解码器输出帧。每一阶段的帧数、空间分辨率和条件来源必须一致。</p><div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>组件</th><th>输入</th><th>输出与检查点</th></tr></thead><tbody><tr><td>编码/压缩</td><td>RGB、文本、参考图或历史</td><td>视频 latent/token；空间和时间压缩率</td></tr><tr><td>时空/条件交互</td><td>noisy token、条件、mask/cache</td><td>交换时间与内容信息，避免未来泄漏</td></tr><tr><td>预测与解码</td><td>去噪状态或下一帧分布</td><td>噪声/速度/token，再经 VAE 或像素头</td></tr></tbody></table></div><div class="diagram-frame"><svg class="figure-svg" viewBox="0 0 1000 250" role="img" aria-label="MotionCanvas：影视镜头设计与可控 I2V 的数据流"><rect x="20" y="70" width="225" height="85" rx="12" fill="#eef5ff" stroke="#257de0"/><text x="132" y="107" text-anchor="middle" class="svg-title">视频 / 文本 / 控制条件</text><text x="132" y="134" text-anchor="middle" class="svg-small">输入与历史状态</text><path d="M245 112 H375" stroke="#788493"/><rect x="380" y="70" width="250" height="85" rx="12" fill="#eefaf6" stroke="#00a887"/><text x="505" y="107" text-anchor="middle" class="svg-title">时空生成与条件融合</text><text x="505" y="134" text-anchor="middle" class="svg-small">MotionCanvas</text><path d="M630 112 H755" stroke="#788493"/><rect x="760" y="70" width="220" height="85" rx="12" fill="#fffaf0" stroke="#d28e05"/><text x="870" y="107" text-anchor="middle" class="svg-title">输出视频 / 评价</text><text x="870" y="134" text-anchor="middle" class="svg-small">质量、同步、时延</text></svg></div></section>
-<section class="doc-block" id="implementation"><h2>4. 具体实现：核心计算代码</h2><p>下面的代码突出论文机制的输入、状态和输出，不是完整官方训练框架。真实实现还需模型权重、VAE/tokenizer、条件预处理、分布式训练与评估。</p><div class="code-block"><span class="code-label">教学实现 / 伪代码 · 非官方源码</span><pre><code># 教学伪代码 · 非官方源码：镜头设计到视频
-shot = cinematic_planner(user_script,reference_image)
-trajectory = camera_trajectory_from_shot(shot)
-condition = encode_camera(trajectory)
-video = image_to_video(reference_image,condition,shot.prompt)
-# 相机规划与像素生成分开，允许先调整镜头再渲染。</code></pre></div></section>
-<section class="doc-block" id="training"><h2>5. 训练与推理算法</h2><ol><li>构造同步的视频、文本/运动/历史条件，先验证时间对齐。</li><li>根据方法训练扩散、token 或自回归目标；区分 teacher forcing 与模型自身历史。</li><li>推理按同一控制接口输入，逐段或整段采样；注意条件切换、随机种子和缓存更新。</li><li>输出前分别检查画面质量、时序一致性、条件遵循和实际延迟。</li></ol><div class="code-block"><span class="code-label">教学检查 · 非官方源码</span><pre><code># 最小训练/推理检查
-assert video.shape[time_dim] == condition.shape[time_dim]
-assert torch.isfinite(loss)
-loss.backward()
-assert any(p.grad is not None for p in trainable_modules)
-# 若使用因果 cache，检查当前 chunk 无法读取未来帧。
-# 若使用 CFG，明确负分支保留哪些条件。</code></pre></div></section>
-<section class="doc-block" id="comparison"><h2>6. 与相关方法的区别</h2><p>本工作的主要技术边界是：镜头设计、相机轨迹、视觉参考与可控运动。。它不应与只做文本到视频的模型、只控制相机的模型或纯逐场景 3D 重建混为一谈。比较时应固定骨干、帧数、分辨率和评价指标。</p></section>
-<section class="doc-block" id="limits"><h2>7. 局限、成本与复现检查</h2><ul class="checklist"><li>长时误差、动作幅度、身份保持和跨镜头/跨视角一致性需分别评价。</li><li>推理速度必须说明硬件、采样步数、视频长度、VAE 与缓存成本。</li><li>公开代码缺失时，不应声称已核验官方训练源码；教学实现只用于理解。</li><li>数据版权、人物肖像、驾驶/医疗数据的适用范围需要单独核对。</li></ul></section>
-<section class="doc-block doc-sources" id="sources"><h2>8. 原文与来源</h2><ul><li><a href="https://arxiv.org/abs/2502.04299">论文与版本记录</a></li><li><a href="https://arxiv.org/html/2502.04299">论文 HTML：结构、公式与实验</a></li></ul><p>本页为中文技术阅读笔记，不声称执行论文训练或性能复现。</p></section><section class="doc-block"><h2>返回分类</h2><div class="paper-nav"><a href="../index.html">论文精读首页</a><a href="../categories/video-generation.html">生成模型与基础架构</a></div></section></main><script>document.addEventListener('DOMContentLoaded',()=>{const nav=document.querySelector('.toc-rail'),ts=[...document.querySelectorAll('section[id]')].filter(x=>x.querySelector('h2'));if(nav){const title=document.createElement('div');title.className='toc-title';title.textContent='代表论文深度精读';const links=ts.map(t=>{let a=document.createElement('a');a.href='#'+t.id;a.textContent=t.querySelector('h2').textContent;a.dataset.target=t.id;return a});nav.replaceChildren(title,...links);const obs=new IntersectionObserver(es=>{let v=es.filter(e=>e.isIntersecting).sort((a,b)=>Math.abs(a.boundingClientRect.top)-Math.abs(b.boundingClientRect.top))[0];if(v)links.forEach(a=>a.classList.toggle('active',a.dataset.target===v.target.id))},{rootMargin:'-12% 0px -68% 0px'});ts.forEach(t=>obs.observe(t))}document.querySelectorAll('.code-block').forEach(b=>{let c=b.querySelector('code'),btn=document.createElement('button');btn.textContent='复制';btn.className='copy-code';b.appendChild(btn);btn.onclick=async()=>{try{await navigator.clipboard.writeText(c.innerText);btn.textContent='已复制'}catch(_){btn.textContent='请手动复制'}setTimeout(()=>btn.textContent='复制',1600);}});});</script></body></html>
+
+.doc-page{max-width:1520px}.doc-block h3{margin:30px 0 10px;color:var(--ink);font-size:19px;line-height:1.45}.lead{font-size:17px;line-height:1.85}.reading-note{margin-top:20px;color:var(--muted);font-size:14px}.paper-nav,.paper-meta{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px;font-size:13px}.paper-nav a,.paper-meta a,.paper-meta span{padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:#526071}.paper-meta a{color:var(--accent)}.math-scroll{width:fit-content;max-width:100%;margin:15px 0 20px;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;border-radius:0 10px 10px 0}.math{width:max-content;padding:13px 16px;color:#27364a;font-family:"Cambria Math","STIX Two Math",Cambria,serif;font-size:17px;line-height:1.75;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0 24px;overflow:hidden;border:1px solid #242b38;border-radius:14px;background:#151922}.code-block pre{max-width:100%;max-height:680px;margin:0;padding:48px 20px 20px;overflow:auto;color:#e5e7eb;font-size:13px;line-height:1.65;tab-size:4}.code-block code{font-family:"Cascadia Code",Consolas,monospace}.code-label{position:absolute;top:12px;left:18px;max-width:calc(100% - 100px);overflow:hidden;color:#9aa4b2;font-size:12px;text-overflow:ellipsis;white-space:nowrap}.copy-code{position:absolute;top:8px;right:9px;padding:4px 9px;border:1px solid #3a4352;border-radius:7px;background:#202633;color:#cbd5e1;font:inherit;font-size:12px;cursor:pointer}.doc-warning{margin:22px 0;padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;color:#5b4b2f}.table-frame,.table-scroll{width:100%;max-width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:#fff}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.45}.doc-data-table th,.doc-data-table td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.doc-data-table th{background:var(--soft);color:#566173}.diagram-frame{padding:18px}.figure-svg{display:block;width:100%;height:auto;min-width:620px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}.svg-title{fill:#2f302d;font-size:16px;font-weight:600}.svg-small{fill:#5c6470;font-size:12px}.figure-caption{margin-top:9px;color:var(--muted);font-size:14px}.figure-caption strong,.figure-caption span{display:block}.file-ref{display:inline-block;margin:-8px 0 20px;color:#526d8c;font-size:13px;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0!important}.checklist li{position:relative;padding-left:25px;margin:8px 0}.checklist li::before{content:"✓";position:absolute;left:0;color:#0f766e}.doc-sources li{margin:10px 0;overflow-wrap:anywhere}.toc-rail{padding:28px 16px 36px;scrollbar-width:thin;scrollbar-color:#d5d9e1 transparent}.toc-title{padding:0 12px 16px;margin-bottom:8px;border-bottom:1px solid var(--line);font-size:14px;line-height:1.45}.toc-rail a{display:block;padding:8px 11px 8px 15px;border-left:2px solid transparent;border-radius:0 7px 7px 0;font-size:12.5px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:1180px){.doc-page{width:100%;margin-left:0;padding:40px 22px 60px}.toc-rail{display:none}}
+@media print{.toc-rail,.copy-code{display:none!important}.doc-page{width:100%;margin:0;padding:24px;max-width:none}.code-block,.table-frame,.diagram-frame{break-inside:avoid}}
+</style></head><body data-toc="MotionCanvas：可控镜头设计与视频生成"><nav class="toc-rail"></nav><main class="doc-page"><header class="doc-title" id="top">
+  <h1>MotionCanvas：把三维镜头意图翻译成屏幕空间运动，再交给视频 DiT</h1>
+  <p class="doc-subtitle">从相机/物体/局部拖拽的层次变换，到 DCT 轨迹 token、彩色 bbox 的 3D-VAE 条件、flow matching 与自回归续写；并逐函数核读作者公开的 Wan 最小重实现。</p>
+  <p class="reading-note">本地原文为 Xing 等八位作者的 <a href="https://arxiv.org/abs/2502.04299v1">arXiv:2502.04299v1</a>（2025-02-06），正式题名为 <strong>MotionCanvas: Cinematic Shot Design with Controllable Image-to-Video Generation</strong>。作者<a href="https://motion-canvas25.github.io/">项目页</a>链接 <a href="https://github.com/Doubiiu/MotionCanvas/tree/c3e44872a91796e823fd2e143d5e3f2ce8cdca81">Doubiiu/MotionCanvas</a>，本文静态核读固定提交 <code>c3e44872a91796e823fd2e143d5e3f2ce8cdca81</code>；ZIP 完整性检查通过，SHA-256 为 <code>5dad80821343150b41560627ef40e991b059cb33eb84569cf925772f95c2e13d</code>。<strong>README 自称 minimal re-implementation，不是论文内部模型的完整原训练代码。</strong>本页未安装依赖、未加载权重、未训练、未运行生成；论文指标、官方配置和耗时均非本地实测。DCT 与几何的教学代码明确标注，不冒充官方实现。</p>
+  <div class="paper-nav"><a href="../index.html">← 论文精读首页</a><a href="../categories/video-generation.html">所属分类：视频生成与时空一致性</a></div>
+</header>
+
+<div class="table-scroll diagram-frame">
+<svg class="figure-svg" viewBox="0 0 1200 1230" role="img" aria-labelledby="mc-svg-title mc-svg-desc">
+<title id="mc-svg-title">MotionCanvas 的镜头意图、层次投影、双路运动条件和公开最小重实现数据流</title>
+<desc id="mc-svg-desc">用户以首帧为画布，设计三维相机路径、场景锚定框和局部拖拽点，并指定时间。论文的转换模块使用深度和层次变换得到屏幕空间点轨迹及框序列。论文将轨迹转为 DCT token，将彩色框视频经 3D VAE 编码后与带噪视频 token 相加。2025 年公开的最小重实现改用 Wan，十六通道轨迹图拼接为时空 token，框 latent 经零卷积相加，最终只裁回主分支输出并解码。</desc>
+<defs><style>
+.mc-wire{fill:none;stroke:#69798a;stroke-width:1.8}.mc-flow{fill:none;stroke:#2563a8;stroke-width:2.2}.mc-control{fill:none;stroke:#b86532;stroke-width:2;stroke-dasharray:7 5}.mc-title{font-size:16px;font-weight:650;fill:#25364a}.mc-note{font-size:13px;fill:#4c5968}.mc-mono{font:12px Consolas,monospace;fill:#3d4b60}.mc-band{font-size:14px;font-weight:650;fill:#526071}
+</style></defs>
+<rect x="8" y="8" width="1184" height="1214" rx="18" fill="#fbfcfe" stroke="#d9e0e9"/>
+<text x="600" y="38" text-anchor="middle" class="mc-title">MotionCanvas：先把“谁在场景中怎么动”翻成屏幕轨迹，再让视频 DiT 生成像素</text>
+<text x="600" y="62" text-anchor="middle" class="mc-note">实线：图像/潜变量数据流　虚线：用户控制与坐标变换　左右两列严格区分论文表示和公开最小重实现</text>
+<rect x="24" y="88" width="260" height="120" rx="12" fill="#eef5ff" stroke="#2e77bd"/>
+<text x="154" y="116" text-anchor="middle" class="mc-title">① 首帧与文本</text><text x="154" y="143" text-anchor="middle" class="mc-note">I∈R[1,3,H,W]，prompt</text><text x="154" y="168" text-anchor="middle" class="mc-note">内容外观 + 可选动态语义</text><text x="154" y="193" text-anchor="middle" class="mc-mono">不是从已有视频拖拽编辑</text>
+<rect x="310" y="88" width="260" height="120" rx="12" fill="#fff5ed" stroke="#c57740"/>
+<text x="440" y="116" text-anchor="middle" class="mc-title">② 相机路径与时间轴</text><text x="440" y="143" text-anchor="middle" class="mc-mono">(E_l,K_l), l=1…L</text><text x="440" y="168" text-anchor="middle" class="mc-note">关键位姿或基础运镜组合</text><text x="440" y="193" text-anchor="middle" class="mc-note">pan / dolly / orbit / zoom…</text>
+<rect x="596" y="88" width="260" height="120" rx="12" fill="#fff5ed" stroke="#c57740"/>
+<text x="726" y="116" text-anchor="middle" class="mc-title">③ 场景锚定物体框</text><text x="726" y="143" text-anchor="middle" class="mc-note">首、末与可选中间 key box</text><text x="726" y="168" text-anchor="middle" class="mc-note">位置、尺度、形状与持续时长</text><text x="726" y="193" text-anchor="middle" class="mc-mono">Catmull-Rom 插值</text>
+<rect x="882" y="88" width="294" height="120" rx="12" fill="#fff5ed" stroke="#c57740"/>
+<text x="1029" y="116" text-anchor="middle" class="mc-title">④ 物体局部拖拽点</text><text x="1029" y="143" text-anchor="middle" class="mc-note">物体自身坐标中的 p_scene^l</text><text x="1029" y="168" text-anchor="middle" class="mc-note">抬手、转头等原位局部动作</text><text x="1029" y="193" text-anchor="middle" class="mc-note">仅在属于物体时继承全局位移</text>
+<path d="M154 208 V244 H330" class="mc-flow"/><path d="M440 208 V244" class="mc-control"/><path d="M726 208 V244 H670 V276" class="mc-control"/><path d="M1029 208 V244 H670" class="mc-control"/>
+<rect x="260" y="244" width="680" height="214" rx="14" fill="#f4f0fb" stroke="#806bb0"/>
+<text x="600" y="274" text-anchor="middle" class="mc-title">⑤ Motion Signal Translation：场景空间 → 2.5D → 屏幕空间（推理预处理）</text>
+<rect x="284" y="296" width="192" height="136" rx="10" fill="#ffffff" stroke="#9c8cbc"/>
+<text x="380" y="322" text-anchor="middle" class="mc-title">静态背景相机轨迹</text><text x="380" y="348" text-anchor="middle" class="mc-note">YOLOv11 排除可动物体</text><text x="380" y="374" text-anchor="middle" class="mc-note">单目深度估计 K 与 D</text><text x="380" y="400" text-anchor="middle" class="mc-mono">u_l∼K_l [R_l|t_l] (dK₁⁻¹u₁)</text><text x="380" y="422" text-anchor="middle" class="mc-note">点轨迹 N×L×2</text>
+<rect x="504" y="296" width="192" height="136" rx="10" fill="#ffffff" stroke="#9c8cbc"/>
+<text x="600" y="322" text-anchor="middle" class="mc-title">全局框先受相机影响</text><text x="600" y="348" text-anchor="middle" class="mc-note">SAM2 mask 内平均深度</text><text x="600" y="374" text-anchor="middle" class="mc-note">参考深度或透视一致性</text><text x="600" y="400" text-anchor="middle" class="mc-mono">b_screen=T_camera(b_scene)</text><text x="600" y="422" text-anchor="middle" class="mc-note">相机移动 ≠ 物体动</text>
+<rect x="724" y="296" width="192" height="136" rx="10" fill="#ffffff" stroke="#9c8cbc"/>
+<text x="820" y="322" text-anchor="middle" class="mc-title">局部点先继承物体</text><text x="820" y="348" text-anchor="middle" class="mc-note">同一物体近似同深度</text><text x="820" y="374" text-anchor="middle" class="mc-note">全局位移后再过相机</text><text x="820" y="400" text-anchor="middle" class="mc-mono">p_screen=T_cam(T_global(p))</text><text x="820" y="422" text-anchor="middle" class="mc-note">两层变换不可漏</text>
+<text x="600" y="450" text-anchor="middle" class="mc-note">这是 2.5D 深度重投影，不是可验证的完整三维物体重建；公开最小重实现未提供这套 UI/深度转换函数。</text>
+<path d="M600 458 V490" class="mc-control"/>
+<text x="28" y="500" class="mc-band">论文 v1 的屏幕空间条件</text><text x="628" y="500" class="mc-band">官方仓库 c3e44872 的最小重实现（Wan-I2V-1.3B）</text>
+<path d="M596 510 V1190" stroke="#cbd3dd" stroke-width="1.5" stroke-dasharray="5 6"/>
+<rect x="28" y="522" width="536" height="180" rx="12" fill="#eef5ff" stroke="#2e77bd"/>
+<text x="296" y="550" text-anchor="middle" class="mc-title">点轨迹 → DCT → 每轨迹一个 token</text><text x="296" y="578" text-anchor="middle" class="mc-mono">P∈R[N,L,2] → C_traj∈R[N,K,2]</text><text x="296" y="604" text-anchor="middle" class="mc-note">K=10；直流项固定轨迹起点</text><text x="296" y="630" text-anchor="middle" class="mc-note">Linear/MLP 投影至 DiT 维度 D</text><text x="296" y="656" text-anchor="middle" class="mc-note">作为条件 token 拼入上下文，而非密图</text><text x="296" y="684" text-anchor="middle" class="mc-mono">论文 Fig.3 / Sec.3.3；公开仓库没有这条 DCT 路径</text>
+<rect x="628" y="522" width="548" height="180" rx="12" fill="#eefaf6" stroke="#16866f"/>
+<text x="902" y="550" text-anchor="middle" class="mc-title">CoTracker3 → 点 ID 正弦嵌入散射到格点</text><text x="902" y="578" text-anchor="middle" class="mc-mono">P:[B,T,N,2]，vis:[B,T,N,1]</text><text x="902" y="604" text-anchor="middle" class="mc-mono">track_video:[B,16,T′,H/8,W/8]</text><text x="902" y="630" text-anchor="middle" class="mc-note">仅可见且界内的点 index_put 累加</text><text x="902" y="656" text-anchor="middle" class="mc-note">拼接 y 的 36 通道 → 52；共享 patchify</text><text x="902" y="684" text-anchor="middle" class="mc-mono">get_video_track_video → create_pos_feature_map</text>
+<rect x="28" y="730" width="536" height="180" rx="12" fill="#fffaf0" stroke="#c2902f"/>
+<text x="296" y="758" text-anchor="middle" class="mc-title">彩色 bbox RGB 视频 → 同一 3D-VAE</text><text x="296" y="786" text-anchor="middle" class="mc-mono">C_bbox_RGB∈R[L,H,W,3]</text><text x="296" y="812" text-anchor="middle" class="mc-mono">C_bbox∈R[L′,H′,W′,C]</text><text x="296" y="838" text-anchor="middle" class="mc-note">patchify 后与 noisy video token 相加</text><text x="296" y="864" text-anchor="middle" class="mc-note">图像条件与文本仍保留</text><text x="296" y="892" text-anchor="middle" class="mc-mono">区别：框编码承载全局运动；点轨迹解耦相机/局部</text>
+<rect x="628" y="730" width="548" height="180" rx="12" fill="#fffaf0" stroke="#c2902f"/>
+<text x="902" y="758" text-anchor="middle" class="mc-title">bbox_latents → 零初始化 1×1×1 卷积</text><text x="902" y="786" text-anchor="middle" class="mc-mono">bbox_mask:[B,3,49,480,832]</text><text x="902" y="812" text-anchor="middle" class="mc-mono">bbox_latents:[B,16,13,60,104]</text><text x="902" y="838" text-anchor="middle" class="mc-mono">latents ← latents + ZeroConv3D(bbox_latents)</text><text x="902" y="864" text-anchor="middle" class="mc-note">训练初期框分支贡献恰为零，梯度可更新卷积</text><text x="902" y="892" text-anchor="middle" class="mc-mono">prepare_motioncanvas_kwargs / ZeroConv3D</text>
+<rect x="42" y="940" width="1116" height="156" rx="14" fill="#f2f5f9" stroke="#77899e"/>
+<text x="600" y="968" text-anchor="middle" class="mc-title">⑥ 条件进入 DiT：不是同一个注意力操作，也不是 ControlNet adapter</text>
+<rect x="68" y="990" width="326" height="82" rx="10" fill="#ffffff" stroke="#7a91ab"/>
+<text x="231" y="1016" text-anchor="middle" class="mc-title">主 token：x∥y → patchify</text><text x="231" y="1041" text-anchor="middle" class="mc-mono">16+36=52 channels；例 13×30×52</text><text x="231" y="1062" text-anchor="middle" class="mc-note">T′=(49−1)/4+1=13，patch=(1,2,2)</text>
+<rect x="437" y="990" width="326" height="82" rx="10" fill="#ffffff" stroke="#7a91ab"/>
+<text x="600" y="1016" text-anchor="middle" class="mc-title">公开版轨迹支路：concat 序列</text><text x="600" y="1041" text-anchor="middle" class="mc-mono">X_total=[X_main ; X_track] ∈R[B,40560,1536]</text><text x="600" y="1062" text-anchor="middle" class="mc-note">两支相同 RoPE；self-attention 可跨支读取</text>
+<rect x="806" y="990" width="326" height="82" rx="10" fill="#ffffff" stroke="#7a91ab"/>
+<text x="969" y="1016" text-anchor="middle" class="mc-title">文本与 CLIP：cross-attention 条件</text><text x="969" y="1041" text-anchor="middle" class="mc-mono">context=[257 个 CLIP ; 512 个 UMT5]</text><text x="969" y="1062" text-anchor="middle" class="mc-note">Q 来自视觉；K,V 来自文本/图像</text>
+<path d="M231 910 V940 M902 910 V940" class="mc-flow"/>
+<rect x="76" y="1120" width="330" height="78" rx="11" fill="#fff5ed" stroke="#c57740"/>
+<text x="241" y="1148" text-anchor="middle" class="mc-title">⑦ Flow Matching 训练</text><text x="241" y="1174" text-anchor="middle" class="mc-note">公开版：target=ε−X¹，MSE×时间权重</text>
+<rect x="435" y="1120" width="330" height="78" rx="11" fill="#fff5ed" stroke="#c57740"/>
+<text x="600" y="1148" text-anchor="middle" class="mc-title">⑧ Euler 反向积分 + 文本 CFG</text><text x="600" y="1174" text-anchor="middle" class="mc-note">z_σ′=z_σ+v̂(σ′−σ)；50 步是默认值</text>
+<rect x="794" y="1120" width="330" height="78" rx="11" fill="#eef5ff" stroke="#2e77bd"/>
+<text x="959" y="1148" text-anchor="middle" class="mc-title">⑨ 裁回主 token → VAE 解码</text><text x="959" y="1174" text-anchor="middle" class="mc-note">不输出轨迹分支视频；AR 版另训 16 帧历史条件</text>
+<path d="M600 1096 V1108 H241 V1120 M600 1108 V1120 M600 1108 H959 V1120" class="mc-flow"/>
+</svg>
+</div>
+<p class="figure-caption"><strong>图 1：论文表示与官方最小重实现的双栏数据流。</strong><span>图中 49 帧、480×832、16/36/52 通道和 token 数来自固定提交的 Wan 路径；N×K×2 的 DCT 表示属于论文 v1，不能据此声称公开仓库也使用 DCT。全部几何、文字和布局为本文原创整理。</span></p>
+
+<section class="doc-block" id="problem-evidence">
+  <h2>1. 任务与证据边界：镜头设计不是一句“镜头向左，人物抬手”</h2>
+  <p>MotionCanvas 的输入是一张静态图像、可选文本，以及用户在图像画布上设计的相机和物体运动；输出是遵循这些运动的短视频。它要同时回答三个问题：相机怎样移动，物体整体在场景中怎样移动，物体局部部件怎样动，以及三者何时发生。这里“物体全局运动”指整辆车沿路前进或整个人移动位置，“局部运动”指抬手、转头等物体内部形态变化。只写 prompt 时，同一句话可能产生多种合理镜头，无法精确指定屏幕上的起点、终点、透视变化和时间。</p>
+  <p>更棘手的是，同一像素位移可能来自不同原因。若屏幕上的人向右移动，可能是人向右跑、相机向左 truck，或二者叠加；用户把人物手臂向上拖，可能只是平移相机，也可能要身体保持不动、手臂抬起。MotionCanvas 不把用户轨迹直接当作所有情况通用的拖拽目标，而是在<strong>场景空间</strong>保留“哪个对象相对哪个参考系运动”的语义，再转换到<strong>屏幕空间</strong>供生成网络使用。</p>
+  <p>直观地说，系统像一位虚拟摄影指导：先在地上确定汽车该去哪儿、演员何时抬手，再移动摄影机，最后把取景器中看到的框和点交给动画师。这个类比能解释坐标系，但不能延伸成“系统恢复了真实可度量三维场景”。作者只用单目深度把二维设计提升为 2.5D，并进行投影；遮挡、非刚性形变和不可见区域仍由扩散先验生成。</p>
+  <div class="doc-warning"><strong>本文的“源码级”有明确边界。</strong>公开仓库确实可读，但其 README 说明它是有限资源下基于 Wan-I2V-1.3B 的最小重实现。论文基座是内部开发的标准视频 DiT 适配，公开仓库没有论文的 DCT token 条件、Motion Signal Translation 深度几何或 MotionCanvas_AR 实现。下文用“论文 v1”“公开重实现”“教学实现”三种标签隔离证据；绝不把重实现的 CoTracker 轨迹图称为论文的 DCT 公式实现，也不把缺失部分写成未公开全部源码。</div>
+  <p>同一项目现有旧版中文页只有概括性描述。本页重写为方法推导与固定提交核读，不再复述 DragVideo、MOFA-Video 等其他视频编辑方法的内部算法；论文中它们只作为作者的对照实验名称出现。</p>
+</section>
+
+<section class="doc-block" id="design-inputs">
+  <h2>2. Motion Design：用户到底画了什么，轨迹为何还要带时间</h2>
+  <p><strong>相机路径</strong>由逐帧外参 E<sub>l</sub>∈R<sup>3×4</sup> 和内参 K<sub>l</sub>∈R<sup>3×3</sup> 表示，l=1,…,L。外参把场景点从初始相机/世界参考系变到第 l 帧相机坐标，内参决定焦距、主点和缩放。用户既可以指定关键时刻相对首帧的平移向量与旋转角，再插值完整路径，也可以组合 M 个基础运镜。补充材料列出水平 truck、pan、dolly、pedestal、tilt、roll、zoom、可调半径 orbit、circle 和 static；每个模式的正负号表方向、绝对值表速度/幅度。zoom 改内参，因此论文能做 dolly-zoom，而不是只移动外参。</p>
+  <p><strong>场景锚定 bbox</strong>不是一串无条件归一化坐标。用户在首帧参考视图绘制起始、终止框和可选中间关键框；框的位置、宽高与形状表达目标物体在想象中的位置、尺度、姿态和相机距离，再用 Catmull-Rom 样条得到平滑序列。若期望汽车沿路走远，终止框除了向右，还可能变小；“只在屏幕上把框向右拖一百像素”没有保留这一场景语义。补充界面还允许为每个框指定参考深度点，或直接使用场景框来设计 follow shot 等特殊镜头。</p>
+  <p><strong>局部拖拽轨迹</strong>由稀疏控制点描绘，适合难以用矩形框描述的抬手、转头和局部形变。用户可画任意数量的轨迹，但只有轨迹起点落在相应物体语义区域内时，物体全局变换才作用于该轨迹；框外背景点不能被一并带走。局部轨迹保持相对底层 bbox 的位置关系，随后再叠加相机变换。这里的“拖拽”发生在图像到视频的镜头设计中，不等价于对已有视频进行点级变形监督。</p>
+  <p><strong>Timing control</strong>让运动轨迹附带帧时刻。例如 L=32 时可设定相机在 l=1…16 dolly-in，人物在 l=9…24 向前，手臂在 l=17…24 放下。插值的是带时间参数的关键设计，而不是把所有运动平均分配到整段。输出长度变化时，必须重新映射关键帧，不可只重复坐标序列最后一帧。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：时间参数化的 Catmull-Rom bbox 插值；用于解释论文第 3.1 节，公开仓库没有对应 UI 函数</span><pre><code>import torch
+
+def catmull_rom_boxes(key_times, key_boxes, frame_times):
+    """key_times:[K]，key_boxes:[K,4]，frame_times:[L]；输出 [L,4]。"""
+    t = torch.as_tensor(key_times, dtype=torch.float32)
+    b = torch.as_tensor(key_boxes, dtype=torch.float32)
+    q = torch.as_tensor(frame_times, dtype=torch.float32)
+    assert b.ndim == 2 and b.shape[1] == 4 and len(t) == len(b)
+    assert torch.all(t[1:] > t[:-1])  # 时间严格递增，不假设均匀采样。
+    seg = torch.searchsorted(t, q, right=True).sub(1).clamp(0, len(t)-2)
+    u = ((q-t[seg])/(t[seg+1]-t[seg])).clamp(0, 1)
+    i1, i2 = seg, seg+1
+    i0, i3 = (i1-1).clamp_min(0), (i2+1).clamp_max(len(t)-1)
+    p0,p1,p2,p3 = b[i0],b[i1],b[i2],b[i3]
+    u2,u3 = u[:,None]**2,u[:,None]**3
+    return 0.5*((2*p1) + (-p0+p2)*u[:,None]
+        + (2*p0-5*p1+4*p2-p3)*u2
+        + (-p0+3*p1-3*p2+p3)*u3)
+
+# 2 个关键框在 t=0,3，查询 t=0,1,2,3：端点必须逐值相等。
+keys = torch.tensor([[0.,0.,4.,4.],[8.,2.,12.,6.]])
+out = catmull_rom_boxes([0,3], keys, [0,1,2,3])
+assert torch.equal(out[0],keys[0]) and torch.equal(out[-1],keys[-1])</code></pre></div>
+  <p>此教学函数使用标准均匀基函数处理关键值，但额外按真实 key time 求段内参数；端点复制使第一个和最后一个框不越过可用邻点。它不是作者发布的 UI 算法源码，真实产品还需选择张力、非均匀参数化、合法性约束与深度参考。测试时应覆盖只有两个关键框、非均匀时间和框宽高非正等情况，而不只画一条看起来平滑的线。</p>
+</section>
+
+<section class="doc-block" id="camera-screen-tracks">
+  <h2>3. 相机为何变成 screen-space motion tracks：从针孔投影推一遍</h2>
+  <p>训练通用视频模型时，要求每个视频都有准确相机外参会大幅缩小数据范围。但稀疏二维点轨迹能由跟踪器或光流从普通视频估计，且静态背景上的轨迹集合已经携带相机造成的透视流。因此 MotionCanvas 训练时不把相机路径当相机参数条件，而把背景点的投影位置序列当条件；推理时则反过来，将用户三维相机路径渲染成这种二维条件。这样训练与推理的接口一致，数据来源无需昂贵三维标注。</p>
+  <p>固定首帧像素齐次坐标 ũ₁=(u,v,1)<sup>T</sup>，该像素深度为 d。先用 K₁⁻¹ 把像素变为归一化射线，再乘 d 得到首帧相机坐标 X₁=dK₁⁻¹ũ₁。若 E<sub>l</sub>=[R<sub>l</sub>|t<sub>l</sub>] 是相对首帧的相机变换，则 X<sub>l</sub>=R<sub>l</sub>X₁+t<sub>l</sub>，第 l 帧齐次投影为 ũ<sub>l</sub>∼K<sub>l</sub>X<sub>l</sub>，最后除以第三坐标 z<sub>l</sub>：</p>
+  <div class="math-scroll"><div class="math">X₁=d·K₁⁻¹[u,v,1]<sup>T</sup>，　X<sub>l</sub>=R<sub>l</sub>X₁+t<sub>l</sub>，　(u<sub>l</sub>,v<sub>l</sub>)=(x<sub>l</sub>/z<sub>l</sub>,y<sub>l</sub>/z<sub>l</sub>)<span class="equation-number">(1)</span></div></div>
+  <p>这一步解释了为什么深度不能省：在 d=0 时所有点坍缩到光心，平移项不会按场景距离产生正确视差；不同深度的相同二维像素在 truck 下会移动不同距离。单目深度只提供估计几何，内参也由现成单目估计器给出，所以“3D-aware”表示使用三维几何约束，不表示真实相机标定或完整多视图重建。</p>
+  <p>推理采样点时会先用 YOLOv11 估计可能运动物体的 mask 并排除，保留较可能静止的背景。若运动物体点被混入“相机轨迹”，模型就可能把物体自主运动解释为相机运动。训练数据侧则用 RAFT 链式光流构造稀疏轨迹并筛有效长度。两种来源的共同语言是屏幕轨迹，而不是同一个跟踪器必须既用于训练又用于推理。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：论文式（1）的批量针孔重投影；固定公开仓库未包含此几何实现</span><pre><code>import torch
+
+def reproject_pixels(uv, depth, K0, K, R, t, eps=1e-6):
+    """uv:[B,N,2]; depth:[B,N]; K0,K:[B,3,3];
+       R:[B,L,3,3]; t:[B,L,3]; 返回 xy:[B,L,N,2], z:[B,L,N]。"""
+    hom = torch.cat([uv, torch.ones_like(uv[...,:1])], dim=-1)
+    rays = torch.linalg.solve(K0, hom.transpose(1,2)).transpose(1,2)
+    X0 = rays * depth[...,None]                       # [B,N,3]
+    X = torch.einsum('blij,bnj->blin', R, X0) + t[:,:,None,:]
+    uvw = torch.einsum('bij,blnj->blni', K, X)       # [B,L,N,3]
+    z = uvw[...,2]
+    valid = z > eps                                  # 相机后方或近零深度不可见
+    return uvw[...,:2]/z.clamp_min(eps)[...,None], valid
+
+# 无旋转、向右平移 0.1，K=I，点=(0,0),d=2 → X_l=(0.1,0,2)
+uv=torch.tensor([[[0.,0.]]]); eye=torch.eye(3)[None]
+xy,valid=reproject_pixels(uv,torch.tensor([[2.]]),eye,eye,
+    eye[:,None],torch.tensor([[[0.1,0.,0.]]]))
+assert torch.allclose(xy[0,0,0],torch.tensor([0.05,0.]))
+assert valid.all()</code></pre></div>
+  <p>注意论文原文的 E 形状是 3×4，写成 [R|t] 才是 3×4；如果实现把 R 错放成 4×4，又直接把 K(3×3)乘上去，维度错误会暴露坐标约定没有统一。坐标究竟为归一化 [0,1]、像素 [0,W) 还是 [-1,1] 也必须在 API 边界写清。有效 mask 不是装饰：z≤0 或投到画面外的点不能作为普通可见轨迹继续散射。</p>
+</section>
+
+<section class="doc-block" id="hierarchical-motion">
+  <h2>4. 相机与物体运动解耦：两个层次变换的顺序就是物理语义</h2>
+  <p>用户给定的场景框是固定在参考视图的设计，而最终框必须包含相机带来的屏幕变化。论文式（1）写 b<sub>screen</sub><sup>l</sup>=T<sub>camera</sub><sup>l</sup>(b<sub>scene</sub><sup>l</sup>)。初始框深度取 SAM2 语义 mask 内的平均深度，而不是整个矩形含背景区域的平均；后续深度可由用户点选的场景参考位置提供，或由透视一致性确定，例如框变大意味着更靠近相机。然后使用相同相机路径逐帧重投影框的位置和尺寸。</p>
+  <p>局部点还需要物体全局运动。论文式（2）写 p<sub>screen</sub><sup>l</sup>=T<sub>camera</sub><sup>l</sup>(T<sub>global</sub><sup>l</sup>(p<sub>scene</sub><sup>l</sup>))。从右往左读：点在物体/场景的局部设计中先随身体全局移动，再由移动后的相机观察。若身体向前、相机 pedestal-up、手同时放下，省略 T<sub>global</sub> 就会让手在屏幕上相对身体滑动；省略 T<sub>camera</sub> 则运镜时局部轨迹像贴在玻璃上，不随场景正确移动。</p>
+  <div class="math-scroll"><div class="math">p<sub>screen</sub><sup>l</sup>=Π(K<sub>l</sub>[R<sub>l</sub>|t<sub>l</sub>]·G<sub>l</sub>(P<sub>scene</sub><sup>l</sup>;d))<span class="equation-number">(2)</span></div></div>
+  <p>这里 Π 是除 z 的投影，G<sub>l</sub> 是从 bbox 序列得到的物体全局变换；对局部动作作者假设深度变化相对全局运动可忽略，让局部点继承初始位置所属物体的深度，近似为正面平行深度平面。这使抬手不必恢复完整人体三维骨架，但也会在微距、强烈前后伸手或物体厚度不可忽略时失效。</p>
+  <p>一个数值例可帮助识别顺序：设身体深度 d=5，屏幕局部手点先随身体在相机坐标 X 方向平移 +1；相机自身再向 X 方向平移 +0.2，即观察变换 t=(-0.2,0,0)。若原来手点 X=(0,0,5)，K=I，则 G 后是 (1,0,5)，相机后是 (0.8,0,5)，最终横坐标 0.16。若颠倒成先减 0.2 再把“+1”错误解释为相机系增量，结果相同只是这个纯平移例的巧合；一旦有旋转，矩阵不交换，必须保持 G 在观察变换之前。用旋转 90° 的测试能真正抓住换序 bug。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：场景框与局部拖拽点的层次变换；非作者 UI 或重实现源码</span><pre><code>def compose_local_point(point_obj, delta_global, camera_R, camera_t):
+    """point_obj:[...,3]；先对象全局增量，再世界到当前相机。"""
+    point_world = point_obj + delta_global
+    return point_world @ camera_R.transpose(-1,-2) + camera_t
+
+def local_drag_to_screen(uv, depth, global_deltas, K0, K_path,
+                         rotations, translations, inherits_global=True):
+    """uv:[B,N,2]；depth:[B,N]；global_deltas:[B,L,N,3]。"""
+    hom = torch.cat([uv,torch.ones_like(uv[...,:1])],dim=-1)
+    rays = torch.linalg.solve(K0,hom.transpose(1,2)).transpose(1,2)
+    scene0 = rays*depth[...,None]
+    gate = 1.0 if inherits_global else 0.0
+    scene = scene0[:,None] + gate*global_deltas
+    camera = torch.einsum('blij,blnj->blni',rotations,scene)
+    camera = camera + translations[:,:,None,:]
+    uvw = torch.einsum('bij,blnj->blni',K_path,camera)
+    return uvw[...,:2]/uvw[...,2:].clamp_min(1e-6)
+
+# 对象外的点设 inherits_global=False；相机后方点还需由 valid mask 剔除。</code></pre></div>
+  <p>训练模型只接收投影后的二维信号，Motion Signal Translation 通常不需要作为生成损失里的可微模块。它是<strong>推理前的确定性条件构造器</strong>；生成网络的梯度只从 flow loss 流向 DiT 和新增条件层，不会反向更新 YOLO、SAM、单目深度或用户轨迹。这种分离降低训练数据要求，却意味着几何预处理错误不能在训练时被网络自动纠正。</p>
+</section>
+
+<section class="doc-block" id="dct-track-representation">
+  <h2>5. 论文的 track representation：为何把 N×L×2 压成 N×10×2</h2>
+  <p>论文把每条点轨迹看成长度 L 的两个时间信号 x[l]、y[l]。直接给每帧每点一个 token 需要 N·L 个条件 token，轨迹密度和长度增加时注意力开销迅速上升。作者选择离散余弦变换（DCT），利用轨迹通常以低频时间变化为主的特点，只保留 K=10 个系数，得到 C<sub>traj</sub>∈R<sup>N×K×2</sup>；每条轨迹再投影成一个 token，而不是每个系数一个 token。</p>
+  <p>采用论文所需的正交归一化 DCT-II，x 的第 k 个系数 c<sub>k</sub>=α<sub>k</sub>Σ<sub>l=0…L−1</sub>x[l]cos(π(2l+1)k/(2L))，其中 α₀=√(1/L)，其余 α<sub>k</sub>=√(2/L)。逆变换为 x̂[l]=Σ<sub>k=0…K−1</sub>α<sub>k</sub>c<sub>k</sub>cos(π(2l+1)k/(2L))。当 K=L 时无损（忽略浮点误差）；K&lt;L 时是在余弦基上的最小二乘低通近似。</p>
+  <div class="math-scroll"><div class="math">c<sub>k</sub>=α<sub>k</sub>Σ<sub>l</sub>x[l]cos(π(2l+1)k/2L)，　C<sub>traj</sub>∈R<sup>N×K×2</sup>，K=10<span class="equation-number">(3)</span></div></div>
+  <p>对 k=0，cos 项全为 1，所以 c₀=(1/√L)Σx[l]；若用未归一化 DCT，则 c₀=Σx[l]。两种库 convention 的系数数值不同，但都属于“直流项”。论文说 DC component 编码初始位置、显式锚定轨迹起点；严格从 DCT 数学看，标准 DCT-II 的 c₀本身是时间均值，并非仅由 x[0]决定。要在首帧位置 c₀ 与严格静止轨迹上验证作者表述时，还需知道其实现是否先减去起点或采用其他规范化；论文未给这层细节。因此本文不擅自把“均值”改写成“起点值”，而是指出<strong>起点锚定是论文声明，DCT-II 公式本身并不足以证明它</strong>。</p>
+  <p>与稠密 Gaussian map 相比，DCT 压缩了时间维且避免密轨迹在 map 中混淆；与 Plücker 射线参数相比，训练无需相机位姿标签，且同一点轨迹表示还能容纳局部和物体运动。代价是截断会平滑快速折返，严重遮挡下还需要可见性或无效点规则；论文核心公式只写 N×K×2，没有给每条轨迹附加 visibility 通道。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：正交 DCT-II 与前 K 项重建，对应论文第 3.3 节而非公开仓库函数</span><pre><code>import torch
+
+def dct_encode_tracks(tracks, K=10):
+    """tracks:[N,L,2]，xy 最后一维；输出 [N,K,2]，ortho 归一化。"""
+    assert tracks.ndim == 3 and tracks.shape[-1] == 2
+    N,L,_ = tracks.shape
+    assert 1 &lt;= K &lt;= L
+    k = torch.arange(K, dtype=tracks.dtype, device=tracks.device)[:,None]
+    l = torch.arange(L, dtype=tracks.dtype, device=tracks.device)[None,:]
+    basis = torch.cos(torch.pi*(2*l+1)*k/(2*L))       # [K,L]
+    basis[0] *= (1.0/L)**0.5
+    if K &gt; 1: basis[1:] *= (2.0/L)**0.5
+    return torch.einsum('kl,nlc->nkc', basis, tracks)
+
+def dct_decode_tracks(coeff, L):
+    N,K,_ = coeff.shape
+    k = torch.arange(K, dtype=coeff.dtype, device=coeff.device)[:,None]
+    l = torch.arange(L, dtype=coeff.dtype, device=coeff.device)[None,:]
+    basis = torch.cos(torch.pi*(2*l+1)*k/(2*L))
+    basis[0] *= (1.0/L)**0.5
+    if K &gt; 1: basis[1:] *= (2.0/L)**0.5
+    return torch.einsum('kl,nkc->nlc', basis, coeff)
+
+x = torch.randn(7,32,2,dtype=torch.float64)
+c = dct_encode_tracks(x,10)
+assert c.shape == (7,10,2)
+assert torch.allclose(dct_decode_tracks(dct_encode_tracks(x,32),32),x)
+assert torch.allclose(dct_encode_tracks(torch.ones_like(x),10)[:,1:],0)</code></pre></div>
+  <p>若把归一化因子加到两个方向不一致，重建会整体缩放；若对 [N,L,2] 的最后一维做 DCT，就变成 x/y 混合而非时间压缩。必须检查 <code>einsum</code> 的 l 轴。点数 N 可变但批处理常需 padding/mask，不能让补零轨迹被当作真实静止点参与注意力；论文没有公开这一 mask 细节，属于复现必须补齐的工程接口。</p>
+</section>
+
+<section class="doc-block" id="bbox-conditioning">
+  <h2>6. Bbox 为什么是彩色时空图：位置、尺度和对象身份一起进 VAE</h2>
+  <p>论文将每个物体的 bbox 序列栅格化为带唯一颜色的 RGB 帧，C<sub>bbox</sub><sup>RGB</sup>∈R<sup>L×H×W×3</sup>，再用基座同一个预训练 3D-VAE 编码为 C<sub>bbox</sub>∈R<sup>L′×H′×W′×C</sup>，patchify 后与 noisy video latent tokens 相加。矩形中心给位置，宽和高给尺度/形状，时序变化给轨迹，颜色负责区分多个物体。与把四个欧氏坐标直接拼到视觉 token 相比，这种表示天然与视频的空间网格、时间压缩对齐，物体身份也不依赖每帧重新排列顺序。</p>
+  <p>此设计的代价也明确：颜色不是物理 RGB 外观，而是条件索引；两个框重叠时必须有覆盖/合成规则，VAE 会平滑硬边界，颜色值经归一化后须稳定。对象数超过固定调色板时需要扩展颜色或明确上限，不能用 += 无约束叠加使颜色撞车。若使用论文式相加，条件与 noisy token 的 grid 必须相同，L′、H′、W′ 任一不一致都不能广播蒙混过去。</p>
+  <div class="code-block"><span class="code-label">官方最小重实现源码节选 · <a class="file-ref" href="https://github.com/Doubiiu/MotionCanvas/blob/c3e44872a91796e823fd2e143d5e3f2ce8cdca81/examples/wanvideo/dataset.py#L424-L498">examples/wanvideo/dataset.py:424–498</a> · process_mask 的调色板与面积过滤</span><pre><code>bbox_mask = np.zeros((T, H, W, 3), dtype=np.uint8) * 255
+valid_ids = [id for id, name in id_and_names.items()
+             if name in self.moving_noun]
+sampled_colors = random.sample(self.color_palette,
+                              min(len(valid_ids),len(self.color_palette)))
+color_cycle = itertools.cycle(sampled_colors)
+id_to_color = {valid_id:next(color_cycle) for valid_id in valid_ids}
+# 后续逐对象逐帧：
+area_change = abs(area-prev_area)/(prev_area+1e-5)
+if area_change > 0.5:
+    is_valid = False
+if is_valid and area > 0:
+    bbox_mask[t,ymin:ymax,xmin:xmax] += color</code></pre></div>
+  <p>这段源码有三个值得停下来的地方。第一，初始化表达式 <code>zeros*255</code> 实际仍为全零，而不是注释暗示的白色；第二，<code>min</code> 只限制采样列表长度，<code>valid_ids</code> 很多时 <code>cycle</code> 会复用颜色，不保证所有物体全局唯一；第三，相邻面积变化超过 0.5 就只跳过当前帧绘制，没有显式把后续轨迹全部删掉。论文所述 DEVA、IoU 等完整离线筛选并不在这些行里，不能把它们归到 <code>process_mask</code>。</p>
+  <div class="code-block"><span class="code-label">官方最小重实现源码节选 · <a class="file-ref" href="https://github.com/Doubiiu/MotionCanvas/blob/c3e44872a91796e823fd2e143d5e3f2ce8cdca81/diffsynth/pipelines/wan_video_motioncanvas.py#L27-L55">wan_video_motioncanvas.py:27–55</a> 与 <a class="file-ref" href="https://github.com/Doubiiu/MotionCanvas/blob/c3e44872a91796e823fd2e143d5e3f2ce8cdca81/diffsynth/pipelines/wan_video_motioncanvas.py#L345-L379">345–379</a> · ZeroConv3D 与 bbox latent 相加准备</span><pre><code>class ZeroConv3D(torch.nn.Module):
+    def __init__(self, channels):
+        super().__init__()
+        self.conv = torch.nn.Conv3d(channels,channels,kernel_size=1)
+        torch.nn.init.zeros_(self.conv.weight)
+        torch.nn.init.zeros_(self.conv.bias)
+    def forward(self,x): return self.conv(x)
+
+# WanVideoPipeline_motioncanvas.__init__:
+self.bbox_zeroconv = ZeroConv3D(16)
+self.downsample_ratios = [4,8,8]
+# prepare_motioncanvas_kwargs:
+bbox_latents = self.encode_video(bbox_mask,**tiler_kwargs)
+lat_c = bbox_latents.shape[1]                  # 16
+bbox_latents = self.bbox_zeroconv(bbox_latents)
+track_video,track_pos,track_info = get_video_track_video(
+    cotracker,video_rgb,object_masks_per_sample,
+    self.downsample_ratios,lat_c,grid_size=12,
+    device=self.device,dtype=torch.float32)</code></pre></div>
+  <p>调用链是训练或推理的 <code>prepare_motioncanvas_kwargs</code> → <code>encode_video</code> → <code>WanVideoVAE.encode</code> → <code>ZeroConv3D.forward</code>，随后调用者在 noisy latents 上做加法。零初始化让初始输出精确为零，但不妨碍学习：对卷积权重 W 有 ∂L/∂W=(∂L/∂z)·bbox_latent，只要上游梯度和条件不为零就能更新。它不是论文明确描述的新增层，而是公开最小重实现为稳定引入 bbox 所加的可训练适配层；不要借用 ControlNet 的整体结构来命名它。</p>
+</section>
+
+<section class="doc-block" id="official-track-map">
+  <h2>7. 公开重实现的轨迹图：从 CoTracker3 到 16 通道散射，不是 DCT token</h2>
+  <p>固定提交的 <code>get_video_track_video</code> 接收 video_tensor [B,T,C,H,W]，以 50% 概率使用 CoTracker3 的 12×12 grid query，否则在首帧物体 mask 内随机取 144 个 query，mask 为空则退回全图随机采样。模型返回 pred_tracks [B,T,N,2] 与 pred_visibility [B,T,N,1]，先通过 <code>random_drop_tracks_fully</code> 随机保留 1…N 条，再调用 <code>create_pos_feature_map</code>。这与论文“80% 概率选 N~U(0,100)，另有各 10% 只选动物体/非动物体区域”的训练采样不同，不能混写概率。</p>
+  <p><code>get_pos_emb</code> 给每个 track ID 产生 16 维 sin/cos 嵌入，SKIP_ZERO=True 令位置索引加一；它不是对坐标做 Fourier encoding，而是对<strong>轨迹编号</strong>编码，以区分同一位置的不同轨迹。轨迹时间按 [4,8,8] 下采样，默认 sample 而非 average：取帧 0,4,8,…。坐标也除以 8 并转 long，之后仅在 visibility 为真且 0≤x&lt;W′、0≤y&lt;H′ 时，把对应 16 维向量用 <code>index_put_(accumulate=True)</code> 加到 feature_map [B,T′,H′,W′,16]。最后 permute 为 [B,16,T′,H′,W′]。</p>
+  <div class="code-block"><span class="code-label">官方最小重实现源码节选 · <a class="file-ref" href="https://github.com/Doubiiu/MotionCanvas/blob/c3e44872a91796e823fd2e143d5e3f2ce8cdca81/diffsynth/pipelines/tracker_utils.py#L139-L171">diffsynth/pipelines/tracker_utils.py:139–171</a> · 时间/空间下采样、可见性和散射</span><pre><code>x_coords = (sampled_tracks[...,0]/w_down).long()
+y_coords = (sampled_tracks[...,1]/h_down).long()
+valid_mask = sampled_visibility &amp; (x_coords&gt;=0) &amp; (x_coords&lt;W_prime) \
+             &amp; (y_coords&gt;=0) &amp; (y_coords&lt;H_prime)
+b_idx,t_idx,tr_idx = torch.where(valid_mask)
+x_valid = x_coords[b_idx,t_idx,tr_idx]
+y_valid = y_coords[b_idx,t_idx,tr_idx]
+embeddings_valid = tracks_embs[b_idx,tr_idx]
+feature_map.index_put_(
+    indices=(b_idx,t_idx,y_valid,x_valid),
+    values=embeddings_valid,accumulate=True)
+return feature_map,None</code></pre></div>
+  <p>同一格点多个点会相加，这是叠加而非取平均；visibility 在此真正决定条件是否写入。下采样会丢掉一个四帧窗口内的中间极值，作者还提供 average 分支对可见坐标取平均，但默认 sample。复现时应记录 query 来源、随机种子、轨迹保留数、可见度和碰撞格点，单看生成视频无法区分这些误差来源。</p>
+  <p><code>create_pos_feature_map</code> 注释期望 [B,T,N,2]，而 <code>generate_custom_feature_map</code> 接收 [T,N,H,W] 的图式轨迹并经 <code>resize_tracks</code> 转换。这说明推理可以提供自定义轨迹图，但 <code>resize_tracks</code> 强制只支持 sample，且函数依赖每帧每轨恰有一个非零点。真正可用的用户轨迹到该格式的预处理需自行核对，不能假定一句 API 就覆盖论文的场景几何。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：与公开散射逻辑同语义的纯 PyTorch 小张量参考；用于测试，不是复制官方 DCT</span><pre><code>def scatter_track_ids(tracks, visible, track_emb, max_hw, ratios=(4,8,8)):
+    """tracks:[B,T,N,2]=(x,y); visible:[B,T,N]; track_emb:[N,C].
+       输出 [B,C,(T-1)//4+1,H/8,W/8]，H,W 由 max_hw 显式给出。"""
+    B,T,N,_ = tracks.shape
+    t_down,h_down,w_down = ratios
+    H,W = max_hw
+    Tp,Hp,Wp = (T-1)//t_down+1,H//h_down,W//w_down
+    out = tracks.new_zeros(B,Tp,Hp,Wp,track_emb.shape[-1])
+    sampled = tracks[:,::t_down][:,:Tp]
+    vis = visible[:,::t_down][:,:Tp]
+    xy = (sampled / tracks.new_tensor([w_down,h_down])).long()
+    valid = vis &amp; (xy[...,0]>=0) &amp; (xy[...,0]&lt;Wp) \
+                &amp; (xy[...,1]>=0) &amp; (xy[...,1]&lt;Hp)
+    for b,t,n in valid.nonzero():
+        x,y = xy[b,t,n].tolist()
+        out[b,t,y,x] += track_emb[n]
+    return out.permute(0,4,1,2,3)</code></pre></div>
+  <p>这段参考实现让 <code>max_hw</code> 由调用者提供，避免从最大轨迹坐标猜画布大小。它也没有实现 CoTracker 查询、随机丢轨或 RGB/VAE。测试碰撞时，两条轨迹落在同一 8×8 cell，输出应为两嵌入之和；不可见轨迹即使在界内也必须完全为零。</p>
+</section>
+
+<section class="doc-block" id="attention-adapter">
+  <h2>8. Condition、attention 与 adapter：四条路径各在哪里进入</h2>
+  <p>论文和公开版都保留图像、轨迹、bbox、文本四类条件，但注入不能笼统称为“adapter”。论文轨迹是 DCT token 的 in-context conditioning，bbox 经 VAE 后与 noisy video tokens 相加；公开版进一步把 track map 与图像条件 y 拼通道、patchify 后<strong>拼到主 token 序列尾部</strong>。文本与 CLIP 图像 embedding 则进入 cross-attention。自注意力能看到主/轨迹两个 token 区域，交叉注意力才读文本和 CLIP，两条路径作用不同。</p>
+  <p>公开 <code>DiTBlock.forward</code> 的顺序为：时间调制 LayerNorm → 带 RoPE 的 self-attention 与门控残差 → 文本/图像 cross-attention 残差 → 时间调制 FFN 与门控残差。self-attention 的 Q,K,V 都来自拼接后的视觉/轨迹 token，因此主 token 可以读轨迹，轨迹 token 也会读主 token；cross-attention 中 Q 来自视觉，文本 K,V 来自 UMT5 context，另有前 257 个 CLIP token 经独立 k_img/v_img 注意力后相加。</p>
+  <div class="code-block"><span class="code-label">官方最小重实现源码节选 · <a class="file-ref" href="https://github.com/Doubiiu/MotionCanvas/blob/c3e44872a91796e823fd2e143d5e3f2ce8cdca81/diffsynth/models/wan_video_motioncanvas.py#L170-L222">diffsynth/models/wan_video_motioncanvas.py:170–222</a> · CrossAttention 与 DiTBlock</span><pre><code># CrossAttention.forward：has_image_input=True
+img = y[:,:257]
+ctx = y[:,257:]
+q = self.norm_q(self.q(x))
+k,v = self.norm_k(self.k(ctx)),self.v(ctx)
+x = self.attn(q,k,v)
+k_img = self.norm_k_img(self.k_img(img))
+v_img = self.v_img(img)
+x = x + flash_attention(q,k_img,v_img,num_heads=self.num_heads)
+return self.o(x)
+# DiTBlock.forward：
+input_x = modulate(self.norm1(x),shift_msa,scale_msa)
+x = self.gate(x,gate_msa,self.self_attn(input_x,freqs))
+x = x + self.cross_attn(self.norm3(x),context)
+input_x = modulate(self.norm2(x),shift_mlp,scale_mlp)
+x = self.gate(x,gate_mlp,self.ffn(input_x))</code></pre></div>
+  <p>轨迹的序列拼接在 <code>model_fn_wan_video</code> 和 <code>WanModel.forward</code> 各有一份：先 x=[noisy_latent;y] 按通道拼为 52，track 也同样拼 y 为 52；两者通过共享 Conv3d patchify 得到同维 token，再按序列维 concat。位置编码分别用相同帧、相同 h/w 网格生成后 concat。输出 head 作用于整个拼接序列，却只保留 <code>x[:,:original_F*h*w,:]</code>，所以不会解码轨迹条件本身。</p>
+  <div class="code-block"><span class="code-label">官方最小重实现源码节选 · <a class="file-ref" href="https://github.com/Doubiiu/MotionCanvas/blob/c3e44872a91796e823fd2e143d5e3f2ce8cdca81/diffsynth/pipelines/wan_video_motioncanvas.py#L631-L708">wan_video_motioncanvas.py:631–708</a> · model_fn_wan_video 的通道与序列拼接</span><pre><code>context = dit.text_embedding(context)
+if dit.has_image_input:
+    x = torch.cat([x,y],dim=1)
+    clip_embdding = dit.img_emb(clip_feature)
+    context = torch.cat([clip_embdding,context],dim=1)
+    if traj_video is not None:
+        traj_video = torch.cat([traj_video,y],dim=1)
+x,(f,h,w) = dit.patchify(x)
+original_F = f
+if traj_video is not None:
+    traj_video,(original_F,_,_) = dit.patchify(traj_video)
+    # 两条分支分别构造 time_freqs,h_freqs,w_freqs
+    freqs = torch.cat([freqs,traj_freqs],dim=1)
+    x = torch.cat([x,traj_video],dim=1)
+for block_id,block in enumerate(dit.blocks):
+    x = block(x,context,t_mod,freqs)
+x = dit.head(x,t)
+x = x[:,:original_F*h*w,:]
+return dit.unpatchify(x,(original_F,h,w))</code></pre></div>
+  <p>这一实现不是外挂一个冻结主模型旁的 ControlNet：self-attention 的序列长度真实翻倍，代价近似从 S² 增至 (2S)²；模型函数直接把两支送进所有 blocks。它也不是简单的特征相加。若把轨迹误加到主 token，形状虽可能兼容，却抹掉了“第二组可查询 token”的计算结构，和公开版完全不同。</p>
+  <p>梯度上，flow loss 从主 token 输出反传，经过 self-attention 时同样进入轨迹 token 表示和共享 patch embedding，再进入 track 条件分支；训练不需要对用户坐标求导。VAE、文本、CLIP 由整个 pipe 先 <code>requires_grad_(False)</code> 冻结。公开 full 模式又打开 denoising_model，并单独打开 bbox_zeroconv，故参数范围与论文内部“只优化 DiT blocks 和新增 Linear/MLP”相似但不完全相同。</p>
+</section>
+
+<section class="doc-block" id="tensor-shapes">
+  <h2>9. 逐轴跟踪 49 帧 480×832：从 RGB 到 40,560 个视觉/轨迹 token</h2>
+  <p>下面数值例属于公开 1.3B 重实现，不是论文内部 32 帧 640×352 模型的形状。README 声明最高 49 帧、832×480，训练脚本采用 height=480、width=832、num_frames=49。Wan VAE 时间/空间压缩率由 <code>downsample_ratios=[4,8,8]</code> 指定，latent 为 [B,16,13,60,104]，其中 13=(49−1)/4+1。噪声、真实视频 latent 与 bbox latent 都保持此网格。</p>
+  <p><code>encode_image</code> 为首帧构造 y：mask 最初 [1,49,60,104]，只留首帧为 1，再对首个 mask 通道 repeat 4 次形成 52 个 mask 通道，重排成 13×4 个时间组；与 16 通道首帧/零视频 latent 拼成 36 通道，最后 y=[B,36,13,60,104]。首帧另有 CLIP 特征 [B,257,1280]，文本 UMT5 特征 [B,512,4096]，投影到 DiT dim=1536 后拼成 [B,769,1536] context。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>公开版阶段</th><th>具体形状（B=1）</th><th>轴语义与条件/梯度</th></tr></thead><tbody>
+    <tr><td>RGB 视频 / bbox mask</td><td>[1,3,49,480,832]</td><td>C,T,H,W；bbox 与视频同 crop/resize</td></tr>
+    <tr><td>CoTracker 输出</td><td>tracks [1,49,N,2]；visibility [1,49,N,1]</td><td>像素 x,y；N 初始可为 144，随后随机保留</td></tr>
+    <tr><td>视频与 bbox latent</td><td>[1,16,13,60,104]</td><td>VAE 编码；视频 no_grad，ZeroConv 可训练</td></tr>
+    <tr><td>track_video</td><td>[1,16,13,60,104]</td><td>track ID 的 16 维 sin/cos 散射图</td></tr>
+    <tr><td>y：首帧 mask + VAE</td><td>[1,36,13,60,104]</td><td>20 个重排 mask 通道 + 16 latent 通道</td></tr>
+    <tr><td>主/轨迹 Conv3d 输入</td><td>各 [1,52,13,60,104]</td><td>16+36 或 16+36；共享 patchify</td></tr>
+    <tr><td>patch=(1,2,2) 后网格</td><td>f=13,h=30,w=52</td><td>每支 S=13×30×52=20,280 tokens</td></tr>
+    <tr><td>DiT self-attention 输入</td><td>[1,40,560,1536]</td><td>主 token + 轨迹 token；12 头，每头 128</td></tr>
+    <tr><td>cross-attention context</td><td>[1,769,1536]</td><td>前 257 个 CLIP，后 512 个文本</td></tr>
+    <tr><td>head 裁回与 VAE decode</td><td>[1,16,13,60,104] → 49 RGB 帧</td><td>只解主 token，不把 track 分支当视频</td></tr>
+  </tbody></table></div>
+  <p>20,280 这个数不是 VAE  latent 元素数，而是 patch 后 token 数。16×13×60×104=1,297,920 个标量；主 token 是 [20280,1536]，已经包含每 patch 的通道聚合。轨迹支路加入后 S=40,560，标准 self-attention 若显式保存分数矩阵，单头单个 batch 就有 40,560²≈16.45 亿个分数，FP16 约 3.29 GB，12 头更无法按朴素方式常驻；代码优先尝试 FlashAttention/SageAttention 正是为了规避这种物化开销。</p>
+  <div class="code-block"><span class="code-label">官方最小重实现源码节选 · <a class="file-ref" href="https://github.com/Doubiiu/MotionCanvas/blob/c3e44872a91796e823fd2e143d5e3f2ce8cdca81/diffsynth/pipelines/wan_video_motioncanvas.py#L219-L243">wan_video_motioncanvas.py:219–243</a> · encode_image 的首帧 mask 与 36 通道 y</span><pre><code>clip_context = self.image_encoder.encode_image([image])
+msk = torch.ones(1,num_frames,height//8,width//8,device=self.device)
+msk[:,1:] = 0
+vae_input = torch.concat([image.transpose(0,1),
+    torch.zeros(3,num_frames-1,height,width).to(image.device)],dim=1)
+msk = torch.concat([torch.repeat_interleave(msk[:,0:1],repeats=4,dim=1),
+                    msk[:,1:]],dim=1)
+msk = msk.view(1,msk.shape[1]//4,4,height//8,width//8)
+msk = msk.transpose(1,2)[0]
+y = self.vae.encode([vae_input.to(dtype=self.torch_dtype,
+    device=self.device)],device=self.device,tiled=tiled,
+    tile_size=tile_size,tile_stride=tile_stride)[0]
+y = torch.concat([msk,y]).unsqueeze(0)
+return {"clip_feature":clip_context,"y":y}</code></pre></div>
+  <p>训练分支在 <code>visualize_during_training</code> 中将 latent 形状误当成 RGB 形状再换算回 num_frames_，若用于普通训练可视化需特别检查；正常 <code>__call__</code> 输入是 RGB height/width，调用 <code>encode_image</code> 时 num_frames_=(latent_T−1)×4+1。不要将这两条约定拼成“encode_image 永远收 latent 帧数”。</p>
+</section>
+
+<section class="doc-block" id="flow-training">
+  <h2>10. Flow matching 训练：论文 t 与公开版 σ 的方向为什么相反</h2>
+  <p>论文设真实视频 latent 为 X¹，噪声 X⁰∼N(0,I)，定义 X<sup>t</sup>=tX¹+(1−t)X⁰。因此 t=0 是纯噪声，t=1 是数据，目标速度 dX<sup>t</sup>/dt=X¹−X⁰。网络 v<sub>θ</sub>(X<sup>t</sup>,t|C<sub>img</sub>,C<sub>traj</sub>,C<sub>bbox</sub>,C<sub>txt</sub>) 预测这个速度，优化对所有相关随机量的平方 L2 期望：</p>
+  <div class="math-scroll"><div class="math">min<sub>θ</sub>E‖(X¹−X⁰)−v<sub>θ</sub>(X<sup>t</sup>,t|C<sub>img</sub>,C<sub>traj</sub>,C<sub>bbox</sub>,C<sub>txt</sub>)‖²₂<span class="equation-number">(4)</span></div></div>
+  <p>公开 scheduler 使用 σ 表示噪声占比：X<sub>σ</sub>=(1−σ)X¹+σX⁰，σ=1 接近纯噪声、σ=0 是数据。令 σ=1−t，则 dX<sub>σ</sub>/dσ=X⁰−X¹，恰与论文速度反号。因此公开 <code>training_target</code> 返回 <code>noise-sample</code>，即 X⁰−X¹，并不与论文矛盾；如果直接把公开代码的 target 改成 <code>sample-noise</code> 而不同时改 step，就会把积分方向弄反。</p>
+  <div class="code-block"><span class="code-label">官方最小重实现源码节选 · <a class="file-ref" href="https://github.com/Doubiiu/MotionCanvas/blob/c3e44872a91796e823fd2e143d5e3f2ce8cdca81/diffsynth/schedulers/flow_match.py#L18-L79">diffsynth/schedulers/flow_match.py:18–79</a> · σ shift、Euler 更新、噪声插值和 target</span><pre><code>self.sigmas = self.shift*self.sigmas/(1+(self.shift-1)*self.sigmas)
+self.timesteps = self.sigmas*self.num_train_timesteps
+if training:
+    x = self.timesteps
+    y = torch.exp(-2*((x-num_inference_steps/2)/num_inference_steps)**2)
+    y_shifted = y-y.min()
+    self.linear_timesteps_weights = y_shifted*(num_inference_steps/y_shifted.sum())
+# step：当前 sigma → 下一 sigma_
+prev_sample = sample + model_output*(sigma_-sigma)
+# add_noise / target：
+sample = (1-sigma)*original_samples + sigma*noise
+target = noise - sample</code></pre></div>
+  <p>shift=5 会把 σ 映射为 5σ/(1+4σ)，使模型在高噪区域停留更久的调度权重；<code>set_timesteps(1000,training=True)</code> 还建立一个以 500 附近较大的时间权重，并归一化均值为 1。训练采一个 timestep_id，再对整段 latent 使用同一 σ；MSE 转 float32 后乘该权重。论文未描述这种特定时间权重，不能把它回填到论文公式。</p>
+  <div class="code-block"><span class="code-label">官方最小重实现源码节选 · <a class="file-ref" href="https://github.com/Doubiiu/MotionCanvas/blob/c3e44872a91796e823fd2e143d5e3f2ce8cdca81/examples/wanvideo/train_wan_1.3b_motioncanvas.py#L135-L179">examples/wanvideo/train_wan_1.3b_motioncanvas.py:135–179</a> · training_step 的条件和损失</span><pre><code>bbox_latents,track_video,track_info = self.pipe.prepare_motioncanvas_kwargs(
+    video_rgb=video_rgb,video_frame_num=vid_f,bbox_mask=bbox_mask,
+    reference_imgs_indicator=reference_imgs_indicator,
+    object_bbox_masks=object_bbox_masks,object_masks=object_masks,
+    cotracker=self.cotracker,tiler_kwargs=self.tiler_kwargs)
+if torch.rand(1).item() &lt; self.p_drop_traj:
+    track_video = torch.zeros_like(track_video).to(latents.dtype)
+noise = torch.randn_like(latents)
+timestep_id = torch.randint(0,self.pipe.scheduler.num_train_timesteps,(1,))
+timestep = self.pipe.scheduler.timesteps[timestep_id].to(
+    dtype=self.pipe.torch_dtype,device=self.pipe.device)
+noisy_latents = self.pipe.scheduler.add_noise(latents,noise,timestep)
+training_target = self.pipe.scheduler.training_target(latents,noise,timestep)
+noisy_latents = noisy_latents + bbox_latents
+noise_pred = self.pipe.denoising_model()(
+    noisy_latents,track_video,timestep=timestep,
+    **prompt_emb,**extra_input,**image_emb,
+    use_gradient_checkpointing=self.use_gradient_checkpointing)
+loss = F.mse_loss(noise_pred.float(),training_target.float())
+loss = loss*self.pipe.scheduler.training_weight(timestep)</code></pre></div>
+  <p>调用链为 <code>train_1.3b.sh → torchrun → train(args,logger) → Lightning Trainer.fit → LightningModelForTrain.training_step → prepare_motioncanvas_kwargs / scheduler.add_noise → WanModel.forward</code>。bbox 与轨迹各有 0.1 概率置零，但 CFG 的负分支推理仍接收相同运动条件，仅文本换成 negative prompt，所以公开版实现的是<strong>文本 classifier-free guidance</strong>，不是把轨迹也当 CFG 差分。论文同样只说文本 CFG。</p>
+</section>
+
+<section class="doc-block" id="data-freezing-training">
+  <h2>11. 数据、参数冻结与两套训练配置：论文实验不能直接套公开默认</h2>
+  <p>论文先收集约 110 万内部高质量视频，用 DEVA panoptic segmentation 得到 mask 并拟合 bbox，用 RAFT 链式光流构造稀疏点轨迹。过滤关键词、轨迹有效长度、相邻帧 IoU、尺寸变化、中心位移和可动物体类别后剩约 60 万。训练视频以 32/64 帧、12/24 FPS、640×352 为主，DiT 微调 100K steps，总 batch 256，AdamW lr=1e−5、weight decay=0.1；16 个节点、每节点 8 张 H100 80GB，共 128 张。只优化 DiT transformer blocks 和 bbox/DCT 新增 Linear/MLP，其余模块冻结。</p>
+  <p>公开版训练数据接口是 <code>data.csv</code> 中的视频 OSS key、caption、external_info 标注 JSON，并依赖私有的 <code>ossutils</code> 路径配置；<code>MaskJsonLoader</code> 读取每个对象的 RLE mask、面积与 bbox，<code>process_mask</code> 按 moving noun 清单过滤。它不包含论文 110 万数据、DEVA/RAFT 离线生成脚本或可公开下载的完整训练集。即使下载公开权重，也不能声称复现了论文数据管线。</p>
+  <p>公开 <code>train_1.3b.sh</code> 使用 8 节点×8 GPU、49 帧、15 FPS、480×832、full DiT、DeepSpeed stage 1、lr=5e−5，每 GPU batch=1、梯度累积 1；Python 的 AdamW weight decay=1e−3，LinearLR 从 0.02 起 warmup 500 steps。以上每一项都与论文相应数字分开记录。1.3B 的 DiT dim=1536、30 层、12 头，输入通道根据 I2V 模型 hash 为 36，MotionCanvas 拼噪声后实际 Conv3d 输入为 52。</p>
+  <div class="code-block"><span class="code-label">官方最小重实现源码节选 · <a class="file-ref" href="https://github.com/Doubiiu/MotionCanvas/blob/c3e44872a91796e823fd2e143d5e3f2ce8cdca81/examples/wanvideo/train_wan_1.3b_motioncanvas.py#L50-L90">train_wan_1.3b_motioncanvas.py:50–90</a> 与 <a class="file-ref" href="https://github.com/Doubiiu/MotionCanvas/blob/c3e44872a91796e823fd2e143d5e3f2ce8cdca81/examples/wanvideo/train_wan_1.3b_motioncanvas.py#L182-L199">182–199</a> · 冻结边界、优化器与 warmup</span><pre><code>self.pipe = WanVideoPipeline_motioncanvas.from_model_manager(model_manager)
+self.pipe.scheduler.set_timesteps(1000,training=True)
+self.freeze_parameters()                 # pipe 全部先冻住
+if train_architecture == "lora":
+    self.add_lora_to_model(self.pipe.denoising_model(), ...)
+else:
+    self.pipe.denoising_model().requires_grad_(True)
+self.pipe.bbox_zeroconv.requires_grad_(True)
+# configure_optimizers：
+trainable_modules = list(filter(lambda p:p.requires_grad,
+    self.pipe.denoising_model().parameters())) + list(filter(
+    lambda p:p.requires_grad,self.pipe.bbox_zeroconv.parameters()))
+optimizer = torch.optim.AdamW(trainable_modules,
+    lr=self.learning_rate,weight_decay=1e-3)
+scheduler = torch.optim.lr_scheduler.LinearLR(
+    optimizer,start_factor=0.02,total_iters=500)</code></pre></div>
+  <p>冻结函数还把 pipe 设为 eval，再把 denoising_model 与 bbox_zeroconv 设回 train；这影响 dropout/BN 等训练态，而 requires_grad 决定梯度，二者不能混为一谈。优化器只收集 requires_grad 参数，VAE、文本、CLIP 和 CoTracker 不在内。公开代码支持 LoRA 选项，但 shell 选择 full；不能看到 <code>train_architecture="lora"</code> 的 Python 默认值就声称发布训练默认是 LoRA，因为命令行显式覆盖为 full。</p>
+  <div class="doc-note"><p><strong>复现优先级：</strong>若要核对论文结论，应以论文 100K、batch 256、1e−5、0.1、32/64 帧及内部 DiT 为协议；若要运行作者发布的最小实现，则另建配置，使用 49 帧 Wan、固定提交与对应 checkpoint。两者结果不能直接作为同一模型的公平消融。本文两种配置都未执行。</p></div>
+</section>
+
+<section class="doc-block" id="inference-algorithm">
+  <h2>12. 推理完整链路：从 UI 条件到 Euler 反向积分与解码</h2>
+  <p>论文推理首先读取首帧、prompt 和用户时间轴，插值相机位姿与场景 bbox；再经 Motion Signal Translation 生成背景相机轨迹、屏幕框和局部点轨迹。轨迹编码成 N×10×2 DCT，框栅格化为 L×H×W×3 并经 3D-VAE； noisy latent 从噪声端开始，模型在图像、文本、轨迹和 bbox 条件下反复预测速度，最后干净 latent 由 3D-VAE 解码。几何转换每个镜头只需构造一次，不是在每个去噪步重新估计深度。</p>
+  <p>公开 <code>WanVideoPipeline_motioncanvas.__call__</code> 的默认参数是 480×832、81 帧、cfg_scale=5、50 steps、sigma_shift=5；README 的最小实现范围是最多 49 帧，若输入不是 4k+1 会向上取整。因此不要把 Python 的通用默认 81 当成 README 已验证支持的 MotionCanvas 长度。噪声按 [1,16,(F−1)/4+1,H/8,W/8] 生成，正/负 prompt 分别编码；运动条件在两条 CFG 分支中完全相同。</p>
+  <div class="algorithm"><strong>公开重实现的逐步推理：</strong><ol>
+    <li>校验高宽可被 16 整除，将帧数调整为 4k+1；设置从接近 1 到接近 0 的 shifted σ 网格，并在 CPU 按 seed 生成高斯噪声后转设备 dtype。</li>
+    <li>编码正/负文本；<code>prepare_motioncanvas_kwargs</code> 生成 bbox latent 与 track_video，将零卷积后的 bbox latent 加到初始 noisy latent。图像路径提供 36 通道 y 和 CLIP feature。</li>
+    <li>每个 σ：正分支调用 <code>model_fn_wan_video</code>，负分支只替换文本，仍传相同 y/bbox/track；v̂=v̂<sub>neg</sub>+s(v̂<sub>pos</sub>−v̂<sub>neg</sub>)。</li>
+    <li>Euler 更新 z←z+v̂(σ<sub>next</sub>−σ)，Δσ&lt;0，所以预测的 noise−data 速度将状态推向数据端。重复所有步，不在中途 VAE decode。</li>
+    <li>head 输出只裁主 token，unpatchify 为 [B,16,T′,H′,W′]，VAE decode，映射 (−1,1) 到 uint8，返回每条视频的 PIL 帧列表。</li>
+  </ol></div>
+  <div class="code-block"><span class="code-label">官方最小重实现源码节选 · <a class="file-ref" href="https://github.com/Doubiiu/MotionCanvas/blob/c3e44872a91796e823fd2e143d5e3f2ce8cdca81/diffsynth/pipelines/wan_video_motioncanvas.py#L432-L471">wan_video_motioncanvas.py:432–471</a> 与 <a class="file-ref" href="https://github.com/Doubiiu/MotionCanvas/blob/c3e44872a91796e823fd2e143d5e3f2ce8cdca81/diffsynth/pipelines/wan_video_motioncanvas.py#L511-L551">511–551</a> · 初始化、文本 CFG、Euler 与解码</span><pre><code>self.scheduler.set_timesteps(num_inference_steps,
+    denoising_strength=denoising_strength,shift=sigma_shift)
+noise = self.generate_noise((1,16,(num_frames-1)//4+1,
+    height//8,width//8),seed=seed,device=rand_device,dtype=torch.float32)
+latents = noise.to(dtype=self.torch_dtype,device=self.device)
+bbox_latents,traj_video,track_info = self.prepare_motioncanvas_kwargs(...)
+latents = latents + bbox_latents
+for progress_id,timestep in enumerate(self.scheduler.timesteps):
+    noise_pred_posi = model_fn_wan_video(self.dit,x=latents,
+        timestep=timestep,**prompt_emb_posi,**image_emb,**dreamvideo2_kwargs)
+    if cfg_scale != 1.0:
+        noise_pred_nega = model_fn_wan_video(self.dit,x=latents,
+            timestep=timestep,**prompt_emb_nega,**image_emb,**dreamvideo2_kwargs)
+        noise_pred = noise_pred_nega+cfg_scale*(noise_pred_posi-noise_pred_nega)
+    latents = self.scheduler.step(noise_pred,
+        self.scheduler.timesteps[progress_id],latents)
+frames = self.decode_video(latents,**tiler_kwargs)</code></pre></div>
+  <p>论文报告单张 H100 上 352×640、32 帧、50 步约 32 秒，附录限制段又概括为约 2 秒视频 35 秒；两者是不同详略的近似作者报告。README 的公开模型表以 A100、DDIM 50 steps 为表头但未填显存和时间数字。不能把 32 秒写成公开 49 帧 Wan 在本地或 A100 的实测。</p>
+  <p>实际调试要保存四类中间物：screen/scene 轨迹叠图、bbox RGB 帧、track map 各通道、初始与最终 latent 范数。若画面完全静止，先确认 track_video 与 bbox_latent 非零、条件没有因 p_drop 或输入解析被清零，再查 CFG；若几何错向，先检查坐标和矩阵，不应先盲目提高 guidance。</p>
+</section>
+
+<section class="doc-block" id="autoregressive-video">
+  <h2>13. MotionCanvas_AR：16 帧重叠历史解决的不只是“视频更长”</h2>
+  <p>单帧条件 I2V 可以机械地把上一段最后一帧作为下一段首帧，然而一张图没有速度、方向和局部运动相位。即使图像能接上，下一段也可能先停一下、突然反向或改变动作。论文 MotionCanvas_AR 因此额外以 16 帧短片 C<sub>vid</sub> 为条件，每次生成 64 帧，让模型看到上一段的时空上下文，而不是只接最后一张图。</p>
+  <p>该 AR 模型从 32 帧单图条件模型继续微调 120K iterations，其他训练配置保持一致。推理时各段仍可拥有独立运动控制，用户采用 specification–generation loop：为当前段设计镜头，生成，再从生成历史获取下一段条件。为让输入信号更像训练时从真实视频提取的运动，系统结合用户意图与 back-traced motions 重算 screen-space motion signals。它不是普通 self-attention KV cache，也不是把 64 帧模型输入任意拉长。</p>
+  <div class="code-block"><span class="code-label">教学伪代码 · 非官方源码：论文第 3.4 节与附录 D 的段级流程；公开仓库未提供 AR 或 back-trace 实现</span><pre><code>history = None
+chunks = []
+for segment_design in shot_timeline:
+    if history is None:
+        # 基础 MotionCanvas：单张首帧 + 当前 screen-space 条件。
+        conditions = translate_design(segment_design, reference_image)
+        chunk = motioncanvas_i2v(reference_image, conditions, frames=32)
+    else:
+        # MotionCanvas_AR：16 帧历史 + 当前段控制；具体 back-trace 未公开。
+        observed = back_trace_screen_motion(history, segment_design)
+        conditions = recompute_with_user_intent(segment_design, observed)
+        chunk = motioncanvas_ar(history[-16:], conditions, frames=64)
+    chunks.append(chunk)
+    history = chunk if history is None else history + chunk
+video = concatenate_with_defined_overlap_policy(chunks)</code></pre></div>
+  <p>伪代码故意不把重叠 16 帧简单全写进最终输出，实际拼接需要定义哪些是新帧、哪些只作条件，否则动作会重复。back-traced motions 可以来自对上一生成段的跟踪，再用于校正用户当前段轨迹的起点与屏幕参考，但论文没有公开算法公式、遮挡规则或失败阈值；这里只能指出接口，不可虚构实现细节。</p>
+  <p>论文 F.1 还说明低轨迹密度会欠约束：用户 orbit-right 但轨迹太少时，生成可能偏向 truck-left；增加密度能提高遵循度。这与 AR 的接缝问题是两类失败：前者单段控制信息不足，后者段间运动状态不足。增加历史帧不能替代足够空间轨迹，增加轨迹也不能自动消除长时身份漂移。</p>
+</section>
+
+<section class="doc-block" id="ablations-limits-debug">
+  <h2>14. 消融、失败调试与边界：看到“不动”先定位哪一个表示失效</h2>
+  <p>论文表 4 对相机表示做了有针对性的比较：Gaussian map 在 RealEstate10K 上 RotErr 0.8250、FVD 116.47，额外 token 99.7%、延迟 75 秒；Plücker 为 0.5965、25.71、319.2%、210 秒，但需要 RealEstate10K 三维相机位姿训练，且在域内静态场景有效却缺少物体运动泛化；论文 DCT 为 0.6334、34.09、1.1%、32 秒，TransErr 0.2188 为三者最低。这里应得出的结论是<strong>表示的数据需求、表达能力与 token 成本不同</strong>，不是 Plücker 每个指标都差，也不是公开 Wan 版自然继承这组速度。</p>
+  <p>bbox 消融更有解释力：把欧氏 bbox 坐标拼到视觉 token 的 Ours<sub>coord</sub> 在 VIPSeg 上 ObjMC=47.73、FID=46.27，彩色时空图 Ours<sub>map</sub> 为 25.72、42.47。位置控制显著改善而画质也变好，支持“与视觉网格同构的条件更容易被利用”这一设计理由。基线 DragAnything/MOFA-Video/TrackDiffusion 的数字只是论文实验对照，本文不展开它们的内部技术，更不将其他编辑方法混入 MotionCanvas 的实现。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>症状</th><th>优先怀疑</th><th>可执行定位与修复</th></tr></thead><tbody>
+    <tr><td>相机不动或运动方向错误</td><td>轨迹太少、背景点落入物体、K/R/t 约定反了</td><td>叠加静态背景轨迹；用 truck +0.1 的解析例测试；增加密度而非先调 prompt</td></tr>
+    <tr><td>手在屏幕上滑动，身体却正确移动</td><td>局部点漏掉 T<sub>global</sub>，或点不在物体 mask 被错误继承</td><td>分别可视化 scene/local/global/camera 各阶段；检查起点所属 mask 与旋转下变换顺序</td></tr>
+    <tr><td>bbox 不跟随或多物体身份交换</td><td>crop/resize 后框未同步、调色板复用、重叠 += 污染</td><td>逐帧检查颜色 ID 和 xyxy；超过六色时改映射；用 mask 优先级而非颜色相加</td></tr>
+    <tr><td>公开版条件完全无效</td><td>track 全不可见、ZeroConv 权重未加载、bbox 在 drop 后为零</td><td>打印非零率/范数和 checkpoint key；推理固定 drop=0；验证首步条件确实相加/拼接</td></tr>
+    <tr><td>论文 DCT 教学实现产生跳变</td><td>K 截断过快动作、DCT 轴选错、padding 轨迹未 mask</td><td>K=L 做无损回归；检查直流尺度和 [N,L,2]；变长 batch 加轨迹 mask</td></tr>
+    <tr><td>训练 NaN / loss 反号异常</td><td>把公开 noise−sample 错改成 sample−noise，或 bf16 loss 尺度问题</td><td>σ=1/0 做端点测试；恒定 target 验证 Euler；保持 MSE float32 再查梯度</td></tr>
+    <tr><td>长片段接缝停顿或动作重复</td><td>只用单帧续写，16 帧历史被重复拼接，back-trace 缺失</td><td>分开评价接缝速度与视觉质量；明确 overlap policy；不要把基础模型当 AR</td></tr>
+    <tr><td>微距局部运动穿帮</td><td>正面平行平面假设失效，单目深度误差相对物体厚度不可忽略</td><td>缩小深度变化或重做更明确 3D；不要用更大 CFG 掩盖几何错误</td></tr>
+  </tbody></table></div>
+  <p>作者明确列出三项限制：视频扩散推理慢，难以实时；局部运动同深度平面近似不适合极端近景/微距；文本与运动没有显式 harmonization。若文本说猫等待而轨迹让猫前进，显式运动可能覆盖文本暗示，这既是可控性也是条件冲突。附录 F.2 则报告文本对相机运动影响不大，却能引入下雨、转身等动态，因此文本与轨迹应分工记录，而不是断言文本完全不起作用。</p>
+  <p>公开工程还有可移植性风险：训练脚本把 CoTracker 的 <code>torch.hub.load</code> 指向作者机器绝对路径，数据读取依赖 OSS；<code>configure_optimizers</code> 打印时引用未在该作用域定义的 <code>logger</code>，首次运行可能在真正训练前报 NameError。推理初始化会创建 <code>TeaCache</code> 名称，但本文阅读到的该文件中未见类定义前的对应 import，是运行前必须核实的环境/版本问题。上述均为静态源码发现，不是已执行报错日志。</p>
+</section>
+
+<section class="doc-block" id="unit-tests-reproduction">
+  <h2>15. 单元测试与复现清单：不用大模型权重也能先排除一半错误</h2>
+  <p>单元测试的目标是把几何、时间和条件路径变成可失败断言，不用“生成结果看起来不错”替代实现正确性。下列代码仅针对本文教学函数与公开 scheduler 的数学约定，<strong>未在当前环境运行 PyTorch</strong>；当前解释环境没有 torch。语法可检查与真实张量执行是两项不同验证，本文不会把前者写成测试通过。</p>
+  <div class="code-block"><span class="code-label">教学单元测试 · 非官方源码：几何、DCT、轨迹散射、调度与梯度的建议断言</span><pre><code>def test_projection_rotation_and_depth():
+    # 静止相机/无位移应回到原像素；更远点在相同平移下视差更小。
+    uv = torch.tensor([[[0.2,-0.1]]]); eye = torch.eye(3)[None]
+    R0 = eye[:,None]; t0 = torch.zeros(1,1,3)
+    xy,valid = reproject_pixels(uv,torch.tensor([[2.]]),eye,eye,R0,t0)
+    assert valid.all() and torch.allclose(xy[0,0],uv[0])
+    near,_ = reproject_pixels(uv,torch.tensor([[1.]]),eye,eye,R0,
+                             torch.tensor([[[0.1,0.,0.]]]))
+    far,_ = reproject_pixels(uv,torch.tensor([[4.]]),eye,eye,R0,
+                            torch.tensor([[[0.1,0.,0.]]]))
+    assert abs(near[0,0,0,0]-uv[0,0,0]) &gt; abs(far[0,0,0,0]-uv[0,0,0])
+
+def test_dct_full_basis_and_constant_track():
+    x = torch.randn(4,17,2,dtype=torch.float64)
+    c = dct_encode_tracks(x,K=17)
+    assert torch.allclose(dct_decode_tracks(c,17),x,atol=1e-10)
+    still = torch.ones(2,17,2,dtype=torch.float64)
+    c = dct_encode_tracks(still,K=10)
+    assert torch.allclose(c[:,0],17**0.5)
+    assert torch.allclose(c[:,1:],torch.zeros_like(c[:,1:]))
+
+def test_track_scatter_visibility_collision_and_bounds():
+    tracks = torch.tensor([[[[0.,0.],[1.,1.],[9999.,0.]]]])
+    visible = torch.tensor([[[True,False,True]]])
+    ids = torch.tensor([[1.,0.],[0.,2.],[3.,4.]])
+    got = scatter_track_ids(tracks,visible,ids,max_hw=(480,832))
+    assert got.shape == (1,2,1,60,104)
+    assert torch.equal(got[0,:,0,0,0],ids[0])
+    assert got.sum().item() == 1.0  # 不可见 id1 和出界 id2 均不写入
+    visible[0,0,1] = True            # id1 与 id0 落进同一个 8×8 cell
+    got = scatter_track_ids(tracks,visible,ids,max_hw=(480,832))
+    assert torch.equal(got[0,:,0,0,0],ids[0]+ids[1])
+
+def test_flow_endpoints_and_euler_sign():
+    # 对公开约定：σ=1 时 xσ=noise，σ=0 时 xσ=sample，target=noise-sample。
+    # 恒定 v=noise-sample，从 σ=1 一步到 0：x0=x1+v(0-1)=sample。
+    sample = torch.randn(1,16,3,4,4); noise = torch.randn_like(sample)
+    x1 = noise
+    x0 = x1 + (noise-sample)*(0.-1.)
+    assert torch.allclose(x0,sample)
+
+def test_trainable_scope_and_zero_conv_gradient(pipe):
+    frozen = [pipe.vae,pipe.text_encoder,pipe.image_encoder]
+    assert all(not p.requires_grad for m in frozen for p in m.parameters())
+    assert pipe.bbox_zeroconv.conv.weight.requires_grad
+    x = torch.randn(1,16,13,4,5,requires_grad=True)
+    y = pipe.bbox_zeroconv(x)
+    assert torch.count_nonzero(y) == 0
+    y.square().mean().backward()
+    assert pipe.bbox_zeroconv.conv.weight.grad is not None
+    assert torch.count_nonzero(pipe.bbox_zeroconv.conv.weight.grad) &gt; 0</code></pre></div>
+  <ul class="checklist">
+    <li>固定论文版本、公开提交、Wan 基座与 MotionCanvas 权重，分别记录，不把 README 最小重实现当内部模型复刻。</li>
+    <li>把 prompt、种子、帧数、FPS、分辨率、CFG、shift、采样步数、条件和 checkpoints 哈希写入每次结果元数据。</li>
+    <li>检查 UI 的 scene-space 轨迹与转换后 screen-space 轨迹是否都可视化；比较首帧锚点、终点、遮挡和相机后方点。</li>
+    <li>检查 bbox/mask/video 的 crop、resize、xyxy 坐标和调色板同步；验证对象颜色重叠策略及最大对象数。</li>
+    <li>核对 [B,C,T,H,W] 与 [B,T,C,H,W] 转置、13 个 latent 帧、patch 后 20,280/40,560 token、裁剪只留主支。</li>
+    <li>训练前跑一批 no_grad VAE/text/CLIP，审计 trainable 参数；论文和公开版的优化器、节点数与权重衰减分开记录。</li>
+    <li>评价运动遵循、画质和长段接缝分别进行；RealEstate10K/VIPSeg 数字只在相同协议下比较，不能跨基座直接外推。</li>
+  </ul>
+  <p>论文 RealEstate10K 评价是 1000 个测试视频、640×352、14 帧，使用 RotErr、TransErr、CamMC、FVD、FID；VIPSeg 过滤后 116 个含运动物体样本，指标 ObjMC/FID。联合控制用户研究有 15 个图像案例、35 个有效参与者，每例比较运动遵循、动态质量和帧保真，统一为 14 帧、8 FPS。论文偏好率 MotionCanvas 为 75.24%/79.05%/77.14%；这些是作者用户研究统计，不是自动化几何真值，也不是本地实测。</p>
+</section>
+
+<section class="doc-block doc-sources" id="sources">
+  <h2>16. 原始来源与调用索引：哪些句子能从哪里复核</h2>
+  <ul>
+    <li><strong>论文原文：</strong><a href="https://arxiv.org/abs/2502.04299v1">arXiv 摘要与 v1 版本记录</a>；<a href="https://arxiv.org/html/2502.04299v1#S3.SS2">第 3.2 节 Motion Signal Translation</a>；<a href="https://arxiv.org/html/2502.04299v1#S3.SS3">第 3.3 节 DCT/bbox/flow matching</a>；<a href="https://arxiv.org/html/2502.04299v1#A4">附录 D：MotionCanvas_AR</a>；<a href="https://arxiv.org/html/2502.04299v1#A7">附录 G：局限</a>。</li>
+    <li><strong>作者官方入口：</strong><a href="https://motion-canvas25.github.io/">MotionCanvas 项目页</a>提供论文、结果视频和代码链接；<a href="https://github.com/Doubiiu/MotionCanvas/blob/c3e44872a91796e823fd2e143d5e3f2ce8cdca81/README.md">固定提交 README</a>明确写“minimal re-implementation … based on Wan-I2V-1.3B”，并列 49 帧、832×480 与权重下载。</li>
+    <li><strong>条件构造与推理：</strong><a href="https://github.com/Doubiiu/MotionCanvas/blob/c3e44872a91796e823fd2e143d5e3f2ce8cdca81/diffsynth/pipelines/wan_video_motioncanvas.py">diffsynth/pipelines/wan_video_motioncanvas.py</a>：ZeroConv3D → prepare_motioncanvas_kwargs → __call__ → model_fn_wan_video；<a href="https://github.com/Doubiiu/MotionCanvas/blob/c3e44872a91796e823fd2e143d5e3f2ce8cdca81/diffsynth/pipelines/tracker_utils.py">tracker_utils.py</a>：get_video_track_video → random_drop_tracks_fully → create_pos_feature_map。</li>
+    <li><strong>DiT 结构：</strong><a href="https://github.com/Doubiiu/MotionCanvas/blob/c3e44872a91796e823fd2e143d5e3f2ce8cdca81/diffsynth/models/wan_video_motioncanvas.py">wan_video_motioncanvas.py</a>：SelfAttention/CrossAttention/DiTBlock/WanModel.patchify/forward/unpatchify。这里能看到真实 attention 和 token 拼接，但没有 DCT。</li>
+    <li><strong>训练与调度：</strong><a href="https://github.com/Doubiiu/MotionCanvas/blob/c3e44872a91796e823fd2e143d5e3f2ce8cdca81/examples/wanvideo/train_wan_1.3b_motioncanvas.py">train_wan_1.3b_motioncanvas.py</a>：LightningModelForTrain.training_step/configure_optimizers；<a href="https://github.com/Doubiiu/MotionCanvas/blob/c3e44872a91796e823fd2e143d5e3f2ce8cdca81/train_1.3b.sh">train_1.3b.sh</a>；<a href="https://github.com/Doubiiu/MotionCanvas/blob/c3e44872a91796e823fd2e143d5e3f2ce8cdca81/diffsynth/schedulers/flow_match.py">FlowMatchScheduler</a>。</li>
+    <li><strong>数据预处理：</strong><a href="https://github.com/Doubiiu/MotionCanvas/blob/c3e44872a91796e823fd2e143d5e3f2ce8cdca81/examples/wanvideo/dataset.py">dataset.py</a> 的 crop/resize、process_mask 与 collate_fn；<a href="https://github.com/Doubiiu/MotionCanvas/blob/c3e44872a91796e823fd2e143d5e3f2ce8cdca81/examples/wanvideo/cond_utils.py">cond_utils.py</a> 的 MaskJsonLoader。仓库为 Apache-2.0，含较多 DiffSynth 通用代码；本文仅讨论 MotionCanvas 调用链，未把其他模型文件混入正文。</li>
+  </ul>
+  <div class="doc-note"><p><strong>验证声明：</strong>本文完整阅读本地 paper.txt 的方法、实验与附录，并静态阅读上述固定提交文件。官方源码 ZIP 的 CRC 完整性检查通过；未运行仓库安装脚本、模型、训练或推理，未得到任何本地画质、速度或显存结果。所有标为“教学实现/伪代码”的段落用于解释论文中未被公开最小实现覆盖的几何和 DCT，不构成官方复现或性能声明。</p></div>
+</section>
+</main>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const nav = document.querySelector('.toc-rail');
+  const targets = [...document.querySelectorAll('section[id]')].filter(
+    section => !section.classList.contains('no-toc') && section.querySelector(':scope > h2')
+  );
+  const title = document.createElement('div');
+  title.className = 'toc-title';
+  title.textContent = document.body.dataset.toc || '本文目录';
+  const links = targets.map(target => {
+    const a = document.createElement('a');
+    a.href = '#' + target.id;
+    a.dataset.target = target.id;
+    a.textContent = target.querySelector(':scope > h2').textContent.trim();
+    a.title = a.textContent;
+    a.setAttribute('aria-label', a.textContent);
+    return a;
+  });
+  if (nav) nav.replaceChildren(title, ...links);
+  const setActive = id => links.forEach(a => a.classList.toggle('active', a.dataset.target === id));
+  if (targets[0]) setActive(targets[0].id);
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries.filter(e => e.isIntersecting).sort(
+        (a,b) => Math.abs(a.boundingClientRect.top)-Math.abs(b.boundingClientRect.top))[0];
+      if (visible) setActive(visible.target.id);
+    }, {rootMargin:'-12% 0px -68% 0px',threshold:.01});
+    targets.forEach(t => observer.observe(t));
+  }
+  const fallback = text => {
+    const area = document.createElement('textarea');
+    area.value = text; area.style.position='fixed'; area.style.opacity='0';
+    document.body.appendChild(area); area.select(); document.execCommand('copy'); area.remove();
+  };
+  document.querySelectorAll('.code-block').forEach(block => {
+    const code = block.querySelector('pre code'); if (!code) return;
+    const button = document.createElement('button');
+    button.type='button'; button.className='copy-code'; button.textContent='复制';
+    block.appendChild(button);
+    button.addEventListener('click', async () => {
+      try {
+        if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(code.innerText);
+        else fallback(code.innerText);
+        button.textContent='已复制';
+      } catch (_) {
+        try { fallback(code.innerText); button.textContent='已复制'; }
+        catch (_) { button.textContent='复制失败'; }
+      }
+      setTimeout(() => button.textContent='复制',1600);
+    });
+  });
+});
+</script>
+</body></html>
