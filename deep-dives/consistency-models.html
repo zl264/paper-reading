@@ -719,7 +719,7 @@ a:hover {
 </style></head><body data-toc="Consistency Models：一致性映射与少步生成"><nav class="toc-rail"></nav><main class="doc-page"><header class="doc-title" id="top">
   <h1>Consistency Models：让不同噪声时刻都指向同一个干净端点</h1>
   <p class="doc-subtitle">从概率流 ODE、端点约束和相邻时刻一致性，到一致性蒸馏、独立训练、EMA target network 与多步采样；逐函数读懂官方 openai/consistency_models。</p>
-  <p class="reading-note">本文依据 Song、Dhariwal、Chen、Sutskever 的 <a href="https://arxiv.org/abs/2303.01469">Consistency Models</a> 原文与官方 <a href="https://github.com/openai/consistency_models">openai/consistency_models</a> 实现进行静态阅读。未运行模型训练或生成；论文指标与官方资源声明不写作本地实测。文中“官方源码”与“教学实现”分别标注，后者不隶属于作者仓库。</p>
+  <p class="reading-note">本文依据 Song、Dhariwal、Chen、Sutskever 的 <a href="https://arxiv.org/abs/2303.01469">Consistency Models</a> 原文与官方 <a href="https://github.com/openai/consistency_models">openai/consistency_models</a> 实现（main 提交 e32b69ee436d518377db86fb2127a3972d0d8716）进行静态阅读。未运行模型训练或生成；论文指标与官方资源声明不写作本地实测。文中“官方源码”与“教学实现”分别标注，后者不隶属于作者仓库。</p>
   <div class="paper-nav"><a href="../index.html">← 论文精读首页</a><a href="../categories/generative-foundations.html">所属分类：生成模型与基础架构</a></div>
 </header>
 
@@ -1048,7 +1048,7 @@ with torch.no_grad():
   <h2>16. 原文与官方实现</h2>
   <ul class="source-links">
     <li><a href="https://arxiv.org/abs/2303.01469">Consistency Models</a>：重点阅读式 (1)–(10)、Algorithm 1–3、Theorem 1–2 与消融实验。</li>
-    <li><a href="https://github.com/openai/consistency_models">openai/consistency_models 官方实现</a>：本文静态核对 main 分支公开代码；未运行训练、推理或模型下载。</li>
+    <li><a href="https://github.com/openai/consistency_models">openai/consistency_models 官方实现</a>：本文静态核对 main 提交 e32b69ee436d518377db86fb2127a3972d0d8716；未运行训练、推理或模型下载。</li>
     <li>核心源码：<a href="https://github.com/openai/consistency_models/blob/main/cm/karras_diffusion.py">karras_diffusion.py</a>、<a href="https://github.com/openai/consistency_models/blob/main/cm/script_util.py">script_util.py</a>、<a href="https://github.com/openai/consistency_models/blob/main/cm/train_util.py">train_util.py</a>、<a href="https://github.com/openai/consistency_models/blob/main/cm/nn.py">nn.py</a>。</li>
     <li>训练与采样入口：<a href="https://github.com/openai/consistency_models/blob/main/scripts/cm_train.py">cm_train.py</a>、<a href="https://github.com/openai/consistency_models/blob/main/scripts/image_sample.py">image_sample.py</a>、<a href="https://github.com/openai/consistency_models/blob/main/scripts/launch.sh">launch.sh</a>、<a href="https://github.com/openai/consistency_models/blob/main/scripts/ternary_search.py">ternary_search.py</a>。</li>
   </ul>
