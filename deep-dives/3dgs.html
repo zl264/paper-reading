@@ -728,7 +728,7 @@ a:hover {
   <h2>1. 问题边界：不是神经网络渲染器，而是显式场景的逐场景优化</h2>
   <p class="lead">3DGS 接收静态场景的多张照片、对应的相机内外参，通常还有 SfM 标定时产生的稀疏点云；输出是一组可在任意目标相机下渲染的三维高斯。它不是“输入两张图、一次前向生成新场景”的泛化模型，也没有一个用于重建的编码器。训练针对每个场景单独进行，推理时直接使用优化好的高斯集合。</p>
   <p>原始 NeRF 在每条相机射线上采样大量位置，反复查询密度与颜色网络，再沿射线积分。体素或哈希网格能减少网络成本，却仍然需要处理空间采样和空区域。3DGS 将基本单元改为有空间范围的显式椭球：每个高斯有位置、三维协方差、不透明度和方向相关颜色。渲染时将这些椭球投影成屏幕上的二维椭圆，按深度进行 α 混合，不沿每条射线查询 MLP。</p>
-  <div class="table-scroll diagram-frame"><svg class="figure-svg" viewBox="0 0 1080 320" role="img" aria-label="3DGS 高斯初始化、光栅化与密度控制"><rect x="15" y="35" width="180" height="76" rx="12" fill="#eef5ff" stroke="#257de0"/><text x="105.0" y="67" text-anchor="middle" class="svg-title">多视图图像 + 相机</text><text x="105.0" y="92" text-anchor="middle" class="svg-small">SfM 稀疏点云</text><rect x="275" y="35" width="205" height="76" rx="12" fill="#fff5ed" stroke="#f47230"/><text x="377.5" y="67" text-anchor="middle" class="svg-title">各向异性 3D 高斯</text><text x="377.5" y="92" text-anchor="middle" class="svg-small">位置、协方差、颜色</text><rect x="575" y="35" width="210" height="76" rx="12" fill="#eefaf6" stroke="#00a887"/><text x="680.0" y="67" text-anchor="middle" class="svg-title">可微光栅化</text><text x="680.0" y="92" text-anchor="middle" class="svg-small">投影、排序、α 混合</text><rect x="875" y="35" width="185" height="76" rx="12" fill="#fffaf0" stroke="#d28e05"/><text x="967.5" y="67" text-anchor="middle" class="svg-title">渲染视图</text><text x="967.5" y="92" text-anchor="middle" class="svg-small">与真实图比较</text><path d="M195 73 H275" fill="none" stroke="#788493" stroke-width="1.6"/><path d="M480 73 H575" fill="none" stroke="#788493" stroke-width="1.6"/><path d="M785 73 H875" fill="none" stroke="#788493" stroke-width="1.6"/><rect x="335" y="205" width="400" height="76" rx="12" fill="#f7f8fa" stroke="#aab4c0"/><text x="535.0" y="237" text-anchor="middle" class="svg-title">分裂 / 克隆 / 修剪</text><text x="535.0" y="262" text-anchor="middle" class="svg-small">根据梯度和不透明度调整密度</text><path d="M967 111 V165 H535 V205" fill="none" stroke="#788493" stroke-width="1.6"/><path d="M535 205 V166 H377 V111" fill="none" stroke="#788493" stroke-width="1.6"/></svg></div><p class="figure-caption"><strong>图 1：3DGS 将显式场景表示与逐场景优化结合。</strong><span>依据论文机制与公开代码重新绘制；模块形状用于说明数据流，而非照搬论文插图。</span></p>
+  <div class="table-scroll diagram-frame"><svg class="figure-svg" viewBox="0 0 1080 320" role="img" aria-label="3DGS 高斯初始化、光栅化与密度控制"><rect x="15" y="35" width="180" height="76" rx="12" fill="#eef5ff" stroke="#257de0"/><text x="105.0" y="67" text-anchor="middle" class="svg-title">多视图图像 + 相机</text><text x="105.0" y="92" text-anchor="middle" class="svg-small">SfM 稀疏点云</text><rect x="275" y="35" width="205" height="76" rx="12" fill="#fff5ed" stroke="#f47230"/><text x="377.5" y="67" text-anchor="middle" class="svg-title">各向异性 3D 高斯</text><text x="377.5" y="92" text-anchor="middle" class="svg-small">位置、协方差、颜色</text><rect x="575" y="35" width="210" height="76" rx="12" fill="#eefaf6" stroke="#00a887"/><text x="680.0" y="67" text-anchor="middle" class="svg-title">可微光栅化</text><text x="680.0" y="92" text-anchor="middle" class="svg-small">投影、排序、α 混合</text><rect x="875" y="35" width="185" height="76" rx="12" fill="#fffaf0" stroke="#d28e05"/><text x="967.5" y="67" text-anchor="middle" class="svg-title">渲染视图</text><text x="967.5" y="92" text-anchor="middle" class="svg-small">与真实图比较</text><path d="M195 73 H275" fill="none" stroke="#788493" stroke-width="1.6"/><path d="M480 73 H575" fill="none" stroke="#788493" stroke-width="1.6"/><path d="M785 73 H875" fill="none" stroke="#788493" stroke-width="1.6"/><rect x="335" y="205" width="400" height="76" rx="12" fill="#f7f8fa" stroke="#aab4c0"/><text x="535.0" y="237" text-anchor="middle" class="svg-title">分裂 / 克隆 / 修剪</text><text x="535.0" y="262" text-anchor="middle" class="svg-small">根据梯度和不透明度调整密度</text><path d="M967 111 V165 H535 V205" fill="none" stroke="#788493" stroke-width="1.6"/><path d="M535 205 V166 H377 V111" fill="none" stroke="#788493" stroke-width="1.6"/></svg></div><p class="figure-caption"><strong>图 1：3DGS 将显式场景表示与逐场景优化结合。</strong><span>依据论文机制重新绘制；本文只做静态源码阅读与教学实现说明，未运行官方代码。</span></p>
   <p>“Splatting”不是把高斯直接当作一张带透明通道的精灵图片贴到屏幕，而是对三维概率形状的投影、可见性排序和连续权重求和。图中所示闭环体现三个相互依赖的设计：高斯提供可微的体积表示；tile 光栅器使训练和渲染足够快；密度控制则改变基元的数量，弥补稀疏初始化覆盖不足与 oversized 高斯的表示误差。</p>
   <div class="table-frame table-scroll"><table class="doc-data-table">
     <thead><tr><th>维度</th><th>3DGS</th><th>典型 NeRF</th><th>普通点云渲染</th></tr></thead>
@@ -903,8 +903,55 @@ self.prune_points(prune_mask | big_points_vs | big_points_ws)</code></pre></div>
   <p>建议先用少量高斯和几十像素图像做参考光栅器，再验证 CUDA 优化；先固定基元数量验证可微参数，再接入密度控制。直接把大规模训练 loss 下降作为唯一测试，会掩盖坐标、排序和参数化错误。</p>
 </section>
 
+<section class="doc-block" id="reference-rasterizer">
+  <h2>12. 从零写参考光栅器：把高斯、投影和 α 合成落到代码</h2>
+  <p>下面是一个<strong>教学实现，非官方 CUDA 代码</strong>：它用 NumPy 在 CPU 上明确完成三维点旋转/缩放、二维椭圆响应和前到后合成。目的不是实时，而是提供一个可以手算、可对照官方渲染器的正确性基线。官方实现还包含透视雅可比、tile、排序、CUDA 反向和数值保护，不能用这段简化替代完整系统。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：最小二维高斯前到后合成</span><pre><code>import numpy as np
+
+def gaussian_2d(xs,ys,center,cov,opacity,color):
+    delta=np.stack([xs-center[0],ys-center[1]],axis=-1)
+    precision=np.linalg.inv(cov)
+    exponent=-.5*np.einsum('...i,ij,...j->...',delta,precision,delta)
+    alpha=opacity*np.exp(exponent)
+    return alpha,color
+
+def composite(gaussians,image_shape,bg=(1.,1.,1.)):
+    # gaussians 必须已按从近到远排好；每项为 (center,cov,alpha,color)。
+    H,W=image_shape
+    yy,xx=np.mgrid[:H,:W]
+    color=np.zeros((H,W,3)); trans=np.ones((H,W,1))
+    for center,cov,opacity,rgb in gaussians:
+        alpha,_=gaussian_2d(xx,yy,center,cov,opacity,np.asarray(rgb))
+        alpha=np.clip(alpha,0.,.999)[...,None]
+        color += trans*alpha*np.asarray(rgb)
+        trans *= 1-alpha
+    return color+trans*np.asarray(bg)
+
+# 两基元例：首个 α=.5、红，第二个 α=.5、绿，白背景。
+# 非背景贡献 = .5 红 + .5×.5 绿 = [.5,.25,0]，白背景再占 .25。
+</code></pre></div>
+  <p>若把 alpha 换成普通 RGB 权重直接相加，总颜色可能超过 1；若把 T 的更新写在 color 之前，就会让当前高斯错误地遮挡自己。前到后与后到前不是同一个公式，后者需用“剩余未贡献权重”或反向累计，不能仅交换 for 循环。</p>
+  <h3>12.1 三维协方差与局部透视的具体计算</h3>
+  <p>令 q=(w,x,y,z) 为归一化四元数，按官方 build_rotation 的排列构造 R。scale 的 exp 得到正轴长 s，L=R diag(s)，Σ=LLᵀ。若世界到相机旋转为 W，投影在高斯中心附近的局部雅可比为 J，则二维协方差是 (J W Σ Wᵀ Jᵀ) 的前两行两列。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：协方差合法性与数值测试</span><pre><code>def covariance_from_scale_rotation(scales,rotation):
+    # scales 是激活前 log-scale；rotation 已是合法 3×3 正交阵。
+    axes=rotation@np.diag(np.exp(scales))
+    cov=axes@axes.T
+    assert np.allclose(cov,cov.T)
+    assert np.linalg.eigvalsh(cov).min()>=-1e-8
+    return cov
+
+def local_project_covariance(cov_world,world_to_camera,depth,focal):
+    # 仅演示中心局部近似，真实官方 J 还含像素/图像坐标约定。
+    J=np.array([[focal/depth,0.,0.],[0.,focal/depth,0.]])
+    cov=J@world_to_camera@cov_world@world_to_camera.T@J.T
+    return (cov+cov.T)/2
+
+# 对深度 depth≤0 应在投影前剔除，而不是除以负深度后继续渲染。</code></pre></div>
+  <p>这些代码不假装实现了 3DGS 论文所有功能，却能作为单元测试的独立参考：先测试 q 与 −q 的协方差一致，再测试两个半透明高斯合成与手算一致，最后对照 CUDA 的前向和梯度。将“实现完整实时 3DGS”和“验证核心数学”分开，是避免源码精读变成黑盒调包的关键。</p>
+</section>
 <section class="doc-block" id="sources">
-  <h2>11. 原文与核验来源</h2>
+  <h2>13. 原文与核验来源</h2>
   <ul class="doc-sources">
     <li><a href="https://arxiv.org/abs/2308.04079">Kerbl, Kopanas, Leimkühler, Drettakis. 3D Gaussian Splatting for Real-Time Radiance Field Rendering</a>；重点依据第 4 节高斯表示、第 5 节优化与密度控制、第 6 节光栅器及附录。</li>
     <li><a href="https://repo-sam.inria.fr/fungraph/3d-gaussian-splatting/">官方项目、论文、数据和预训练模型入口</a>。</li>

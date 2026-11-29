@@ -889,8 +889,58 @@ return frames</code></pre></div>
   <p>（4）Dynamics 对齐测试：z<sub>t</sub> 与 ã<sub>t</sub> 的条件对应 z<sub>t+1</sub>，loss 不能错位到 z<sub>t</sub>；动作分支应 stop-gradient，mask rate 只落在 [0.5,1]，目标 token 不经过非因果路径泄漏。（5）推理测试：重复同一 prompt、动作序列与采样种子应可复现，用户只改某个动作 ID 时确实重新查码本，不必运行 LAM encoder。（6）评价测试：ΔPSNR 的 x̂ 与 x̂′ 除动作外必须共享 prompt、采样预算与可比随机条件，避免把采样随机性误计为可控性。（7）小规模案例先验证数据包含 10M transitions、16 帧切片无跨 episode 污染，再谈完整训练。</p>
 </section>
 
+<section class="doc-block" id="maskgit-implementation">
+  <h2>12. 把 MaskGIT 与动作历史写成具体实现，而不是只写“迭代采样”</h2>
+  <p>下面给出一个明确标注的<strong>教学实现，非官方 Genie 源码</strong>。它只处理单个新帧的离散 token 网格：先全 mask，每轮让动态模型给尚未确定位置的 1024 类分布；按温度采样候选 token，并取所选 token 的概率作为置信度；按剩余轮数逐渐固定更多位置。真实 Genie 还需将历史视频 token、用户动作和 ST-transformer 的时间位置一起输入，不能把独立图像 MaskGIT 直接当成完整交互环境。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：25 步置信度采样与固定 token 保护</span><pre><code>import torch
+
+def maskgit_frame(logits_fn,shape,mask_id=1024,steps=25,temperature=2.,rng=None):
+    # tokens: [B,D]；logits_fn 接收当前网格与既有历史/动作。
+    B,D=shape
+    tokens=torch.full((B,D),mask_id,dtype=torch.long)
+    fixed=torch.zeros((B,D),dtype=torch.bool)
+    for step in range(steps):
+        logits=logits_fn(tokens,fixed)          # [B,D,1024]
+        probs=(logits/temperature).softmax(-1)
+        sampled=torch.multinomial(probs.reshape(-1,1024),1,
+                                  generator=rng).reshape(B,D)
+        confidence=probs.gather(-1,sampled[...,None]).squeeze(-1)
+        confidence=confidence.masked_fill(fixed,float('inf'))
+        # 教学调度：最后一步固定全部，前面逐渐增多；不把已固定位置重掩码。
+        target=round(D*(step+1)/steps)
+        need=(target-fixed.sum(1)).clamp_min(0)
+        for b in range(B):
+            if need[b]>0:
+                order=confidence[b].argsort(descending=True)
+                chosen=order[:need[b]]
+                fixed[b,chosen]=True; tokens[b,chosen]=sampled[b,chosen]
+    assert fixed.all() and (tokens!=mask_id).all()
+    return tokens
+# 正式实现应使用论文的置信度/噪声与掩码调度；本例只演示接口与不变量。</code></pre></div>
+  <p>关键点有三：预测目标 token 不应在自己的离散真值上可见；已确定 token 后续不能被重新采样覆盖；每一步动作条件要与当前新帧对应。教学实现采用线性固定数调度是为了便于测试，不宣称它复刻 Genie 未公开的具体 MaskGIT scheduler。</p>
+  <h3>12.1 动作与历史的时间对齐</h3>
+  <p>若已有 z_1 与动作 a_1，动态模型预测 z_2；下一轮必须以 z_1、ẑ_2 与动作 a_1、a_2 为条件预测 z_3。动作 a_t 描述从 t 到 t+1 的变化，不能与 z_t 错位到预测 z_t 本身。LAM 训练时允许看下一帧以反推动作，但交互推理只保留动作码本，用户选择 ID 后查向量，不再运行 LAM encoder。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：逐帧动作历史与 stop-gradient 对齐</span><pre><code>def dynamics_training_alignment(video_tokens,action_vectors,dynamics,mask_id):
+    # video_tokens:[B,T,D]，action_vectors:[B,T-1,A]；输出预测 z_2...z_T。
+    B,T,D=video_tokens.shape
+    assert action_vectors.shape[:2]==(B,T-1)
+    history=video_tokens[:,:-1].clone()         # z_1...z_{T-1}
+    targets=video_tokens[:,1:]                  # z_2...z_T
+    actions=action_vectors.detach()             # 不把 dynamics loss 写回 LAM
+    mask=(torch.rand(history.shape)<.75)
+    history=history.masked_fill(mask,mask_id)
+    logits=dynamics(history,actions)
+    assert logits.shape==(B,T-1,D,1024)
+    return torch.nn.functional.cross_entropy(
+        logits.reshape(-1,1024),targets.reshape(-1))
+
+# 集成测试：只改变 a_t，其他历史和随机数固定，预测 z_{t+1} 的分布才应改变。
+# 若改 a_t 同时改变更早帧的输出，应检查时间 mask 或动作索引错位。</code></pre></div>
+  <p>训练 tokenizer、LAM、dynamics 的关系也应落到参数测试：tokenizer 先训练并固定；LAM 的像素重建可独立更新；dynamics 对 LAM embedding 停止梯度。若把所有参数放一个 optimizer 并联合反传，虽然可能仍能训练，却不是论文描述的分工。复现时应保存各模块的 requires_grad 集合与目标张量索引，而不只记录模型名。</p>
+  <p>最后，ΔPSNR 不是动作分类准确率。它比较推断动作与随机动作两个条件下的生成结果对真实帧的 PSNR；实验必须共享视频历史、解码器和采样预算，且动作分布一致。若只改变随机种子，就无法把差异解释为动作可控性。</p>
+</section>
 <section class="doc-block" id="sources-and-code-boundary">
-  <h2>11. 原文、项目与代码来源说明</h2>
+  <h2>13. 原文、项目与代码来源说明</h2>
   <ul>
     <li><a href="https://arxiv.org/abs/2402.15391">Jake Bruce 等：Genie: Generative Interactive Environments，arXiv:2402.15391v1</a>，2024-02-23。本文方法、ΔPSNR、数据过滤、训练超参数、附录 F 和局限均以该版本为依据。</li>
     <li><a href="https://sites.google.com/view/genie-2024/home">Genie 作者官方项目页</a>，论文原文明确链接此网站，用于查看动作轨迹与不同 prompt 的演示。演示不是可下载模型或开源仓库。</li>
@@ -899,7 +949,7 @@ return frames</code></pre></div>
     <li><a href="https://arxiv.org/abs/2210.02399">Villegas 等：Phenaki / C-ViViT</a>；<a href="https://arxiv.org/abs/2001.02908">Xu 等：Spatial-Temporal Transformer Networks</a>，用于论文中的视频 tokenizer 和 ST 注意力比较背景。</li>
     <li><a href="https://arxiv.org/abs/1912.01588">Cobbe 等：Leveraging Procedural Generation to Benchmark Reinforcement Learning（Procgen/CoinRun）</a>；<a href="https://arxiv.org/abs/2212.06817">Brohan 等：RT-1</a>，对应附录复现与 Robotics 数据来源。</li>
   </ul>
-  <div class="doc-note"><p><strong>代码声明：</strong>本文 5 个代码块均为根据论文公式与数据流撰写的教学实现/伪代码，未复制或冒充任何官方源码；没有运行这些代码，也没有安装依赖、训练或推理。若读者采用第三方 Genie 复现，应单列其仓库、作者、提交与许可，并与 Google DeepMind 原论文分栏核对。</p></div>
+  <div class="doc-note"><p><strong>代码声明：</strong>本文所有代码块均为根据论文公式与数据流撰写的教学实现/伪代码，未复制或冒充任何官方源码；没有运行这些代码，也没有安装依赖、训练或推理。若读者采用第三方 Genie 复现，应单列其仓库、作者、提交与许可，并与 Google DeepMind 原论文分栏核对。</p></div>
   <p>资料核验日期：2026-11-28。这里的“未核实到完整官方源码”限定于本次所读官方论文和项目入口，不声称互联网上不存在第三方实现；模型 checkpoints 与主训练数据集未发布则是论文的明确声明。</p>
 </section>
 <section class="doc-block no-toc"><h2>继续阅读</h2><div class="paper-nav"><a href="../index.html">论文精读首页</a><a href="../categories/world-models.html">所属分类</a></div></section></main>
