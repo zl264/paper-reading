@@ -1,0 +1,1166 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Wonderland：单图到可导航 3D 场景｜深度精读</title><style>
+:root {
+  --page: #ffffff;
+  --ink: #2f302d;
+  --muted: #6b7280;
+  --faint: #9aa1ad;
+  --line: #e6e8ec;
+  --line-strong: #d4d8df;
+  --soft: #f7f8fa;
+  --soft-2: #f1f4f7;
+  --accent: #2563eb;
+  --teal: #0f766e;
+  --rose: #b83f58;
+  --gold: #b7791f;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--page);
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.72;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+.doc-page {
+  width: calc(100% - 284px);
+  max-width: none;
+  margin: 0 0 0 284px;
+  padding: 56px 56px 80px;
+}
+
+.doc-title {
+  margin-bottom: 32px;
+}
+
+.doc-title h1 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 36px;
+  line-height: 1.18;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+
+.doc-subtitle {
+  margin: 18px 0 0;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1.7;
+}
+
+.doc-block {
+  margin: 36px 0;
+  scroll-margin-top: 28px;
+}
+
+.doc-block h2,
+.doc-chart h2,
+.doc-table h2,
+.doc-diagram h2 {
+  margin: 0 0 12px;
+  color: var(--ink);
+  font-size: 23px;
+  line-height: 1.35;
+  font-weight: 620;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+
+.doc-block p,
+.doc-chart p,
+.doc-table p,
+.doc-diagram p {
+  margin: 10px 0 16px;
+  color: #4b5059;
+  text-wrap: pretty;
+}
+
+.doc-block ul,
+.doc-block ol {
+  margin: 10px 0 0;
+  padding-left: 24px;
+}
+
+.doc-block li {
+  margin: 8px 0;
+}
+
+.doc-block strong,
+.doc-callout strong,
+.doc-note strong {
+  color: var(--ink);
+  font-weight: 620;
+}
+
+.doc-callout {
+  margin: 28px 0 34px;
+  padding: 16px 18px;
+  border: 1px solid #dfe5e2;
+  border-radius: 16px;
+  background: #f7faf8;
+}
+
+.doc-callout p {
+  margin: 6px 0 0;
+  color: #46534f;
+}
+
+.doc-note {
+  margin: 22px 0;
+  padding: 13px 15px;
+  border-left: 3px solid var(--line-strong);
+  border-radius: 0 16px 16px 0;
+  background: var(--soft);
+  color: #535a66;
+}
+
+.doc-note p {
+  margin: 0;
+}
+
+.doc-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 30px 0 42px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.doc-metric {
+  min-width: 0;
+  padding: 16px 17px;
+}
+
+.doc-metric + .doc-metric {
+  border-left: 1px solid var(--line);
+}
+
+.doc-metric span {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.doc-metric strong {
+  display: block;
+  margin: 6px 0 3px;
+  color: var(--ink);
+  font-size: 23px;
+  line-height: 1.18;
+  font-weight: 640;
+}
+
+.doc-metric small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.doc-chart,
+.doc-table,
+.doc-diagram {
+  margin: 46px 0;
+  scroll-margin-top: 28px;
+}
+
+.chart-frame,
+.table-frame,
+.diagram-frame {
+  position: relative;
+  margin-top: 18px;
+}
+
+.mermaid-frame {
+  width: fit-content;
+  max-width: 100%;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.mermaid {
+  margin: 0;
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+
+.mermaid svg {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+}
+
+.diagram-zoom-trigger {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 1px 2px rgba(32, 33, 36, 0.04);
+  opacity: 0;
+  transition: opacity 140ms ease, color 140ms ease, background 140ms ease;
+}
+
+.lucide-icon {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  pointer-events: none;
+}
+
+.mermaid-frame:hover .diagram-zoom-trigger,
+.mermaid-frame:focus-within .diagram-zoom-trigger {
+  opacity: 1;
+}
+
+.diagram-zoom-trigger:hover,
+.diagram-zoom-trigger:focus-visible {
+  background: #fff;
+  color: var(--ink);
+  outline: none;
+}
+
+.diagram-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: none;
+  padding: 34px;
+  background: rgba(25, 28, 34, 0.62);
+}
+
+.diagram-lightbox.open {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.diagram-lightbox-panel {
+  position: relative;
+  width: min(1120px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 22px 60px rgba(15, 23, 42, 0.28);
+  padding: 28px;
+}
+
+.diagram-lightbox-content {
+  min-width: 880px;
+  padding-top: 6px;
+}
+
+.diagram-lightbox-content svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.diagram-lightbox-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+}
+
+.diagram-lightbox-close:hover,
+.diagram-lightbox-close:focus-visible {
+  background: var(--soft);
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-menu {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.chart-frame:hover .chart-menu,
+.chart-frame:focus-within .chart-menu {
+  opacity: 1;
+}
+
+.chart-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 1px 2px rgba(32, 33, 36, 0.04);
+}
+
+.chart-menu-trigger span {
+  display: block;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.chart-menu-trigger:hover,
+.chart-menu-trigger:focus-visible {
+  background: #fff;
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-menu-popover {
+  display: none;
+  position: absolute;
+  right: 0;
+  top: 34px;
+  width: 156px;
+  padding: 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 8px 18px rgba(32, 33, 36, 0.12);
+}
+
+.chart-menu:hover .chart-menu-popover,
+.chart-menu:focus-within .chart-menu-popover {
+  display: block;
+}
+
+.chart-menu-popover button {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+
+.chart-menu-popover button.active,
+.chart-menu-popover button:hover,
+.chart-menu-popover button:focus-visible {
+  background: var(--soft-2);
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-canvas {
+  width: 100%;
+  height: 390px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.figure-caption {
+  margin-top: 9px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.48;
+}
+
+.figure-caption strong {
+  display: block;
+  color: #343941;
+  font-weight: 620;
+}
+
+.figure-caption span {
+  display: block;
+  margin-top: 2px;
+}
+
+.table-scroll {
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.doc-data-table {
+  width: auto;
+  min-width: 0;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.doc-data-table th,
+.doc-data-table td {
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.doc-data-table th {
+  background: var(--soft);
+  color: #566173;
+  font-weight: 620;
+}
+
+.doc-data-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.doc-data-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.diagram-flow {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto 1fr;
+  gap: 10px;
+  align-items: stretch;
+  min-width: 640px;
+}
+
+.diagram-node {
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.diagram-node strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--ink);
+  font-weight: 620;
+}
+
+.diagram-node span {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.diagram-arrow {
+  display: flex;
+  align-items: center;
+  color: var(--faint);
+  font-size: 22px;
+}
+
+.doc-sources {
+  margin-top: 48px;
+  padding-top: 4px;
+}
+
+.source-links {
+  margin: 16px 0 0;
+  padding-left: 22px;
+  color: #535a66;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.source-links li {
+  margin: 7px 0;
+}
+
+.toc-rail {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 10;
+  width: 284px;
+  padding: 28px 18px 40px;
+  overflow-y: auto;
+  border-right: 1px solid #e3e4ec;
+  background: #ffffff;
+}
+
+.toc-title {
+  padding: 0 10px 14px;
+  color: #4636c4;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: .5px;
+}
+
+.toc-rail a {
+  display: block;
+  margin: 1px 0;
+  padding: 5px 10px;
+  border-left: 3px solid transparent;
+  border-radius: 7px;
+  color: #5a6070;
+  font-size: 13.5px;
+  line-height: 1.45;
+  text-decoration: none;
+  transition: all .15s ease;
+}
+
+.toc-rail a:hover {
+  background: #eeecfc;
+  color: #5845e6;
+  text-decoration: none;
+}
+
+.toc-rail a.active {
+  border-left-color: #5845e6;
+  background: #eeecfc;
+  color: #4636c4;
+  font-weight: 600;
+}
+
+@media (max-width: 1180px) {
+  .toc-rail {
+    display: none;
+  }
+
+  .doc-page {
+    width: 100%;
+    margin-left: 0;
+    padding: 40px 22px 60px;
+  }
+}
+
+@media (max-width: 820px) {
+  .doc-page {
+    width: 100%;
+    padding-top: 44px;
+  }
+
+  .doc-title h1 {
+    font-size: 30px;
+  }
+
+  .doc-subtitle {
+    font-size: 16px;
+  }
+
+  .doc-metrics {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .doc-metric:nth-child(odd) {
+    border-left: 0;
+  }
+
+  .doc-metric:nth-child(n + 3) {
+    border-top: 1px solid var(--line);
+  }
+
+  .chart-canvas {
+    height: 360px;
+  }
+
+  .diagram-lightbox {
+    padding: 18px;
+  }
+
+  .diagram-lightbox-panel {
+    width: calc(100vw - 24px);
+    max-height: calc(100vh - 24px);
+    padding: 22px;
+  }
+
+  .diagram-lightbox-content {
+    min-width: 760px;
+  }
+}
+
+@media (max-width: 560px) {
+  .doc-page {
+    width: 100%;
+  }
+
+  .doc-title h1 {
+    font-size: 27px;
+  }
+
+  .doc-block h2,
+  .doc-chart h2,
+  .doc-table h2,
+  .doc-diagram h2 {
+    font-size: 21px;
+  }
+
+  .doc-metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .doc-metric,
+  .doc-metric + .doc-metric {
+    border-left: 0;
+  }
+
+  .doc-metric + .doc-metric {
+    border-top: 1px solid var(--line);
+  }
+
+  .chart-canvas {
+    height: 320px;
+  }
+}
+
+
+
+    .doc-page { --code-bg: #151922; }
+    .doc-block h3 { margin: 32px 0 10px; color: var(--ink); font-size: 19px; line-height: 1.45; }
+    .doc-block h4 { margin: 23px 0 8px; color: var(--ink); font-size: 16px; }
+    .doc-block li { color: #4b5059; }
+    .lead { font-size: 17px; line-height: 1.85; }
+    .reading-note { margin-top: 22px; color: var(--muted); font-size: 14px; }
+    .math-scroll { width: fit-content; max-width: 100%; margin: 15px 0 20px; overflow-x: auto; border-left: 3px solid #dce5f3; background: #f8fafc; border-radius: 0 10px 10px 0; }
+    .math { width: max-content; min-width: 0; padding: 13px 16px; color: #27364a; font-family: "Cambria Math", "STIX Two Math", Cambria, serif; font-size: 17px; line-height: 1.75; white-space: nowrap; }
+    .mi { font-family: "Cambria Math", "STIX Two Math", Cambria, serif; white-space: nowrap; }
+    .math small { color: var(--muted); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; white-space: normal; }
+    .code-block { position: relative; width: fit-content; max-width: 100%; margin: 18px 0 24px; overflow: hidden; border: 1px solid #242b38; border-radius: 14px; background: var(--code-bg); }
+    .code-block pre { max-width: 100%; margin: 0; padding: 48px 20px 20px; overflow: auto; color: #e5e7eb; font-size: 13px; line-height: 1.65; tab-size: 4; }
+    .code-block code { font-family: "Cascadia Code", "SFMono-Regular", Consolas, "Liberation Mono", monospace; }
+    .code-label { position: absolute; top: 12px; left: 18px; z-index: 1; max-width: calc(100% - 100px); overflow: hidden; color: #9aa4b2; font-size: 12px; letter-spacing: .025em; text-overflow: ellipsis; white-space: nowrap; }
+    .copy-code { position: absolute; top: 8px; right: 9px; z-index: 2; padding: 4px 9px; border: 1px solid #3a4352; border-radius: 7px; background: #202633; color: #cbd5e1; font: inherit; font-size: 12px; cursor: pointer; }
+    .copy-code:hover, .copy-code:focus-visible { background: #2a3343; color: #fff; outline: none; }
+    .algorithm { width: fit-content; max-width: 100%; margin: 18px 0; padding: 16px 18px; border: 1px solid var(--line); border-radius: 14px; background: #fbfcfd; }
+    .algorithm ol { margin: 8px 0 0; padding-left: 22px; }
+    .algorithm li { margin: 7px 0; color: #4b5059; }
+    .doc-data-table code, .doc-block p code, .doc-block li code, .doc-note code, .doc-callout code, .doc-sources code { padding: 2px 5px; border-radius: 5px; background: #f1f4f7; color: #334155; font-family: "Cascadia Code", Consolas, monospace; font-size: .88em; overflow-wrap: anywhere; }
+    .code-block code { padding: 0; background: transparent; color: inherit; }
+    .file-ref { display: inline-block; margin: -8px 0 20px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+    .file-ref a { color: #526d8c; }
+    .checklist { list-style: none; padding-left: 0 !important; }
+    .checklist li { position: relative; padding-left: 25px; }
+    .checklist li::before { content: "✓"; position: absolute; left: 0; color: var(--teal); font-weight: 700; }
+    .doc-sources li { margin: 10px 0; overflow-wrap: anywhere; }
+    .source-scope { color: var(--muted); font-size: 14px; }
+    .equation-number { float: right; color: var(--faint); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+    .no-toc { scroll-margin-top: 28px; }
+    .tree { white-space: pre; }
+    @media (max-width: 560px) {
+      .doc-block h3 { font-size: 17px; }
+      .math { font-size: 15px; padding: 12px 13px; }
+      .code-block pre { font-size: 12px; padding-left: 15px; padding-right: 15px; }
+      .lead { font-size: 16px; }
+    }
+    @media print {
+      .copy-code, .toc-rail { display: none !important; }
+      .code-block { break-inside: avoid; }
+      .math-scroll { overflow: visible; }
+    }
+
+.doc-page{max-width:1520px}.doc-block h3{margin:30px 0 10px;color:var(--ink);font-size:19px;line-height:1.45}.lead{font-size:17px;line-height:1.85}.reading-note{margin-top:20px;color:var(--muted);font-size:14px}.paper-nav,.paper-meta{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px;font-size:13px}.paper-nav a,.paper-meta a,.paper-meta span{padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:#526071}.paper-meta a{color:var(--accent)}.math-scroll{width:fit-content;max-width:100%;margin:15px 0 20px;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;border-radius:0 10px 10px 0}.math{width:max-content;padding:13px 16px;color:#27364a;font-family:"Cambria Math","STIX Two Math",Cambria,serif;font-size:17px;line-height:1.75;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0 24px;overflow:hidden;border:1px solid #242b38;border-radius:14px;background:#151922}.code-block pre{max-width:100%;max-height:680px;margin:0;padding:48px 20px 20px;overflow:auto;color:#e5e7eb;font-size:13px;line-height:1.65;tab-size:4}.code-block code{font-family:"Cascadia Code",Consolas,monospace}.code-label{position:absolute;top:12px;left:18px;max-width:calc(100% - 100px);overflow:hidden;color:#9aa4b2;font-size:12px;text-overflow:ellipsis;white-space:nowrap}.copy-code{position:absolute;top:8px;right:9px;padding:4px 9px;border:1px solid #3a4352;border-radius:7px;background:#202633;color:#cbd5e1;font:inherit;font-size:12px;cursor:pointer}.doc-warning{margin:22px 0;padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;color:#5b4b2f}.table-frame,.table-scroll{width:100%;max-width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:#fff}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.45}.doc-data-table th,.doc-data-table td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.doc-data-table th{background:var(--soft);color:#566173}.diagram-frame{padding:18px}.figure-svg{display:block;width:100%;height:auto;min-width:620px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}.svg-title{fill:#2f302d;font-size:16px;font-weight:600}.svg-small{fill:#5c6470;font-size:12px}.figure-caption{margin-top:9px;color:var(--muted);font-size:14px}.figure-caption strong,.figure-caption span{display:block}.file-ref{display:inline-block;margin:-8px 0 20px;color:#526d8c;font-size:13px;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0!important}.checklist li{position:relative;padding-left:25px;margin:8px 0}.checklist li::before{content:"✓";position:absolute;left:0;color:#0f766e}.doc-sources li{margin:10px 0;overflow-wrap:anywhere}.toc-rail{padding:28px 16px 36px;scrollbar-width:thin;scrollbar-color:#d5d9e1 transparent}.toc-title{padding:0 12px 16px;margin-bottom:8px;border-bottom:1px solid var(--line);font-size:14px;line-height:1.45}.toc-rail a{display:block;padding:8px 11px 8px 15px;border-left:2px solid transparent;border-radius:0 7px 7px 0;font-size:12.5px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:1180px){.doc-page{width:100%;margin-left:0;padding:40px 22px 60px}.toc-rail{display:none}}
+@media print{.toc-rail,.copy-code{display:none!important}.doc-page{width:100%;margin:0;padding:24px;max-width:none}.code-block,.table-frame,.diagram-frame{break-inside:avoid}}
+</style></head><body data-toc="Wonderland：单图到可导航 3D 场景"><nav class="toc-rail"></nav><main class="doc-page"><header class="doc-title" id="top">
+  <h1>Wonderland：从一张图到可导航 3DGS，视频 latent 怎样成为几何的入口</h1>
+  <p class="doc-subtitle">逐式核对 CogVideoX 双分支相机条件、Plücker 射线、LaLRM 的 latent 到高斯映射、两阶段训练、位姿回流与渲染；附可测的 PyTorch 教学实现，以及官方仓库公开程度的真实审计。</p>
+  <p class="reading-note"><strong>版本、源码与未实测声明：</strong>精读 Hanwen Liang、Junli Cao 等的 <a href="https://arxiv.org/abs/2412.12091v2">arXiv:2412.12091v2</a>（2025-04-26），覆盖正文与附录 A–E。2026-11-30 只读核验作者 <a href="https://github.com/snap-research/wonderland/tree/7e50e3dd56963400719daa1ca2cc994dc324a993">snap-research/wonderland 固定提交 7e50e3dd</a>：README 明示 “Under construction”，完整树只有 README、图片和三个 ACID 数据处理脚本，<strong>没有 Wonderland 相机扩散、LaLRM、3DGS 训练或推理源码、配置及权重</strong>。已读 <code>data/acid/crop_videos.py</code> 的 <code>read_timestamps / extract_video / extract_and_create_video</code>、<code>download_videos.py</code> 的 <code>download_youtube_video</code> 与 <code>caption_frames.py</code> 的 <code>main</code>；另读 CogVideo 上游固定提交 <a href="https://github.com/zai-org/CogVideo/tree/7a1af7154511e0ce4e4be8d62faa8c5e5a3532d2">7a1af715</a> 的 <code>VideoDiffusionLoss.__call__</code>、<code>ImagePatchEmbeddingMixin.word_embedding_forward</code> 与 <code>DiffusionTransformer.forward</code>，仅用于核对基座接口，不冒充 Wonderland 实现。除这些真实节选外，其余均标为教学实现。<strong>未安装依赖、未运行官方数据脚本、未加载模型或权重、未执行训练、视频采样、COLMAP、3DGS 渲染，论文指标与耗时绝非本地实测。</strong></p>
+  <div class="paper-nav"><a href="../index.html">← 论文精读首页</a><a href="../categories/camera-pose.html">所属分类：相机位姿可控视频生成</a></div>
+</header>
+
+<section class="doc-block" id="problem-boundary">
+  <h2>1. 先认清问题：输入不是视频，输出也不是一段视频</h2>
+  <p>Wonderland 的输入是一张任意图像 I₀、文本描述和一条由逐帧内外参定义的相机轨迹，最终产物是可以换机位渲染的静态三维场景，用 3D Gaussian Splatting（3DGS，三维高斯泼溅）表达。中间会生成 49 帧、480×720 的视频 latent，但这个 latent 不是交付终点，也<em>不是先解码为视频再逐场景优化 3DGS</em>。主链是“单图 → 相机受控视频扩散 → 干净视频 latent → 前馈 LaLRM → 数百万高斯 → 任意相机渲染”。</p>
+  <p>单图只约束一个投影平面：墙后是什么、相机横移后露出的桌角是什么，都没有唯一答案。因此这里的“重建”包含生成性补全，不等于摄影测量恢复了客观真值。作者要同时解决三件事：普通视频模型会移动物体而不只是移动相机；帧级相机向量控制不够精确；直接把 49 张高分辨率 RGB 图送进稠密 Transformer，会遭遇 token 与显存爆炸。视频扩散的时空先验、逐像素 Plücker 条件与压缩 latent 分别对应这三道难题。</p>
+  <p>可以把它想成先让画师按移动机位画出一套分镜，再让建模师从分镜的“压缩语义草图”直接摆出高斯。但类比有两个失效处：分镜不是各自独立的插画，而是同一个时空去噪过程产生；LaLRM 也不是读取 PNG 后运行传统 SfM/MVS，而是学习一个跨样本的映射。它 inference 时前馈、无逐场景梯度优化，但训练模型本身仍需大量带位姿视频与优化步数。</p>
+  <div class="doc-warning"><strong>禁止混入 cache。</strong>原文没有 ViewCrafter 的点云渲染条件、迭代补洞或点云更新，也没有 GEN3C 的可更新 3D cache、历史帧检索或逐段场景扩展。Wonderland 的未知区域来自<em>一次相机条件视频生成</em>中的先验，场景一致性由视频时空 latent、显式位姿和 seen/unseen 渲染监督共同塑造。除非某次实现另行加入缓存，否则不能把其他论文的 cache 机制写成 Wonderland 的模块。</div>
+</section>
+
+<section class="doc-block" id="evidence-and-code-audit">
+  <h2>2. 证据审计：哪些是真函数，哪些只能写成教学实现</h2>
+  <p>官方论文与项目页由 Snap Research 发布，GitHub 同名仓库在核验时仍标为建设中。下表将证据严格分层，避免用熟悉的 GS-LRM 或 CogVideoX 文件名替作者“补全源码”。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>证据层</th><th>真实可核验内容</th><th>不能推出的结论</th></tr></thead><tbody>
+    <tr><td>Wonderland v2 论文</td><td>双分支、LaLRM、形状、训练步数、数据与评测</td><td>未给具体 Python 类名、采样步数、λ₁/λ₂、相机位姿归一化全部细节</td></tr>
+    <tr><td>官方 Wonderland 仓库 7e50e3dd</td><td>ACID 下载、时间戳裁剪、BLIP2-T5 打标；README 建设中</td><td>没有公开的 dual-branch forward 或 LaLRM 类可供逐行精读</td></tr>
+    <tr><td>CogVideo 上游 7a1af715</td><td>真实 v-prediction 加权、I2V concat、时空 patchify 与帧数式</td><td>不是作者训练 Wonderland 的精确版本；分支接口仍需教学补全</td></tr>
+    <tr><td>本文 Python</td><td>论文公式的可测试参考，形状与梯度路径显式化</td><td>不是可复现论文质量的完整工程，也未运行</td></tr>
+  </tbody></table></div>
+  <div class="code-block"><span class="code-label">官方源码节选 · 仅 ACID 数据准备 · snap-research/wonderland@7e50e3dd</span><pre><code># data/acid/crop_videos.py
+# 真实调用链：文件底部 for 循环 → extract_and_create_video
+#             → read_timestamps → extract_video → os.system(ffmpeg)
+def read_timestamps(txt_file):
+    timestamps = []
+    try:
+        with open(txt_file, 'r') as f:
+            annos = f.readlines()[1:]
+            timestamp_start_second = int(
+                annos[0].strip().split()[0]) / 1_000_000
+            timestamp_end_second = int(
+                annos[-1].strip().split()[0]) / 1_000_000
+            return [timestamp_start_second, timestamp_end_second]
+    except:
+        print(f'error opening {txt_file}')
+        return []
+
+def extract_and_create_video(video_file, txt_file, output_video):
+    timestamps = read_timestamps(txt_file)
+    if not timestamps or os.path.exists(output_video):
+        return
+    extract_video(video_file, timestamps, output_video)
+# 它只裁源视频，并不抽样 Plücker、训练视频扩散或构建 3DGS。</code></pre></div>
+  <p><code>caption_frames.py</code> 的 <code>main</code> 则读取位姿文件中部的微秒时间戳，用 <code>cv2.VideoCapture</code> 取对应帧，调用 LAVIS 的 <code>blip2_t5 / pretrain_flant5xxl</code> 产生描述，保存为 <code>*.summary_text.json</code>。这解释了训练文本从哪里来，却不能说明相机如何注入。代码里宽泛的 <code>except</code> 还可能吞掉真实错误，并使 <code>caption</code> 未定义就进入汇总；复现数据时应改为记录视频 ID、异常类型与重试状态，而不是悄悄跳过。</p>
+</section>
+
+<section class="doc-block" id="end-to-end-map">
+  <h2>3. 端到端总图：一个生成器、一个重建器、两个不同的监督空间</h2>
+  <p>生成器 Dθ 学习的是带噪视频 latent 上的扩散目标；重建器 LaLRM 学习的是从干净视频 latent 与射线条件到高斯参数的映射，监督在新相机渲染的 RGB 图上。两者都使用同一组几何量，但输入状态和损失完全不同。推理时先完成扩散采样得到 z₀，再送入 LaLRM，<strong>不需要 3D-VAE 解码后才重建</strong>。</p>
+  <div class="table-scroll diagram-frame">
+    <svg class="figure-svg" viewBox="0 0 1180 510" role="img" aria-labelledby="wl-main-title wl-main-desc">
+      <title id="wl-main-title">Wonderland 单图到 3DGS 的完整数据流</title><desc id="wl-main-desc">单图和文本进入 CogVideoX 基座，相机射线分别进入 ControlNet 与 LoRA 分支，去噪得到十三乘六十乘九十的视频潜表示；LaLRM 对齐潜表示和相机 token，前馈输出四百二十三万三千六百个高斯并渲染新视角。</desc>
+      <defs><style>.wt{font:600 18px Arial,'Microsoft YaHei',sans-serif;fill:#24344a}.wn{font:600 15px Arial,'Microsoft YaHei',sans-serif;fill:#24344a}.ws{font:13px Arial,'Microsoft YaHei',sans-serif;fill:#57687a}.wl{fill:none;stroke:#62758b;stroke-width:2}.dash{fill:none;stroke:#a77035;stroke-width:2;stroke-dasharray:7 5}</style></defs>
+      <rect x="8" y="8" width="1164" height="494" rx="18" fill="#fff" stroke="#dbe4ec"/>
+      <text x="28" y="41" class="wt">Wonderland：先按相机生成多视图先验，再把干净 latent 一次前馈为 3DGS</text>
+      <rect x="28" y="77" width="155" height="98" rx="12" fill="#f5f1fc" stroke="#8168aa"/><text x="105" y="105" text-anchor="middle" class="wn">单图 I₀＋文本</text><text x="105" y="130" text-anchor="middle" class="ws">I2V 条件 concat</text><text x="105" y="154" text-anchor="middle" class="ws">输入含 B 维批轴</text>
+      <rect x="213" y="77" width="230" height="98" rx="12" fill="#eef5fd" stroke="#387caf"/><text x="328" y="105" text-anchor="middle" class="wn">逐像素 Plücker p</text><text x="328" y="130" text-anchor="middle" class="ws">[B,T,H,W,6]</text><text x="328" y="154" text-anchor="middle" class="ws">49×480×720×6</text>
+      <rect x="485" y="58" width="322" height="139" rx="12" fill="#fff7ec" stroke="#b77b31"/><text x="646" y="85" text-anchor="middle" class="wn">双分支相机引导的 Dθ</text><text x="646" y="110" text-anchor="middle" class="ws">ControlNet：复制前 21 / 42 块</text><text x="646" y="135" text-anchor="middle" class="ws">LoRA：rank 256＋通道 concat</text><text x="646" y="160" text-anchor="middle" class="ws">主干原始权重冻结</text><text x="646" y="184" text-anchor="middle" class="ws">扩散训练 zτ → 采样 z₀</text>
+      <rect x="850" y="77" width="296" height="98" rx="12" fill="#eef9f4" stroke="#30846d"/><text x="998" y="105" text-anchor="middle" class="wn">干净视频 latent z₀</text><text x="998" y="130" text-anchor="middle" class="ws">[B,13,60,90,c]</text><text x="998" y="154" text-anchor="middle" class="ws">空间缩小 8×8，时序见正文</text>
+      <path d="M183 126H213M443 126H485M807 126H850" class="wl"/>
+      <rect x="83" y="246" width="244" height="118" rx="12" fill="#eef5fd" stroke="#387caf"/><text x="205" y="273" text-anchor="middle" class="wn">LaLRM 双 tokenization</text><text x="205" y="298" text-anchor="middle" class="ws">latent 空间 patch pₗ=2</text><text x="205" y="323" text-anchor="middle" class="ws">pose 3DConv (4,16,16)</text><text x="205" y="348" text-anchor="middle" class="ws">两者 → [B,17550,·]</text>
+      <rect x="379" y="246" width="266" height="118" rx="12" fill="#f5f1fc" stroke="#8168aa"/><text x="512" y="273" text-anchor="middle" class="wn">24 层 Transformer</text><text x="512" y="298" text-anchor="middle" class="ws">hidden=1024，FlashAttentionV2</text><text x="512" y="323" text-anchor="middle" class="ws">通道 concat＋线性投影</text><text x="512" y="348" text-anchor="middle" class="ws">BF16 混合精度训练</text>
+      <rect x="697" y="246" width="394" height="118" rx="12" fill="#fff7ec" stroke="#b77b31"/><text x="894" y="273" text-anchor="middle" class="wn">3D-DeConv＋高斯几何化</text><text x="894" y="298" text-anchor="middle" class="ws">高分辨率 stride=(4,8,8)，12 通道</text><text x="894" y="323" text-anchor="middle" class="ws">G：[B,49,240,360,12]</text><text x="894" y="348" text-anchor="middle" class="ws">M=4,233,600 个高斯 / 场景</text>
+      <path d="M998 175V221H205V246M328 175V221H697V246M327 305H379M645 305H697" class="wl"/>
+      <rect x="191" y="409" width="798" height="62" rx="12" fill="#f7f9fb" stroke="#7b8a9a"/><text x="590" y="435" text-anchor="middle" class="wn">可微 3DGS 渲染器 → 目标相机图像；训练用 24 seen＋24 unseen</text><text x="590" y="458" text-anchor="middle" class="ws">Lrecon=λ₁MSE＋λ₂VGG-19 perceptual；推理无逐场景优化、无点云 cache</text><path d="M894 364V389H590V409" class="wl"/>
+      <text x="28" y="224" class="ws">实线：推理数据流。训练时 z₀ 也可由真实视频 3D-VAE 编码；解码仅用于监督或可选 COLMAP，不是 LaLRM 必需输入。</text>
+    </svg>
+  </div>
+  <p class="figure-caption"><strong>图 1：原创端到端结构图。</strong>更细的原创状态、几何与训练图在 <code>parallel_diagrams/wonderland.html</code>；所有形状按论文高分辨率配置展开，c 是论文未列数值的 latent 通道数，不擅自写成 16。</p>
+</section>
+
+<section class="doc-block" id="camera-geometry">
+  <h2>4. 相机轨迹怎样变成网络能读的逐像素射线</h2>
+  <p>第 f 帧需要旋转 Rf∈R<sup>3×3</sup>、平移 tf∈R<sup>3</sup> 和内参 Kf∈R<sup>3×3</sup>。论文采用 world-to-camera 的 <code>[R|t]</code> 写法，相机中心 C=−R<sup>T</sup>t。对像素齐次向量 u=(u,v,1)，<strong>相机系中的无深度方向</strong>应是 K<sup>−1</sup>u；旋到世界系为 d=RK<sup>−1</sup>u。单位方向 d′=d/‖d‖，Plücker 六向量为 (C×d′,d′)。因 C=−R<sup>T</sup>t，这与原文的 (t×RK<sup>−1</sup>u)′ 最多差一个整体符号约定。</p>
+  <div class="doc-warning"><strong>原式排版须谨慎。</strong>原文把 d<sub>u,v</sub>=R K<sup>−1</sup>[u,v,1]<sup>T</sup>+t 称作方向，随后又用 (t×d′,d′)。严格射线原点/方向语言与常见 Plücker 实现通常不把平移加进方向；若 t 真加到 d 中，它会改变方向而不再只是射线位置。本文教学实现采用显式 w2c→c2w、C=−R<sup>T</sup>t 与六通道顺序 <code>[moment,direction]</code>；复刻作者数值结果前必须核对其未公开实现的约定，不能把这里的选择冒充官方。</div>
+  <div class="math-scroll"><div class="math">C<sub>f</sub>=−R<sub>f</sub><sup>T</sup>t<sub>f</sub>， d<sub>fuv</sub>=R<sub>f</sub>K<sub>f</sub><sup>−1</sup>[u,v,1]<sup>T</sup>， d′=d/(‖d‖+ε)<span class="equation-number">(1)</span></div></div>
+  <div class="math-scroll"><div class="math">m<sub>fuv</sub>=C<sub>f</sub>×d′<sub>fuv</sub>， p<sub>fuv</sub>=[m<sub>fuv</sub>,d′<sub>fuv</sub>]∈R<sup>6</sup>， p∈R<sup>T×H×W×6</sup><span class="equation-number">(2)</span></div></div>
+  <p>为什么不用 12 个数的外参？外参向量只在每帧有一个，网络难知道某个 token 对应哪条针孔射线；Plücker 把 K、旋转、位置变成 [H,W] 上变化的几何图，再经卷积下采样，可与图像 patch 对齐。对纯旋转且 C 不变的相机，moment 为零而 direction 变化；对平移相机，同一世界方向仍对应同组 d′，但 moment 随 C 改变，这正是位置编码所需要的信息。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：w2c 外参到逐像素 Plücker embedding，对应式 (1)(2)</span><pre><code>import torch
+
+def plucker_from_w2c(R, t, K, height, width):
+    # R,t: [B,T,3,3], [B,T,3]; K: [B,T,3,3]
+    b, frames = R.shape[:2]
+    yy, xx = torch.meshgrid(
+        torch.arange(height, device=R.device, dtype=R.dtype),
+        torch.arange(width, device=R.device, dtype=R.dtype), indexing="ij")
+    # 像素中心 +0.5 是本文明确选择；输入 K 必须与该约定一致。
+    uv1 = torch.stack((xx + .5, yy + .5, torch.ones_like(xx)), -1)
+    rays_c = torch.einsum("btij,hwj->bthwi", K.inverse(), uv1)
+    rays_w = torch.einsum("btij,bthwj->bthwi", R, rays_c)
+    direction = rays_w / rays_w.norm(dim=-1, keepdim=True).clamp_min(1e-8)
+    center = -(R.transpose(-1, -2) @ t.unsqueeze(-1)).squeeze(-1)
+    moment = torch.cross(
+        center[:, :, None, None, :].expand_as(direction), direction, dim=-1)
+    return torch.cat((moment, direction), dim=-1)  # [B,T,H,W,6]
+
+def plucker_invariants(p):
+    m, d = p[..., :3], p[..., 3:]
+    return d.norm(dim=-1), (m * d).sum(dim=-1)
+# 单位方向与 m·d=0 是离散误差范围内必须成立的几何不变量。</code></pre></div>
+  <p>数值例子：T=49、H=480、W=720，论文省略 batch 时 p 是 49×480×720×6；含 batch 并转为 PyTorch 通道优先后为 [B,6,49,480,720]。它的单批 FP32 原始存储约 49×480×720×6×4≈387 MiB，因此通常先归一化、按需生成并以 BF16/卷积尽早压缩。数据集中的相机还需统一第一帧相对坐标与尺度：RE10K 的轨迹和 DL3DV 场景大小不同，直接把绝对米数混合会把位移幅度变成数据域标签。</p>
+</section>
+
+<section class="doc-block" id="latent-and-tokens">
+  <h2>5. 从 49×480×720 到 13×60×90：压缩为何是方法的一部分</h2>
+  <p>3D-VAE 把 x∈R<sup>T×H×W×3</sup> 编成 z∈R<sup>t×h×w×c</sup>，空间压缩 rs=H/h=W/w=8，论文简称时序率 rt=4。高分辨率输入得到 13×60×90 latent；低分辨率 49×240×360 得到 13×30×45。同空间信息量按每帧 RGB 与 latent 标量数粗算，压缩倍数为 rs²·rt=256，这就是“256× spatiotemporal reduction”的来源，不代表 Transformer 内部又压缩 256 倍。</p>
+  <div class="math-scroll"><div class="math">t=(T−1)/r<sub>t</sub>+1=(49−1)/4+1=13，　h=480/8=60，　w=720/8=90<span class="equation-number">(3)</span></div></div>
+  <p>注意 49/4=12.25 而非 13。上游 CogVideo 的真实 <code>DiffusionTransformer._build_modules</code> 也写 <code>(num_frames - 1) // time_compressed_rate + 1</code>：首帧单独占一个时间格，其余 48 帧按 4 压缩。因果 3D-VAE 的这一约定解释了 LaLRM 解码器时间 stride 4 如何从 13 回到 49，而不是错误输出 52 帧。</p>
+  <div class="code-block"><span class="code-label">上游基座源码 · CogVideo@7a1af715 · 非 Wonderland 算法实现</span><pre><code># sat/dit_video_concat.py, DiffusionTransformer.forward（接口节选）
+def forward(self, x, timesteps=None, context=None, y=None, **kwargs):
+    b, t, d, h, w = x.shape
+    if kwargs.get("concat_images") is not None:
+        concat_images = kwargs["concat_images"]
+        if concat_images.shape[0] != x.shape[0]:
+            concat_images = concat_images.repeat(2, 1, 1, 1, 1)
+        x = torch.cat([x, concat_images], dim=2)  # I2V 按通道拼
+    kwargs["images"] = x
+    kwargs["encoder_outputs"] = context
+    kwargs["text_length"] = context.shape[1]
+    kwargs["rope_T"] = t // self.patch_size[0]
+    # word_embedding_forward 再把 [B,T,C,H,W] 展成时空 patch token；
+    # 文本 token 沿序列维拼接。Wonderland 的相机分支必须与这一序对齐。</code></pre></div>
+  <p>LaLRM 不直接用 70,200 个单格 latent token，而在 latent 空间再做温和 patch：pl=2，所以 Nl=t·(h/pl)·(w/pl)=13×30×45=17,550。若对 49 张 RGB 图用 8×8 patch，49×60×90=264,600 个 token，正文称超过 260K。稠密注意力分数矩阵若全保存，17,550²≈3.08 亿项，17K 已并不小；FlashAttentionV2 通过分块避免完整矩阵物化，而不是改变注意力复杂度的渐进量级。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>阶段</th><th>论文省略批轴的形状</th><th>PyTorch 含批轴的一种排布</th><th>关键点</th></tr></thead><tbody>
+    <tr><td>RGB 视频</td><td>49×480×720×3</td><td>[B,3,49,480,720]</td><td>仅生成器训练编码；LaLRM 可避开 RGB token</td></tr>
+    <tr><td>视频 latent</td><td>13×60×90×c</td><td>[B,c,13,60,90]</td><td>13 时间格，c 未在本文给定处披露</td></tr>
+    <tr><td>相机射线</td><td>49×480×720×6</td><td>[B,6,49,480,720]</td><td>逐像素几何，不是 [B,49,12]</td></tr>
+    <tr><td>latent / pose token</td><td>17,550×dl</td><td>[B,17550,dl]</td><td>pl=2；pose 卷积 stride (4,16,16)</td></tr>
+    <tr><td>高分辨率 Gaussian map</td><td>49×240×360×12</td><td>[B,12,49,240,360]</td><td>实际 stride (4,8,8)，不是最终 49×480×720</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="doc-block" id="dual-branch-mechanism">
+  <h2>6. 双分支到底怎样注入：逐层残差与低秩适应不是同一路径</h2>
+  <p>同一 Plücker 图进入两个轻量相机编码器，经 3DConv 压缩、展开得到 octrl 与 olora，二者维度均与视频视觉 token ov 对齐。由于 CogVideoX 把文本 token 拼在序列前，附录 A3 要求相机 token 在文本位置补零，确保全序列长度一致；进入 block 前可以只取视觉位置，也可以完整对齐，关键是不得把相机特征加到文本位置。</p>
+  <h3>6.1 ControlNet 支路：复制前 21 块，逐层送回冻结主干</h3>
+  <p>主干共 42 块。可训练副本取前 N=21 块，初始权重复制自预训练主干；视觉 token 先与 octrl 相加，再进入副本。第 i 个副本输出经独立 zero-linear 后加到主干第 i 个对应输出。零初始化使初始增量严格为零，因此刚接入时模型等价于原 I2V 网络；训练后相机特征能在多层影响注意力与 MLP，而不是只改输入一次。冻结主干并不意味着主干输出对条件不可导：loss 可以经残差连接反传到副本、zero-linear 和相机编码器。</p>
+  <h3>6.2 LoRA 支路：先保存恒等通路，再让 rank-256 适应静态场景</h3>
+  <p>另一路把 [ov;olora] 在特征维拼接为 [B,Nv,2dv]，通过 F<sub>2dv,dv</sub> 投影回 dv。权重在 ov 对应的 dv×dv 块设单位阵、相机块设零，初始 F([o;0])=o；若 olora 自身还有 zero-linear，则整条支路同样恒等。随后冻结主干内插入可训练 LoRA：对某个冻结线性 W∈R<sup>out×in</sup>，更新 ΔW=s·BA，B∈R<sup>out×r</sup>、A∈R<sup>r×in</sup>，r=256，通常 A 随机、B 置零，s=α/r。这样既能读取相机条件，也能把人物动物运动会造成的动态偏差往静态场景数据上调整。</p>
+  <div class="math-scroll"><div class="math">a<sub>i</sub>=B<sub>i</sub>(o<sub>v</sub>+o<sub>ctrl</sub>)，　m<sub>i</sub>=F<sub>i</sub>(m<sub>i−1</sub>)+Z<sub>i</sub>(a<sub>i</sub>)，　Z<sub>i</sub>(0)=0<span class="equation-number">(4)</span></div></div>
+  <div class="math-scroll"><div class="math">m<sub>0</sub>=F<sub>2d,d</sub>([o<sub>v</sub>;o<sub>lora</sub>])，　y=(W+sBA)x，　W 冻结，r=256<span class="equation-number">(5)</span></div></div>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：双分支的恒等初始化、残差与梯度边界</span><pre><code>import torch
+from torch import nn
+
+class DualCameraInjection(nn.Module):
+    def __init__(self, frozen_blocks, rank=256):
+        super().__init__()
+        self.main = frozen_blocks
+        for p in self.main.parameters():
+            p.requires_grad_(False)
+        n = 21
+        import copy
+        self.ctrl = nn.ModuleList(copy.deepcopy(b) for b in frozen_blocks[:n])
+        d = frozen_blocks[0].hidden_size  # 教学接口假定块公开 hidden_size
+        self.zero = nn.ModuleList(nn.Linear(d, d) for _ in range(n))
+        for layer in self.zero:
+            nn.init.zeros_(layer.weight); nn.init.zeros_(layer.bias)
+        d = frozen_blocks[0].hidden_size
+        self.lora_input = nn.Linear(2*d, d)
+        with torch.no_grad():
+            self.lora_input.weight.zero_()
+            self.lora_input.weight[:, :d].copy_(torch.eye(d))
+            self.lora_input.bias.zero_()
+        # rank 参数用于真正插入各冻结线性的 B/A，不在此伪造成完整 CogVideoX。
+
+    def forward(self, visual, cam_ctrl, cam_lora, block_kwargs=None):
+        x = self.lora_input(torch.cat((visual, cam_lora), dim=-1))
+        c = visual + cam_ctrl
+        for i, block in enumerate(self.main):
+            x = block(x, **(block_kwargs or {}))
+            if i &lt; len(self.ctrl):
+                c = self.ctrl[i](c, **(block_kwargs or {}))
+                x = x + self.zero[i](c)
+        return x
+# 真正接入需处理文本 token、AdaLN、RoPE、context 与各层 LoRA；
+# 本段验证的是拓扑和初始化，不声称能替换作者未公开 forward。</code></pre></div>
+  <p>与两个自然替代方案相比，纯 LoRA 参数省但控制深度不足；纯 ControlNet 控制强却没有主干低秩适配静态数据。消融支持这一分工：RE10K 的 Lora-branch Rerr/Terr=0.102/0.157，Ctrl-branch=0.058/0.104，Dual=0.052/0.095，FID/FVD 也从单支路的 19.02/212.74、18.75/205.45 改善到 17.22/183.54。数字来自 100 个测试 clip 的论文报告，不是本地复现。</p>
+</section>
+
+<section class="doc-block" id="video-training">
+  <h2>7. 视频扩散训练完整拆解：从真实视频加噪到双支路反传</h2>
+  <p>训练样本来自带相机标注的真实视频，不是从一张图直接反传一个“3D loss”。先用冻结 3D-VAE 得到干净 z，随机扩散时刻 τ，采样同形 ε∼N(0,I)，按 ατ、στ 构造 zτ=ατz+στ ε。首帧条件经 concat 与带噪 latent 合并，文本 token 与视觉 token 在序列维拼接，Plücker 经双支路注入，网络输出再 un-patchify 为 latent 同形预测。</p>
+  <div class="math-scroll"><div class="math">L<sub>θ</sub>=E<sub>x,τ,ε</sub>‖D<sub>θ</sub>(z<sub>τ</sub>;I<sub>0</sub>,y,p,τ)−ε‖<sub>2</sub><sup>2</sup><span class="equation-number">(6)</span></div></div>
+  <p>式 (6) 是论文的 ε-prediction 简写，作者也明确说具体目标依模型参数化而变。所读 CogVideo 上游 <code>VideoDiffusionLoss.__call__</code> 实际构造 <code>noised_input = a·input + sqrt(1-a²)·noise</code>，并以 <code>w=1/(1-a²)</code> 加注释为 v-pred。若网络输出 v=aε−√(1-a²)z，则误差对干净 z 的还原等价于 <code>ẑ=a·noised_input−√(1-a²)·v̂</code>，权重使 (v̂−v)²/(1-a²) 与 (ẑ−z)² 成正比。因此不能把上游的 <code>model_output</code> 直接当 ε 喂给教学 ε 采样器。</p>
+  <div class="code-block"><span class="code-label">上游基座源码 · CogVideo@7a1af715 · VideoDiffusionLoss.__call__ 核心节选</span><pre><code># sat/sgm/modules/diffusionmodules/loss.py
+noise = torch.randn_like(input)
+noised_input = input.float() * append_dims(
+    alphas_cumprod_sqrt, input.ndim
+) + noise * append_dims((1 - alphas_cumprod_sqrt**2) ** 0.5, input.ndim)
+if "concat_images" in batch.keys():
+    cond["concat"] = batch["concat_images"]
+model_output = denoiser(network, noised_input,
+    alphas_cumprod_sqrt, cond, **additional_model_inputs)
+w = append_dims(1 / (1 - alphas_cumprod_sqrt**2), input.ndim)  # v-pred
+return self.get_loss(model_output, input, w)
+# get_loss 对 (w * (model_output-target)**2) 在 batch 内求均值。
+# 它是上游事实，不足以证明 Wonderland 双分支源码逐字相同。</code></pre></div>
+  <ol><li>按 RE10K、ACID、DL3DV 规范裁 clip，读取 49 个 RGB 帧、文本和对应 K,R,t；统一 w2c/c2w、首帧相对位姿与尺度。</li><li>冻结 VAE 编码 z；采样 τ 与 ε，构造 zτ；构造首帧 latent/mask 等 I2V concat 条件。具体 concat 通道数必须跟随基座 checkpoint，不在无源码处猜死。</li><li>由同一轨迹计算 p，分别编码 octrl、olora；主干 42 块原权重冻结，训练 21 块副本、两个相机编码器、zero/恒等线性层和 rank-256 LoRA。</li><li>前向、unpatchify、按基座目标计算 loss，Adam 更新可训练集合；不是对原 5B 主干全参微调。</li><li>论文超参：batch 24、40K steps、Adam lr=2×10<sup>−5</sup>、β=(0.9,0.95)、weight decay=10<sup>−4</sup>。学习率调度、EMA、梯度累积和 classifier-free guidance 细节在公开文本/代码中不足以完整复原，不补造。</li></ol>
+</section>
+
+<section class="doc-block" id="lalrm-forward">
+  <h2>8. LaLRM 前馈核心：对齐 token，并把 12 通道变成真正的高斯</h2>
+  <p>LaLRM 有两个入口：z 和同一相机的 Plücker p。z 在空间以 pl=2 patchify；p 用 3DConv 以时间 patch 4、空间 patch 16（pl·rs=2×8）下采样，于是两者均得到 17,550 个位置。二者通道维 concat 后线性投影到 dl，再进 24 层、hidden 1024 的 Transformer。它不是逐帧独立重建，而是所有时空位置共同交换信息，因而能学习遮挡处该放何种高斯。</p>
+  <p>3D-DeConv 理论上以 stride (rt,plrs,plrs)=(4,16,16) 可输出 [49,480,720,12]。高分辨率训练因显存改为 (4,8,8)，实际为 [49,240,360,12]；12 通道依次含 RGB 3、scale 3、rotation quaternion 4、opacity 1、ray distance 1。论文正文把一般 G 写作 (THW)×12，与附录高分辨率实际数量必须区分：M=49×240×360=4,233,600，而不是 49×480×720=16,934,400。</p>
+  <div class="math-scroll"><div class="math">μ<sub>i</sub>=C<sub>f</sub>+ρ<sub>i</sub>d′<sub>fuv</sub>，　Σ<sub>i</sub>=R(q<sub>i</sub>)diag(s<sub>i</sub><sup>2</sup>)R(q<sub>i</sub>)<sup>T</sup>，　α<sub>i</sub>=sigmoid(a<sub>i</sub>)<span class="equation-number">(7)</span></div></div>
+  <p>ρ 是 ray distance，μ 是由已知相机射线定位的三维均值；scale 通常取 exp 保证为正，quaternion 必须归一化再转旋转，opacity 用 sigmoid 限到 (0,1)。这些是通用 3DGS 的可实现化约定，而论文没有披露 scale 偏置、颜色是否 sigmoid、距离激活或初始化常数，故代码将其明确保留为教学选择。几何约束很强：第 i 个高斯中心只能沿对应射线移动，但尺度椭球和跨帧注意力允许覆盖相邻空间，并非一块无体积的像素板。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：LaLRM 的双入口形状与高斯参数化</span><pre><code>import torch
+from torch import nn
+import torch.nn.functional as F
+
+class LatentToGaussians(nn.Module):
+    def __init__(self, latent_channels, d_model=1024, out_hw=(240, 360)):
+        super().__init__()
+        self.patch = nn.Conv3d(latent_channels, d_model, (1,2,2), (1,2,2))
+        self.pose = nn.Conv3d(6, d_model, (4,16,16), (4,16,16))
+        self.merge = nn.Linear(2*d_model, d_model)
+        self.deconv = nn.ConvTranspose3d(d_model, 12, (4,8,8), (4,8,8))
+        self.out_hw = out_hw
+
+    def forward(self, z, plucker, center, direction):
+        # z:[B,c,13,60,90]；plucker:[B,6,49,480,720]
+        a = self.patch(z).flatten(2).transpose(1, 2)
+        b = self.pose(plucker).flatten(2).transpose(1, 2)
+        assert a.shape == b.shape == (z.shape[0], 17550, 1024)
+        tokens = self.merge(torch.cat((a,b), -1))
+        # tokens = transformer_24_layers(tokens)  # 真实 Transformer 省略，非声称轻量
+        t, h, w = 13, self.out_hw[0]//8, self.out_hw[1]//8
+        feature = tokens.transpose(1,2).reshape(-1,1024,t,h,w)
+        g = self.deconv(feature).permute(0,2,3,4,1)  # [B,49,240,360,12]
+        color = g[...,:3].sigmoid()
+        scale = g[...,3:6].exp().clamp(max=5.)
+        quat = F.normalize(g[...,6:10], dim=-1)
+        opacity = g[...,10].sigmoid()
+        # 高分辨率输出网格仍需相机射线按相同采样网格重采样；此处 center/direction 已对齐。
+        distance = F.softplus(g[...,11])
+        means = center + distance[...,None] * direction
+        return dict(rgb=color, scale=scale, quaternion=quat,
+                    opacity=opacity, ray_distance=distance, means=means)
+# 真实实现还需 transformer 调用、正确射线网格、协方差与高效 splatting。</code></pre></div>
+</section>
+
+<section class="doc-block" id="render-and-loss">
+  <h2>9. 从高斯到新视角图像：投影、深度排序与 seen/unseen 损失</h2>
+  <p>对目标相机外参 [R|t]，把均值 μ 变到相机系 Xc=Rμ+t，再以 K 投影；三维协方差的一阶近似为 Σ2D=J R Σ R<sup>T</sup>J<sup>T</sup>，J 是透视投影对 Xc 的雅可比。删去第三行/列得到屏幕上的椭圆。沿相机深度排序后，以 α 合成：某像素颜色 C=Σ<sub>i</sub>T<sub>i</sub>α<sub>i</sub>c<sub>i</sub>，T<sub>i</sub>=∏<sub>j&lt;i</sub>(1−α<sub>j</sub>)。深度 behind 或投影越界的高斯应被裁剪。</p>
+  <div class="math-scroll"><div class="math">Σ<sub>2D</sub>=[JRΣR<sup>T</sup>J<sup>T</sup>]<sub>2×2</sub>，　Ĉ<sub>v</sub>=Σ<sub>i</sub>(∏<sub>j&lt;i</sub>(1−α<sub>j</sub>))α<sub>i</sub>c<sub>i</sub><span class="equation-number">(8)</span></div></div>
+  <div class="math-scroll"><div class="math">L<sub>recon</sub>=λ<sub>1</sub>·mean(Ĉ<sub>v</sub>−I<sub>v</sub>)²+λ<sub>2</sub>·L<sub>VGG-19</sub>(Ĉ<sub>v</sub>,I<sub>v</sub>)， v∈V<span class="equation-number">(9)</span></div></div>
+  <p>每次从 48 个监督视角计算：24 个 seen 来自输入视频 clip，24 个 unseen 与 clip 帧不相交。seen 保证输入外观可重建；unseen 迫使 latent 和射线融合为跨视角三维，而不是 49 张互不相干的颜色深度图。VGG-19 perceptual loss 比较中间特征，补 MSE 对高频细节的平滑倾向。论文未给 λ₁、λ₂、VGG 层、视角渲染分辨率或具体 splatting 库，不能凭常见默认值声称官方设置。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：监督视角集合与可微重建损失，不代替 CUDA splatting</span><pre><code>import torch
+import torch.nn.functional as F
+
+def sample_supervision(total_frames, clip_indices, v_seen=24, v_unseen=24):
+    # clip_indices 必须含 49 个实际源帧索引，不能误用 0..48。
+    clip = torch.as_tensor(clip_indices)
+    assert clip.numel() == 49 and clip.unique().numel() == 49
+    seen = clip[torch.randperm(49)[:v_seen]]
+    pool = torch.ones(total_frames, dtype=torch.bool)
+    pool[clip] = False
+    candidates = pool.nonzero().flatten()
+    if candidates.numel() &lt; v_unseen:
+        raise ValueError("insufficient disjoint unseen frames")
+    unseen = candidates[torch.randperm(candidates.numel())[:v_unseen]]
+    return seen.sort().values, unseen.sort().values
+
+def reconstruction_loss(gaussians, renderer, cameras, targets, perceptual,
+                        lambda_mse=1., lambda_perc=1.):
+    # lambda 默认 1 只是教学占位，论文没有披露权重。
+    losses = []
+    for cam, target in zip(cameras, targets):
+        image = renderer(gaussians, cam)  # 可微 3DGS rasterizer [3,H,W]
+        losses.append(lambda_mse * F.mse_loss(image, target)
+                      + lambda_perc * perceptual(image[None], target[None]))
+    return torch.stack(losses).mean()
+# renderer 必须传播梯度到 means/scale/quaternion/opacity/color；
+# 只解码视频并对 RGB 做 loss 不是 LaLRM 的 3D 监督。</code></pre></div>
+</section>
+
+<section class="doc-block" id="progressive-training">
+  <h2>10. 渐进训练全流程：真实视频打底，高分辨率与自生成域外数据接力</h2>
+  <p>第一阶段在 49×240×360 真实带位姿视频训练 200K iterations，latent 是 13×30×45，LaLRM 输出端按 (4,16,16) 回到全分辨率；每段以 stride s 抽 49 帧，s 覆盖的场景范围约为 s×T，而非只覆盖 49 帧。RE10K s∈{3,4,5}，约 150–250 帧；ACID 位姿标注常少于 100 帧，s∈{1,2}；DL3DV 相邻关键帧视角变化大，s=1。</p>
+  <p>第二阶段升到 49×480×720、100K iterations，cosine annealing 峰值 lr 从 4×10<sup>−4</sup> 降为 1×10<sup>−5</sup>，batch 24，Adam β=(0.9,0.95)、weight decay=10<sup>−4</sup>。真实 benchmark 数据之外，加入 20K 自生成域外视频：Flux.1 提供图像 prompt，Wonderland 相机视频模型以 RE10K 位姿生成 latent；latent 和条件相机作为 LaLRM 输入，VAE 解码帧作为监督。这是<em>训练数据来源</em>的变化，不是 inference 时把解码视频重新输入。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>训练级</th><th>z 的来源</th><th>渲染监督</th><th>目的与冻结</th></tr></thead><tbody>
+    <tr><td>视频扩散微调</td><td>真实视频经冻结 3D-VAE</td><td>无 3DGS 渲染；扩散 loss</td><td>冻结原主干，学习双支路与 LoRA</td></tr>
+    <tr><td>LaLRM 低分辨率</td><td>RE10K/ACID/DL3DV 真实 clip</td><td>24 seen＋24 disjoint unseen 真值</td><td>冻结 3D-VAE encoder；学几何和相机映射</td></tr>
+    <tr><td>LaLRM 高分辨率</td><td>真实＋20K 自生成域外视频</td><td>真值或自生成 latent 的解码帧</td><td>继续微调 LaLRM；3D-DeConv 降输出密度省显存</td></tr>
+  </tbody></table></div>
+  <p>为什么 encoder 要冻结？表 3 中 encoder-frozen 相对 encoder-finetuned 在 RE10K 的 LPIPS/PSNR/SSIM 为 0.122/27.10/0.864，对 0.129/26.14/0.841；Tanks 为 0.170/22.66/0.743，对 0.201/20.75/0.716。RGB-14/RGB-49 在 RE10K 分别是 LPIPS 0.137/0.126、PSNR 21.39/25.06、SSIM 0.751/0.830。不能只比较 token 数：冻结 VAE 保留 web-scale 预训练的稳健表征，联合微调反而可能破坏它。</p>
+  <p>ControlNet 深度也要权衡。单支路 block-1 的 Rerr=0.114、blocks-30=0.056，21 块为 0.058；30 块的 FID/FVD=20.15/221.61，反比 21 块 18.75/205.45 差，故选 21 不是“层数越多越好”。复制 21 块带来显存与训练成本，但保住视觉质量和足够位姿控制，这一消融比堆叠架构名更有解释力。</p>
+</section>
+
+<section class="doc-block" id="inference-pipeline">
+  <h2>11. 推理完整流程：从单图、轨迹到渲染，不经过逐场景优化</h2>
+  <ol><li>读取单图 I₀，按基座要求 resize/crop 到 480×720，准备文本；选定 49 个相机位姿和内参，统一第一帧坐标与场景尺度。采样 RE10K 风格轨迹时也要匹配训练归一化。</li><li>从调度器最高噪声时刻采样 zτ∼N(0,I)，形成 I2V concat 条件；计算 [49,480,720,6] 的 Plücker 图。</li><li>按 CogVideoX 实际 scheduler 逐步调用双分支 Dθ。条件与无条件分支的批量扩展必须和上游一致；论文没有完整列出推理步数、guidance scale、solver 名称，故不能把任意 DDIM 设置称为官方默认。</li><li>得到干净 z₀，形状 13×60×90×c。Latent 保留为 LaLRM 输入；RGB 视频可由冻结 VAE 解码，用于展示、域外训练监督或可选 COLMAP。</li><li>LaLRM 将 z₀ 与位姿 token 融合，输出 4,233,600 组 12 通道属性，沿射线构造 mean、scale、quaternion、opacity、RGB。</li><li>任意目标相机进入 3DGS rasterizer，得到渲染图。整个场景构建为前馈，无 NeRF/3DGS per-scene gradient descent，也无逐帧点云 cache。</li></ol>
+  <p>附录 D.2 给出一个重要反直觉细节：直接把视频生成的条件位姿用于 LaLRM 已有不错结果，但对<em>解码后的生成视频重新跑 COLMAP</em>，用估计位姿做重建，经验上更好。原因可理解为生成器没有完全满足目标轨迹，输入条件与真实像素运动有残余误差；COLMAP 把重建侧几何拉回实际生成内容。但代价是引入 SfM 失败、尺度/坐标对齐与额外耗时，且需要再次核对哪台相机对应哪个 latent 时间位置。</p>
+  <div class="code-block"><span class="code-label">教学伪代码 · 非官方源码：完整推理调用与两种位姿来源</span><pre><code>@torch.no_grad()
+def wonderland_inference(image, text, target_cameras, diffusion, scheduler,
+                         lalrm, renderer, colmap=None):
+    p = plucker_from_w2c(target_cameras.R, target_cameras.t,
+                         target_cameras.K, 480, 720)
+    state = scheduler.init_noise(batch=1, t=13, h=60, w=90)
+    for tau in scheduler.timesteps:
+        model_in, cond, uncond = scheduler.make_i2v_inputs(
+            state, image, text, tau)
+        eps_or_v = diffusion(model_in, cond, uncond,
+                             camera_plucker=p)  # 双分支在 diffusion 内
+        state = scheduler.step(eps_or_v, tau, state)
+    clean_latent = state                       # LaLRM 直接吃 latent
+    reconstruction_cameras = target_cameras
+    if colmap is not None:
+        generated_rgb = diffusion.vae.decode(clean_latent)
+        estimated = colmap(generated_rgb)
+        reconstruction_cameras = align_to_first_frame_and_scale(
+            estimated, reference=target_cameras)
+    pose_grid = plucker_from_w2c(reconstruction_cameras.R,
+        reconstruction_cameras.t, reconstruction_cameras.K, 480, 720)
+    gaussians = lalrm(clean_latent, pose_grid, reconstruction_cameras)
+    return renderer.render(gaussians, reconstruction_cameras), gaussians
+# 所有 scheduler / COLMAP 对齐细节须依真实实现补齐；本流程未运行。</code></pre></div>
+  <p>论文在单张 A100 上报告端到端约 5 分钟，ViewCrafter 25 帧超过 6 分钟，Cat3D 单 A100 约 16 分钟，ZeroNVS 约 3 小时。主要瓶颈仍是 5B 视频扩散，不是 LaLRM 的一次前馈；因此“feed-forward reconstruction”不能误写成“五秒完成整个单图到场景”。这些均是作者测量条件，本地没有 A100 实测。</p>
+</section>
+
+<section class="doc-block" id="unknown-consistency">
+  <h2>12. 未知区域与场景一致性：能力来自哪里，又不能保证什么</h2>
+  <p>遮挡外区域不是通过深度 warp 得到黑 mask，再执行一个独立 inpainting；49 帧在同一扩散网络中被联合去噪，文本/首帧提供语义，Plücker 告诉网络视角如何改变，视频预训练提供从大量真实运动中学习到的空间先验。因此即使初始噪声里没有物体真值，模型也能生成合理背面、背景和相邻区域。LaLRM 再把这些跨帧线索凝成高斯，unseen loss 惩罚只在训练输入视角成立、换机位就露馅的解。</p>
+  <p>一致性有三层，而不是一个神秘“3D-aware”开关：第一，视频 DiT 的时空 attention 同时读写各帧，允许相同表面在不同视角共享特征；第二，逐像素射线与位姿把相对运动显式注入 21 层残差与 LoRA 主干；第三，单一前馈 3DGS 是统一场景表示，渲染同一套 μ,Σ,c,α，天然避免逐张图片分别生成造成的完全独立内容。可是它<em>没有全局点云状态更新、跨 clip 持久记忆或显式回环闭合</em>，长程重新访问同地点仍可能不一致。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>方法</th><th>未知区域入口</th><th>一致性载体</th><th>本文不能借用的模块</th></tr></thead><tbody>
+    <tr><td>Wonderland</td><td>联合视频 latent 生成</td><td>时空 DiT＋位姿条件＋一次前馈 3DGS</td><td>没有点云条件渲染与外部 3D cache</td></tr>
+    <tr><td>ViewCrafter（仅作边界）</td><td>不完整点云渲染的缺失区域</td><td>点云/视频扩散与其重建流程</td><td>不能套成 Wonderland 的初始化或逐帧更新</td></tr>
+    <tr><td>GEN3C（仅作边界）</td><td>视频生成与可更新几何记忆</td><td>3D cache 与历史状态</td><td>Wonderland 论文没有对应 cache read/write</td></tr>
+  </tbody></table></div>
+  <p>未知区域的可信度也不等于真值精度。前 14 帧 PSNR/SSIM/LPIPS 较有可比性，因为离输入视角近；远处一个合理客厅可能与真实客厅完全不同，逐像素指标会惩罚合理多样性。视频精度评估先用 COLMAP 估计生成位姿，再统一相对第一帧和尺度，比较前 16 帧 Rerr/Terr；视觉相似性只看前 14 帧。不能把生成任意性或 COLMAP 失误直接归因于 LaLRM。</p>
+</section>
+
+<section class="doc-block" id="debug-and-tests">
+  <h2>13. 调试与单元测试：先验证几何、时序和梯度，再调画质</h2>
+  <p><strong>症状 A：相机平移时景物像贴在屏幕上，旋转控制却基本正常。</strong>优先检查 Plücker 的 moment 是否恒零、c2w/w2c 是否混用、C 是否误设为 t，以及平移归一化是否被清零。再检查文本 padding 后相机 token 是否错位。只提高 LoRA rank 无法修复符号错误。</p>
+  <p><strong>症状 B：输出变成 52 帧或 LaLRM 两路 token 长度不等。</strong>检查是否使用 (49−1)/4+1=13、patch pl=2、pose stride (4,16,16) 和输出 stride 的阶段差异。高分辨率若仍用 (4,16,16)，会生成 16,934,400 个高斯，约为目标 4 倍，可能 OOM。</p>
+  <p><strong>症状 C：seen 视角清晰，unseen 出现漂浮物、薄片或墙后空洞。</strong>记录 seen/unseen 各自 PSNR 与渲染覆盖率，检查 24 个 unseen 是否真与 49 个 clip 索引不相交，ray distance 是否坍缩成常数，quaternion norm 是否接近 1，scale 是否爆炸。若只训 seen，unseen 劣化是学习目标问题；若两路都差，先查射线和渲染坐标。</p>
+  <p><strong>症状 D：生成视频有人物/动物自身运动，3DGS 出现重影。</strong>这是论文明确限制。分离视频扩散与 LaLRM 诊断：先看 RGB 解码中的静态性，再用 COLMAP/轨迹误差检查位姿，最后才检查高斯。若换 COLMAP 位姿改善，则条件轨迹与生成内容不一致；若视频本身动态，重建器无法从单套静态高斯合理表达时间变化。</p>
+  <div class="code-block"><span class="code-label">教学单元测试 · 非官方源码：几何、帧数、token、冻结和 seen/unseen 不变量</span><pre><code>import torch
+
+def test_plucker_and_temporal_shapes():
+    R = torch.eye(3)[None,None].repeat(1,49,1,1)
+    t = torch.zeros(1,49,3); t[:,:,0] = torch.linspace(0,1,49)
+    K = torch.eye(3)[None,None].repeat(1,49,1,1)
+    K[...,0,0] = K[...,1,1] = 400.
+    K[...,0,2], K[...,1,2] = 360., 240.
+    p = plucker_from_w2c(R,t,K,480,720)
+    assert p.shape == (1,49,480,720,6)
+    norm, dot = plucker_invariants(p)
+    torch.testing.assert_close(norm, torch.ones_like(norm), atol=1e-5, rtol=0)
+    torch.testing.assert_close(dot, torch.zeros_like(dot), atol=1e-5, rtol=0)
+    assert (49-1)//4+1 == 13
+    assert 13*(60//2)*(90//2) == 17550
+    assert 49*240*360 == 4233600
+
+def test_seen_unseen_disjoint_and_trainable_scope(model):
+    seen, unseen = sample_supervision(250, range(0,147,3))
+    assert seen.numel() == unseen.numel() == 24
+    assert not set(seen.tolist()) &amp; set(unseen.tolist())
+    frozen = [n for n,p in model.main.named_parameters() if p.requires_grad]
+    assert not frozen
+    # 只更新 ctrl/camera encoder/zero/LoRA；冻结列表为空不等于梯度已到达。
+
+def test_gaussian_parameter_ranges(g):
+    assert torch.isfinite(g["means"]).all()
+    assert (g["scale"] > 0).all()
+    assert ((g["opacity"] > 0) &amp; (g["opacity"] &lt; 1)).all()
+    qn = g["quaternion"].norm(dim=-1)
+    torch.testing.assert_close(qn, torch.ones_like(qn), atol=1e-5, rtol=0)
+# 额外应测纯平移、纯旋转、K 改变、batch=2、BF16、目标相机 behind 裁剪。</code></pre></div>
+  <p>调试日志至少保存：输入 K/R/t、首帧相对变换、位移尺度、p 的方向范数与 m·d 误差、当前 τ 与 scheduler prediction type、49/13 帧映射、双支路增量范数、LaLRM 输入输出形状、高斯数量与 scale/opacity/distance 分位数、seen/unseen ID、渲染相机、损失分量。仅用一张好看的新视角图无法区分这些错误。</p>
+  <p>性能上，4,233,600 个高斯仅 12 个 FP32 原始通道就约 194 MiB；若保存 mean、scale、quat、opacity、RGB、协方差、梯度及渲染排序中间量，显存远大于这个下界。视频扩散的 5B 基座与 21 块副本又另占大头。应分阶段计时、清理不需要的 decoded RGB 和计算图，不应把“latent 省 token”理解为整条管线低显存。</p>
+</section>
+
+<section class="doc-block" id="limits-reproduction-sources">
+  <h2>14. 结论、复现清单与来源：公开到什么程度就写到什么程度</h2>
+  <p>Wonderland 最重要的贡献不是简单把 CogVideoX 和 3DGS 串联，而是把<em>生成与重建共享在干净视频 latent 上</em>：双分支让视频成为可控的多视图先验，LaLRM 让重建不必承担 260K RGB token 和逐场景优化。单图 3DGS 的生成性补全、相机精度与场景几何因此处在同一数据流，而不是先做若干独立图像再希望传统优化消除矛盾。</p>
+  <p>复现前应逐项打勾：确认 CogVideoX-5B-I2V 的确切版本与 v/ε 参数化；确认 VAE 归一化和 I2V concat 通道；固定 w2c 约定、像素中心、Plücker 六维顺序及符号；验证文本 padding 后 token 对齐；精确冻结主干并只优化 21 块副本、相机编码器、zero-linear、恒等融合与 rank-256 LoRA；按数据集 s 采 49 帧，构造 24+24 不相交监督；冻结 LaLRM 的 3D-VAE encoder；低高分辨率分别使用正确 deconv stride；推理同时尝试条件位姿与严格对齐的 COLMAP 位姿；最终用相同前 14 帧协议评估。</p>
+  <p>仍未由公开资料闭合的项目包括：Wonderland 完整 Python 调用链与 checkpoint、相机归一化代码、采样器与推理步数、CFG 细节、LaLRM 每层精确实现、Gaussian 属性激活常数、损失 λ 与 VGG 层、完整渲染依赖和训练并行配置。官方数据脚本能帮助准备 ACID，却不足以运行论文系统；把这些写成“已官方源码复现”是不真实的。</p>
+  <h3>主要来源</h3>
+  <ol>
+    <li><a href="https://arxiv.org/abs/2412.12091v2">Wonderland: Navigating 3D Scenes from a Single Image，arXiv v2</a>；本地全文证据为 §3.1–3.3、§4、附录 A–E。</li>
+    <li><a href="https://snap-research.github.io/wonderland/">作者官方项目页</a>；用于核对作者展示与方法定位，不把演示视频当本地结果。</li>
+    <li><a href="https://github.com/snap-research/wonderland/tree/7e50e3dd56963400719daa1ca2cc994dc324a993">官方仓库固定提交</a>；真实读取 README、data/readme.md 与三个 ACID 脚本。</li>
+    <li><a href="https://github.com/zai-org/CogVideo/blob/7a1af7154511e0ce4e4be8d62faa8c5e5a3532d2/sat/dit_video_concat.py">CogVideo 基座 dit_video_concat.py</a> 与 <a href="https://github.com/zai-org/CogVideo/blob/7a1af7154511e0ce4e4be8d62faa8c5e5a3532d2/sat/sgm/modules/diffusionmodules/loss.py">loss.py</a>；只作为上游真实接口证据。</li>
+    <li><a href="https://arxiv.org/abs/2408.06072">CogVideoX</a>、<a href="https://arxiv.org/abs/2404.19702">GS-LRM</a>、<a href="https://repo-sam.inria.fr/fungraph/3d-gaussian-splatting/">3D Gaussian Splatting</a>；用于理解基座、块结构沿袭与高斯渲染定义。</li>
+  </ol>
+  <div class="doc-warning"><strong>最终未实测声明：</strong>本文完成的是论文与公开源码的静态精读，不是模型复现报告。没有执行 Wonderland 数据脚本，也没有运行 CogVideoX、LaLRM、COLMAP 或 3DGS；所有教学代码仅用于解释和张量/测试设计，未声称可运行复现全部论文。文中指标、A100 耗时和比较结果均来自论文，未在本地验证。</div>
+</section>
+</main>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const nav = document.querySelector('.toc-rail');
+  const targets = [...document.querySelectorAll('section[id]')].filter(
+    section => !section.classList.contains('no-toc') && section.querySelector(':scope > h2')
+  );
+  const title = document.createElement('div');
+  title.className = 'toc-title';
+  title.textContent = document.body.dataset.toc || '本文目录';
+  const links = targets.map(target => {
+    const a = document.createElement('a');
+    a.href = '#' + target.id;
+    a.dataset.target = target.id;
+    a.textContent = target.querySelector(':scope > h2').textContent.trim();
+    a.title = a.textContent;
+    a.setAttribute('aria-label', a.textContent);
+    return a;
+  });
+  if (nav) nav.replaceChildren(title, ...links);
+  const setActive = id => links.forEach(a => a.classList.toggle('active', a.dataset.target === id));
+  if (targets[0]) setActive(targets[0].id);
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries.filter(e => e.isIntersecting).sort(
+        (a,b) => Math.abs(a.boundingClientRect.top)-Math.abs(b.boundingClientRect.top))[0];
+      if (visible) setActive(visible.target.id);
+    }, {rootMargin:'-12% 0px -68% 0px',threshold:.01});
+    targets.forEach(t => observer.observe(t));
+  }
+  const fallback = text => {
+    const area = document.createElement('textarea');
+    area.value = text; area.style.position='fixed'; area.style.opacity='0';
+    document.body.appendChild(area); area.select(); document.execCommand('copy'); area.remove();
+  };
+  document.querySelectorAll('.code-block').forEach(block => {
+    const code = block.querySelector('pre code'); if (!code) return;
+    const button = document.createElement('button');
+    button.type='button'; button.className='copy-code'; button.textContent='复制';
+    block.appendChild(button);
+    button.addEventListener('click', async () => {
+      try {
+        if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(code.innerText);
+        else fallback(code.innerText);
+        button.textContent='已复制';
+      } catch (_) {
+        try { fallback(code.innerText); button.textContent='已复制'; }
+        catch (_) { button.textContent='复制失败'; }
+      }
+      setTimeout(() => button.textContent='复制',1600);
+    });
+  });
+});
+</script>
+</body></html>
