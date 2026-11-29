@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FlashAttention：IO 感知的精确注意力｜论文深度精读</title><style>
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FlashAttention：IO 感知精确注意力｜深度精读</title><style>
 :root {
   --page: #ffffff;
   --ink: #2f302d;
@@ -668,7 +668,7 @@ a:hover {
   }
 }
 
-  
+
 
     .doc-page { --code-bg: #151922; }
     .doc-block h3 { margin: 32px 0 10px; color: var(--ink); font-size: 19px; line-height: 1.45; }
@@ -712,26 +712,427 @@ a:hover {
       .code-block { break-inside: avoid; }
       .math-scroll { overflow: visible; }
     }
-   .doc-page{max-width:1520px}.doc-block h3{margin:28px 0 10px;font-size:19px}.reading-note{color:var(--muted);font-size:14px}.lead{font-size:17px}.paper-nav{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;font-size:13px}.math-scroll{width:fit-content;max-width:100%;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;margin:14px 0}.math{padding:13px 16px;width:max-content;font-family:"Cambria Math",Cambria,serif;font-size:17px;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0;background:#151922;border-radius:14px;overflow:hidden}.code-block pre{padding:47px 20px 20px;overflow:auto;max-width:100%;color:#e5e7eb;font-size:13px;line-height:1.65}.code-label{position:absolute;top:12px;left:18px;color:#9aa4b2;font-size:12px}.copy-code{position:absolute;right:9px;top:8px;background:#202633;color:#cbd5e1;border:1px solid #3a4352;border-radius:7px;padding:4px 9px;font-size:12px;cursor:pointer}.table-frame{width:100%;overflow:auto;border:1px solid var(--line);border-radius:14px}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px}.doc-data-table th,.doc-data-table td{padding:11px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}.doc-data-table th{background:var(--soft)}.doc-warning{padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;margin:20px 0}.diagram-frame{padding:18px;overflow:auto;border:1px solid var(--line);border-radius:14px}.figure-svg{width:100%;min-width:650px;height:auto}.svg-title{font-size:16px;font-weight:600;fill:#2f302d}.svg-small{font-size:12px;fill:#5c6470}.figure-caption{color:var(--muted);font-size:14px}.file-ref{font-size:13px;color:#526d8c;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0}.checklist li{padding-left:23px;position:relative;margin:8px 0}.checklist li:before{content:'✓';position:absolute;left:0;color:#0f766e}@media print{.toc-rail,.copy-code{display:none}.doc-page{margin:0;width:100%;max-width:none}}</style></head><body><nav class="toc-rail"></nav><main class="doc-page"><header class="doc-title" id="top"><h1>FlashAttention：IO 感知的精确注意力</h1><p class="doc-subtitle">不近似 softmax，通过 tiling、online softmax 和重计算降低 HBM 读写。</p><p class="reading-note">本页依据 <a href="https://arxiv.org/abs/2205.14135">arXiv:2205.14135</a> 原文与公开实现资料整理。代码块为解释论文机制的教学实现/伪代码，未标为作者官方源码；未执行模型训练或生成。</p><div class="paper-nav"><a href="../index.html">论文精读首页</a><a href="../categories/generative-foundations.html">所属分类</a></div></header><section class="doc-block" id="problem"><h2>1. 论文要解决的问题</h2><p>不近似 softmax，通过 tiling、online softmax 和重计算降低 HBM 读写。</p><p>精确 attention 的数学输出不变，但 HBM 访问与显存占用显著改善。 tiling、在线归一化和反向重计算必须与硬件 kernel 协同，纯 PyTorch 伪代码不会自动获得同等加速。</p><p>阅读这篇工作时，应先分清它改变的是表示、训练目标、网络结构还是推理算法；同一个名称常被用于不同实现，不能把后续模型的新增能力自动归入原论文。</p></section><section class="doc-block" id="principle"><h2>2. 核心原理与数学表达</h2><p>FlashAttention 不改变注意力数学定义，而是通过 tiling、online softmax 与反向重计算减少 HBM 往返。精确 attention 的收益来自内存访问，不是降低 softmax 的近似精度。</p><div class="math-scroll"><div class="math">m_new=max(m,rowmax(S))；l_new=e^{m−m_new}l+rowsum(e^{S−m_new})<span class="equation-number">(1)</span></div></div><p>公式中的每个量都应对应输入、网络状态或监督信号。实现时要额外核对时间索引、batch 维、损失 reduction 与条件 dropout，否则即使公式看起来一致，训练语义也可能不同。</p></section><section class="doc-block" id="structure"><h2>3. 网络结构与数据流</h2><p>精确 attention 的数学输出不变，但 HBM 访问与显存占用显著改善。 tiling、在线归一化和反向重计算必须与硬件 kernel 协同，纯 PyTorch 伪代码不会自动获得同等加速。</p><div class="diagram-frame"><svg class="figure-svg" viewBox="0 0 1000 260" role="img" aria-label="FlashAttention：IO 感知的精确注意力 的输入、模型与输出数据流"><rect x="25" y="75" width="235" height="85" rx="12" fill="#eef5ff" stroke="#257de0"/><text x="142" y="111" text-anchor="middle" class="svg-title">输入 / 条件</text><text x="142" y="137" text-anchor="middle" class="svg-small">数据、状态或控制信号</text><path d="M260 117 H370" stroke="#788493" fill="none"/><rect x="375" y="75" width="260" height="85" rx="12" fill="#eefaf6" stroke="#00a887"/><text x="505" y="111" text-anchor="middle" class="svg-title">核心模型 / 条件融合</text><text x="505" y="137" text-anchor="middle" class="svg-small">FlashAttention 的关键变换</text><path d="M635 117 H745" stroke="#788493" fill="none"/><rect x="750" y="75" width="225" height="85" rx="12" fill="#fffaf0" stroke="#d28e05"/><text x="862" y="111" text-anchor="middle" class="svg-title">训练目标 / 生成输出</text><text x="862" y="137" text-anchor="middle" class="svg-small">按论文定义验证</text></svg></div><p class="figure-caption">图 1：本工作的计算骨架。具体通道、patch、码本和采样循环需结合论文及代码实现。</p></section><section class="doc-block" id="code"><h2>4. 具体代码：核心模块与损失</h2><p>以下代码把论文的核心计算写成可读的 PyTorch 结构，重点是输入、输出、监督路径与梯度位置。它不是完整训练框架，也不冒充作者仓库实现。</p><div class="code-block"><span class="code-label">教学实现 / 伪代码 · 非官方源码</span><pre><code># 教学伪代码 · 非官方源码：online softmax tile
-m = torch.full((rows,),-float(&quot;inf&quot;))
-l = torch.zeros(rows)
-out = torch.zeros(rows,dim)
-for K_tile,V_tile in tiles:
-    scores = Q @ K_tile.T * scale
-    m_new = torch.maximum(m,scores.max(dim=-1).values)
-    exp_old = torch.exp(m-m_new)
-    probs = torch.exp(scores-m_new[:,None])
-    l = exp_old*l+probs.sum(dim=-1)
-    out = exp_old[:,None]*out+probs@V_tile
-    m = m_new
-out = out/l[:,None]
-# CUDA 实现还管理 SRAM、共享内存、反向重计算与矩阵布局。</code></pre></div></section><section class="doc-block" id="training"><h2>5. 训练流程与推理步骤</h2><ol><li>准备与原任务一致的数据、条件和预处理，固定坐标/时间/帧序约定。</li><li>按论文选择训练阶段、损失、条件 dropout 与可训练参数。</li><li>用小 batch 验证前向 shape、loss 有限性和梯度是否进入新增模块。</li><li>推理从正确先验/初始状态开始，按对应采样器更新，不把训练捷径直接搬到推理。</li><li>分别评估质量、控制或效率指标，记录采样步数、上下文长度、batch 和硬件。</li></ol></section><div class="code-block"><span class="code-label">训练/推理诊断 · 教学检查代码（非官方源码）</span><pre><code># 每个实现都应先通过这类基础诊断，再讨论模型效果。
-with torch.autograd.set_detect_anomaly(True):
-    output = model(sample_input,condition)
-    loss = objective(output,target)
-    assert torch.isfinite(loss)
-    loss.backward()
-for name,param in model.named_parameters():
-    if param.requires_grad:
-        assert param.grad is not None, f&quot;no gradient: {name}&quot;
-# 采样时确认：time direction、guidance、mask、dtype、设备与 reduction。</code></pre></div></section><section class="doc-block" id="limitations"><h2>6. 局限与易混淆点</h2><p>本页的教学代码不能替代完整官方训练配置，尤其是数据治理、分布式训练、权重、EMA、数值稳定性和评估协议。论文声明的效果来自其特定数据与实验条件，不应当作本地实测。</p><p>如果原文没有公开完整实现，应该将“论文机制”与“可复现源码”分开描述；若有后续版本，也要核对原始论文与当前代码仓库是否仍相同。</p></section><section class="doc-block" id="reproduce"><h2>7. 实现与复现清单</h2><ul class="checklist"><li>写清输入输出、张量维度、概率分布/目标和时间索引。</li><li>对核心数学操作写独立单元测试，不依赖生成结果“看起来正常”。</li><li>检查冻结/训练参数列表、条件 dropout 与空条件语义。</li><li>分离质量、控制精度和推理成本指标。</li><li>保留原文、代码版本、数据预处理和训练超参数。</li></ul></section><section class="doc-block doc-sources" id="sources"><h2>8. 原文与核对范围</h2><ul><li><a href="https://arxiv.org/abs/2205.14135">论文原文与版本记录</a></li><li><a href="https://arxiv.org/html/2205.14135">论文 HTML 全文</a>：公式、结构与实验细节。</li></ul><p>本页为基于论文的阅读笔记，教学代码不隶属于论文作者。当前页面未声称核验完整官方训练源码，后续可继续扩展为逐文件源码导读。</p></section><section class="doc-block"><h2>返回分类</h2><div class="paper-nav"><a href="../index.html">论文精读首页</a><a href="../categories/generative-foundations.html">生成模型与基础架构</a></div></section></main><script>document.addEventListener('DOMContentLoaded',()=>{const nav=document.querySelector('.toc-rail'),ts=[...document.querySelectorAll('section[id]')].filter(x=>x.querySelector('h2'));if(nav){const title=document.createElement('div');title.className='toc-title';title.textContent='代表论文深度精读';const links=ts.map(t=>{let a=document.createElement('a');a.href='#'+t.id;a.textContent=t.querySelector('h2').textContent;a.dataset.target=t.id;return a});nav.replaceChildren(title,...links);const obs=new IntersectionObserver(es=>{let v=es.filter(e=>e.isIntersecting).sort((a,b)=>Math.abs(a.boundingClientRect.top)-Math.abs(b.boundingClientRect.top))[0];if(v)links.forEach(a=>a.classList.toggle('active',a.dataset.target===v.target.id))},{rootMargin:'-12% 0px -68% 0px'});ts.forEach(t=>obs.observe(t))}document.querySelectorAll('.code-block').forEach(b=>{let c=b.querySelector('code'),btn=document.createElement('button');btn.textContent='复制';btn.className='copy-code';b.appendChild(btn);btn.onclick=async()=>{try{await navigator.clipboard.writeText(c.innerText);btn.textContent='已复制'}catch(_){btn.textContent='请手动复制'}setTimeout(()=>btn.textContent='复制',1600);}});});</script></body></html>
+
+.doc-page{max-width:1520px}.doc-block h3{margin:30px 0 10px;color:var(--ink);font-size:19px;line-height:1.45}.lead{font-size:17px;line-height:1.85}.reading-note{margin-top:20px;color:var(--muted);font-size:14px}.paper-nav,.paper-meta{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px;font-size:13px}.paper-nav a,.paper-meta a,.paper-meta span{padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:#526071}.paper-meta a{color:var(--accent)}.math-scroll{width:fit-content;max-width:100%;margin:15px 0 20px;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;border-radius:0 10px 10px 0}.math{width:max-content;padding:13px 16px;color:#27364a;font-family:"Cambria Math","STIX Two Math",Cambria,serif;font-size:17px;line-height:1.75;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0 24px;overflow:hidden;border:1px solid #242b38;border-radius:14px;background:#151922}.code-block pre{max-width:100%;max-height:680px;margin:0;padding:48px 20px 20px;overflow:auto;color:#e5e7eb;font-size:13px;line-height:1.65;tab-size:4}.code-block code{font-family:"Cascadia Code",Consolas,monospace}.code-label{position:absolute;top:12px;left:18px;max-width:calc(100% - 100px);overflow:hidden;color:#9aa4b2;font-size:12px;text-overflow:ellipsis;white-space:nowrap}.copy-code{position:absolute;top:8px;right:9px;padding:4px 9px;border:1px solid #3a4352;border-radius:7px;background:#202633;color:#cbd5e1;font:inherit;font-size:12px;cursor:pointer}.doc-warning{margin:22px 0;padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;color:#5b4b2f}.table-frame,.table-scroll{width:100%;max-width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:#fff}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.45}.doc-data-table th,.doc-data-table td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.doc-data-table th{background:var(--soft);color:#566173}.diagram-frame{padding:18px}.figure-svg{display:block;width:100%;height:auto;min-width:620px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}.svg-title{fill:#2f302d;font-size:16px;font-weight:600}.svg-small{fill:#5c6470;font-size:12px}.figure-caption{margin-top:9px;color:var(--muted);font-size:14px}.figure-caption strong,.figure-caption span{display:block}.file-ref{display:inline-block;margin:-8px 0 20px;color:#526d8c;font-size:13px;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0!important}.checklist li{position:relative;padding-left:25px;margin:8px 0}.checklist li::before{content:"✓";position:absolute;left:0;color:#0f766e}.doc-sources li{margin:10px 0;overflow-wrap:anywhere}.toc-rail{padding:28px 16px 36px;scrollbar-width:thin;scrollbar-color:#d5d9e1 transparent}.toc-title{padding:0 12px 16px;margin-bottom:8px;border-bottom:1px solid var(--line);font-size:14px;line-height:1.45}.toc-rail a{display:block;padding:8px 11px 8px 15px;border-left:2px solid transparent;border-radius:0 7px 7px 0;font-size:12.5px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:1180px){.doc-page{width:100%;margin-left:0;padding:40px 22px 60px}.toc-rail{display:none}}
+@media print{.toc-rail,.copy-code{display:none!important}.doc-page{width:100%;margin:0;padding:24px;max-width:none}.code-block,.table-frame,.diagram-frame{break-inside:avoid}}
+</style></head><body data-toc="FlashAttention：IO 感知精确注意力"><nav class="toc-rail"></nav><main class="doc-page"><header class="doc-title" id="top">
+  <h1>FlashAttention：不写下整张注意力矩阵，怎样仍然得到精确答案</h1>
+  <p class="doc-subtitle">从标准注意力的 HBM 读写与 O(N²) 中间矩阵出发，逐步推导 online softmax、tiling、反向重算和 IO 复杂度；再对照官方仓库的早期 Triton 实验、现行 Python/CUDA 调用链、训练推理路径与数值测试。</p>
+  <p class="reading-note">精读对象是 Dao、Fu、Ermon、Rudra、Ré 的 <a href="https://arxiv.org/abs/2205.14135">arXiv:2205.14135v2</a>（2022-06-23，NeurIPS 2022）原文。源码来自本地 <a href="https://github.com/Dao-AILab/flash-attention">Dao-AILab/flash-attention</a> 官方 source.zip 的只读静态审阅，ZIP 完整性已检查；包内 <code>__version__ = 2.8.4</code>，且还含 FA3/FA4 文件，并非 2022 年纯 v1 提交。本文未运行模型、CUDA、训练或 GPU 基准，所有耗时和加速比均为论文报告，不是本地实测。</p>
+  <div class="paper-nav"><a href="../index.html">← 论文精读首页</a><a href="../categories/generative-foundations.html">所属分类：生成模型与基础架构</a></div>
+</header>
+
+<section class="doc-block" id="problem-and-memory">
+  <h2>1. 问题不在“不会算”，而在中间矩阵要反复搬</h2>
+  <p>注意力最常见的写法只有三步：先让 Q 与 K 的转置相乘，再逐行 softmax，最后乘 V。若暂时只考虑一个 batch 的一个注意力头，Q、K、V 都是 N×d，N 是序列长度，d 是头维。标准实现通常把分数矩阵 S 和概率矩阵 P 真正写入高带宽显存 HBM，再让后续 kernel 读回来。于是看似优雅的三个算子，背后出现至少两个 N×N 的物流对象。</p>
+  <div class="math-scroll"><div class="math">S = τQK<sup>T</sup> ∈ R<sup>N×N</sup>，&nbsp; P = softmax(mask(S))，&nbsp; O = P<sup>dropped</sup>V ∈ R<sup>N×d</sup><span class="equation-number">(1)</span></div></div>
+  <p>τ 通常取 1/√d；mask 把禁止连接的位置置为 −∞；训练时 dropout(P,p) 以概率 p 将元素清零，其余乘 1/(1−p)。softmax 沿<strong>每一行</strong>归一化：第 i 个 query 对所有 key 的权重和为 1。这个行内耦合正是不能逐元素独立计算的原因，也是 online softmax 必须解决的问题。</p>
+  <p>用 N=4096、d=64、FP16 每个元素 2 字节作直观例子：一个 N×N 矩阵是 16,777,216 个元素，约 32 MiB；S、P 两份就是约 64 MiB，尚不含 mask、dropout 或反向 dP、dS。换成 B=8、H=16 个独立注意力头，仅两份矩阵就达 8 GiB。这里展示的是按元素数推导的中间张量规模，不等于任何实现的精确峰值显存；真实分配还受临时缓冲区、allocator、融合范围影响。</p>
+  <p>把标准前向抽象成教学代码，可以看见三个算子边界上的 HBM 往返。它不是官方 CUDA，而是论文 Algorithm 0 的直译。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：标准注意力的物化路径</span><pre><code># q, k, v: [N, d]；为展示内存，这里只写一个头。
+scores = (q @ k.T) * (d ** -0.5)  # [N, N]，写 S 到 HBM
+scores = scores.masked_fill(~allowed, float("-inf"))
+probs = torch.softmax(scores, dim=-1)  # 读 S、写 P：[N, N]
+out = probs @ v                        # 读 P、V，写 O：[N, d]
+# 训练若保留 probs，反向还要读取这份 N×N 中间结果。</code></pre></div>
+  <p>FlashAttention 的核心不是修改这个数学函数，也不是将稠密矩阵“算成近似”。它把块保留在片上，边扫描 K/V 边维护每行的最大值、归一化项和输出，使 S/P 只在当前 tile 的生命周期中存在。反向 recomputation（重算）与 kernel fusion 则共同避免为训练保存整张矩阵。<strong>“不物化”是不把整张 S/P 写到 HBM，不是说芯片里连一个 B<sub>r</sub>×B<sub>c</sub> 小块都从未出现。</strong></p>
+</section>
+
+<section class="doc-block" id="hardware-and-io">
+  <h2>2. IO-awareness：FLOP 相同，不代表运行时间相同</h2>
+  <p>论文用 A100 说明存储层级：40–80 GB HBM 的带宽约 1.5–2.0 TB/s；每个流式多处理器 SM 的片上 SRAM 为 192 KB，论文估计 108 个 SM 合计约 19 TB/s。SRAM 快很多却小很多。矩阵乘法常有较高算术强度，即每读一字节能完成较多运算；softmax、mask、dropout 这类逐元素或归约操作则更容易受内存访问限制。因此，只减少 FLOP 的近似方法未必能转化为墙钟时间加速。</p>
+  <p>kernel fusion（内核融合）的收益也来自搬运：若 QKᵀ、mask、softmax、PV 各自启动 kernel，每次都要在 HBM 交接输入输出；融合后，当前块直接交给下一步。FlashAttention 把矩阵乘法、softmax、可选 mask/dropout、第二次矩阵乘法组织在融合实现中。不过训练时的普通融合仍可能为了反向而保存大矩阵，v1 又加入重算，才真正解决“省读取”和“省保存”两个问题。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>对象/操作</th><th>单头形状</th><th>主要位置</th><th>FlashAttention 如何处理</th></tr></thead><tbody>
+    <tr><td>Q、K、V</td><td>[N,d]</td><td>初始在 HBM</td><td>分块加载至片上</td></tr>
+    <tr><td>S<sub>ij</sub>=τQ<sub>i</sub>K<sub>j</sub>ᵀ</td><td>[B<sub>r</sub>,B<sub>c</sub>]</td><td>片上计算</td><td>不写完整 [N,N] 到 HBM</td></tr>
+    <tr><td>P̃<sub>ij</sub></td><td>[B<sub>r</sub>,B<sub>c</sub>]</td><td>片上/寄存器</td><td>立即与 V<sub>j</sub> 相乘</td></tr>
+    <tr><td>O、m、ℓ</td><td>[N,d]、[N]、[N]</td><td>HBM 与当前行块</td><td>随扫描持续校正</td></tr>
+    <tr><td>反向 dQ、dK、dV</td><td>[N,d]</td><td>HBM</td><td>用保存统计量重建当前 P 块</td></tr>
+  </tbody></table></div>
+  <p>一个准确但有限的类比是流水线加工：标准方法先把所有半成品堆进远端仓库，再逐站取回；FlashAttention 把当前批次留在工作台，同时更新“最高 exponent 基准、累计分母、加权产物”。类比失效之处在于，新数据可能提高最大值，之前所有中间量都必须按指数比例重标定，不能简单把局部平均相加。</p>
+</section>
+
+<section class="doc-block" id="online-softmax">
+  <h2>3. Online softmax：合并的不是局部概率，而是可重标定的统计量</h2>
+  <p>先对长度 B 的向量 x 定义稳定 softmax。m(x)=max<sub>j</sub>x<sub>j</sub>，f(x)<sub>j</sub>=exp(x<sub>j</sub>−m(x))，ℓ(x)=Σ<sub>j</sub>f(x)<sub>j</sub>，最终 softmax(x)=f(x)/ℓ(x)。减最大值不改变精确算术中的结果，因为分子分母同时乘 exp(−m)，却能避免直接 exp 大正数造成上溢，且至少一个指数为 1。极小的负数仍可能下溢为 0，这是有限精度下的正常数值现象，并非由此引入低秩近似。</p>
+  <div class="math-scroll"><div class="math">m(x)=max<sub>j</sub>x<sub>j</sub>，&nbsp; ℓ(x)=Σ<sub>j</sub>e<sup>x<sub>j</sub>−m(x)</sup>，&nbsp; softmax(x)<sub>j</sub>=e<sup>x<sub>j</sub>−m(x)</sup>/ℓ(x)<span class="equation-number">(2)</span></div></div>
+  <p>把向量切成 a=x<sup>(1)</sup>、b=x<sup>(2)</sup>。设 m=max(m(a),m(b))，那么 e<sup>a−m</sup>=e<sup>m(a)−m</sup>e<sup>a−m(a)</sup>，右侧只是把已经相对旧最大值计算好的指数整体乘 α=e<sup>m(a)−m</sup>。对 b 同理令 β=e<sup>m(b)−m</sup>。因此合并分母为：</p>
+  <div class="math-scroll"><div class="math">ℓ([a,b]) = αℓ(a) + βℓ(b)，&nbsp; α=e<sup>m(a)−m</sup>，β=e<sup>m(b)−m</sup><span class="equation-number">(3)</span></div></div>
+  <p>注意力还要合并带 V 的分子。定义 u(a)=Σ<sub>j∈a</sub>e<sup>a<sub>j</sub>−m(a)</sup>v<sub>j</sub>，局部输出 o(a)=u(a)/ℓ(a)。合并后的正确输出不是 (o(a)+o(b))/2，而是：</p>
+  <div class="math-scroll"><div class="math">o([a,b]) = [αℓ(a)o(a) + βℓ(b)o(b)] / ℓ([a,b])<span class="equation-number">(4)</span></div></div>
+  <p>最小数值例子：一行两个分数 x=(1,2)，各算一个块。块 a 的 m(a)=1、ℓ(a)=1；块 b 的 m(b)=2、ℓ(b)=1。合并 m=2，α=e<sup>−1</sup>、β=1，所以 ℓ=1+e<sup>−1</sup>；两个概率是 e<sup>−1</sup>/(1+e<sup>−1</sup>) 与 1/(1+e<sup>−1</sup>)，恰为 softmax(1,2)。若两块已经乘了 V，还必须乘各自分母恢复未归一化分子后再缩放。这个恒等式也是“精确”的代数依据；FP16/BF16、并行归约次序仍会造成舍入误差，所以工程上叫 exact attention 指无算法性近似，不指与任意参考逐位一致。</p>
+</section>
+
+<section class="doc-block" id="v1-tiling">
+  <h2>4. v1 的 tiling：外层 K/V，内层 Q/O/m/ℓ</h2>
+  <p>论文 Algorithm 1 设片上容量为 M（按元素计），B<sub>c</sub>=⌈M/(4d)⌉，B<sub>r</sub>=min(⌈M/(4d)⌉,d)。Q 被切成 T<sub>r</sub>=⌈N/B<sub>r</sub>⌉ 个 [B<sub>r</sub>,d] 行块；K、V 被切成 T<sub>c</sub>=⌈N/B<sub>c</sub>⌉ 个 [B<sub>c</sub>,d] 块。O 初始化为零，ℓ 为零，m 为 −∞。这四个矩阵块的存储约束加上 S 块的 B<sub>r</sub>B<sub>c</sub>≤O(M)，解释了两个块尺寸为何这样选。</p>
+  <p>循环顺序必须按原文读：<strong>外层 j 取 K<sub>j</sub>/V<sub>j</sub>，内层 i 扫过所有 Q<sub>i</sub>，并把 O<sub>i</sub>/m<sub>i</sub>/ℓ<sub>i</sub> 读入再写回 HBM。</strong>每对 (i,j) 先算 S<sub>ij</sub>=τQ<sub>i</sub>K<sub>j</sub>ᵀ，再算当前块行最大值 m̃、P̃=exp(S−m̃)、行和 ℓ̃。令 m′=max(m,m̃)、α=e<sup>m−m′</sup>、β=e<sup>m̃−m′</sup>，更新 ℓ′=αℓ+βℓ̃，最后 O←(αℓO+βP̃V<sub>j</sub>)/ℓ′。这些逐行除法用 diag(ℓ) 表达，不是对整个矩阵除一个标量。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方 CUDA：按 v1 Algorithm 1 展开的标量语义</span><pre><code># q,k,v:[N,d]。仅表达论文循环，不追求 GPU 性能，也不等同官方 kernel。
+O = torch.zeros(N, d, dtype=torch.float64)
+ell = torch.zeros(N, dtype=torch.float64)
+m = torch.full((N,), -torch.inf, dtype=torch.float64)
+for j in range(ceil_div(N, Bc)):             # v1：外层 K/V
+    kj, vj = k[j*Bc:(j+1)*Bc], v[j*Bc:(j+1)*Bc]
+    for i in range(ceil_div(N, Br)):         # 内层 Q/O/m/ell
+        rows = slice(i*Br, (i+1)*Br)
+        s = scale * (q[rows] @ kj.T)         # [Br,Bc]
+        mt = s.max(dim=1).values
+        pt = torch.exp(s - mt[:, None])
+        lt = pt.sum(dim=1)
+        mn = torch.maximum(m[rows], mt)
+        alpha = torch.exp(m[rows] - mn)      # 初始 -inf 需特判 NaN
+        beta = torch.exp(mt - mn)
+        ln = alpha * ell[rows] + beta * lt
+        O[rows] = (alpha*ell[rows])[:,None]*O[rows]
+        O[rows] = (O[rows] + beta[:,None]*(pt @ vj)) / ln[:,None]
+        ell[rows], m[rows] = ln, mn</code></pre></div>
+  <p>上面的首块 m=−∞ 会出现 −∞−(−∞)=NaN，正式实现需要对空行/首块做条件处理，不能原样当生产代码。它故意用整张 O、ℓ、m 的 Python 张量来呈现 HBM 状态；真实内核会把当前行块放寄存器或 SRAM，并用线程/warp 协作归约。</p>
+  <div class="table-scroll diagram-frame"><svg class="figure-svg" viewBox="0 0 1160 740" role="img" aria-labelledby="fa1-diagram-title fa1-diagram-desc"><title id="fa1-diagram-title">FlashAttention v1 的分块前向与反向重算</title><desc id="fa1-diagram-desc">HBM 中的 Q、K、V 按块进入 SRAM；v1 外层扫描 K/V、内层扫描 Q。每个 S 小块经过稳定在线 softmax，更新 O、m、ell，不写完整 N 乘 N 矩阵。反向保存 O、m、ell 和随机状态，重建局部 P 后计算 dQ、dK、dV。</desc>
+    <defs><pattern id="fa-grid" width="28" height="28" patternUnits="userSpaceOnUse"><path d="M28 0H0V28" fill="none" stroke="#dbe3ee" stroke-width="1"/></pattern></defs>
+    <rect x="24" y="24" width="1112" height="690" rx="18" fill="#fbfcfe" stroke="#cbd5e1"/>
+    <text x="55" y="63" class="svg-title">v1 前向：只让当前 tile 进入片上，不让整张 S/P 落到 HBM</text>
+    <rect x="55" y="92" width="270" height="250" rx="14" fill="#eef5ff" stroke="#3276b1"/><text x="190" y="121" text-anchor="middle" class="svg-title">HBM：容量大、相对慢</text>
+    <rect x="84" y="145" width="80" height="142" fill="url(#fa-grid)" stroke="#3276b1"/><text x="124" y="308" text-anchor="middle" class="svg-small">Q：[N,d]</text>
+    <rect x="185" y="145" width="112" height="110" fill="url(#fa-grid)" stroke="#3276b1"/><text x="241" y="178" text-anchor="middle" class="svg-small">Kⱼ：[B꜀,d]</text><text x="241" y="225" text-anchor="middle" class="svg-small">Vⱼ：[B꜀,d]</text>
+    <text x="190" y="329" text-anchor="middle" class="svg-small">另有 O：[N,d]，m/ℓ：[N]</text>
+    <path d="M325 215 H391 M381 207l10 8-10 8" fill="none" stroke="#68788a" stroke-width="2"/>
+    <rect x="391" y="91" width="474" height="337" rx="14" fill="#fff8ef" stroke="#d07a28"/><text x="628" y="121" text-anchor="middle" class="svg-title">片上 SRAM / 寄存器：容量小、快</text>
+    <rect x="419" y="145" width="188" height="80" rx="9" fill="#ffffff" stroke="#d07a28"/><text x="513" y="176" text-anchor="middle" class="svg-title">Sᵢⱼ = τQᵢKⱼᵀ</text><text x="513" y="202" text-anchor="middle" class="svg-small">[Bᵣ,B꜀]，仅此小块</text>
+    <rect x="647" y="145" width="188" height="80" rx="9" fill="#ffffff" stroke="#d07a28"/><text x="741" y="171" text-anchor="middle" class="svg-title">m′=max(m,m̃)</text><text x="741" y="198" text-anchor="middle" class="svg-small">α、β 重标定旧/新块</text>
+    <rect x="419" y="260" width="188" height="93" rx="9" fill="#ffffff" stroke="#d07a28"/><text x="513" y="287" text-anchor="middle" class="svg-title">ℓ′=αℓ+βℓ̃</text><text x="513" y="313" text-anchor="middle" class="svg-small">P̃=exp(S−m̃)</text><text x="513" y="337" text-anchor="middle" class="svg-small">逐行稳定归一化</text>
+    <rect x="647" y="260" width="188" height="93" rx="9" fill="#ffffff" stroke="#d07a28"/><text x="741" y="287" text-anchor="middle" class="svg-small">O′=(αℓO+βP̃Vⱼ)/ℓ′</text><text x="741" y="313" text-anchor="middle" class="svg-small">[Bᵣ,d] 写回 HBM</text><text x="741" y="337" text-anchor="middle" class="svg-small">下一轮 j 继续校正</text>
+    <path d="M607 185H647M637 177 l10 8 -10 8M513225V260M741225V260" fill="none" stroke="#68788a" stroke-width="1.8"/>
+    <path d="M391 379H325M335 371 l-10 8 10 8" fill="none" stroke="#68788a" stroke-width="2"/>
+    <rect x="892" y="126" width="213" height="233" rx="12" fill="#fff1f2" stroke="#c64e60" stroke-dasharray="6 4"/><text x="998" y="157" text-anchor="middle" class="svg-title">禁止的 HBM 物化</text><text x="998" y="202" text-anchor="middle" class="svg-title">S、P：[N,N]</text><path d="M923 230L1074 312M1074 230L923 312" stroke="#c64e60" stroke-width="3"/><text x="998" y="341" text-anchor="middle" class="svg-small">精确计算不等于写全矩阵</text>
+    <text x="55" y="469" class="svg-title">反向：以线性保存项换取局部重算，不读回整张注意力矩阵</text>
+    <rect x="55" y="494" width="315" height="151" rx="12" fill="#eefaf6" stroke="#16866f"/><text x="212" y="525" text-anchor="middle" class="svg-title">前向保留</text><text x="212" y="559" text-anchor="middle" class="svg-small">Q/K/V、O：[N,d]</text><text x="212" y="587" text-anchor="middle" class="svg-small">m/ℓ（或 LSE）：[N]</text><text x="212" y="615" text-anchor="middle" class="svg-small">dropout RNG 状态（若启用）</text>
+    <rect x="427" y="494" width="315" height="151" rx="12" fill="#fff8ef" stroke="#d07a28"/><text x="584" y="525" text-anchor="middle" class="svg-title">片上重建当前块</text><text x="584" y="559" text-anchor="middle" class="svg-small">Pᵢⱼ=exp(Sᵢⱼ−mᵢ)/ℓᵢ</text><text x="584" y="587" text-anchor="middle" class="svg-small">Dᵢ=rowsum(dOᵢ⊙Oᵢ)</text><text x="584" y="615" text-anchor="middle" class="svg-small">dSᵢⱼ=Pᵢⱼ⊙(dPᵢⱼ−Dᵢ)</text>
+    <rect x="799" y="494" width="306" height="151" rx="12" fill="#eef5ff" stroke="#3276b1"/><text x="952" y="525" text-anchor="middle" class="svg-title">累计三个输入梯度</text><text x="952" y="559" text-anchor="middle" class="svg-small">dQ += τ dS·K</text><text x="952" y="587" text-anchor="middle" class="svg-small">dK += τ dSᵀ·Q</text><text x="952" y="615" text-anchor="middle" class="svg-small">dV += P_dropᵀ·dO</text>
+    <path d="M370 570H427M417 562 l10 8 -10 8M742570H799M789 562 l10 8 -10 8" fill="none" stroke="#68788a" stroke-width="2"/>
+    <text x="580" y="687" text-anchor="middle" class="svg-title">计算量仍为 O(N²d)；额外存储降为 O(N)，目标是减少 HBM 往返。</text>
+  </svg></div><p class="figure-caption"><strong>图 1：v1 数据流与反向保存项。</strong><span>同一张图另存于 parallel_diagrams/flashattention.html。注意图中循环顺序属于 v1 论文，不把后来 FA2 的工作划分倒置写入原算法。</span></p>
+</section>
+
+<section class="doc-block" id="correctness-and-shapes">
+  <h2>5. 用归纳不变量证明 exact，并用一个二维例子跟踪输出</h2>
+  <p>论文 Appendix C 的证明不是检查某个数值样例，而是对已经处理的 K/V 块数作归纳。处理完前 j 块后，每行三元组满足：m<sup>(j)</sup> 是已见分数最大值，ℓ<sup>(j)</sup>=Σ<sub>t≤j</sub>exp(S<sub>t</sub>−m<sup>(j)</sup>)，O<sup>(j)</sup>=[Σ<sub>t≤j</sub>exp(S<sub>t</sub>−m<sup>(j)</sup>)v<sub>t</sub>]/ℓ<sup>(j)</sup>。初始没有元素时约定 O=0、ℓ=0；加入新块时，第 3 节 α、β 恰好把旧基准换到新基准，所以不变量保持。j=T<sub>c</sub> 时就是完整 softmax(QKᵀ)V。</p>
+  <p>再看具体输出。设 q=[1,0]、k₁=[1,0]、k₂=[2,1]、v₁=[10,0]、v₂=[0,20]、τ=1，则分数仍为 (1,2)。前一块输出 o(a)=v₁、ℓ(a)=1、m(a)=1；加入第二块后 ℓ′=1+e<sup>−1</sup>，所以 O=[e<sup>−1</sup>v₁+v₂]/(1+e<sup>−1</sup>)，数值约为 [2.6894,14.6212]。若下一块把最大值从 2 提高到 5，已有 O 不能丢掉，也不能直接相加，必须通过 αℓO 先恢复旧未归一化贡献。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>步骤</th><th>输入</th><th>输出/中间形状</th><th>必须满足的条件</th></tr></thead><tbody>
+    <tr><td>QKᵀ</td><td>Qᵢ:[Bᵣ,d]；Kⱼ:[B꜀,d]</td><td>Sᵢⱼ:[Bᵣ,B꜀]</td><td>共同维是 d，不是 N</td></tr>
+    <tr><td>行归约</td><td>Sᵢⱼ</td><td>m̃、ℓ̃:[Bᵣ]</td><td>沿 key 维 B꜀ 归约</td></tr>
+    <tr><td>PV</td><td>P̃:[Bᵣ,B꜀]；Vⱼ:[B꜀,d]</td><td>[Bᵣ,d]</td><td>共同维是 B꜀</td></tr>
+    <tr><td>合并</td><td>旧 O:[Bᵣ,d]；m/ℓ:[Bᵣ]</td><td>新 O/m/ℓ</td><td>旧贡献同时乘 α 与旧 ℓ</td></tr>
+    <tr><td>多头输出</td><td>API 的 q/k/v:[B,N,H,d]</td><td>O:[B,N,H,d]</td><td>每个 (b,h) 独立做上述算法</td></tr>
+  </tbody></table></div>
+  <p>实际 API 的 q/k/v 常是四维 [batch,seqlen,heads,headdim]，论文为了突出单个注意力头把它们写成 N×d。自注意力可让 Q、K、V 来自同一输入的线性投影，cross-attention 则可让 query 与 key/value 的序列长度不同；不要把“Q=K=V”误当 FlashAttention 的必要条件，它优化的是乘法和归约的执行方式，不改变上游投影。</p>
+</section>
+
+<section class="doc-block" id="backward-recompute">
+  <h2>6. 反向重算：保存 O 与统计量，而不是保存 N×N 的 P</h2>
+  <p>设标量损失为 φ，上游梯度 dO=∂φ/∂O，形状仍是 N×d。由 O=PV 得 dV=PᵀdO、dP=dOVᵀ。softmax 的 Jacobian 是 diag(P<sub>i:</sub>)−P<sub>i:</sub>P<sub>i:</sub>ᵀ，因而 dS<sub>ij</sub>=P<sub>ij</sub>(dP<sub>ij</sub>−D<sub>i</sub>)，其中 D<sub>i</sub>=Σ<sub>j</sub>P<sub>ij</sub>dP<sub>ij</sub>。最后 dQ=τdSK，dK=τdSᵀQ，τ 要随 QKᵀ 的缩放一起反传。</p>
+  <p>关键化简是 D<sub>i</sub> 不需要扫描一整行 P 与 dP：</p>
+  <div class="math-scroll"><div class="math">D<sub>i</sub>=Σ<sub>j</sub>P<sub>ij</sub>(do<sub>i</sub><sup>T</sup>v<sub>j</sub>) = do<sub>i</sub><sup>T</sup>(Σ<sub>j</sub>P<sub>ij</sub>v<sub>j</sub>) = do<sub>i</sub><sup>T</sup>o<sub>i</sub><span class="equation-number">(5)</span></div></div>
+  <p>所以保存前向 O 后，D 只需 rowsum(dO⊙O)，长度为 N。反向对当前块重建 P<sub>ij</sub>=diag(ℓ<sub>i</sub>)<sup>−1</sup>exp(S<sub>ij</sub><sup>masked</sup>−m<sub>i</sub>)，再算 dP=dOᵢVⱼᵀ。若训练启用 dropout，还要保存伪随机数生成器状态 R，反向按相同位置重建 Z<sub>ij</sub>，用 P_drop=P⊙Z 累加 dV，并让 dP 经同一 Z 进入 dS。保存 RNG 状态代替 N×N dropout mask，是额外内存降到 O(N) 的另一处必要条件。</p>
+  <p>v1 Algorithm 4 固定外层 Kⱼ/Vⱼ，在片上累计 dKⱼ/dVⱼ，内层扫 Qᵢ/Oᵢ/dOᵢ/dQᵢ/mᵢ/ℓᵢ；dQᵢ 需要每轮读改写，dKⱼ/dVⱼ 到内层结束才写回。它增加了 QKᵀ、指数和若干乘法的重算 FLOP，却避免 HBM 上 S/P/dP/dS 的往返。这与通用 activation checkpointing 的思想相近，但附录明确解析推导了注意力反向，避免重算每块临时输出。</p>
+  <div class="code-block"><span class="code-label">官方仓库保留的早期 Triton 实验节选 · flash_attn_triton_og.py · 非 CUDA、非完整 v1 发布快照</span><pre><code># _bwd_kernel：q/k 为当前块；do 已在前处理中除以 l。
+qk = tl.dot(q, k, trans_b=True)
+qk = tl.where(offs_m_curr[:, None] >= offs_n[None, :],
+              qk, float("-inf"))
+m = tl.load(m_ptrs + offs_m_curr)
+p = tl.exp(qk * sm_scale - m[:, None])  # 由保存的 m 重算未归一化概率
+do = tl.load(do_ptrs)
+dv += tl.dot(p.to(do.dtype), do, trans_a=True)
+Di = tl.load(D_ptrs + offs_m_curr)
+dp = tl.zeros([BLOCK_M, BLOCK_N], dtype=tl.float32) - Di[:, None]
+dp += tl.dot(do, v, trans_b=True)
+ds = p * dp * sm_scale
+dk += tl.dot(ds.to(q.dtype), q, trans_a=True)
+dq += tl.dot(ds.to(k.dtype), k)</code></pre></div>
+  <p>该文件头说明它于 2022-10-23 从 OpenAI Triton 教程下载，用于 benchmark，并做了 BF16 cast 修正；它是仓库保留的实验材料，不应被包装成“v1 官方 CUDA 源码”。相反，它的 m、l、D 数据流与论文非常接近，适合作为算法交叉印证，同时提醒我们源码的可用范围与历史注释同样重要。</p>
+</section>
+
+<section class="doc-block" id="io-complexity">
+  <h2>7. IO 复杂度：为什么多算一点反而可以更快</h2>
+  <p>论文的 HBM access 按元素读写数量作渐近计数，不是字节数、事务数或 profiler 的某一种具体指标。在 d≤M≤Nd 范围内，标准注意力为 Θ(Nd+N²)：Q/K/V/O 的线性项，加 S/P 写入、读回、再写入的平方项。反向还涉及 dP/dS，渐近阶不变。</p>
+  <p>FlashAttention 的 K/V 每个元素在外层只加载一次；Q、O（以及 m/ℓ）要随 T<sub>c</sub> 个 K/V 块反复扫过。每遍是 Θ(Nd)，所以总量 Θ(NdT<sub>c</sub>)。块约束 B<sub>c</sub>d=O(M)、B<sub>r</sub>d=O(M)、B<sub>r</sub>B<sub>c</sub>=O(M)，取 B<sub>c</sub>=Θ(M/d)，得 T<sub>c</sub>=Θ(Nd/M)，从而：</p>
+  <div class="math-scroll"><div class="math">标准：Θ(Nd+N²)，&nbsp;&nbsp; FlashAttention：Θ(NdT<sub>c</sub>)=Θ(N²d²/M)<span class="equation-number">(6)</span></div></div>
+  <p>当典型 d=64–128、M 约 100 KB 量级时，d² 相对 M 较小，平方项被明显压低。但“sub-quadratic IO”不表示算术变少：所有 B<sub>r</sub>×B<sub>c</sub> 块的两个主要 GEMM 各需 O(B<sub>r</sub>B<sub>c</sub>d)，共 T<sub>r</sub>T<sub>c</sub> 块，所以前向 FLOP 仍为 O(N²d)，反向重算甚至增加 FLOP。性能改善来自算术强度提高与 memory-bound 环节减少，不是改变稠密注意力的二次计算本质。</p>
+  <p>Proposition 3 的表述也要精确：不存在一种 exact attention 算法能在<strong>所有</strong> M∈[d,Nd] 上达到 o(N²d²/M)。反证选 M=Θ(Nd)，若上式成立，就会推出 o(Nd) 次 IO；然而只读取 Q/K/V 并写 O 已经需要 Ω(Nd)。这是跨 SRAM 范围的 lower-bound 陈述，不应简化成“每个固定 M 都已证明绝对最优”的强断言。</p>
+  <p>论文 Figure 2 的 A100 GPT-2 medium 配置（N=1024、d=64、16 heads、batch 64）报告前向加反向：标准/FlashAttention 分别为 66.6/75.2 GFLOPs、40.3/4.4 GB HBM R/W、41.7/7.3 ms。它用来说明重算增加计算但减少搬运；这是作者硬件与配置上的实验，不能外推成本地或任意 GPU 的固定收益。</p>
+</section>
+
+<section class="doc-block" id="exact-vs-approximate">
+  <h2>8. 与 sparse、low-rank、memory-efficient attention 的界线</h2>
+  <p>低秩近似把注意力矩阵投影到较低维，稀疏近似只保留部分 query-key 连接，目标是减少实际要算的分数；普通 dense FlashAttention 不这么做。它仍评估所有允许的稠密注意力块，并从同一 softmax 定义得到输出，所以“减少显存”不意味着“丢掉远程 token”。causal mask 或 padding mask 是任务语义，对禁止位置跳过/置 −∞，也不是对 dense 全注意力做近似。</p>
+  <p>论文另有 <strong>block-sparse FlashAttention</strong> 扩展，给定块级 0/1 mask，仅计算非零块。若非零块比例为 s，其 IO 为 Θ(Nd+N²d²s/M)；主平方项按 s 缩小。这一扩展改变注意力连接，所以论文把它归入 approximate attention。必须把它与 dense v1 分开，不能因同仓库有 block-sparse 文件就说原始主算法是稀疏近似。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>方法</th><th>数学对象是否改变</th><th>主要优化目标</th><th>与 v1 的关系</th></tr></thead><tbody>
+    <tr><td>标准 dense attention</td><td>不改变</td><td>直接计算 S/P</td><td>基线，HBM 含二次中间量</td></tr>
+    <tr><td>Linformer 等 low-rank</td><td>改变，近似映射</td><td>降低分数/计算规模</td><td>不是 FlashAttention 的机制</td></tr>
+    <tr><td>Longformer 等 sparse</td><td>改变连接集合</td><td>减少注意边与计算</td><td>可借 IO-aware 实现，但非 dense 等价</td></tr>
+    <tr><td>Rabe–Staats memory-efficient</td><td>不改变</td><td>峰值内存、重算</td><td>都分块；v1 更强调 IO 和增量单份输出</td></tr>
+    <tr><td>dense FlashAttention v1</td><td>不改变</td><td>HBM 访问与融合</td><td>精确 softmax 的块合并</td></tr>
+  </tbody></table></div>
+  <p>Appendix B.5 对 Rabe–Staats 的比较也很具体：后者为每块保留临时输出与统计量，最后统一组合；v1 每处理一块就更新唯一 O，避免 K 份临时输出。两者都用分块和重算，但 v1 的目标是内存访问次数，而不只峰值容量。这个差别解释了一个常见反直觉现象：单纯把显存省下来仍可能不比标准实现快，因为 naive memory-efficient 算法仍可发生二次 HBM 搬运。</p>
+</section>
+
+<section class="doc-block" id="triton-source">
+  <h2>9. 早期 Triton 源码：最接近论文符号的可读实现</h2>
+  <p>在当前官方压缩包中，<code>flash_attn/flash_attn_triton_og.py</code> 的 <code>_fwd_kernel</code> 用 <code>tl.program_id(0)</code> 取 query 行块、<code>program_id(1)</code> 取 batch-head。一个 Q 块在循环外加载，acc/m_i/l_i 留在当前 program 内，循环扫描 K/V。这种“Q 驻留、扫 K/V”的程序结构已不同于论文伪代码的 HBM 外层 j/内层 i 叙述；它是后来的可读 Triton 实验，不应反推为 v1 CUDA 的精确调度。</p>
+  <div class="code-block"><span class="code-label">官方仓库保留的早期 Triton 实验节选 · flash_attn_triton_og.py:_fwd_kernel</span><pre><code>m_i = tl.zeros([BLOCK_M], dtype=tl.float32) - float("inf")
+l_i = tl.zeros([BLOCK_M], dtype=tl.float32)
+acc = tl.zeros([BLOCK_M, BLOCK_DMODEL], dtype=tl.float32)
+q = tl.load(q_ptrs)  # Q 块在循环期间保持
+for start_n in range(0, (start_m + 1) * BLOCK_M, BLOCK_N):
+    k = tl.load(k_ptrs + start_n * stride_kn)
+    qk = tl.dot(q, k, trans_b=True) * sm_scale
+    qk += tl.where(offs_m[:, None] >= start_n + offs_n[None, :],
+                   0, float("-inf"))
+    m_ij = tl.max(qk, 1)
+    p = tl.exp(qk - m_ij[:, None])
+    l_ij = tl.sum(p, 1)
+    m_i_new = tl.maximum(m_i, m_ij)
+    alpha = tl.exp(m_i - m_i_new)
+    beta = tl.exp(m_ij - m_i_new)
+    l_i_new = alpha * l_i + beta * l_ij
+    # 原文随后缩放旧 acc 并加入 p @ v。</code></pre></div>
+  <p>这段代码把局部 softmax、旧最大值修正和 causal 判断放在同一个循环里。固定 BLOCK=128，head dim 只断言 {16,32,64,128}；它是 causal 实验，含编译器 workaround（把 acc_scale 写 TMP 再立即读回），不能当作所有形状都支持的通用 v1 API。</p>
+  <div class="code-block"><span class="code-label">官方仓库保留的早期 Triton 实验节选 · flash_attn_triton_og.py:_attention</span><pre><code>o = torch.empty_like(q)
+grid = (triton.cdiv(q.shape[2], BLOCK), q.shape[0] * q.shape[1])
+L = torch.empty((q.shape[0]*q.shape[1], q.shape[2]),
+                device=q.device, dtype=torch.float32)
+m = torch.empty_like(L)
+_fwd_kernel[grid](
+    q, k, v, sm_scale, tmp, L, m, o,
+    q.stride(0), q.stride(1), q.stride(2), q.stride(3),
+    k.stride(0), k.stride(1), k.stride(2), k.stride(3),
+    v.stride(0), v.stride(1), v.stride(2), v.stride(3),
+    o.stride(0), o.stride(1), o.stride(2), o.stride(3),
+    q.shape[0], q.shape[1], q.shape[2],
+    BLOCK_M=BLOCK, BLOCK_N=BLOCK, BLOCK_DMODEL=Lk,
+    num_warps=num_warps, num_stages=1)
+ctx.save_for_backward(q, k, v, o, L, m)
+# backward 取 saved_tensors，先算 delta，再启动 _bwd_kernel。</code></pre></div>
+  <p>为保留原文的完整参数传递，这里仅对调用参数作了换行排版，并未用假参数替代。真正要读的信息是 grid=(行块数,B×H) 与保存集合 (q,k,v,o,L,m)：它只保存两个每行 FP32 统计量，不保存 N×N P。反向另启动 <code>_bwd_preprocess</code> 算 <code>delta=sum(o*(do/l))</code>，再调用 <code>_bwd_kernel</code>。该 delta 的写法与前向局部缩放有关；读其他版本时不能仅凭变量名就假设 m、l 的语义完全相同。</p>
+</section>
+
+<section class="doc-block" id="cuda-python-chain">
+  <h2>10. 现行官方 CUDA/Python 调用链：借代码理解机制，不倒灌版本</h2>
+  <div class="doc-warning"><strong>版本边界。</strong>当前压缩包顶层 <code>csrc/flash_attn</code> 和 <code>flash_attn_interface.py</code> 属于 FlashAttention-2 代际，README 还列出 FlashAttention-3（FA3）/FlashAttention-4（FA4）。下面展示的是当前官方仓库如何实现 online softmax 与 autograd 保存，不是声称这些 2024 年版权头、SplitKV、GQA、ALiBi、KV cache、工作划分都属于 2022 v1。真正的 v1 论文核心仍是第 3–7 节。</div>
+  <p>公开入口 <code>flash_attn_func(q,k,v,...)</code> 接受 [B,N,H,d]，默认 softmax_scale=d<sup>−1/2</sup>，再调用 <code>FlashAttnFunc.apply</code>。自定义 autograd Function 的 forward 做 head dim 到 8 倍数的 padding，进入 <code>_flash_attn_forward</code>，后者调用编译扩展的 <code>fwd</code>；pybind 将其绑定到 C++ <code>mha_fwd</code>。C++ 构造 Flash_fwd_params、分配 FP32 softmax_lse 和两个 int64 RNG 状态，<code>run_mha_fwd</code> 再按 FP16/BF16、head dim、causal 分发到具体模板 kernel。反向相应为 <code>FlashAttnFunc.backward → _flash_attn_backward → bwd → mha_bwd → run_mha_bwd</code>。</p>
+  <div class="code-block"><span class="code-label">官方现行源码节选 · flash_attn/flash_attn_interface.py:828–911 · FA2 代际</span><pre><code>class FlashAttnFunc(torch.autograd.Function):
+    @staticmethod
+    def forward(ctx, q, k, v, dropout_p, softmax_scale, causal,
+                window_size, softcap, alibi_slopes, deterministic,
+                return_softmax, is_grad_enabled):
+        if softmax_scale is None:
+            softmax_scale = q.shape[-1] ** (-0.5)
+        # 实际代码在必要时把 q/k/v 的最后一维 pad 到 8 的倍数。
+        out_padded, softmax_lse, S_dmask, rng_state = \
+            _wrapped_flash_attn_forward(q, k, v, dropout_p, softmax_scale,
+                causal=causal, window_size_left=window_size[0],
+                window_size_right=window_size[1], softcap=softcap,
+                alibi_slopes=alibi_slopes,
+                return_softmax=return_softmax and dropout_p > 0)
+        if is_grad_enabled and any(x.requires_grad for x in [q,k,v]):
+            ctx.save_for_backward(q, k, v, out_padded, softmax_lse, rng_state)
+        out = out_padded[..., :head_size_og]
+        return out if not return_softmax else (out, softmax_lse, S_dmask)</code></pre></div>
+  <p>保存 softmax_lse=m+logℓ 与分别保存 m、ℓ在代数上承载同样的行归一化信息，因为 ℓ=exp(LSE−m)。用当前行 LSE 可把重建直接写成 P=exp(S−LSE)，不必恢复整行 P 或另外扫描一次；具体寄存器布局仍以该版本实现为准。重要的内存事实是：保存集合仍只有线性大小的 LSE/RNG 与 N×d 张量，而不是 S/P。</p>
+  <div class="code-block"><span class="code-label">官方现行源码节选 · csrc/flash_attn/src/softmax.h:136–185 · FA2 代际，不是 v1 CUDA</span><pre><code>// 非首块：先保存旧 row_max，再并入当前 scores 的最大值。
+cute::copy(row_max, scores_max_prev);
+reduce_max&lt;false&gt;(scores, row_max);
+float scores_scale = exp2f((scores_max_prev(mi) - scores_max_cur)
+                           * softmax_scale_log2);
+row_sum(mi) *= scores_scale;
+for (int ni = 0; ni &lt; size&lt;1&gt;(acc_o_rowcol); ++ni)
+    acc_o_rowcol(mi, ni) *= scores_scale;  // 旧输出同步换基准
+scale_apply_exp2(scores, row_max, softmax_scale_log2);
+reduce_sum&lt;false&gt;(scores, row_sum);
+// 结尾才归一化，并生成 LSE。
+float inv_sum = (sum == 0.f || sum != sum) ? 1.f : 1.f / sum;
+lse(mi) = (sum == 0.f || sum != sum) ? INFINITY
+        : row_max(mi) * softmax_scale + __logf(sum);</code></pre></div>
+  <p>这段 C++ 清楚显示 row_max、row_sum 与 acc_o 三者同步更新，与论文 α 重标定完全同构。实现使用 exp2(x·log2e−m·log2e) 代替 exp(x−m)，并特判全 −∞ 行，防止 −∞−(−∞) 产生 NaN。它使用 CUTE/CUTLASS 布局、寄存器 fragment 和线程归约；这些底层工程不等于一个逐元素 Python for-loop。</p>
+  <div class="code-block"><span class="code-label">官方现行源码节选 · csrc/flash_attn/flash_api.cpp:262–274, 1532–1539 · 分发与绑定</span><pre><code>void run_mha_fwd(Flash_fwd_params &amp;params, cudaStream_t stream,
+                 bool force_split_kernel=false) {
+  FP16_SWITCH(!params.is_bf16, [&amp;] {
+    HEADDIM_SWITCH(params.d, [&amp;] {
+      BOOL_SWITCH(params.is_causal, Is_causal, [&amp;] {
+        if (params.num_splits &lt;= 1 &amp;&amp; !force_split_kernel)
+          run_mha_fwd_&lt;elem_type, kHeadDim, Is_causal&gt;(params, stream);
+        else
+          run_mha_fwd_splitkv_dispatch&lt;elem_type,kHeadDim,Is_causal&gt;(params,stream);
+      }); }); });
+}
+PYBIND11_MODULE(TORCH_EXTENSION_NAME, m) {
+  m.def("fwd", &amp;FLASH_NAMESPACE::mha_fwd, "Forward pass");
+  m.def("varlen_fwd", &amp;FLASH_NAMESPACE::mha_varlen_fwd,
+        "Forward pass (variable length)");
+  m.def("bwd", &amp;FLASH_NAMESPACE::mha_bwd, "Backward pass");
+  m.def("varlen_bwd", &amp;FLASH_NAMESPACE::mha_varlen_bwd,
+        "Backward pass (variable length)");
+  m.def("fwd_kvcache", &amp;FLASH_NAMESPACE::mha_fwd_kvcache,
+        "Forward pass, with KV-cache");
+}</code></pre></div>
+  <p>读源码的建议顺序是：<code>flash_attn_func</code> 确认布局与默认缩放 → <code>FlashAttnFunc</code> 看保存集合 → <code>flash_api.cpp</code> 看参数/分配/dispatch → <code>flash_fwd_kernel.h</code> 看 Q tile、K/V 循环与 GEMM → <code>softmax.h</code> 看归一化。这样才能把“数学上的合并恒等式”对应到实际线程与模板，而不是只摘一个 exp 公式。</p>
+</section>
+
+<section class="doc-block" id="training-and-inference">
+  <h2>11. 训练与推理：优化器不变，mask、dropout 和保存路径改变</h2>
+  <p>FlashAttention 本身没有损失函数、训练数据、学习率或“需要冻结的注意力参数”。它是 Transformer 的一个可微算子：上游仍用线性层生成 Q/K/V，下游语言模型交叉熵、BERT MLM 或分类损失照常计算，梯度经 dQ/dK/dV 返回这些投影。优化器、EMA、混合精度 loss scaling 等属于宿主训练系统，不能无中生有地归给 FlashAttention。论文的 BERT-large、GPT-2、LRA 实验报告的是替换实现后特定系统的训练表现，不是一个独立“FlashAttention 模型”的固定训练配方。</p>
+  <p>完整训练步骤是：①从 batch 经投影得到 [B,N,H,d] 的 q/k/v；②选择 causal/padding mask、scale 与训练 dropout；③前向融合计算 O 并保存 O、行统计量、必要 RNG 状态；④接后续网络得到 task loss；⑤autograd 进入自定义 backward，按同一 mask/RNG 重算 P tile，累计 dQ/dK/dV；⑥常规优化器更新投影和其他网络参数。若 q/k/v 不需要梯度，现行 Python 会省略反向保存上下文，但前向数学不变。</p>
+  <p>推理时使用相同精确注意力，通常 dropout_p=0，且不构建 autograd 反向图。自回归 prefill 一次处理整段 Q/K/V，causal mask 保证位置 i 不看未来；逐 token decode 则还需 KV cache 管理。当前仓库有 <code>flash_attn_with_kvcache</code>、SplitKV 等接口和分支，但这是后续系统能力，<strong>不应归到 v1 原始论文</strong>。v1 给出的核心已足以解释：cache 改变 K/V 的来源和有效长度，不改变对一行分数进行稳定归一化及加权求和的原则。</p>
+  <div class="code-block"><span class="code-label">教学调用示例 · 使用当前公开 API 的形态，非 v1 历史安装说明</span><pre><code># q,k,v: [B,N,H,d]，最后一维连续，dtype/device 需匹配所装版本。
+from flash_attn import flash_attn_func
+
+# 训练：保留梯度图；causal/dropout 应与参考实现完全一致。
+q.requires_grad_(); k.requires_grad_(); v.requires_grad_()
+out = flash_attn_func(q, k, v, dropout_p=0.1, causal=True)
+loss = downstream_task_loss(out)
+loss.backward()  # 进入自定义 backward，重算局部 P，而非取整份 P。
+
+# 评估/推理：关闭 dropout，避免建立训练反向上下文。
+with torch.no_grad():
+    out_eval = flash_attn_func(q.detach(), k.detach(), v.detach(),
+                               dropout_p=0.0, causal=True)
+# 本示例未在本地执行；也不能拿它代替特定 GPU 的安装与兼容检查。</code></pre></div>
+  <p>训练和推理的速度比较必须分别注明是否含 backward、dropout、mask、padding、投影层和 KV cache。论文图 3 是单张 A100 40GB 上带 dropout 与 padding mask 的 forward+backward；论文称 dense FlashAttention 在常见长度相对 PyTorch 最高约 3 倍，注意力显存最多约 20 倍改善。这与图 1 的 GPT-2 特定配置 7.6 倍不是同一测量口径，更不能解释为整个 Transformer 永远加速相同倍数。</p>
+</section>
+
+<section class="doc-block" id="debugging-and-tests">
+  <h2>12. 调试与单元测试：先证明数学不变量，再查 kernel</h2>
+  <p>最有效的测试不是与另一个可能同错的在线实现比较，而是构造小规模、双精度、显式 S/P 的参考。当前官方 <code>tests/test_flash_attn.py:attention_ref</code> 正是先把 q/k/v 升到 FP32，einsum 生成 scores，应用 padding/local mask 后 torch.softmax，再乘 V；测试同时跑 upcast 参考和 reorder_ops 的普通 PyTorch 路径，用后者估计重排运算的正常数值误差。官方断言 FlashAttention 输出最大误差不超过 PyTorch 基线误差的两倍，dQ/dK/dV 的对应断言为三倍；这不是逐位相等，也不属于本文新运行结果。</p>
+  <div class="code-block"><span class="code-label">官方现行测试节选 · tests/test_flash_attn.py:255–305, 1120–1133</span><pre><code>if upcast:
+    q, k, v = q.float(), k.float(), v.float()
+scores = torch.einsum("bthd,bshd-&gt;bhts", q / math.sqrt(d), k)
+if key_padding_mask is not None:
+    scores.masked_fill_(rearrange(~key_padding_mask,
+        "b s -&gt; b 1 1 s"), float("-inf"))
+attention = torch.softmax(scores, dim=-1).to(v.dtype)
+output = torch.einsum("bhts,bshd-&gt;bthd",
+                      attention_drop, v * dropout_scaling)
+# 测试主体：out_ref 为 upcast 参考，out_pt 为运算重排的 PyTorch 基线。
+assert (out - out_ref).abs().max().item() &lt;= \
+       2 * (out_pt - out_ref).abs().max().item()
+assert (dq - dq_ref).abs().max().item() &lt;= \
+       3 * (dq_pt - dq_ref).abs().max().item()
+# dk、dv 也有对应的三倍基线误差断言。</code></pre></div>
+  <p>可以进一步直接测试第 3 节的代数不变量：随机向量任意切块、置换块处理顺序，在 FP64 中比较 m、ℓ 和 O 与整行稳定 softmax；单独让后一块最大值更大，确认旧 O 与旧 ℓ都被 α 缩放。对分数 (10000,10001)，直接 exp 很容易溢出，减 max 后应得到有限结果。全 mask 行必须按 API 约定输出 0 或特殊 LSE，不能任由 NaN 传播；padding 的 query 输出和 key 贡献也应分别检查。</p>
+  <div class="code-block"><span class="code-label">教学测试实现 · 非官方源码：FP64 下验证分块合并与掩码语义</span><pre><code>def reference(q, k, v, allowed):
+    s = q @ k.T / math.sqrt(q.shape[-1])
+    s = s.masked_fill(~allowed, -torch.inf)
+    p = torch.softmax(s, dim=-1)
+    p = torch.where(torch.isfinite(s).any(-1, keepdim=True), p,
+                    torch.zeros_like(p))
+    return p @ v
+
+def merge_one_block(q, k, v, m, ell, out):
+    s = q @ k.T                           # 本例省略共同的 scale
+    mt = s.max(dim=1).values
+    pt = torch.exp(s - mt[:, None])
+    lt = pt.sum(dim=1)
+    mn = torch.maximum(m, mt)
+    alpha = torch.where(torch.isfinite(m), torch.exp(m - mn),
+                        torch.zeros_like(m))
+    beta = torch.exp(mt - mn)
+    ln = alpha * ell + beta * lt
+    on = ((alpha * ell)[:, None] * out + beta[:, None] * (pt @ v))
+    return mn, ln, on / ln[:, None]
+
+q = torch.tensor([[1., 0.]], dtype=torch.float64)
+k = torch.tensor([[1., 0.], [2., 1.]], dtype=torch.float64)
+v = torch.tensor([[10., 0.], [0., 20.]], dtype=torch.float64)
+allowed = torch.ones(1, 2, dtype=torch.bool)
+m = torch.full((1,), -torch.inf, dtype=torch.float64)
+ell = torch.zeros(1, dtype=torch.float64)
+out = torch.zeros(1, 2, dtype=torch.float64)
+for j in range(2):
+    m, ell, out = merge_one_block(q, k[j:j+1], v[j:j+1], m, ell, out)
+expected = torch.tensor([[2.689414214, 14.621171573]], dtype=torch.float64)
+torch.testing.assert_close(out, expected, rtol=1e-8, atol=1e-8)
+torch.testing.assert_close(out, reference(q,k,v,allowed),
+                           rtol=1e-8, atol=1e-8)
+# 大分数：expected 必须有限；全掩码：按约定输出零，不产生 NaN。</code></pre></div>
+  <p>常见失败可按症状定位：</p>
+  <ul>
+    <li><strong>首块或全 mask 行 NaN：</strong>查 −∞−(−∞)、0/0、空 KV，以及 rescale 前是否特判首块；用一行全 mask 最小复现。</li>
+    <li><strong>只在第二块以后偏离：</strong>多为只更新 m/ℓ却未 rescale 旧 O，或把局部 softmax 概率直接相加；跟踪 α、β 与未归一化分子。</li>
+    <li><strong>前向对、反向错：</strong>核对 τ 是否乘到 dS→dQ/dK，D 是否 rowsum(dO⊙O)，causal 坐标是否一致，dropout RNG offset 是否与前向逐位置相同。</li>
+    <li><strong>非整块长度/奇数 head dim 越界：</strong>覆盖 N=1、N=B+1、非 8 倍数 d、Q/K 不同长度，检查边界 predicate、stride、padding 后梯度裁剪。</li>
+    <li><strong>结果跨运行略有差异：</strong>先固定 seed 与 deterministic 配置，再区分并行归约/atomic 累加舍入和真正算法错误；不要用 FP16 的 bitwise equality 作为唯一标准。</li>
+  </ul>
+  <p>性能调试也应分层：先用形状和参考输出确认正确，再查 kernel launch、实际实例化模板、mask/dropout 路径、占用的 SRAM/register 与 HBM profiler 指标。没有这些证据时，“用了 FlashAttention 但没变快”不能简单归因于理论失效，可能是形状不支持、host 端其他阶段占主导，或比较口径不同。</p>
+</section>
+
+<section class="doc-block" id="scope-and-checklist">
+  <h2>13. 版本边界、局限与复现检查清单</h2>
+  <p>v1 的贡献是 IO-aware 的 exact dense attention：tiling、online softmax、反向重算、融合 CUDA，以及相应 IO 分析。它不是低秩或稀疏近似，不会把 O(N²d) 稠密计算降为线性，也不意味着整个模型显存只有 O(N)。这里的 O(N) 是<strong>在输入、输出及必要梯度之外，注意力算子额外保存的统计信息</strong>渐近规模；其他激活、权重、优化器状态、logits 和宿主实现缓冲仍存在。</p>
+  <p>论文自己指出两个主要工程限制：为每种新注意力编写底层 CUDA 成本高，且实现不一定能跨 GPU 架构直接迁移；单卡 IO 最优讨论也不能自动扩展为多卡通信最优。后来 Triton 等高层语言降低了一部分表达门槛，但这是后续实现条件，不是抹去原论文的限制。现行仓库声明的硬件、head dim、GQA、局部窗口、ALiBi、KV cache、SplitKV、Hopper/Blackwell 路径都应按各自版本文档核对。</p>
+  <ul class="checklist">
+    <li><strong>证据范围：</strong>记录 arXiv v2、实际源码版本/提交与后端；不要只写“FlashAttention 源码”而混淆 v1、FA2、FA3/FA4。</li>
+    <li><strong>数学：</strong>在 FP64 小例上比较整行 softmax，验证 m/ℓ/O 不变量、块顺序独立性、大分数、空行和 mask。</li>
+    <li><strong>形状：</strong>核对 Qᵢ×Kⱼᵀ=[Bᵣ,B꜀]、P̃×Vⱼ=[Bᵣ,d]，多头 API 的 [B,N,H,d] 与 stride；覆盖尾块。</li>
+    <li><strong>训练：</strong>对齐 scale、causal/padding、dropout 概率及 RNG；比较 out 和 dQ/dK/dV，不只比较前向。</li>
+    <li><strong>推理：</strong>关闭 dropout，区分 prefill/decode、Q/K 长度与 cache；后续 cache 能力不要冒充 v1。</li>
+    <li><strong>成本：</strong>分别记录 FLOP、HBM 字节/访问、峰值分配、forward/backward 和端到端时间；不同口径的加速比不能互相替换。</li>
+    <li><strong>复现声明：</strong>没有运行就明确写静态阅读；不要把论文 A100 数字、本地无 GPU 的语法检查或理论计数写成实测。</li>
+  </ul>
+  <p>最终可用一句话串起全文：FlashAttention 用 m 和 ℓ把不可分割的一行 softmax 变成可合并的代数状态，用 O 的同步重标定累积精确输出，再用同样的状态在反向重建局部 P；它牺牲一部分重算，换走标准实现昂贵的 N×N HBM 读写。理解这一点，也就理解了为什么“精确”“省显存”“更快”在这里可以同时成立，而它们分别来自代数恒等式、保存集合和内存层级，绝非一句“用了融合 kernel”就能概括。</p>
+  <p class="source-list"><strong>主要原始来源：</strong><a href="https://arxiv.org/abs/2205.14135">论文 v2：正文 Algorithm 0/1、Theorems 1–3，Appendix B/C</a>；<a href="https://github.com/Dao-AILab/flash-attention">官方仓库</a>中实际阅读的 <code>flash_attn/flash_attn_triton_og.py</code>、<code>flash_attn/flash_attn_interface.py</code>、<code>csrc/flash_attn/flash_api.cpp</code>、<code>csrc/flash_attn/src/flash_fwd_kernel.h</code>、<code>csrc/flash_attn/src/softmax.h</code> 与 <code>tests/test_flash_attn.py</code>。当前文件路径含 main 分支历史演进，代码标签已逐块注明代际；本文没有把现行实现包装成 v1 固定提交。</p>
+</section>
+</main>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const nav = document.querySelector('.toc-rail');
+  const targets = [...document.querySelectorAll('section[id]')].filter(
+    section => !section.classList.contains('no-toc') && section.querySelector(':scope > h2')
+  );
+  const title = document.createElement('div');
+  title.className = 'toc-title';
+  title.textContent = document.body.dataset.toc || '本文目录';
+  const links = targets.map(target => {
+    const a = document.createElement('a');
+    a.href = '#' + target.id;
+    a.dataset.target = target.id;
+    a.textContent = target.querySelector(':scope > h2').textContent.trim();
+    a.title = a.textContent;
+    a.setAttribute('aria-label', a.textContent);
+    return a;
+  });
+  if (nav) nav.replaceChildren(title, ...links);
+  const setActive = id => links.forEach(a => a.classList.toggle('active', a.dataset.target === id));
+  if (targets[0]) setActive(targets[0].id);
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries.filter(e => e.isIntersecting).sort(
+        (a,b) => Math.abs(a.boundingClientRect.top)-Math.abs(b.boundingClientRect.top))[0];
+      if (visible) setActive(visible.target.id);
+    }, {rootMargin:'-12% 0px -68% 0px',threshold:.01});
+    targets.forEach(t => observer.observe(t));
+  }
+  const fallback = text => {
+    const area = document.createElement('textarea');
+    area.value = text; area.style.position='fixed'; area.style.opacity='0';
+    document.body.appendChild(area); area.select(); document.execCommand('copy'); area.remove();
+  };
+  document.querySelectorAll('.code-block').forEach(block => {
+    const code = block.querySelector('pre code'); if (!code) return;
+    const button = document.createElement('button');
+    button.type='button'; button.className='copy-code'; button.textContent='复制';
+    block.appendChild(button);
+    button.addEventListener('click', async () => {
+      try {
+        if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(code.innerText);
+        else fallback(code.innerText);
+        button.textContent='已复制';
+      } catch (_) {
+        try { fallback(code.innerText); button.textContent='已复制'; }
+        catch (_) { button.textContent='复制失败'; }
+      }
+      setTimeout(() => button.textContent='复制',1600);
+    });
+  });
+});
+</script>
+</body></html>

@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DDPO：把扩散采样当作强化学习策略｜论文深度精读</title><style>
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DDPO：扩散模型的强化学习微调｜深度精读</title><style>
 :root {
   --page: #ffffff;
   --ink: #2f302d;
@@ -668,7 +668,7 @@ a:hover {
   }
 }
 
-  
+
 
     .doc-page { --code-bg: #151922; }
     .doc-block h3 { margin: 32px 0 10px; color: var(--ink); font-size: 19px; line-height: 1.45; }
@@ -712,18 +712,647 @@ a:hover {
       .code-block { break-inside: avoid; }
       .math-scroll { overflow: visible; }
     }
-   .doc-page{max-width:1520px}.doc-block h3{margin:28px 0 10px;font-size:19px}.reading-note{color:var(--muted);font-size:14px}.lead{font-size:17px}.paper-nav{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;font-size:13px}.math-scroll{width:fit-content;max-width:100%;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;margin:14px 0}.math{padding:13px 16px;width:max-content;font-family:"Cambria Math",Cambria,serif;font-size:17px;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0;background:#151922;border-radius:14px;overflow:hidden}.code-block pre{padding:47px 20px 20px;overflow:auto;max-width:100%;color:#e5e7eb;font-size:13px;line-height:1.65}.code-label{position:absolute;top:12px;left:18px;color:#9aa4b2;font-size:12px}.copy-code{position:absolute;right:9px;top:8px;background:#202633;color:#cbd5e1;border:1px solid #3a4352;border-radius:7px;padding:4px 9px;font-size:12px;cursor:pointer}.table-frame{width:100%;overflow:auto;border:1px solid var(--line);border-radius:14px}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px}.doc-data-table th,.doc-data-table td{padding:11px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}.doc-data-table th{background:var(--soft)}.doc-warning{padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;margin:20px 0}.diagram-frame{padding:18px;overflow:auto;border:1px solid var(--line);border-radius:14px}.figure-svg{width:100%;min-width:650px;height:auto}.svg-title{font-size:16px;font-weight:600;fill:#2f302d}.svg-small{font-size:12px;fill:#5c6470}.figure-caption{color:var(--muted);font-size:14px}.file-ref{font-size:13px;color:#526d8c;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0}.checklist li{padding-left:23px;position:relative;margin:8px 0}.checklist li:before{content:'✓';position:absolute;left:0;color:#0f766e}@media print{.toc-rail,.copy-code{display:none}.doc-page{margin:0;width:100%;max-width:none}}</style></head><body><nav class="toc-rail"></nav><main class="doc-page"><header class="doc-title" id="top"><h1>DDPO：把扩散采样当作强化学习策略</h1><p class="doc-subtitle">将去噪链写成多步 MDP，用策略梯度优化奖励；区分奖励似然与策略梯度路线。</p><p class="reading-note">本页依据 <a href="https://arxiv.org/abs/2305.13301">arXiv:2305.13301</a> 原文与公开实现资料整理。代码块为解释论文机制的教学实现/伪代码，未标为作者官方源码；未执行模型训练或生成。</p><div class="paper-nav"><a href="../index.html">论文精读首页</a><a href="../categories/generative-foundations.html">所属分类</a></div></header><section class="doc-block" id="problem"><h2>1. 论文要解决的问题</h2><p>将去噪链写成多步 MDP，用策略梯度优化奖励；区分奖励似然与策略梯度路线。</p><p>扩散后训练把每一步去噪都作为策略动作，奖励通常只在最终图像给出。需要处理信用分配、方差、采样成本与奖励过拟合。</p><p>阅读这篇工作时，应先分清它改变的是表示、训练目标、网络结构还是推理算法；同一个名称常被用于不同实现，不能把后续模型的新增能力自动归入原论文。</p></section><section class="doc-block" id="principle"><h2>2. 核心原理与数学表达</h2><p>DDPO 把扩散反向链看成多步 MDP：当前 noisy state、时间和动作共同决定下一状态，最终图像获得奖励。它可用策略梯度优化文本—图像对齐或审美奖励。</p><div class="math-scroll"><div class="math">J(θ)=E_{trajectory∼pθ}[R(x₀)]<span class="equation-number">(1)</span></div></div><p>公式中的每个量都应对应输入、网络状态或监督信号。实现时要额外核对时间索引、batch 维、损失 reduction 与条件 dropout，否则即使公式看起来一致，训练语义也可能不同。</p></section><section class="doc-block" id="structure"><h2>3. 网络结构与数据流</h2><p>扩散后训练把每一步去噪都作为策略动作，奖励通常只在最终图像给出。需要处理信用分配、方差、采样成本与奖励过拟合。</p><div class="diagram-frame"><svg class="figure-svg" viewBox="0 0 1000 260" role="img" aria-label="DDPO：把扩散采样当作强化学习策略 的输入、模型与输出数据流"><rect x="25" y="75" width="235" height="85" rx="12" fill="#eef5ff" stroke="#257de0"/><text x="142" y="111" text-anchor="middle" class="svg-title">输入 / 条件</text><text x="142" y="137" text-anchor="middle" class="svg-small">数据、状态或控制信号</text><path d="M260 117 H370" stroke="#788493" fill="none"/><rect x="375" y="75" width="260" height="85" rx="12" fill="#eefaf6" stroke="#00a887"/><text x="505" y="111" text-anchor="middle" class="svg-title">核心模型 / 条件融合</text><text x="505" y="137" text-anchor="middle" class="svg-small">DDPO 的关键变换</text><path d="M635 117 H745" stroke="#788493" fill="none"/><rect x="750" y="75" width="225" height="85" rx="12" fill="#fffaf0" stroke="#d28e05"/><text x="862" y="111" text-anchor="middle" class="svg-title">训练目标 / 生成输出</text><text x="862" y="137" text-anchor="middle" class="svg-small">按论文定义验证</text></svg></div><p class="figure-caption">图 1：本工作的计算骨架。具体通道、patch、码本和采样循环需结合论文及代码实现。</p></section><section class="doc-block" id="code"><h2>4. 具体代码：核心模块与损失</h2><p>以下代码把论文的核心计算写成可读的 PyTorch 结构，重点是输入、输出、监督路径与梯度位置。它不是完整训练框架，也不冒充作者仓库实现。</p><div class="code-block"><span class="code-label">教学实现 / 伪代码 · 非官方源码</span><pre><code># 教学伪代码 · 非官方源码：策略梯度扩散后训练
-trajectory = sample_diffusion_chain(policy,prompt)
-reward = reward_model(trajectory.final_image,prompt)
-log_prob = sum_logprob_reverse_steps(trajectory,policy)
-loss = -(advantage(reward)*log_prob).mean()
-# 实际 DDPO 还包含 clipping、每步采样、KL/稳定性和梯度累积。</code></pre></div></section><section class="doc-block" id="training"><h2>5. 训练流程与推理步骤</h2><ol><li>准备与原任务一致的数据、条件和预处理，固定坐标/时间/帧序约定。</li><li>按论文选择训练阶段、损失、条件 dropout 与可训练参数。</li><li>用小 batch 验证前向 shape、loss 有限性和梯度是否进入新增模块。</li><li>推理从正确先验/初始状态开始，按对应采样器更新，不把训练捷径直接搬到推理。</li><li>分别评估质量、控制或效率指标，记录采样步数、上下文长度、batch 和硬件。</li></ol></section><div class="code-block"><span class="code-label">训练/推理诊断 · 教学检查代码（非官方源码）</span><pre><code># 每个实现都应先通过这类基础诊断，再讨论模型效果。
-with torch.autograd.set_detect_anomaly(True):
-    output = model(sample_input,condition)
-    loss = objective(output,target)
-    assert torch.isfinite(loss)
-    loss.backward()
-for name,param in model.named_parameters():
-    if param.requires_grad:
-        assert param.grad is not None, f&quot;no gradient: {name}&quot;
-# 采样时确认：time direction、guidance、mask、dtype、设备与 reduction。</code></pre></div></section><section class="doc-block" id="limitations"><h2>6. 局限与易混淆点</h2><p>本页的教学代码不能替代完整官方训练配置，尤其是数据治理、分布式训练、权重、EMA、数值稳定性和评估协议。论文声明的效果来自其特定数据与实验条件，不应当作本地实测。</p><p>如果原文没有公开完整实现，应该将“论文机制”与“可复现源码”分开描述；若有后续版本，也要核对原始论文与当前代码仓库是否仍相同。</p></section><section class="doc-block" id="reproduce"><h2>7. 实现与复现清单</h2><ul class="checklist"><li>写清输入输出、张量维度、概率分布/目标和时间索引。</li><li>对核心数学操作写独立单元测试，不依赖生成结果“看起来正常”。</li><li>检查冻结/训练参数列表、条件 dropout 与空条件语义。</li><li>分离质量、控制精度和推理成本指标。</li><li>保留原文、代码版本、数据预处理和训练超参数。</li></ul></section><section class="doc-block doc-sources" id="sources"><h2>8. 原文与核对范围</h2><ul><li><a href="https://arxiv.org/abs/2305.13301">论文原文与版本记录</a></li><li><a href="https://arxiv.org/html/2305.13301">论文 HTML 全文</a>：公式、结构与实验细节。</li></ul><p>本页为基于论文的阅读笔记，教学代码不隶属于论文作者。当前页面未声称核验完整官方训练源码，后续可继续扩展为逐文件源码导读。</p></section><section class="doc-block"><h2>返回分类</h2><div class="paper-nav"><a href="../index.html">论文精读首页</a><a href="../categories/generative-foundations.html">生成模型与基础架构</a></div></section></main><script>document.addEventListener('DOMContentLoaded',()=>{const nav=document.querySelector('.toc-rail'),ts=[...document.querySelectorAll('section[id]')].filter(x=>x.querySelector('h2'));if(nav){const title=document.createElement('div');title.className='toc-title';title.textContent='代表论文深度精读';const links=ts.map(t=>{let a=document.createElement('a');a.href='#'+t.id;a.textContent=t.querySelector('h2').textContent;a.dataset.target=t.id;return a});nav.replaceChildren(title,...links);const obs=new IntersectionObserver(es=>{let v=es.filter(e=>e.isIntersecting).sort((a,b)=>Math.abs(a.boundingClientRect.top)-Math.abs(b.boundingClientRect.top))[0];if(v)links.forEach(a=>a.classList.toggle('active',a.dataset.target===v.target.id))},{rootMargin:'-12% 0px -68% 0px'});ts.forEach(t=>obs.observe(t))}document.querySelectorAll('.code-block').forEach(b=>{let c=b.querySelector('code'),btn=document.createElement('button');btn.textContent='复制';btn.className='copy-code';b.appendChild(btn);btn.onclick=async()=>{try{await navigator.clipboard.writeText(c.innerText);btn.textContent='已复制'}catch(_){btn.textContent='请手动复制'}setTimeout(()=>btn.textContent='复制',1600);}});});</script></body></html>
+
+.doc-page{max-width:1520px}.doc-block h3{margin:30px 0 10px;color:var(--ink);font-size:19px;line-height:1.45}.lead{font-size:17px;line-height:1.85}.reading-note{margin-top:20px;color:var(--muted);font-size:14px}.paper-nav,.paper-meta{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px;font-size:13px}.paper-nav a,.paper-meta a,.paper-meta span{padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:#526071}.paper-meta a{color:var(--accent)}.math-scroll{width:fit-content;max-width:100%;margin:15px 0 20px;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;border-radius:0 10px 10px 0}.math{width:max-content;padding:13px 16px;color:#27364a;font-family:"Cambria Math","STIX Two Math",Cambria,serif;font-size:17px;line-height:1.75;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0 24px;overflow:hidden;border:1px solid #242b38;border-radius:14px;background:#151922}.code-block pre{max-width:100%;max-height:680px;margin:0;padding:48px 20px 20px;overflow:auto;color:#e5e7eb;font-size:13px;line-height:1.65;tab-size:4}.code-block code{font-family:"Cascadia Code",Consolas,monospace}.code-label{position:absolute;top:12px;left:18px;max-width:calc(100% - 100px);overflow:hidden;color:#9aa4b2;font-size:12px;text-overflow:ellipsis;white-space:nowrap}.copy-code{position:absolute;top:8px;right:9px;padding:4px 9px;border:1px solid #3a4352;border-radius:7px;background:#202633;color:#cbd5e1;font:inherit;font-size:12px;cursor:pointer}.doc-warning{margin:22px 0;padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;color:#5b4b2f}.table-frame,.table-scroll{width:100%;max-width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:#fff}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.45}.doc-data-table th,.doc-data-table td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.doc-data-table th{background:var(--soft);color:#566173}.diagram-frame{padding:18px}.figure-svg{display:block;width:100%;height:auto;min-width:620px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}.svg-title{fill:#2f302d;font-size:16px;font-weight:600}.svg-small{fill:#5c6470;font-size:12px}.figure-caption{margin-top:9px;color:var(--muted);font-size:14px}.figure-caption strong,.figure-caption span{display:block}.file-ref{display:inline-block;margin:-8px 0 20px;color:#526d8c;font-size:13px;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0!important}.checklist li{position:relative;padding-left:25px;margin:8px 0}.checklist li::before{content:"✓";position:absolute;left:0;color:#0f766e}.doc-sources li{margin:10px 0;overflow-wrap:anywhere}.toc-rail{padding:28px 16px 36px;scrollbar-width:thin;scrollbar-color:#d5d9e1 transparent}.toc-title{padding:0 12px 16px;margin-bottom:8px;border-bottom:1px solid var(--line);font-size:14px;line-height:1.45}.toc-rail a{display:block;padding:8px 11px 8px 15px;border-left:2px solid transparent;border-radius:0 7px 7px 0;font-size:12.5px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:1180px){.doc-page{width:100%;margin-left:0;padding:40px 22px 60px}.toc-rail{display:none}}
+@media print{.toc-rail,.copy-code{display:none!important}.doc-page{width:100%;margin:0;padding:24px;max-width:none}.code-block,.table-frame,.diagram-frame{break-inside:avoid}}
+</style></head><body data-toc="DDPO：扩散模型的强化学习微调"><nav class="toc-rail"></nav><main class="doc-page"><header class="doc-title" id="top">
+  <h1>DDPO：把每一次去噪都变成可计算对数概率的策略动作</h1>
+  <p class="doc-subtitle">从多步 MDP、DDPO<sub>SF</sub>/DDPO<sub>IS</sub> 与逐决策比值，到官方 PyTorch 的 DDIM 采样补丁、轨迹缓存、奖励基线、CFG 重放和 clipped surrogate。</p>
+  <p class="reading-note">本文逐段阅读 Kevin Black、Michael Janner、Yilun Du、Ilya Kostrikov、Sergey Levine 的 <a href="https://arxiv.org/abs/2305.13301">Training Diffusion Models with Reinforcement Learning</a>（arXiv:2305.13301v4，2024-01-04）及作者官方 <a href="https://github.com/kvablack/ddpo-pytorch">kvablack/ddpo-pytorch</a> 本地源码快照（提交 1958463f020112c9a7bc85768d296daacc2e1b4b，ZIP 完整性检查通过）。只做静态阅读与结构校验，未安装依赖、未运行训练或推理；论文曲线和资源数字均不是本地实测。代码块逐一标注“官方源码”或“教学实现”。</p>
+<div class="paper-nav"><a href="../index.html">← 论文精读首页</a><a href="../categories/generative-foundations.html">所属分类</a></div></header>
+
+<div class="doc-note"><p><strong>先给出全文最重要的一句话：</strong>DDPO 并不直接对“整张图的对数似然”求策略梯度，而是把每个 <code>x<sub>t</sub> → x<sub>t−1</sub></code> 看成一个高斯策略动作。终端奖励只有一个，但链上每一步都有可重算的条件对数概率，因此可以把黑盒评分转换成去噪网络参数的梯度。配套原创 SVG 将这条链拆成“采样、评分、缓存、重算、裁剪更新”五段。</p></div>
+
+<div class="table-scroll diagram-frame">
+<svg class="figure-svg" viewBox="0 0 1160 1130" role="img" aria-labelledby="ddpo-diagram-title ddpo-diagram-desc">
+  <title id="ddpo-diagram-title">DDPO 多步去噪策略与 DDPO_IS 官方训练闭环</title>
+  <desc id="ddpo-diagram-desc">文本和初始高斯噪声经过五十次逐步条件高斯去噪，得到最终图像和黑盒奖励。缓存旧状态动作及旧对数概率，当前策略重算对数概率，形成逐决策比值，经优势加权和裁剪后只更新 UNet 或 LoRA。</desc>
+  <rect x="24" y="24" width="1112" height="1078" rx="18" fill="#fbfcfe" stroke="#cbd5e1"/>
+  <text x="58" y="66" class="svg-title">A. 去噪为什么是多步 MDP：动作 x<tspan baseline-shift="sub" font-size="13">t−1</tspan> 成为下一状态</text>
+  <rect x="55" y="92" width="175" height="94" rx="12" fill="#eef5ff" stroke="#257de0"/>
+  <text x="142" y="121" text-anchor="middle" class="svg-title">条件与初始状态</text>
+  <text x="142" y="150" text-anchor="middle" class="svg-small">c：文本提示</text>
+  <text x="142" y="173" text-anchor="middle" class="svg-small">x<tspan baseline-shift="sub" font-size="12">T</tspan> ∼ N(0,I)，t=T</text>
+  <path d="M230 139 H285" fill="none" stroke="#64748b" stroke-width="2"/>
+  <path d="M278 133 l10 6 -10 6" fill="none" stroke="#64748b" stroke-width="2"/>
+  <rect x="290" y="92" width="270" height="94" rx="12" fill="#fff5ed" stroke="#f47230"/>
+  <text x="425" y="118" text-anchor="middle" class="svg-title">状态 s<tspan baseline-shift="sub" font-size="12">t</tspan> = (c,t,x<tspan baseline-shift="sub" font-size="12">t</tspan>)</text>
+  <text x="425" y="145" text-anchor="middle" class="svg-small">UNet/LoRA + CFG → ε̃<tspan baseline-shift="sub" font-size="12">θ</tspan></text>
+  <text x="425" y="169" text-anchor="middle" class="svg-small">DDIM → 条件高斯均值 μ<tspan baseline-shift="sub" font-size="12">θ</tspan></text>
+  <path d="M560 139 H615" fill="none" stroke="#64748b" stroke-width="2"/>
+  <path d="M608 133 l10 6 -10 6" fill="none" stroke="#64748b" stroke-width="2"/>
+  <rect x="620" y="92" width="228" height="94" rx="12" fill="#fffaf0" stroke="#d28e05"/>
+  <text x="734" y="119" text-anchor="middle" class="svg-title">策略采样动作 a<tspan baseline-shift="sub" font-size="12">t</tspan></text>
+  <text x="734" y="146" text-anchor="middle" class="svg-small">x<tspan baseline-shift="sub" font-size="12">t−1</tspan> = μ<tspan baseline-shift="sub" font-size="12">θ</tspan> + σ<tspan baseline-shift="sub" font-size="12">t</tspan>ε</text>
+  <text x="734" y="170" text-anchor="middle" class="svg-small">保存 log π<tspan baseline-shift="sub" font-size="12">old</tspan>(a<tspan baseline-shift="sub" font-size="12">t</tspan>|s<tspan baseline-shift="sub" font-size="12">t</tspan>)</text>
+  <path d="M848 139 H905" fill="none" stroke="#64748b" stroke-width="2"/>
+  <path d="M898 133 l10 6 -10 6" fill="none" stroke="#64748b" stroke-width="2"/>
+  <rect x="910" y="92" width="184" height="94" rx="12" fill="#eefaf6" stroke="#00a887"/>
+  <text x="1002" y="120" text-anchor="middle" class="svg-title">确定性环境转移</text>
+  <text x="1002" y="148" text-anchor="middle" class="svg-small">c 不变，t ← t−1</text>
+  <text x="1002" y="172" text-anchor="middle" class="svg-small">x<tspan baseline-shift="sub" font-size="12">t</tspan> ← 已采样动作</text>
+  <path d="M1002 186 V211 H425 V186" fill="none" stroke="#64748b" stroke-width="2" stroke-dasharray="7 5"/>
+  <path d="M419 193 l6 -10 6 10" fill="none" stroke="#64748b" stroke-width="2"/>
+  <text x="715" y="228" text-anchor="middle" class="svg-small">重复去噪；默认 T=50，η=1 保证非零条件方差；中间奖励均为 0</text>
+  <path d="M1002 186 V270" fill="none" stroke="#64748b" stroke-width="2"/>
+  <path d="M996 263 l6 10 6 -10" fill="none" stroke="#64748b" stroke-width="2"/>
+  <rect x="827" y="277" width="267" height="84" rx="12" fill="#f5f3ff" stroke="#7656c9"/>
+  <text x="960" y="306" text-anchor="middle" class="svg-title">VAE 解码 → 最终 x<tspan baseline-shift="sub" font-size="12">0</tspan></text>
+  <text x="960" y="335" text-anchor="middle" class="svg-small">终端奖励 r(x<tspan baseline-shift="sub" font-size="12">0</tspan>,c)</text>
+  <rect x="458" y="277" width="300" height="84" rx="12" fill="#fff5ed" stroke="#f47230"/>
+  <text x="608" y="304" text-anchor="middle" class="svg-title">黑盒奖励查询（不要求可微）</text>
+  <text x="608" y="331" text-anchor="middle" class="svg-small">JPEG 大小 / 美学评分 / LLaVA+BERTScore</text>
+  <path d="M827 319 H758" fill="none" stroke="#64748b" stroke-width="2"/>
+  <path d="M765 313 l-10 6 10 6" fill="none" stroke="#64748b" stroke-width="2"/>
+  <rect x="55" y="277" width="330" height="84" rx="12" fill="#eef5ff" stroke="#257de0"/>
+  <text x="220" y="304" text-anchor="middle" class="svg-title">逐提示统计 → 一条轨迹一个 A</text>
+  <text x="220" y="331" text-anchor="middle" class="svg-small">A = (r−running mean)/(running std+ε)</text>
+  <text x="220" y="352" text-anchor="middle" class="svg-small">同一个 A 用于该轨迹的所有去噪步</text>
+  <path d="M458 319 H385" fill="none" stroke="#64748b" stroke-width="2"/>
+  <path d="M392 313 l-10 6 10 6" fill="none" stroke="#64748b" stroke-width="2"/>
+
+  <line x1="55" y1="397" x2="1104" y2="397" stroke="#d4dbe5" stroke-width="2"/>
+  <text x="58" y="438" class="svg-title">B. 官方训练：冻结旧轨迹，不重新抽动作；当前策略只重算条件密度</text>
+  <rect x="55" y="467" width="272" height="142" rx="12" fill="#eef5ff" stroke="#257de0"/>
+  <text x="191" y="495" text-anchor="middle" class="svg-title">旧策略缓存 θ<tspan baseline-shift="sub" font-size="12">old</tspan></text>
+  <text x="191" y="523" text-anchor="middle" class="svg-small">latents[:,j]：状态 x<tspan baseline-shift="sub" font-size="12">t</tspan></text>
+  <text x="191" y="548" text-anchor="middle" class="svg-small">next_latents[:,j]：动作 x<tspan baseline-shift="sub" font-size="12">t−1</tspan></text>
+  <text x="191" y="573" text-anchor="middle" class="svg-small">log_probs[:,j]：旧 log p</text>
+  <text x="191" y="596" text-anchor="middle" class="svg-small">时间 t、prompt_embeds 同步保存</text>
+  <path d="M327 537 H387" fill="none" stroke="#64748b" stroke-width="2"/>
+  <path d="M380 531 l10 6 -10 6" fill="none" stroke="#64748b" stroke-width="2"/>
+  <rect x="392" y="467" width="332" height="142" rx="12" fill="#fff5ed" stroke="#f47230"/>
+  <text x="558" y="495" text-anchor="middle" class="svg-title">当前 UNet/LoRA（可求导）</text>
+  <text x="558" y="523" text-anchor="middle" class="svg-small">同一 x<tspan baseline-shift="sub" font-size="12">t</tspan>, t, c；采样与训练同一 CFG</text>
+  <text x="558" y="548" text-anchor="middle" class="svg-small">重算 μ<tspan baseline-shift="sub" font-size="12">θ</tspan>，σ<tspan baseline-shift="sub" font-size="12">t</tspan> 由调度表固定</text>
+  <text x="558" y="575" text-anchor="middle" class="svg-small">prev_sample=缓存动作（detach）</text>
+  <text x="558" y="597" text-anchor="middle" class="svg-small">输出 log p<tspan baseline-shift="sub" font-size="12">θ</tspan>(x<tspan baseline-shift="sub" font-size="12">t−1</tspan>|x<tspan baseline-shift="sub" font-size="12">t</tspan>,c)</text>
+  <path d="M724 537 H784" fill="none" stroke="#64748b" stroke-width="2"/>
+  <path d="M777 531 l10 6 -10 6" fill="none" stroke="#64748b" stroke-width="2"/>
+  <rect x="789" y="467" width="305" height="142" rx="12" fill="#fffaf0" stroke="#d28e05"/>
+  <text x="941" y="496" text-anchor="middle" class="svg-title">逐去噪步的新旧动作比值</text>
+  <text x="941" y="530" text-anchor="middle" class="svg-title">ρ<tspan baseline-shift="sub" font-size="12">t</tspan> = exp(logp<tspan baseline-shift="sub" font-size="12">new</tspan> − logp<tspan baseline-shift="sub" font-size="12">old</tspan>)</text>
+  <text x="941" y="559" text-anchor="middle" class="svg-small">不是把 50 个比值连乘</text>
+  <text x="941" y="586" text-anchor="middle" class="svg-small">θ=θ<tspan baseline-shift="sub" font-size="12">old</tspan> 时 ρ<tspan baseline-shift="sub" font-size="12">t</tspan>=1，回到 SF</text>
+  <path d="M191 609 V650 H941 V609" fill="none" stroke="#64748b" stroke-width="2" stroke-dasharray="7 5"/>
+  <path d="M935 616 l6 -10 6 10" fill="none" stroke="#64748b" stroke-width="2"/>
+  <text x="566" y="646" text-anchor="middle" class="svg-small">旧 logp 提供分母；当前 logp 的计算图连回可训练参数</text>
+
+  <rect x="55" y="689" width="1039" height="157" rx="12" fill="#f8fafc" stroke="#94a3b8"/>
+  <text x="574" y="719" text-anchor="middle" class="svg-title">DDPO_IS clipped surrogate：按 A 的符号选择悲观损失，再对 microbatch 求均值</text>
+  <rect x="81" y="741" width="429" height="79" rx="9" fill="#eef5ff" stroke="#257de0"/>
+  <text x="295" y="769" text-anchor="middle" class="svg-small">A &gt; 0：鼓励提高该动作概率</text>
+  <text x="295" y="795" text-anchor="middle" class="svg-small">ρ 已超过 1+ε：正向上限截住额外激励</text>
+  <rect x="636" y="741" width="429" height="79" rx="9" fill="#fff5ed" stroke="#f47230"/>
+  <text x="850" y="769" text-anchor="middle" class="svg-small">A &lt; 0：鼓励降低该动作概率</text>
+  <text x="850" y="795" text-anchor="middle" class="svg-small">ρ 已低于 1−ε：负向下限截住额外激励</text>
+  <text x="574" y="837" text-anchor="middle" class="svg-small">代码最小化 max(−Aρ, −A·clip(ρ,1−ε,1+ε))；ε=1e−4 是动作比值裁剪，不是 KL 正则</text>
+  <path d="M941 609 V665 H574 V689" fill="none" stroke="#64748b" stroke-width="2"/>
+  <path d="M568 682 l6 10 6 -10" fill="none" stroke="#64748b" stroke-width="2"/>
+  <path d="M220 361 V421 H315 V665 H465 V689" fill="none" stroke="#257de0" stroke-width="2"/>
+  <path d="M459 682 l6 10 6 -10" fill="none" stroke="#257de0" stroke-width="2"/>
+  <text x="235" y="409" class="svg-small">终端 A</text>
+
+  <path d="M574 846 V881" fill="none" stroke="#64748b" stroke-width="2"/>
+  <path d="M568 874 l6 10 6 -10" fill="none" stroke="#64748b" stroke-width="2"/>
+  <rect x="55" y="889" width="270" height="116" rx="12" fill="#eefaf6" stroke="#00a887"/>
+  <text x="190" y="918" text-anchor="middle" class="svg-title">反传与更新</text>
+  <text x="190" y="946" text-anchor="middle" class="svg-small">loss → ratio → logp<tspan baseline-shift="sub" font-size="12">new</tspan></text>
+  <text x="190" y="971" text-anchor="middle" class="svg-small">→ μ<tspan baseline-shift="sub" font-size="12">θ</tspan> → UNet/LoRA</text>
+  <text x="190" y="993" text-anchor="middle" class="svg-small">先裁 A，更新前再裁梯度范数</text>
+  <path d="M325 947 H385" fill="none" stroke="#64748b" stroke-width="2"/>
+  <path d="M378 941 l10 6 -10 6" fill="none" stroke="#64748b" stroke-width="2"/>
+  <rect x="390" y="889" width="330" height="116" rx="12" fill="#eef5ff" stroke="#257de0"/>
+  <text x="555" y="918" text-anchor="middle" class="svg-title">梯度累计与参数冻结</text>
+  <text x="555" y="946" text-anchor="middle" class="svg-small">时间步 × 样本两层累计后 optimizer.step</text>
+  <text x="555" y="971" text-anchor="middle" class="svg-small">VAE / text encoder 不训练</text>
+  <text x="555" y="993" text-anchor="middle" class="svg-small">没有价值网络、GAE、熵奖励或 KL loss</text>
+  <path d="M720 947 H780" fill="none" stroke="#64748b" stroke-width="2"/>
+  <path d="M773 941 l10 6 -10 6" fill="none" stroke="#64748b" stroke-width="2"/>
+  <rect x="785" y="889" width="309" height="116" rx="12" fill="#fffaf0" stroke="#d28e05"/>
+  <text x="939" y="918" text-anchor="middle" class="svg-title">监控与下一轮</text>
+  <text x="939" y="946" text-anchor="middle" class="svg-small">raw reward / A / ratio / clipfrac</text>
+  <text x="939" y="971" text-anchor="middle" class="svg-small">approx_kl 只记录，不加入 loss</text>
+  <text x="939" y="993" text-anchor="middle" class="svg-small">保存 checkpoint；重新采样新轨迹</text>
+  <path d="M939 889 V869 H1120 V248 H1080 V277" fill="none" stroke="#00a887" stroke-width="2" stroke-dasharray="7 5"/>
+  <path d="M1074 270 l6 10 6 -10" fill="none" stroke="#00a887" stroke-width="2"/>
+  <text x="58" y="1052" class="svg-title">部署推理：</text>
+  <text x="174" y="1052" class="svg-small">只加载微调 UNet/LoRA，文本编码 → 去噪 → VAE 解码；不再需要旧 logp、奖励或比值。</text>
+  <text x="58" y="1080" class="svg-small">虚线回环表示重新收集数据或重放控制流，不表示奖励网络向 UNet 直接反传。</text>
+</svg>
+</div>
+<p class="figure-caption"><strong>图 1：DDPO 的 MDP 映射与官方 DDPO_IS 更新闭环。</strong><span>终端黑盒奖励只生成轨迹级优势；条件高斯的 log_prob 才提供参数梯度。每步使用单独的新旧比值，并在同一缓存动作上重算，不能把奖励可微、整轨迹连乘比值或完整 actor-critic PPO 混入这张图。</span></p>
+
+<section class="doc-block" id="problem">
+  <h2>1. 论文究竟在优化什么：不是让训练集更像，而是让结果更满足目标</h2>
+  <p>普通条件扩散模型学习数据分布 <code>p(x<sub>0</sub>|c)</code>：给定文本条件 c，尽量复现训练集中图像的统计规律。然而下游使用者真正关心的往往是“这张图是否美观”“是否准确画出浣熊洗碗”，甚至“JPEG 后是否足够小”。这些量不必等于数据似然。一张很符合训练集分布的图，仍可能不符合某个组合提示；一张高奖励的纯色图，也绝不因为 JPEG 很小就成为好的通用图像。</p>
+  <p>论文把已有扩散模型视为初始生成器，固定一个采样器与提示分布，直接最大化下式。这里 r 是定义在最终图像 x<sub>0</sub> 和条件 c 上的标量，θ 是待微调的生成模型参数：</p>
+  <div class="math-scroll"><div class="math">J<sub>DDRL</sub>(θ) = E<sub>c∼p(c), x<sub>0</sub>∼p<sub>θ</sub>(x<sub>0</sub>|c)</sub>[r(x<sub>0</sub>,c)]<span class="equation-number">(1)</span></div></div>
+  <p>直观地说，普通扩散训练像在模仿一本画册，DDPO 则像在画册训练出的绘画能力上增加一位裁判：模型仍自己作画，裁判只看成品并打分，训练目标是提高<strong>自己当前分布下</strong>的期望分数。这个类比也有限制：真正的“作画”不是一次输出，而是几十次相互依赖的随机去噪；如果只在成品层面加权回归，就丢掉了这条序列结构。</p>
+  <p>论文对照了两条路线。奖励加权回归（RWR）把 c 当状态、整张 x<sub>0</sub> 当动作，是单步 MDP；DDPO 把每个较早潜变量当动作，是多步 MDP。前者借用的 DDPM 损失只是整图对数似然的变分界，后者利用每步高斯分布的精确条件密度。这才是两者理论差别的核心，不是“一个用 RL 名称、另一个不用”。</p>
+  <div class="doc-warning"><strong>证据边界：</strong>论文主要实验使用 Stable Diffusion v1.4、冻结文本编码器与 VAE、微调 UNet；PyTorch 仓库 <code>config/base.py</code> 为便于启动，默认改成 v1.5、LoRA、每卡极小 batch，README 明确说默认值不是追求效果的配置。<code>config/dgx.py</code> 才给出作者报告的 DGX 实验配置。本文不会把三套设置混为一套。</div>
+</section>
+
+<section class="doc-block" id="mdp">
+  <h2>2. 为什么去噪天然是多步 MDP：动作同时就是下一状态的一部分</h2>
+  <p>从标准高斯噪声开始，反向链依次产生 <code>x<sub>T</sub>, x<sub>T−1</sub>, …, x<sub>0</sub></code>。对任意一个去噪时刻，论文定义状态、动作与策略如下：</p>
+  <div class="math-scroll"><div class="math">s<sub>t</sub> = (c,t,x<sub>t</sub>)，&nbsp; a<sub>t</sub> = x<sub>t−1</sub>，&nbsp; π<sub>θ</sub>(a<sub>t</sub>|s<sub>t</sub>) = p<sub>θ</sub>(x<sub>t−1</sub>|x<sub>t</sub>,c)<span class="equation-number">(2)</span></div></div>
+  <p>状态必须同时包含 c、t 和 x<sub>t</sub>：只有噪声图而没有文本，无法知道应向哪个语义方向去噪；没有 t，网络也不知道当前噪声尺度。动作不是文本 token、注意力权重或预测噪声 ε<sub>θ</sub>，而是<strong>下一步潜变量 x<sub>t−1</sub></strong>。ε<sub>θ</sub> 只是用来构造动作分布均值的网络输出。</p>
+  <p>转移核几乎完全确定：文本保持 c，扩散时钟从 t 变成 t−1，潜变量被替换成刚采样的动作 x<sub>t−1</sub>。因此 <code>P(s<sub>t+1</sub>|s<sub>t</sub>,a<sub>t</sub>) = (δ<sub>c</sub>,δ<sub>t−1</sub>,δ<sub>x<sub>t−1</sub></sub>)</code>。随机性来自策略对动作的采样，而不是一个未知外部环境。初始状态则由提示分布、固定在 T 的时间点以及 <code>x<sub>T</sub>∼N(0,I)</code> 联合给出。</p>
+  <div class="math-scroll"><div class="math">R(s<sub>t</sub>,a<sub>t</sub>) = r(x<sub>0</sub>,c)（到达终点），其余时刻为 0；&nbsp; Σ<sub>t</sub>R<sub>t</sub> = r(x<sub>0</sub>,c)<span class="equation-number">(3)</span></div></div>
+  <p>这解释了“为什么终端奖励能监督整条链”：中间步没有独立的 JPEG 或美学评分，所有中间奖励均为零，轨迹回报恰好是终端奖励。于是式（1）与这个 MDP 的期望累计回报完全相同。注意论文公式用 RL 的序列下标和扩散的反向时间 t 两套记号；这里的“终点”是低噪 x<sub>0</sub>，不要把它与高噪轨迹起点混淆。</p>
+  <p>联合轨迹概率可写成 <code>p(c)p(x<sub>T</sub>)∏<sub>t</sub>p<sub>θ</sub>(x<sub>t−1</sub>|x<sub>t</sub>,c)</code>。整图边缘分布 <code>p<sub>θ</sub>(x<sub>0</sub>|c)</code> 需要积分掉所有中间变量，通常难以直接求密度；但每个因子都是已知均值和方差的条件高斯。多步表述的价值，正是把不可处理的一个大密度拆成一串可处理的小密度。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>MDP 对象</th><th>DDPO 中的对应物</th><th>参数梯度路径</th></tr></thead><tbody>
+    <tr><td>状态 s<sub>t</sub></td><td>(提示 c, 时间 t, 当前潜变量 x<sub>t</sub>)</td><td>缓存后作为当前 UNet 输入</td></tr>
+    <tr><td>动作 a<sub>t</sub></td><td>采样出的 x<sub>t−1</sub></td><td>作为已知动作评估 log π；动作本身 detach</td></tr>
+    <tr><td>策略 π<sub>θ</sub></td><td>UNet/LoRA 与固定 DDIM 方差共同定义的条件高斯</td><td>θ 改变预测噪声，再改变高斯均值</td></tr>
+    <tr><td>环境转移</td><td>c 不变、t 减一、x<sub>t</sub> 更新为动作</td><td>无待学习转移模型</td></tr>
+    <tr><td>奖励</td><td>仅最终解码图像上的 r(x<sub>0</sub>,c)</td><td>官方实现不穿过奖励网络反传</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="doc-block" id="gaussian">
+  <h2>3. 每步条件分布从哪里来：官方 DDIM 补丁中的均值、方差与 log_prob</h2>
+  <p>官方训练脚本把原调度器替换为 <code>DDIMScheduler</code>，再调用仓库自己的 <code>ddim_step_with_logprob</code>。对 epsilon 参数化，设 ᾱ<sub>t</sub> 是累计信号系数，网络输出为 ε<sub>θ</sub>，先预测干净潜变量，再得到上一时刻的均值：</p>
+  <div class="math-scroll"><div class="math">x̂<sub>0</sub> = (x<sub>t</sub>−√(1−ᾱ<sub>t</sub>)ε<sub>θ</sub>)/√ᾱ<sub>t</sub><br>σ<sub>t</sub> = η √[((1−ᾱ<sub>t−1</sub>)/(1−ᾱ<sub>t</sub>))(1−ᾱ<sub>t</sub>/ᾱ<sub>t−1</sub>)]<br>μ<sub>θ</sub> = √ᾱ<sub>t−1</sub>x̂<sub>0</sub> + √(1−ᾱ<sub>t−1</sub>−σ<sub>t</sub><sup>2</sup>)ε<sub>θ</sub><span class="equation-number">(4)</span></div></div>
+  <p>动作分布就是 <code>p<sub>θ</sub>(x<sub>t−1</sub>|x<sub>t</sub>,c)=N(μ<sub>θ</sub>,σ<sub>t</sub><sup>2</sup>I)</code>。在官方默认与 DGX 配置中 η=1，因而采样步的 σ<sub>t</sub>&gt;0，可以评估非退化条件高斯密度。η=0 的确定性 DDIM 没有这种随机策略，按这份补丁公式会在 log_prob 中出现除零与 log(0)，不能直接把普通确定性 DDIM 推理当成 DDPO 轨迹收集。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · ddpo_pytorch/diffusers_patch/ddim_with_logprob.py:146-192</span><pre><code>variance = _get_variance(self, timestep, prev_timestep)
+std_dev_t = eta * variance ** (0.5)
+std_dev_t = _left_broadcast(std_dev_t, sample.shape).to(sample.device)
+pred_sample_direction = (1 - alpha_prod_t_prev - std_dev_t**2) ** (
+    0.5
+) * pred_epsilon
+prev_sample_mean = (
+    alpha_prod_t_prev ** (0.5) * pred_original_sample + pred_sample_direction
+)
+if prev_sample is None:
+    variance_noise = randn_tensor(
+        model_output.shape, generator=generator,
+        device=model_output.device, dtype=model_output.dtype,
+    )
+    prev_sample = prev_sample_mean + std_dev_t * variance_noise
+log_prob = (
+    -((prev_sample.detach() - prev_sample_mean) ** 2) / (2 * (std_dev_t**2))
+    - torch.log(std_dev_t)
+    - torch.log(torch.sqrt(2 * torch.as_tensor(math.pi)))
+)
+log_prob = log_prob.mean(dim=tuple(range(1, log_prob.ndim)))
+return prev_sample.type(sample.dtype), log_prob</code></pre></div>
+  <p>这段补丁同时支持两种模式。采样时不传 <code>prev_sample</code>，函数抽噪声并返回新动作；训练时把缓存动作作为 <code>prev_sample</code> 传入，不重新抽样，而是问“当前网络给这个旧动作多少对数概率”。<code>prev_sample.detach()</code> 明确切断对旧动作的求导，梯度经由 <code>prev_sample_mean</code> 回到 ε<sub>θ</sub> 和 UNet/LoRA。</p>
+  <p><strong>一个容易漏读的实现细节：</strong>严格 d 维高斯的 log 密度应对通道和空间维求和，即 <code>−Σ<sub>i</sub>[(a<sub>i</sub>−μ<sub>i</sub>)²/(2σ²)+log σ+½log(2π)]</code>；官方代码最后却取 <code>mean</code>。所以张量 <code>log_prob</code> 的形状是每样本一个标量，数值是逐维平均而非总 log 密度。新旧比值使用同一归一化，算法结构仍保持逐样本分数函数形式，但复现理论公式时不能悄悄把 mean 改成 sum 而不意识到梯度尺度和近似 KL 都随之改变。</p>
+  <p>方差由固定调度表和 η 决定，不是 UNet 学习出的输出。因此这里没有“训练方差头”的梯度；参数梯度主要改变 μ<sub>θ</sub>。如果开启 <code>clip_sample</code> 或 thresholding，x̂<sub>0</sub> 还可能经过截断，这会改变均值的局部梯度路径，不能仅用未截断公式解释所有调度器配置。</p>
+</section>
+
+<section class="doc-block" id="sf">
+  <h2>4. DDPO_SF：从轨迹概率的乘积，推出所有去噪步的 score-function 梯度</h2>
+  <p>SF 是 score function（分数函数）的缩写，也就是 likelihood-ratio/REINFORCE 估计。推导只需两步。首先，期望对 θ 的梯度可以移入轨迹分布；其次，用恒等式 <code>∇<sub>θ</sub>p<sub>θ</sub>(τ)=p<sub>θ</sub>(τ)∇<sub>θ</sub>log p<sub>θ</sub>(τ)</code>。提示先验与初始高斯不依赖 θ，联合轨迹中只剩所有去噪因子的对数：</p>
+  <div class="math-scroll"><div class="math">∇<sub>θ</sub>J = E<sub>τ∼p<sub>θ</sub></sub>[r(x<sub>0</sub>,c)∇<sub>θ</sub>log p<sub>θ</sub>(τ|c)]<br>= E<sub>τ∼p<sub>θ</sub></sub>[Σ<sub>t</sub>∇<sub>θ</sub>log p<sub>θ</sub>(x<sub>t−1</sub>|x<sub>t</sub>,c) r(x<sub>0</sub>,c)]<span class="equation-number">(5)</span></div></div>
+  <p>每一项的含义很朴素：若一条轨迹得到高奖励，就提高这条轨迹中各个已采取动作的条件概率；若奖励相对基线较差，就降低其概率。奖励乘在 score 上，网络不需要知道 JPEG、LLaVA 或美学模型怎样求导。因为是对数概率的梯度，链路乘积在求导后变成跨时间求和，而不是把 50 个很小的概率直接连乘。</p>
+  <p>论文实现可用依赖状态而不依赖当前动作的基线 b(c) 降低方差。对固定 c，<code>E<sub>a∼π<sub>θ</sub></sub>[∇<sub>θ</sub>log π<sub>θ</sub>(a|s)] = ∇<sub>θ</sub>∫π<sub>θ</sub>(a|s)da = 0</code>，所以减去 b(c) 不改变期望梯度。官方按提示跟踪均值和标准差，用标准化奖励作为 advantage；标准差缩放与有限批均值会带来额外实践近似，但它不是学习出的价值函数。</p>
+  <p>纯 SF 的约束是数据来自当前 θ。一旦参数更新，旧轨迹的分布就不再是当前策略分布，继续把它当无偏 SF 样本并不成立。因此论文对每轮 256 个样本累计梯度后只做一次更新。DDPO_IS 的目的正是让同一批轨迹能够承担更多次更新，而不是给 SF 换一个名字。</p>
+  <div class="code-block"><span class="code-label">教学伪代码 · 非官方源码 · DDPO_SF 的一次更新</span><pre><code># 轨迹与 reward 必须刚从同一个 θ 收集；advantage 不参与求导
+loss_sf = -(advantage.detach() * log_prob_current).mean()
+loss_sf.backward()
+optimizer.step()
+# 更新后丢弃本批轨迹；下一轮重新从更新后的 θ 采样</code></pre></div>
+  <p>这段仅展示论文式（5）的最小计算图，不是仓库中可直接运行的脚本。官方 PyTorch 主循环统一计算新旧比值并使用 clipped loss，并没有 <code>algorithm="SF"</code> 开关；不能把上面的教学骨架冒充为某个官方分支。</p>
+</section>
+
+<section class="doc-block" id="is">
+  <h2>5. DDPO_IS：旧策略比值为何能重放数据，clipping 又究竟裁掉什么</h2>
+  <p>记收集数据时的参数为 θ<sub>old</sub>，正在优化的参数为 θ。对一个条件动作分布，利用 <code>p<sub>θ</sub>(a|s)=p<sub>old</sub>(a|s)·p<sub>θ</sub>(a|s)/p<sub>old</sub>(a|s)</code> 更换测度，再应用 score-function 恒等式，就得到论文采用的逐决策形式：</p>
+  <div class="math-scroll"><div class="math">g<sub>IS</sub> = E<sub>τ∼p<sub>old</sub></sub>[Σ<sub>t</sub> ρ<sub>t</sub>(θ) ∇<sub>θ</sub>log p<sub>θ</sub>(a<sub>t</sub>|s<sub>t</sub>) A]<br>ρ<sub>t</sub>(θ) = p<sub>θ</sub>(x<sub>t−1</sub>|x<sub>t</sub>,c) / p<sub>θ<sub>old</sub></sub>(x<sub>t−1</sub>|x<sub>t</sub>,c)<span class="equation-number">(6)</span></div></div>
+  <p>由于 <code>∇ρ<sub>t</sub>=ρ<sub>t</sub>∇log p<sub>θ</sub></code>，程序不需要分别构造概率密度再求导，只要保存旧 log_prob、重算当前 log_prob，并计算 <code>ratio=exp(log_prob−old_log_prob)</code>。θ=θ<sub>old</sub> 时比值为一，式（6）退回 SF；更新后比值衡量当前策略对这个具体旧动作的偏好相对变化。轨迹中的状态和动作仍是旧策略产物，当前前向只负责重新评价。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · scripts/train.py:538-567 · 逐决策比值与裁剪损失</span><pre><code>advantages = torch.clamp(
+    sample["advantages"],
+    -config.train.adv_clip_max,
+    config.train.adv_clip_max,
+)
+ratio = torch.exp(log_prob - sample["log_probs"][:, j])
+unclipped_loss = -advantages * ratio
+clipped_loss = -advantages * torch.clamp(
+    ratio,
+    1.0 - config.train.clip_range,
+    1.0 + config.train.clip_range,
+)
+loss = torch.mean(torch.maximum(unclipped_loss, clipped_loss))
+info["approx_kl"].append(
+    0.5 * torch.mean((log_prob - sample["log_probs"][:, j]) ** 2)
+)
+info["clipfrac"].append(
+    torch.mean((torch.abs(ratio - 1.0) > config.train.clip_range).float())
+)</code></pre></div>
+  <p>取 <code>maximum</code> 而不是 minimum，是因为代码把目标写成了待最小化的负损失。等价地，它最小化 <code>−A·min(ρ,clip(ρ,1−ε,1+ε))</code> 的相应悲观版本。当 A&gt;0 且 ρ 已超过 1+ε，继续提高好动作概率不会再降低 clipped loss；当 A&lt;0 且 ρ 已低于 1−ε，继续压低差动作概率也被截住。另外两侧仍保留未裁剪项，并非把比值硬性投影后从头算一遍。</p>
+  <p>官方默认与 DGX 配置继承 <code>clip_range=1e-4</code>，论文附录也称其远小于常见 RL 任务。这个数约束的是<strong>每个样本、每个去噪动作</strong>的密度比，不是参数范数，也不是最终图像分布相对预训练模型的 KL。50 步会累积参数变化，逐步小比值也不自动等于整条轨迹变化小；论文只报告这一实验选择有效，并未给出通用最优裁剪范围。</p>
+  <p>还要区分三种“clip”：<code>ratio</code> 的裁剪限制策略更新经济激励，<code>adv_clip_max=5</code> 限制标准化奖励离群值，<code>max_grad_norm=1.0</code> 限制反向传播后的梯度范数。三者位置、对象和目的都不同。DDPO_IS 借用了 PPO 的 clipped surrogate，但这里没有 actor-critic、价值网络、GAE、熵奖励或 KL 惩罚；把它概述为“完整 PPO 加在扩散上”会掩盖实际实现。</p>
+  <div class="doc-note"><p><strong>不是整轨迹连乘比值：</strong>论文和代码均采用逐去噪步 ρ<sub>t</sub>。代码没有计算 <code>exp(Σ<sub>t</sub>Δlogp<sub>t</sub>)</code>，也没有刷新一个完整的旧 UNet 来反复收集状态访问分布。多轮 inner epoch 会扩大旧数据与当前策略的差异，所以 clipping 是保守 surrogate，而不是让任意离线重放都恢复无偏性的证明。</p></div>
+</section>
+
+<section class="doc-block" id="trajectory">
+  <h2>6. pipeline 怎样产出训练样本：一条 50 步轨迹真正保存了哪些张量</h2>
+  <p><code>pipeline_with_logprob</code> 整体被 <code>@torch.no_grad()</code> 装饰，负责收集，不负责训练。它先 <code>set_timesteps</code>，准备初始 latents，然后每步把有条件和无条件潜变量拼成双份 batch 做 CFG；调用上述 DDIM 补丁后，把每个动作和 log_prob 追加到列表，最后才用 VAE 解码。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · ddpo_pytorch/diffusers_patch/pipeline_with_logprob.py:180-220,230-254</span><pre><code>all_latents = [latents]
+all_log_probs = []
+for i, t in enumerate(timesteps):
+    latent_model_input = (
+        torch.cat([latents] * 2) if do_classifier_free_guidance else latents
+    )
+    latent_model_input = self.scheduler.scale_model_input(latent_model_input, t)
+    noise_pred = self.unet(
+        latent_model_input, t, encoder_hidden_states=prompt_embeds,
+        cross_attention_kwargs=cross_attention_kwargs, return_dict=False,
+    )[0]
+    if do_classifier_free_guidance:
+        noise_pred_uncond, noise_pred_text = noise_pred.chunk(2)
+        noise_pred = noise_pred_uncond + guidance_scale * (
+            noise_pred_text - noise_pred_uncond
+        )
+    latents, log_prob = ddim_step_with_logprob(
+        self.scheduler, noise_pred, t, latents, **extra_step_kwargs
+    )
+    all_latents.append(latents)
+    all_log_probs.append(log_prob)
+# 循环后：image = self.vae.decode(latents / scaling_factor, ...)
+return image, has_nsfw_concept, all_latents, all_log_probs</code></pre></div>
+  <p>训练脚本并不只保存最终图片，而是把相邻潜变量错一位切成状态与动作。终端图像用于奖励，缓存潜变量用于之后重算条件密度。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · scripts/train.py:334-373 · 采样返回值的错位缓存</span><pre><code>images, _, latents, log_probs = pipeline_with_logprob(
+    pipeline, prompt_embeds=prompt_embeds,
+    negative_prompt_embeds=sample_neg_prompt_embeds,
+    num_inference_steps=config.sample.num_steps,
+    guidance_scale=config.sample.guidance_scale,
+    eta=config.sample.eta, output_type="pt",
+)
+latents = torch.stack(latents, dim=1)
+log_probs = torch.stack(log_probs, dim=1)
+timesteps = pipeline.scheduler.timesteps.repeat(config.sample.batch_size, 1)
+samples.append({
+    "prompt_ids": prompt_ids,
+    "prompt_embeds": prompt_embeds,
+    "timesteps": timesteps,
+    "latents": latents[:, :-1],
+    "next_latents": latents[:, 1:],
+    "log_probs": log_probs,
+    "rewards": rewards,
+})</code></pre></div>
+  <p>以 512×512 Stable Diffusion、采样批 B=2、50 步为例，潜变量通常是 4×64×64。下表中的 77 和 768 是该 SD v1.x 文本编码的常见形状，程序实际以 tokenizer 与 text encoder 的输出为准；核心不变量是时间轴和相邻动作对齐。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>对象</th><th>本例形状</th><th>解释</th></tr></thead><tbody>
+    <tr><td>prompt_ids / prompt_embeds</td><td>[2,77] / [2,77,768]</td><td>整条 50 步共享同一提示条件</td></tr>
+    <tr><td>单次 latents</td><td>[2,4,64,64]</td><td>每样本 16384 个潜变量元素</td></tr>
+    <tr><td>CFG UNet 输入与原始输出</td><td>[4,4,64,64]</td><td>无条件与有条件两份，随后 chunk 回两个 [2,…]</td></tr>
+    <tr><td>stack 后 all latents</td><td>[2,51,4,64,64]</td><td>初始状态加 50 个动作</td></tr>
+    <tr><td>latents / next_latents 缓存</td><td>各 [2,50,4,64,64]</td><td>第 j 对恰为 x<sub>t</sub> 与 x<sub>t−1</sub></td></tr>
+    <tr><td>log_probs / timesteps</td><td>[2,50] / [2,50]</td><td>每样本每步各一个标量；不是代码旧注释所暗示的额外尾维 1</td></tr>
+    <tr><td>images / rewards</td><td>[2,3,512,512] / [2]</td><td>VAE 仅在采样末尾解码，reward_fn 异步评分</td></tr>
+  </tbody></table></div>
+  <p>这个数值例也暴露显存成本：仅两份 50 步潜变量缓存就含 <code>2×50×2×16384=3,276,800</code> 个元素；若按 fp32 计算约 12.5 MiB，还未算 UNet 激活、文本、图片和其他状态。增大采样 batch 不只增加出图成本，也扩大轨迹重放缓存。源码中 <code>log_probs</code> 的堆叠注释写成了 <code>(batch_size,num_steps,1)</code>，但按补丁的 mean 返回值实际没有最后的 1，这是读代码时应以运算结果而非注释为准的例子。</p>
+</section>
+
+<section class="doc-block" id="reward-baseline">
+  <h2>7. 奖励与逐提示基线：同一个 advantage 怎样分派到所有去噪步</h2>
+  <p>官方奖励接口是 <code>reward_fn(images, prompts, prompt_metadata) → (rewards, reward_metadata)</code>。JPEG 任务先把浮点图像量化成 uint8，再以质量 95 编码，文件大小除以 1000；不可压缩性返回正大小，可压缩性返回负大小。因此 DDPO 最大化“可压缩性奖励”实际是在最小化 JPEG 大小，符号方向不能写反。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · ddpo_pytorch/rewards.py:7-29 · 黑盒 JPEG 奖励</span><pre><code>def jpeg_incompressibility():
+    def _fn(images, prompts, metadata):
+        if isinstance(images, torch.Tensor):
+            images = (images * 255).round().clamp(0, 255).to(torch.uint8).cpu().numpy()
+            images = images.transpose(0, 2, 3, 1)
+        images = [Image.fromarray(image) for image in images]
+        buffers = [io.BytesIO() for _ in images]
+        for image, buffer in zip(images, buffers):
+            image.save(buffer, format="JPEG", quality=95)
+        sizes = [buffer.tell() / 1000 for buffer in buffers]
+        return np.array(sizes), {}
+    return _fn
+
+def jpeg_compressibility():
+    jpeg_fn = jpeg_incompressibility()
+    def _fn(images, prompts, metadata):
+        rew, meta = jpeg_fn(images, prompts, metadata)
+        return -rew, meta
+    return _fn</code></pre></div>
+  <p>评分在线程池里异步提交，但训练前会对所有 future 调用 <code>result()</code>，再跨进程 gather 奖励。关闭逐提示统计时，本批 advantage 是 <code>(r−mean)/(std+1e−8)</code>；开启时，<code>PerPromptStatTracker</code> 为每个字符串提示维护有界 deque，缓冲区不足 <code>min_count</code> 就退回当前全批均值和标准差。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · ddpo_pytorch/stat_tracking.py:11-30 · 逐提示标准化</span><pre><code>unique = np.unique(prompts)
+advantages = np.empty_like(rewards)
+for prompt in unique:
+    prompt_rewards = rewards[prompts == prompt]
+    if prompt not in self.stats:
+        self.stats[prompt] = deque(maxlen=self.buffer_size)
+    self.stats[prompt].extend(prompt_rewards)
+    if len(self.stats[prompt]) &lt; self.min_count:
+        mean = np.mean(rewards)
+        std = np.std(rewards) + 1e-6
+    else:
+        mean = np.mean(self.stats[prompt])
+        std = np.std(self.stats[prompt]) + 1e-6
+    advantages[prompts == prompt] = (prompt_rewards - mean) / std
+return advantages</code></pre></div>
+  <p>为何按 c 标准化，而不是把所有提示混在一起？JPEG 大小可能随主体复杂程度变化，不同提示的原始分数尺度不同；直接用全局均值会把“提示本身容易得高分”误当成“这次动作比同一提示的其他结果更好”。逐提示历史均值更接近状态依赖基线，降低这部分方差。缓冲跨 epoch 保留，因此它包含旧策略奖励，严格说是一个工程化运行统计量，而不是精确当前价值 V(c)。</p>
+  <p>得到每条轨迹一个 A 后，训练内层在 50 个时间步重复使用它。不存在按时间折扣的回报、每步不同 Q 值或终端奖励的传播网络。若某提示所有样本奖励完全相同，标准化后的 A 接近零，本批策略梯度也会消失；这不是奖励函数坏了的充分证据，可能只说明采样没有产生可比较的差异。</p>
+</section>
+
+<section class="doc-block" id="source-callchain">
+  <h2>8. 官方 config → pipeline → trainer 调用链：训练器其实就是 main 中的两段循环</h2>
+  <p>这个源码快照没有独立 <code>trainer.py</code> 或 <code>DDPOTrainer</code> 类。入口 <code>scripts/train.py:main</code> 同时承担 trainer 职责；README 末尾提到的 TRL <code>DDPOTrainer</code> 是另一个集成，不在本地源码包内，本文不混用其接口。真实调用链是：</p>
+  <ol>
+    <li><code>absl.app.run(main)</code> 经 <code>config_flags.DEFINE_config_file</code> 读取 <code>config/base.py:get_config</code> 或 <code>config/dgx.py</code> 中同名实验函数。</li>
+    <li><code>main</code> 构造 Accelerator、加载 StableDiffusionPipeline，换成 DDIMScheduler，设置冻结/LoRA、优化器、prompt_fn 和 reward_fn。</li>
+    <li>采样段调用 <code>pipeline_with_logprob</code>；后者逐步调用 <code>ddim_step_with_logprob</code>，返回图像、51 个潜状态和 50 个旧 log_prob。</li>
+    <li>reward_fn 给最终图像打分，PerPromptStatTracker 将其变成每条轨迹的 advantage。</li>
+    <li>训练段重新调用 UNet 和同一个 <code>ddim_step_with_logprob</code>，这次传入缓存 <code>prev_sample=next_latents[:,j]</code>，得到当前 log_prob，再进入 ratio/clipped loss。</li>
+  </ol>
+  <div class="code-block"><span class="code-label">官方配置节选 · config/base.py:42-50,57-90,92-111</span><pre><code>sample.num_steps = 50
+sample.eta = 1.0
+sample.guidance_scale = 5.0
+sample.batch_size = 1
+sample.num_batches_per_epoch = 2
+train.batch_size = 1
+train.learning_rate = 3e-4
+train.gradient_accumulation_steps = 1
+train.max_grad_norm = 1.0
+train.num_inner_epochs = 1
+train.cfg = True
+train.adv_clip_max = 5
+train.clip_range = 1e-4
+train.timestep_fraction = 1.0
+config.prompt_fn = "imagenet_animals"
+config.reward_fn = "jpeg_compressibility"
+config.per_prompt_stat_tracking.buffer_size = 16
+config.per_prompt_stat_tracking.min_count = 16</code></pre></div>
+  <p><code>timestep_fraction</code> 控制每条轨迹训练多少个时间步；默认 <code>int(50×1.0)=50</code>。训练前会独立打乱每条样本的时间维，随后训练循环仍取 j=0…49，所以默认会覆盖所有步，只是处理顺序不同。若将 fraction 调小，则只取打乱后的前缀，降低计算量也减少每轨迹用于估计的时间项，不能误称为“完整 50 步都求导”。</p>
+  <div class="code-block"><span class="code-label">官方实验配置节选 · config/dgx.py:8-35,47-59</span><pre><code>config.pretrained.model = "CompVis/stable-diffusion-v1-4"
+config.use_lora = True
+config.sample.batch_size = 8
+config.sample.num_batches_per_epoch = 4
+config.train.batch_size = 4
+config.train.gradient_accumulation_steps = 2
+# aesthetic() 继承 compressibility()，然后：
+config.num_epochs = 200
+config.reward_fn = "aesthetic_score"
+config.train.gradient_accumulation_steps = 4
+config.prompt_fn = "simple_animals"</code></pre></div>
+  <p>以 compressibility 的 8 卡配置验证数量：每轮采样 <code>8（每卡）×4（批）×8（卡）=256</code>；有效训练 batch 为 <code>4×2×8=64</code>，所以每个 inner epoch 有 4 次优化更新。这与论文 DDPO_IS 的“256 样本、4 个 minibatch、4 次更新”对应。aesthetic 把累计数增到 4，有效 batch 128，因而每轮只有 2 次更新，源码注释也明确如此。相反 base 的 1 卡默认每轮仅 2 张图，只是快速启动示例，不能拿它的结果代表论文。</p>
+  <p>不过“更新数量对应”不等于“所有实验超参数相同”：DGX 配置显式使用 LoRA，并继承 base 的 <code>learning_rate=3e-4</code>；论文附录 D 的主要实验则写全量 UNet、学习率 1e-5。故这里称其为官方 PyTorch 的 DGX 实验配置，而不是论文全部表格的唯一逐参数复刻。比较结果时应同时报告模型权重类型与优化超参数。</p>
+  <p>初始化处，VAE 和文本编码器始终 <code>requires_grad_(False)</code>；LoRA 模式冻结基础 UNet，只给各 attention processor 注入低秩参数，并用 <code>AttnProcsLayers</code> 包装供 Accelerator 和优化器识别。非 LoRA 模式则直接优化完整 UNet。两种模式的参数量、显存与 checkpoint 加载路径不同。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · scripts/train.py:91-110,126-160,220-230</span><pre><code>pipeline.vae.requires_grad_(False)
+pipeline.text_encoder.requires_grad_(False)
+pipeline.unet.requires_grad_(not config.use_lora)
+pipeline.scheduler = DDIMScheduler.from_config(pipeline.scheduler.config)
+if config.use_lora:
+    # 为 unet.attn_processors 构造 LoRAAttnProcessor，再：
+    pipeline.unet.set_attn_processor(lora_attn_procs)
+    unet = _Wrapper(pipeline.unet.attn_processors)
+else:
+    unet = pipeline.unet
+optimizer = optimizer_cls(unet.parameters(), lr=config.train.learning_rate)
+prompt_fn = getattr(ddpo_pytorch.prompts, config.prompt_fn)
+reward_fn = getattr(ddpo_pytorch.rewards, config.reward_fn)()</code></pre></div>
+  <p>依赖版本也属于调用链的一部分：<code>setup.py</code> 固定 <code>diffusers[torch]==0.17.1</code>、<code>accelerate==0.17</code> 等版本，补丁正是从特定 diffusers 源文件修改而来。直接套用到最新 pipeline 时，参数名、attention processor 和调度器接口可能已变化，不能把兼容性风险当成 DDPO 数学本身的问题。</p>
+</section>
+
+<section class="doc-block" id="optimization">
+  <h2>9. 训练更新逐步拆解：CFG 重放、当前 log_prob、梯度累积和冻结边界</h2>
+  <p>训练时最关键的不是再生成一张图，而是在<strong>同一旧状态、同一旧时间、同一文本条件</strong>下重新计算均值，然后评价<strong>同一旧动作</strong>。如果 CFG 开启，负提示和正提示嵌入拼成 2B，UNet 的输出按两份切开，组合方式与采样 pipeline 完全一致：</p>
+  <div class="math-scroll"><div class="math">ε̃<sub>θ</sub> = ε<sub>θ</sub>(x<sub>t</sub>,t) + w[ε<sub>θ</sub>(x<sub>t</sub>,t,c)−ε<sub>θ</sub>(x<sub>t</sub>,t)]<span class="equation-number">(7)</span></div></div>
+  <p>论文附录把“训练也使用 guided prediction”称为 CFG training。只训练条件分支会让每轮更新后固定的 guidance weight 失准，下一轮采样质量下降，继而污染后续数据；作者的多轮 RWR 消融显示这一设计很关键。它不是把终端奖励同时发给无条件策略的显式理由，而是让被优化的均值函数与实际采样均值函数保持一致。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · scripts/train.py:493-536 · 当前策略对旧动作的重新评价</span><pre><code>embeds = torch.cat([train_neg_prompt_embeds, sample["prompt_embeds"]])
+noise_pred = unet(
+    torch.cat([sample["latents"][:, j]] * 2),
+    torch.cat([sample["timesteps"][:, j]] * 2),
+    embeds,
+).sample
+noise_pred_uncond, noise_pred_text = noise_pred.chunk(2)
+noise_pred = noise_pred_uncond + config.sample.guidance_scale * (
+    noise_pred_text - noise_pred_uncond
+)
+_, log_prob = ddim_step_with_logprob(
+    pipeline.scheduler, noise_pred,
+    sample["timesteps"][:, j], sample["latents"][:, j],
+    eta=config.sample.eta,
+    prev_sample=sample["next_latents"][:, j],
+)</code></pre></div>
+  <p>梯度路径是 <code>loss → ratio → log_prob_current → μ<sub>θ</sub> → ε̃<sub>θ</sub> → UNet/LoRA</code>。旧 log_prob 来自 no_grad 采样，缓存 next_latents 在补丁内 detach，固定调度方差不训练；JPEG/LLaVA 奖励只转换为带符号的 A，不与该计算图相连。美学评分虽然数学上可微，官方 <code>AestheticScorer.__call__</code> 也有 <code>@torch.no_grad()</code>，所以同样只作为标量裁判。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · scripts/train.py:61-79,568-590 · 时间步与样本两层累计</span><pre><code>num_train_timesteps = int(config.sample.num_steps * config.train.timestep_fraction)
+accelerator = Accelerator(
+    gradient_accumulation_steps=(
+        config.train.gradient_accumulation_steps * num_train_timesteps
+    ),
+    # ...
+)
+accelerator.backward(loss)
+if accelerator.sync_gradients:
+    accelerator.clip_grad_norm_(unet.parameters(), config.train.max_grad_norm)
+optimizer.step()
+optimizer.zero_grad()
+if accelerator.sync_gradients:
+    assert (j == num_train_timesteps - 1) and (
+        (i + 1) % config.train.gradient_accumulation_steps == 0
+    )</code></pre></div>
+  <p>为什么把 Accelerator 的累计槽乘上时间步？因为作者希望配置里的 <code>gradient_accumulation_steps</code> 表示“累计多少条样本”，而不是“累计多少次单步去噪”。默认 50 且每样本累计 2 时，需要 100 次 backward 才到达一次同步边界；断言也检查同步只能发生在该 microbatch 最后一个时间步。论文“单样本所有去噪步累计后再更新”因此落实为调度器层面的约束，而不是把 50 次优化器更新误认为 50 次策略更新。</p>
+  <p>每个 <code>loss</code> 先对 microbatch 求均值，再交给 Accelerate 反传；本文件没有再显式除以 <code>num_train_timesteps</code>，日志中的 loss 求均值只是监控。复现梯度尺度时应核对固定版本 Accelerate 的 accumulation/DDP 语义，不能只照抄一个“平均 50 步”的口头描述。源码也没有 EMA 目标网络、价值网络或长期 replay buffer：一轮采样产生的旧 log_prob 在该轮所有 inner epoch 内保持不变，旧策略不需要额外常驻一个完整 UNet。</p>
+</section>
+
+<section class="doc-block" id="alternatives">
+  <h2>10. 可微奖励、classifier guidance、RWR 与 DDPO：四条路线不能互相替代</h2>
+  <p>若奖励 r 对最终图像可微，最直接的路线是从奖励沿 VAE 解码和全部随机去噪步反向传播，利用重参数化得到 pathwise 梯度。这条路线通常梯度信息更直接，但要保存或重算长链激活，且要求奖励、图像预处理和解码全部可微。JPEG 文件大小、远程 LLaVA 问答和离散文本匹配并不满足这些条件；DDPO 只要求能采样并查询标量奖励，代价是 score-function 估计通常方差更高、需要更多样本与基线。</p>
+  <p>“奖励可微”也不等于“官方会自动走可微路线”。官方美学模型由 CLIP 图像特征加 MLP 组成，却在推理函数上使用 no_grad；终端张量还被量化、搬到 NumPy 或发给服务器。选择 DDPO 的意义正在于奖励接口与策略计算图解耦，而不是证明可微反向传播永远更差。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>路线</th><th>奖励信号进入方式</th><th>主要优点</th><th>主要代价/边界</th></tr></thead><tbody>
+    <tr><td>DDPO</td><td>标量奖励乘逐步 score 或新旧比值</td><td>支持黑盒奖励，训练后正常采样</td><td>采样与梯度估计昂贵，可能过优化</td></tr>
+    <tr><td>可微奖励反传</td><td>∂r/∂x<sub>0</sub> 穿过去噪链</td><td>利用稠密导数</td><td>要求全链可微并保存/重算长图</td></tr>
+    <tr><td>Classifier guidance</td><td>推理时给中间 noisy image 的引导梯度</td><td>可不改生成器权重</td><td>原方法需适配各噪声级的引导网络</td></tr>
+    <tr><td>Universal guidance</td><td>对每步预测的干净结果施加可微引导</td><td>绕开 noisy reward 重训</td><td>每次生成反复引导，论文报告速度很慢</td></tr>
+    <tr><td>RWR</td><td>按终端奖励加权自生成样本的 DDPM 回归</td><td>接近普通扩散训练，可处理较离线数据</td><td>优化的是加权变分界，而非直接逐步策略梯度</td></tr>
+  </tbody></table></div>
+  <p>RWR 把最终 x<sub>0</sub> 当单步动作，常用 <code>w=exp(βr)/Z</code>，或只保留奖励超过阈值的样本。它可以多轮交替采样与训练，但每轮仍是在模仿加权后的自生成结果。论文附录进一步做了 interleaving 消融：更频繁地交替采样与训练起初有帮助，过多则退化；即使调好采样频率，渐近表现仍未追上 DDPO。这说明 DDPO 的优势不能只用“它更 on-policy”解释，目标形式本身同样重要。</p>
+  <p>论文实验报告 DDPO 在三类任务上优于两种 RWR，DDPO_IS 又略优于 SF，作者把后者可能归因于更多次优化更新。这里是论文在其模型、提示和奖励协议下的观察，不是任何任务都必然 IS&gt;SF。尤其当 num_inner_epochs 增大、策略偏离旧数据时，IS/clipping 的近似误差可能抵消样本复用带来的收益。</p>
+</section>
+
+<section class="doc-block" id="stability">
+  <h2>11. KL、熵、梯度与奖励过优化：监控值不等于正则项</h2>
+  <p>官方训练循环记录 <code>approx_kl = 0.5·mean((logp_new−logp_old)²)</code> 和 <code>clipfrac = mean(|ratio−1|&gt;ε)</code>。前者是同动作新旧 log_prob 差平方的局部近似，代码注释还提到另一种 <code>(ratio−1)−log(ratio)</code> 估计；它不是精确高斯 KL，更不是相对预训练模型的 KL。对同方差高斯，若使用全维 log 密度，精确逐步 KL 为 <code>D<sub>KL</sub>(N(μ<sub>old</sub>,σ²I)||N(μ<sub>θ</sub>,σ²I))=||μ<sub>old</sub>−μ<sub>θ</sub>||²/(2σ²)</code>，与上述在同动作处取差再平方并不相同。</p>
+  <p>更重要的是，这两个数只进入 <code>info</code> 并记录到 wandb，没有加进 loss。官方 DDPO 训练没有“reward−βKL”项，也没有相对初始 Stable Diffusion 的冻结参考模型前向；clip 只限制 surrogate 的逐动作比值。论文附录讨论 KL 正则作为常见策略，但明确将文本到图像扩散中的相关研究指向并行的 DPOK，并说明自身主要实验没有采用它。</p>
+  <p>熵也要分清数学对象与视觉观感。单步固定 σ 的各向同性高斯微分熵为 <code>d/2·log(2πeσ²)</code>；σ 不学习时，熵本身不提供对 θ 的梯度。官方没有熵 bonus，也没有记录策略熵。模型过优化后图像可能变得单一，但“视觉多样性下降”不能直接等同于某个单步条件高斯熵下降，后者甚至可能因 σ 固定而不变。若要诊断多样性，应另测固定提示下不同种子的图像/嵌入分布，而不是拿 clipfrac 当熵。</p>
+  <p>奖励过优化指代理分数继续提高，而真正效用或语义质量下降。论文给出两个非常具体的失败例：最大化 JPEG 不可压缩性最终产生失去可识别内容的高频噪声；用 VLM 优化“n 只动物”时，模型学会在画面中写近似数字的文字，利用 LLaVA 的 typographic attack 漏洞，而不是画出正确数量。这些不是单纯把学习率调小就必然解决的问题，因为优化器正在忠实地利用奖励定义或奖励模型的缺陷。</p>
+  <p>实用的监控组合应包括：原始 reward 的均值/方差、标准化后 A 的分布、ratio 与 clipfrac 的时间变化、approx_kl，以及<strong>独立于训练奖励</strong>的图像质量和多样性检查。max_grad_norm 的裁剪值可直接核对；官方 info 并未另外记录裁剪前后的梯度范数曲线，如需这条诊断要自行补日志。若 reward 上升而独立指标下降，应回退 checkpoint、重新设计奖励或考虑显式参考 KL，而不是仅因 loss 继续下降就训练更久。论文附录也采用人工选择退化前最后 checkpoint 的方式展示定性结果，说明早停仍是实际防线之一。</p>
+  <p>梯度裁剪与奖励过优化同样不是一回事。max_grad_norm 能抑制单次异常更新，advantage clipping 能抑制标准化离群值，ratio clipping 能抑制旧数据上过大的动作概率变化；三者都无法保证 JPEG 噪声或 VLM 文字攻击不再获得高分。把训练稳定性、分布保持和奖励模型安全性合并成一个“clip 已解决”的结论，是常见误读。</p>
+</section>
+
+<section class="doc-block" id="end-to-end">
+  <h2>12. 从启动到推理的完整算法：采样与训练共享参数，但计算图职责不同</h2>
+  <h3>12.1 一轮 DDPO_IS 训练</h3>
+  <ol>
+    <li><strong>初始化：</strong>加载预训练 SD，换 DDIMScheduler；冻结 VAE/text encoder，选择全 UNet 或 LoRA；准备 AdamW、空提示嵌入、提示函数、奖励函数与统计器。设种子时使用 <code>device_specific=True</code>，避免不同进程抽到完全相同的提示和噪声。</li>
+    <li><strong>轨迹收集：</strong>从 prompt_fn 抽 B 个提示，编码文本；UNet 置 eval，在 no_grad/autocast 下以 η=1 采样 50 步。每步执行 CFG、抽高斯动作并记录旧 log_prob。</li>
+    <li><strong>缓存与解码：</strong>堆叠 51 个潜状态，切成 50 对状态/动作；只在末端经 VAE 解码出图像。异步查询 reward_fn，训练前等待全部结果。</li>
+    <li><strong>优势估计：</strong>跨进程收集奖励，按提示历史或全批统计标准化为 A，再取回本进程对应部分。原始 rewards 与 prompt_ids 随后可从训练字典删除，但 prompt_embeds 必须保留。</li>
+    <li><strong>重放与重排：</strong>每个 inner epoch 打乱样本轴，并独立打乱每条轨迹的时间轴；按 train.batch_size 重组。默认仍覆盖每条轨迹全部时间步。</li>
+    <li><strong>当前策略重算：</strong>UNet 置 train，以缓存 x<sub>t</sub>、t、条件嵌入和同一 guidance scale 重算 guided noise；DDIM 补丁不抽新动作，而对缓存 x<sub>t−1</sub> 求当前 log_prob。</li>
+    <li><strong>策略更新：</strong>裁 A，算 exp(logp_new−logp_old)，取未裁/裁损失的逐元素最大值和批均值，反传；按时间×样本累计边界裁梯度范数并更新优化器。旧 log_prob 在该轮内不刷新。</li>
+    <li><strong>记录与保存：</strong>记录奖励、图片、loss、approx_kl、clipfrac，按 save_freq 调用 Accelerator checkpoint；LoRA 保存 attention processors，全量模式保存 UNet。随后进入下一轮全新采样。</li>
+  </ol>
+  <h3>12.2 微调后的正常推理</h3>
+  <p>推理只需加载微调后的 UNet 或把 LoRA 权重附加到相同基础模型，按普通 Stable Diffusion 流程编码提示、准备噪声、逐步去噪并 VAE 解码。不再需要轨迹 log_prob、奖励函数、优势、旧策略比值或反向图。若希望与训练采样分布保持一致，可沿用 50 步、guidance scale 和 η；若只做确定性 DDIM 生成，η=0 可以正常使用，因为此时根本不计算 log_prob。不要在“DDPO 收集轨迹必须 η&gt;0”与“部署推理也永远必须 η&gt;0”之间画等号。</p>
+  <div class="code-block"><span class="code-label">官方 README 命令 · 仅说明入口，本文未执行</span><pre><code># 快速启动：base.py 的极小默认配置，不承诺论文效果
+accelerate launch scripts/train.py
+
+# DGX 美学奖励配置；LLaVA 任务还需单独部署作者所指服务
+accelerate launch scripts/train.py --config config/dgx.py:aesthetic</code></pre></div>
+  <p>官方训练脚本还显式设置 <code>pipeline.safety_checker=None</code>，即该研究实现禁用了这个组件；本文没有执行训练，也不建议把这一选择静默复制到面向用户的生成服务。复现时要分别记录基础模型 revision、源码版本、依赖版本、prompt/reward 配置、每卡 batch、卡数、累计步、inner epochs、CFG、η 与 checkpoint；只报告“用 DDPO 微调了若干 epoch”不足以确定实际奖励查询数与更新数。</p>
+  <p>训练成本来自两部分叠加：每轮都要完整生成新样本，训练又要为所选用时间步重新跑 UNet。全 UNet 微调比 LoRA 多大量参数梯度与优化器状态；轨迹缓存随采样数和时间数线性增长。论文附录报告的研究资源与 README 的 DGX 描述属于作者实验环境，不是本文本地运行结果，也不意味着任意单卡小 batch 能在同等时间内得到同等奖励曲线。</p>
+</section>
+
+<section class="doc-block" id="evidence-design">
+  <h2>13. 关键设计为什么这样选：把论文实验结论翻译成可实现的理由</h2>
+  <p><strong>为什么选逐步高斯而不是整图密度？</strong>整图密度需要对所有中间潜变量积分，RWR 只能借助变分下界；逐步高斯则可以精确计算给定状态与动作的条件密度。相比直接建立图像级 actor，这一设计复用了已有采样器和 UNet，几乎不改变网络架构，却改变了训练目标的概率语义。</p>
+  <p><strong>为什么 IS 往往比 SF 更值得尝试？</strong>同一批 256 轨迹从一次更新增加到四次更新，可以摊薄采样和奖励查询成本；但多更新使 θ 与 θ<sub>old</sub> 分离，故需要比值与极小的 clip range。相比完全不重放的 SF，它提高了每批数据的利用；相比无限 epoch 的离线拟合，它仍以频繁新采样限制数据陈旧程度。这些收益和风险必须一起评估。</p>
+  <p><strong>为什么奖励要按提示标准化？</strong>它近似状态基线，减少提示难度与评分尺度差异带来的方差。相比只用原始 reward，A 的正负表达“同提示下相对更好/更差”；相比学习 critic，它没有额外网络和值函数拟合误差，但历史缓冲也不等于当前策略精确价值。</p>
+  <p><strong>为什么训练与采样都要 CFG？</strong>采样实际由 guided noise 产生动作均值，如果训练只更新条件 noise 而把无条件项留作另一个目标，二者组合出的策略均值就会随更新发生校准漂移。论文附录的多轮 RWR 消融显示 CFG training 对持续交替训练尤其重要。源码则用同一 guidance scale 在 pipeline 和 trainer 两处显式实现，提供了可以逐元素对账的工程设计。</p>
+  <p><strong>为什么只用终端奖励仍能处理罕见组合？</strong>策略梯度不要求某个孤立提示一开始就偶尔成功，只要跨提示共享的 UNet 能从其他“动物+活动”组合学到可迁移变化，参数更新就可能惠及零成功提示。论文把“a dolphin riding a bike”作为跨提示迁移的例子，并在未见动物、物体和活动上观察泛化。这是论文实验现象，不是对任意新提示的保证。</p>
+  <p>论文对可微 guidance 的比较也凸显了“训练策略”和“每次推理额外优化”的取舍：在其 LAION 美学评分协议下，DDPO 微调后的模型可普通采样，而 universal guidance 每生成一张图都要执行昂贵引导。这里比较的是特定基础模型、提示和官方推荐参数下的论文结果，不应把单个 prompt 的表格分数升级成普遍排序。</p>
+</section>
+
+<section class="doc-block" id="debugging">
+  <h2>14. 调试地图：从 NaN、零梯度到 reward 上升但图像变坏</h2>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>症状</th><th>优先核对</th><th>定位方法</th></tr></thead><tbody>
+    <tr><td>采样第一轮 log_prob 就是 NaN/Inf</td><td>η 是否为 0；方差与 α 索引；混合精度</td><td>逐断言 σ&gt;0、μ 和 logp 有限；η=0 不应进入 DDPO 密度计算</td></tr>
+    <tr><td>第一轮更新前 ratio 就明显远离 1</td><td>采样/训练 CFG、时间、latent、模型权重是否一致</td><td>固定一条缓存，分别重放两路 noise_pred 与 prev_sample_mean；检查 eval/train 和 autocast 差异</td></tr>
+    <tr><td>loss 与梯度长期接近零</td><td>同一提示奖励是否全同；A 是否标准化成零</td><td>打印原始 reward 唯一值、均值/方差、A 直方图和可训练参数梯度</td></tr>
+    <tr><td>clipfrac 很快接近 1、approx_kl 激增</td><td>学习率、inner epochs、累计批次、旧 logp 是否过陈旧</td><td>减为单 inner epoch/单更新作对照；核对旧比值确实来自本轮 θ<sub>old</sub></td></tr>
+    <tr><td>奖励上升，语义或多样性下降</td><td>奖励漏洞与过优化，而非只看梯度</td><td>固定提示和种子保存各 checkpoint 样本，加入独立质量/多样性评估并早停</td></tr>
+    <tr><td>逐提示 advantage 看似没生效</td><td>buffer 是否未到 min_count；提示字符串是否归一一致</td><td>查看 tracker.get_stats() 的 count；不足时源码本来就回退全批统计</td></tr>
+    <tr><td>显存持续增长或首轮即 OOM</td><td>LoRA/全量、采样缓存、microbatch 与时间步数</td><td>分别量采样与训练；缩小 per-GPU batch，同步调整累计步以保持有效 batch</td></tr>
+    <tr><td>多卡结果异常一致或统计错位</td><td>device_specific seed、gather/ungather 顺序</td><td>记录进程号、提示、奖励和 advantage，确认 reshape 后取 process_index 行</td></tr>
+  </tbody></table></div>
+  <p>最有效的最小实验不是直接缩小整篇训练，而是固定一条轨迹的一个时间步。先保存 <code>x<sub>t</sub>,t,c,x<sub>t−1</sub>,old_logp</code>，在参数尚未更新时重新前向：数学上同模型同精度应得到相同 mean 和 logp，ratio 接近 1，approx_kl 接近 0。若这里就对不上，问题在采样/重放一致性，而非 RL 超参数。fp16/bf16、UNet mode 或库版本可能带来数值差，尤其 clip_range 只有 1e-4 时，不能要求所有环境 bitwise 相等，但差异应可解释。</p>
+  <p>第二个最小实验是关闭所有训练复杂性的受控标量奖励。例如仅构造有限维高斯策略与手写 A，验证正 A 增大动作 logp、负 A 减小动作 logp，再恢复 50 步累计。这样可以把损失符号、ratio 梯度、梯度清零和冻结参数逐层隔离。不要用“最终图片看起来更好”作为第一个单元测试，因为它同时混合了几十个可能的故障源。</p>
+  <p>最后检查更新次数而非只看 epoch 名：每轮图像数由 <code>sample.batch_size×num_batches_per_epoch×num_gpus</code> 决定，有效训练批由 <code>train.batch_size×gradient_accumulation_steps×num_gpus</code> 决定，再乘 inner epochs 才得到优化次数。时间累计槽还乘了 num_train_timesteps。把这些量写进日志，可避免“以为跑了 4 次策略更新，实际只跑了 1 次或已经重放多轮”的复现误差。</p>
+</section>
+
+<section class="doc-block" id="tests">
+  <h2>15. 可实际编写的单元测试：先验证不变量，再相信奖励曲线</h2>
+  <p>本地官方源码快照没有独立测试目录。下面的测试代码是<strong>教学实现</strong>，用于说明应该测什么，并非官方测试，也未在本文环境运行。第一组不加载扩散模型，直接检查均值处高斯 log_prob、旧策略比值和裁剪方向；参考函数按官方“非批次维取 mean”约定实现。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码 · 高斯密度与 clipped loss 的局部测试</span><pre><code>import math
+import torch
+
+def reference_logp(action, mean, sigma):
+    # 与官方补丁相同：对非 batch 维取均值；action 不作为求导对象
+    d = action.ndim - 1
+    value = (-((action.detach() - mean) ** 2) / (2 * sigma**2)
+             - torch.log(sigma) - 0.5 * math.log(2 * math.pi))
+    return value.mean(dim=tuple(range(1, d + 1)))
+
+def test_logp_at_mean_and_old_ratio():
+    mean = torch.zeros(2, 3, requires_grad=True)
+    action = torch.zeros(2, 3)
+    sigma = torch.tensor(0.7)
+    logp = reference_logp(action, mean, sigma)
+    expected = -math.log(0.7) - 0.5 * math.log(2 * math.pi)
+    assert logp.shape == (2,)
+    assert torch.allclose(logp, torch.full_like(logp, expected))
+    ratio = torch.exp(logp - logp.detach())
+    assert torch.equal(ratio, torch.ones(2))
+
+def clipped_negative_loss(advantage, ratio, eps=1e-4):
+    raw = -advantage * ratio
+    clipped = -advantage * torch.clamp(ratio, 1 - eps, 1 + eps)
+    return torch.maximum(raw, clipped)
+
+def test_clip_selects_pessimistic_side():
+    assert torch.allclose(
+        clipped_negative_loss(torch.tensor(2.0), torch.tensor(1.01)),
+        torch.tensor(-2.0 * (1.0 + 1e-4)))
+    assert torch.allclose(
+        clipped_negative_loss(torch.tensor(-2.0), torch.tensor(0.99)),
+        torch.tensor(2.0 * (1.0 - 1e-4)))</code></pre></div>
+  <p>第二个测试还应求梯度，而不只检查数值。固定 action、σ 与 A，对 <code>−A·ratio</code> 关于 mean 求导，确认 θ=θ<sub>old</sub> 时仍等价于 <code>−A·∇logp</code>：比值数值为 1 不意味着比值的梯度为零。正 A 的梯度下降应提高所采动作附近均值，负 A 则相反。对官方 mean-reduction，还需把 expected 梯度除以所有非批次维的元素数，防止测试误用 sum 公式。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码 · 轨迹缓存和时间重排不变量</span><pre><code>def assert_cache_invariants(all_latents, old_logp, timesteps):
+    # all_latents: [B,T+1,C,H,W]；old_logp/timesteps: [B,T]
+    B, T1, C, H, W = all_latents.shape
+    T = T1 - 1
+    state, action = all_latents[:, :-1], all_latents[:, 1:]
+    assert state.shape == action.shape == (B, T, C, H, W)
+    assert old_logp.shape == timesteps.shape == (B, T)
+    for j in range(T):
+        assert torch.equal(action[:, j], all_latents[:, j + 1])
+        assert torch.equal(state[:, j], all_latents[:, j])
+    return state, action
+
+def permute_time_together(sample, perms, batch_index):
+    # 实际训练还必须同步 permute latents/next_latents/timesteps/log_probs
+    for key in ("timesteps", "latents", "next_latents", "log_probs"):
+        sample[key] = sample[key][batch_index[:, None], perms]
+    return sample</code></pre></div>
+  <p>建议将完整测试清单固化为八项：①单维/多维高斯在均值处的解析值；②新旧参数相同时 ratio=1、clipfrac=0、approx_kl=0 的数值容差；③正负 A 两侧的裁剪分支和梯度符号；④第 j 个 state/action 与第 j 个 timestep/old_logp 同步重排；⑤CFG 采样与训练在相同输入上产生同一 guided noise；⑥η=0 被配置检查拒绝，而不是等 NaN 出现；⑦冻结 VAE/text encoder 无梯度，LoRA 模式只有预期 attention 参数进入优化器；⑧在默认 50 步下，同步更新只发生在时间末位且满足样本累计断言。</p>
+  <p>统计器也应独立测试：缓冲区小于 min_count 时使用全批均值/方差，达到阈值后使用对应提示 deque，超过 buffer_size 后最旧奖励被淘汰。构造两个评分尺度不同的提示，检查各自样本按各自历史标准化；再构造同奖励输入，检查 epsilon 防止除零且 advantage 为零。分布式测试则用带进程标记的提示与奖励验证 gather 后再 ungather 没有串样本。</p>
+  <p>最后做一条 tiny pipeline 集成测试：B=2、少量推理步、固定文本嵌入与随机小 UNet，只验证返回列表长度、张量形状、no_grad 采样、prev_sample 重放和一次 backward，不把图像质量当断言。通过后再恢复 50 步和真实奖励。这样的测试金字塔能把数学错误、接口错误、显存问题和训练动力学问题分别定位，也比只跑一个最终 demo 更能证明实现正确。</p>
+</section>
+
+<section class="doc-block" id="sources">
+  <h2>16. 证据索引、复现检查清单与本文没有声称的内容</h2>
+  <p><strong>原论文：</strong><a href="https://arxiv.org/abs/2305.13301">arXiv:2305.13301v4</a>。本文 MDP 定义对应第 4.3 节，SF/IS 公式对应该节 Policy gradient estimation；压缩性、美学与 VLM 奖励对应第 5 节；样本数、更新数、50 步、guidance=5、clip=1e−4 等实验设置见附录 D；CFG training 和 interleaving 设计见附录 E；过优化案例见附录 A。论文性能仅按上述来源转述，不是本地复现实验。</p>
+  <p><strong>官方 PyTorch 源码：</strong><a href="https://github.com/kvablack/ddpo-pytorch/blob/main/ddpo_pytorch/diffusers_patch/ddim_with_logprob.py">ddim_with_logprob.py</a> 负责高斯均值、动作采样和 log_prob；<a href="https://github.com/kvablack/ddpo-pytorch/blob/main/ddpo_pytorch/diffusers_patch/pipeline_with_logprob.py">pipeline_with_logprob.py</a> 负责 no_grad CFG 轨迹；<a href="https://github.com/kvablack/ddpo-pytorch/blob/main/scripts/train.py">scripts/train.py</a> 负责模型冻结、缓存、奖励标准化、IS/clipping 和优化；<a href="https://github.com/kvablack/ddpo-pytorch/blob/main/config/base.py">base.py</a> 与 <a href="https://github.com/kvablack/ddpo-pytorch/blob/main/config/dgx.py">dgx.py</a> 区分快速默认值和 DGX 实验值；<a href="https://github.com/kvablack/ddpo-pytorch/blob/main/ddpo_pytorch/rewards.py">rewards.py</a>、<a href="https://github.com/kvablack/ddpo-pytorch/blob/main/ddpo_pytorch/stat_tracking.py">stat_tracking.py</a> 是奖励与基线的直接证据。本地 archive 的提交为 <a href="https://github.com/kvablack/ddpo-pytorch/tree/1958463f020112c9a7bc85768d296daacc2e1b4b">1958463f020112c9a7bc85768d296daacc2e1b4b</a>；上述文件内联链接仍指向公开 main，可能随时间变化，精确阅读位置以固定提交、本文标注的文件与行号为准。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>复现检查项</th><th>必须记录/验证的内容</th></tr></thead><tbody>
+    <tr><td>模型与源码</td><td>基础模型及 revision、源码快照、diffusers/accelerate 版本、LoRA 或全量 UNet</td></tr>
+    <tr><td>MDP/采样</td><td>50 步或其他 T、η、CFG scale、提示分布、每卡种子、状态动作缓存对齐</td></tr>
+    <tr><td>奖励</td><td>JPEG 质量与符号、美学 checkpoint，或 LLaVA 服务问题与 BERTScore recall；不要跨奖励尺度直接比较</td></tr>
+    <tr><td>策略更新</td><td>样本总数、有效训练 batch、inner epochs、实际更新次数、clip/adv/grad 三种阈值</td></tr>
+    <tr><td>稳定与质量</td><td>raw reward、A、ratio、clipfrac、approx_kl、梯度裁剪设置与按需新增的范数日志，以及独立质量和多样性评价</td></tr>
+    <tr><td>推理</td><td>加载相同基础权重和微调 checkpoint；普通生成无需奖励/logp，但比较时固定提示与种子</td></tr>
+  </tbody></table></div>
+  <p>本文没有运行安装脚本、训练、LLaVA 服务或图像推理，也没有给出本地吞吐、显存实测和复现奖励。文中 B=2、51 个潜状态及 MiB 换算是根据公开形状规则构造的数值例，不是运行日志；SF 最小片段和测试代码均明确标为教学实现。官方 PyTorch 主循环只实现统一的新旧比值训练，DDPO_SF 的单更新语义来自论文推导；原始 JAX 研究仓库虽在 README 中被链接，但不在这份源码包内，本文没有假装逐行阅读它。</p>
+  <p>如果只带走一个实现检查，请检查这一条不变量：<strong>对缓存的同一 (c,t,x<sub>t</sub>,x<sub>t−1</sub>)，采样时保存的 old_logp 与训练时重算的 new_logp 必须描述同一个条件高斯动作；差别只能来自策略参数更新及可解释的数值模式差异。</strong>这一条件对上，SF/IS、ratio、clipping、CFG 和 50 步累计才是在优化同一条去噪策略，而不是把几段看似相似的扩散代码拼在一起。</p>
+</section>
+</main>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const nav = document.querySelector('.toc-rail');
+  const targets = [...document.querySelectorAll('section[id]')].filter(
+    section => !section.classList.contains('no-toc') && section.querySelector(':scope > h2')
+  );
+  const title = document.createElement('div');
+  title.className = 'toc-title';
+  title.textContent = document.body.dataset.toc || '本文目录';
+  const links = targets.map(target => {
+    const a = document.createElement('a');
+    a.href = '#' + target.id;
+    a.dataset.target = target.id;
+    a.textContent = target.querySelector(':scope > h2').textContent.trim();
+    a.title = a.textContent;
+    a.setAttribute('aria-label', a.textContent);
+    return a;
+  });
+  if (nav) nav.replaceChildren(title, ...links);
+  const setActive = id => links.forEach(a => a.classList.toggle('active', a.dataset.target === id));
+  if (targets[0]) setActive(targets[0].id);
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries.filter(e => e.isIntersecting).sort(
+        (a,b) => Math.abs(a.boundingClientRect.top)-Math.abs(b.boundingClientRect.top))[0];
+      if (visible) setActive(visible.target.id);
+    }, {rootMargin:'-12% 0px -68% 0px',threshold:.01});
+    targets.forEach(t => observer.observe(t));
+  }
+  const fallback = text => {
+    const area = document.createElement('textarea');
+    area.value = text; area.style.position='fixed'; area.style.opacity='0';
+    document.body.appendChild(area); area.select(); document.execCommand('copy'); area.remove();
+  };
+  document.querySelectorAll('.code-block').forEach(block => {
+    const code = block.querySelector('pre code'); if (!code) return;
+    const button = document.createElement('button');
+    button.type='button'; button.className='copy-code'; button.textContent='复制';
+    block.appendChild(button);
+    button.addEventListener('click', async () => {
+      try {
+        if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(code.innerText);
+        else fallback(code.innerText);
+        button.textContent='已复制';
+      } catch (_) {
+        try { fallback(code.innerText); button.textContent='已复制'; }
+        catch (_) { button.textContent='复制失败'; }
+      }
+      setTimeout(() => button.textContent='复制',1600);
+    });
+  });
+});
+</script>
+</body></html>

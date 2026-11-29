@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>T2I-Adapter：轻量空间条件适配｜论文深度精读</title><style>
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>T2I-Adapter：轻量条件适配与多尺度注入｜深度精读</title><style>
 :root {
   --page: #ffffff;
   --ink: #2f302d;
@@ -668,7 +668,7 @@ a:hover {
   }
 }
 
-  
+
 
     .doc-page { --code-bg: #151922; }
     .doc-block h3 { margin: 32px 0 10px; color: var(--ink); font-size: 19px; line-height: 1.45; }
@@ -712,18 +712,521 @@ a:hover {
       .code-block { break-inside: avoid; }
       .math-scroll { overflow: visible; }
     }
-   .doc-page{max-width:1520px}.doc-block h3{margin:28px 0 10px;font-size:19px}.reading-note{color:var(--muted);font-size:14px}.lead{font-size:17px}.paper-nav{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;font-size:13px}.math-scroll{width:fit-content;max-width:100%;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;margin:14px 0}.math{padding:13px 16px;width:max-content;font-family:"Cambria Math",Cambria,serif;font-size:17px;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0;background:#151922;border-radius:14px;overflow:hidden}.code-block pre{padding:47px 20px 20px;overflow:auto;max-width:100%;color:#e5e7eb;font-size:13px;line-height:1.65}.code-label{position:absolute;top:12px;left:18px;color:#9aa4b2;font-size:12px}.copy-code{position:absolute;right:9px;top:8px;background:#202633;color:#cbd5e1;border:1px solid #3a4352;border-radius:7px;padding:4px 9px;font-size:12px;cursor:pointer}.table-frame{width:100%;overflow:auto;border:1px solid var(--line);border-radius:14px}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px}.doc-data-table th,.doc-data-table td{padding:11px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}.doc-data-table th{background:var(--soft)}.doc-warning{padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;margin:20px 0}.diagram-frame{padding:18px;overflow:auto;border:1px solid var(--line);border-radius:14px}.figure-svg{width:100%;min-width:650px;height:auto}.svg-title{font-size:16px;font-weight:600;fill:#2f302d}.svg-small{font-size:12px;fill:#5c6470}.figure-caption{color:var(--muted);font-size:14px}.file-ref{font-size:13px;color:#526d8c;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0}.checklist li{padding-left:23px;position:relative;margin:8px 0}.checklist li:before{content:'✓';position:absolute;left:0;color:#0f766e}@media print{.toc-rail,.copy-code{display:none}.doc-page{margin:0;width:100%;max-width:none}}</style></head><body><nav class="toc-rail"></nav><main class="doc-page"><header class="doc-title" id="top"><h1>T2I-Adapter：轻量空间条件适配</h1><p class="doc-subtitle">从条件图像提取多尺度特征并注入冻结扩散 U-Net，比较小模型控制与大模型微调。</p><p class="reading-note">本页依据 <a href="https://arxiv.org/abs/2302.08453">arXiv:2302.08453</a> 原文与公开实现资料整理。代码块为解释论文机制的教学实现/伪代码，未标为作者官方源码；未执行模型训练或生成。</p><div class="paper-nav"><a href="../index.html">论文精读首页</a><a href="../categories/generative-foundations.html">所属分类</a></div></header><section class="doc-block" id="problem"><h2>1. 论文要解决的问题</h2><p>从条件图像提取多尺度特征并注入冻结扩散 U-Net，比较小模型控制与大模型微调。</p><p>轻量 adapter 的优势是训练与存储成本较低，但容量和注入方式与 ControlNet 不同；多条件组合需要权重、mask 或专门训练。</p><p>阅读这篇工作时，应先分清它改变的是表示、训练目标、网络结构还是推理算法；同一个名称常被用于不同实现，不能把后续模型的新增能力自动归入原论文。</p></section><section class="doc-block" id="principle"><h2>2. 核心原理与数学表达</h2><p>T2I-Adapter 使用比 ControlNet 更轻量的条件网络，将 sketch/depth/keypoint 等空间图编码成多尺度 residual，注入冻结的文本到图像扩散模型。</p><div class="math-scroll"><div class="math">F′_l=F_l+AdapterResidual_l(c)<span class="equation-number">(1)</span></div></div><p>公式中的每个量都应对应输入、网络状态或监督信号。实现时要额外核对时间索引、batch 维、损失 reduction 与条件 dropout，否则即使公式看起来一致，训练语义也可能不同。</p></section><section class="doc-block" id="structure"><h2>3. 网络结构与数据流</h2><p>轻量 adapter 的优势是训练与存储成本较低，但容量和注入方式与 ControlNet 不同；多条件组合需要权重、mask 或专门训练。</p><div class="diagram-frame"><svg class="figure-svg" viewBox="0 0 1000 260" role="img" aria-label="T2I-Adapter：轻量空间条件适配 的输入、模型与输出数据流"><rect x="25" y="75" width="235" height="85" rx="12" fill="#eef5ff" stroke="#257de0"/><text x="142" y="111" text-anchor="middle" class="svg-title">输入 / 条件</text><text x="142" y="137" text-anchor="middle" class="svg-small">数据、状态或控制信号</text><path d="M260 117 H370" stroke="#788493" fill="none"/><rect x="375" y="75" width="260" height="85" rx="12" fill="#eefaf6" stroke="#00a887"/><text x="505" y="111" text-anchor="middle" class="svg-title">核心模型 / 条件融合</text><text x="505" y="137" text-anchor="middle" class="svg-small">T2I-Adapter 的关键变换</text><path d="M635 117 H745" stroke="#788493" fill="none"/><rect x="750" y="75" width="225" height="85" rx="12" fill="#fffaf0" stroke="#d28e05"/><text x="862" y="111" text-anchor="middle" class="svg-title">训练目标 / 生成输出</text><text x="862" y="137" text-anchor="middle" class="svg-small">按论文定义验证</text></svg></div><p class="figure-caption">图 1：本工作的计算骨架。具体通道、patch、码本和采样循环需结合论文及代码实现。</p></section><section class="doc-block" id="code"><h2>4. 具体代码：核心模块与损失</h2><p>以下代码把论文的核心计算写成可读的 PyTorch 结构，重点是输入、输出、监督路径与梯度位置。它不是完整训练框架，也不冒充作者仓库实现。</p><div class="code-block"><span class="code-label">教学实现 / 伪代码 · 非官方源码</span><pre><code># 教学实现 · 非官方源码：多尺度轻量适配
-adapter_features = adapter(condition_image)
-for level,feature in enumerate(adapter_features):
-    residual = adapter_projection[level](feature)
-    unet_features[level] = unet_features[level]+residual
-# 基座参数冻结；组合多个 adapter 时还需协调权重。</code></pre></div></section><section class="doc-block" id="training"><h2>5. 训练流程与推理步骤</h2><ol><li>准备与原任务一致的数据、条件和预处理，固定坐标/时间/帧序约定。</li><li>按论文选择训练阶段、损失、条件 dropout 与可训练参数。</li><li>用小 batch 验证前向 shape、loss 有限性和梯度是否进入新增模块。</li><li>推理从正确先验/初始状态开始，按对应采样器更新，不把训练捷径直接搬到推理。</li><li>分别评估质量、控制或效率指标，记录采样步数、上下文长度、batch 和硬件。</li></ol></section><div class="code-block"><span class="code-label">训练/推理诊断 · 教学检查代码（非官方源码）</span><pre><code># 每个实现都应先通过这类基础诊断，再讨论模型效果。
-with torch.autograd.set_detect_anomaly(True):
-    output = model(sample_input,condition)
-    loss = objective(output,target)
-    assert torch.isfinite(loss)
-    loss.backward()
-for name,param in model.named_parameters():
-    if param.requires_grad:
-        assert param.grad is not None, f&quot;no gradient: {name}&quot;
-# 采样时确认：time direction、guidance、mask、dtype、设备与 reduction。</code></pre></div></section><section class="doc-block" id="limitations"><h2>6. 局限与易混淆点</h2><p>本页的教学代码不能替代完整官方训练配置，尤其是数据治理、分布式训练、权重、EMA、数值稳定性和评估协议。论文声明的效果来自其特定数据与实验条件，不应当作本地实测。</p><p>如果原文没有公开完整实现，应该将“论文机制”与“可复现源码”分开描述；若有后续版本，也要核对原始论文与当前代码仓库是否仍相同。</p></section><section class="doc-block" id="reproduce"><h2>7. 实现与复现清单</h2><ul class="checklist"><li>写清输入输出、张量维度、概率分布/目标和时间索引。</li><li>对核心数学操作写独立单元测试，不依赖生成结果“看起来正常”。</li><li>检查冻结/训练参数列表、条件 dropout 与空条件语义。</li><li>分离质量、控制精度和推理成本指标。</li><li>保留原文、代码版本、数据预处理和训练超参数。</li></ul></section><section class="doc-block doc-sources" id="sources"><h2>8. 原文与核对范围</h2><ul><li><a href="https://arxiv.org/abs/2302.08453">论文原文与版本记录</a></li><li><a href="https://arxiv.org/html/2302.08453">论文 HTML 全文</a>：公式、结构与实验细节。</li></ul><p>本页为基于论文的阅读笔记，教学代码不隶属于论文作者。当前页面未声称核验完整官方训练源码，后续可继续扩展为逐文件源码导读。</p></section><section class="doc-block"><h2>返回分类</h2><div class="paper-nav"><a href="../index.html">论文精读首页</a><a href="../categories/generative-foundations.html">生成模型与基础架构</a></div></section></main><script>document.addEventListener('DOMContentLoaded',()=>{const nav=document.querySelector('.toc-rail'),ts=[...document.querySelectorAll('section[id]')].filter(x=>x.querySelector('h2'));if(nav){const title=document.createElement('div');title.className='toc-title';title.textContent='代表论文深度精读';const links=ts.map(t=>{let a=document.createElement('a');a.href='#'+t.id;a.textContent=t.querySelector('h2').textContent;a.dataset.target=t.id;return a});nav.replaceChildren(title,...links);const obs=new IntersectionObserver(es=>{let v=es.filter(e=>e.isIntersecting).sort((a,b)=>Math.abs(a.boundingClientRect.top)-Math.abs(b.boundingClientRect.top))[0];if(v)links.forEach(a=>a.classList.toggle('active',a.dataset.target===v.target.id))},{rootMargin:'-12% 0px -68% 0px'});ts.forEach(t=>obs.observe(t))}document.querySelectorAll('.code-block').forEach(b=>{let c=b.querySelector('code'),btn=document.createElement('button');btn.textContent='复制';btn.className='copy-code';b.appendChild(btn);btn.onclick=async()=>{try{await navigator.clipboard.writeText(c.innerText);btn.textContent='已复制'}catch(_){btn.textContent='请手动复制'}setTimeout(()=>btn.textContent='复制',1600);}});});</script></body></html>
+
+.doc-page{max-width:1520px}.doc-block h3{margin:30px 0 10px;color:var(--ink);font-size:19px;line-height:1.45}.lead{font-size:17px;line-height:1.85}.reading-note{margin-top:20px;color:var(--muted);font-size:14px}.paper-nav,.paper-meta{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px;font-size:13px}.paper-nav a,.paper-meta a,.paper-meta span{padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:#526071}.paper-meta a{color:var(--accent)}.math-scroll{width:fit-content;max-width:100%;margin:15px 0 20px;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;border-radius:0 10px 10px 0}.math{width:max-content;padding:13px 16px;color:#27364a;font-family:"Cambria Math","STIX Two Math",Cambria,serif;font-size:17px;line-height:1.75;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0 24px;overflow:hidden;border:1px solid #242b38;border-radius:14px;background:#151922}.code-block pre{max-width:100%;max-height:680px;margin:0;padding:48px 20px 20px;overflow:auto;color:#e5e7eb;font-size:13px;line-height:1.65;tab-size:4}.code-block code{font-family:"Cascadia Code",Consolas,monospace}.code-label{position:absolute;top:12px;left:18px;max-width:calc(100% - 100px);overflow:hidden;color:#9aa4b2;font-size:12px;text-overflow:ellipsis;white-space:nowrap}.copy-code{position:absolute;top:8px;right:9px;padding:4px 9px;border:1px solid #3a4352;border-radius:7px;background:#202633;color:#cbd5e1;font:inherit;font-size:12px;cursor:pointer}.doc-warning{margin:22px 0;padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;color:#5b4b2f}.table-frame,.table-scroll{width:100%;max-width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:#fff}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.45}.doc-data-table th,.doc-data-table td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.doc-data-table th{background:var(--soft);color:#566173}.diagram-frame{padding:18px}.figure-svg{display:block;width:100%;height:auto;min-width:620px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}.svg-title{fill:#2f302d;font-size:16px;font-weight:600}.svg-small{fill:#5c6470;font-size:12px}.figure-caption{margin-top:9px;color:var(--muted);font-size:14px}.figure-caption strong,.figure-caption span{display:block}.file-ref{display:inline-block;margin:-8px 0 20px;color:#526d8c;font-size:13px;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0!important}.checklist li{position:relative;padding-left:25px;margin:8px 0}.checklist li::before{content:"✓";position:absolute;left:0;color:#0f766e}.doc-sources li{margin:10px 0;overflow-wrap:anywhere}.toc-rail{padding:28px 16px 36px;scrollbar-width:thin;scrollbar-color:#d5d9e1 transparent}.toc-title{padding:0 12px 16px;margin-bottom:8px;border-bottom:1px solid var(--line);font-size:14px;line-height:1.45}.toc-rail a{display:block;padding:8px 11px 8px 15px;border-left:2px solid transparent;border-radius:0 7px 7px 0;font-size:12.5px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:1180px){.doc-page{width:100%;margin-left:0;padding:40px 22px 60px}.toc-rail{display:none}}
+@media print{.toc-rail,.copy-code{display:none!important}.doc-page{width:100%;margin:0;padding:24px;max-width:none}.code-block,.table-frame,.diagram-frame{break-inside:avoid}}
+</style></head><body data-toc="T2I-Adapter：轻量条件适配与多尺度注入"><nav class="toc-rail"></nav><main class="doc-page"><header class="doc-title" id="top">
+  <h1>T2I-Adapter：把外部控制图变成冻结 UNet 能读懂的四尺度特征</h1>
+  <p class="doc-subtitle">从潜空间噪声预测、条件特征金字塔与逐尺度加法，到 cubic timestep、一次 Adapter 前向、多条件加权，以及与 ControlNet 的逐层源码差异。</p>
+  <p class="reading-note">本文精读 Mou 等人的 <a href="https://arxiv.org/abs/2302.08453">arXiv:2302.08453v2</a>（2023-03-20），并静态阅读官方 TencentARC/T2I-Adapter 源码包；ZIP 完整性检查通过，包注释记录提交 <code>c408b059c36e3f9ce336b66746bd606edaa5483a</code>。本地包是 <strong>SDXL 主分支</strong>，不是论文 SD1.4 分支；凡两者不同均明确标注。未运行模型训练或生成，论文指标不冒充本地结果。</p>
+<div class="paper-nav"><a href="../index.html">← 论文精读首页</a><a href="../categories/generative-foundations.html">所属分类</a></div></header>
+
+<div class="table-scroll diagram-frame"><svg class="figure-svg" viewBox="0 0 1120 720" role="img" aria-labelledby="t2ia-diagram-title t2ia-diagram-desc"><title id="t2ia-diagram-title">T2I-Adapter 的四尺度条件特征与冻结 UNet 注入路径</title><desc id="t2ia-diagram-desc">条件图经 PixelUnshuffle 和轻量残差金字塔产生四个特征。当前官方 XL 配置以 1024 输入为例，输出依次为 320 通道 64 乘 64、640 通道 64 乘 64、1280 通道 32 乘 32、1280 通道 32 乘 32。特征仅计算一次，在去噪每步加入冻结 UNet 的编码路径及中间块输出。</desc>
+<defs><style>.t2ia-line{stroke:#788493;stroke-width:1.7;fill:none}.t2ia-dash{stroke:#00a887;stroke-width:1.8;fill:none;stroke-dasharray:6 5}.t2ia-note{font-size:14px;fill:#4c5969}.t2ia-mono{font-family:Consolas,monospace;font-size:13px;fill:#344256}</style></defs>
+<rect x="20" y="20" width="1080" height="680" rx="18" fill="#fbfcfe" stroke="#d4d8df"/>
+<text x="48" y="54" class="svg-title">条件支路：只读 C，不读 Z_t 或 t；一次前向，缓存四尺度特征</text>
+<rect x="45" y="85" width="165" height="90" rx="12" fill="#eef5ff" stroke="#257de0"/><text x="127" y="117" text-anchor="middle" class="svg-title">条件图 C</text><text x="127" y="143" text-anchor="middle" class="svg-small">XL：1×1024×1024</text><text x="127" y="163" text-anchor="middle" class="svg-small">sketch / canny</text>
+<rect x="260" y="85" width="190" height="90" rx="12" fill="#fff5ed" stroke="#f47230"/><text x="355" y="115" text-anchor="middle" class="svg-title">PixelUnshuffle(16)</text><text x="355" y="142" text-anchor="middle" class="svg-small">256×64×64</text><text x="355" y="163" text-anchor="middle" class="svg-small">空间重排，不是插值</text>
+<path d="M210 130 H260" class="t2ia-line"/><path d="M252 124 l8 6 -8 6" class="t2ia-line"/>
+<rect x="500" y="85" width="185" height="90" rx="12" fill="#fffaf0" stroke="#d28e05"/><text x="592" y="117" text-anchor="middle" class="svg-title">conv_in 3×3</text><text x="592" y="143" text-anchor="middle" class="svg-small">320×64×64</text><text x="592" y="163" text-anchor="middle" class="svg-small">对齐 UNet 通道</text>
+<path d="M450 130 H500" class="t2ia-line"/><path d="M492 124 l8 6 -8 6" class="t2ia-line"/>
+<rect x="735" y="75" width="335" height="195" rx="12" fill="#eefaf6" stroke="#00a887"/><text x="902" y="105" text-anchor="middle" class="svg-title">轻量残差金字塔（YAML：每尺度 2 块）</text>
+<rect x="758" y="122" width="135" height="48" rx="8" fill="#ffffff" stroke="#78bfae"/><text x="825" y="142" text-anchor="middle" class="svg-small">F¹：320×64²</text><text x="825" y="160" text-anchor="middle" class="svg-small">同尺度残差</text>
+<rect x="911" y="122" width="135" height="48" rx="8" fill="#ffffff" stroke="#78bfae"/><text x="978" y="142" text-anchor="middle" class="svg-small">F²：640×64²</text><text x="978" y="160" text-anchor="middle" class="svg-small">通道投影</text>
+<rect x="758" y="190" width="135" height="48" rx="8" fill="#ffffff" stroke="#78bfae"/><text x="825" y="210" text-anchor="middle" class="svg-small">F³：1280×32²</text><text x="825" y="228" text-anchor="middle" class="svg-small">仅此处平均池化↓2</text>
+<rect x="911" y="190" width="135" height="48" rx="8" fill="#ffffff" stroke="#78bfae"/><text x="978" y="210" text-anchor="middle" class="svg-small">F⁴：1280×32²</text><text x="978" y="228" text-anchor="middle" class="svg-small">对应 mid 入口</text>
+<path d="M685 130 H725 V146 H758" class="t2ia-line"/><path d="M893 146 H911 M825 170 V190" class="t2ia-line"/><path d="M978 170 V190" class="t2ia-line"/>
+<text x="51" y="222" class="t2ia-note">论文 SD1.4 对照：512² 条件 → 64²；四尺度空间边长为 64、32、16、8。</text>
+<text x="51" y="245" class="t2ia-note">不要把 XL 的 64、64、32、32 与论文四尺度混写；也不要用类默认 nums_rb=3 覆盖 YAML 的 2。</text>
+<rect x="45" y="290" width="1025" height="350" rx="15" fill="#ffffff" stroke="#cbd3dd"/>
+<text x="68" y="322" class="svg-title">冻结生成主干：文本仍走 cross-attention，条件特征走逐元素加法</text>
+<rect x="70" y="350" width="175" height="83" rx="11" fill="#eef5ff" stroke="#257de0"/><text x="157" y="380" text-anchor="middle" class="svg-title">noisy latent Z_t</text><text x="157" y="405" text-anchor="middle" class="svg-small">XL：4×128×128</text>
+<rect x="295" y="350" width="165" height="83" rx="11" fill="#eef5ff" stroke="#257de0"/><text x="377" y="380" text-anchor="middle" class="svg-title">UNet down blocks</text><text x="377" y="405" text-anchor="middle" class="svg-small">t 与文本另路输入</text>
+<rect x="510" y="350" width="145" height="83" rx="11" fill="#eef5ff" stroke="#257de0"/><text x="582" y="380" text-anchor="middle" class="svg-title">mid block</text><text x="582" y="405" text-anchor="middle" class="svg-small">最后一项加在其后</text>
+<rect x="705" y="350" width="145" height="83" rx="11" fill="#eef5ff" stroke="#257de0"/><text x="777" y="380" text-anchor="middle" class="svg-title">up blocks</text><text x="777" y="405" text-anchor="middle" class="svg-small">接收原 skip 特征</text>
+<rect x="900" y="350" width="135" height="83" rx="11" fill="#fff5ed" stroke="#f47230"/><text x="967" y="380" text-anchor="middle" class="svg-title">噪声预测</text><text x="967" y="405" text-anchor="middle" class="svg-small">scheduler → VAE</text>
+<path d="M245 392 H295 M460 392 H510 M655 392 H705 M850 392 H900" class="t2ia-line"/><path d="M287 386 l8 6 -8 6 M502 386 l8 6 -8 6 M697 386 l8 6 -8 6 M892 386 l8 6 -8 6" class="t2ia-line"/>
+<rect x="70" y="492" width="965" height="110" rx="12" fill="#f7f8fa" stroke="#aab4c0"/>
+<text x="92" y="521" class="svg-title">每个去噪 step：deepcopy 特征列表 → UNet 内部 pop(0) 逐项消费</text>
+<text x="92" y="551" class="t2ia-mono">F_enc[i] ← F_enc[i] + con_strength · F_c[i]；不是 concat，也不是 zero convolution</text>
+<text x="92" y="579" class="t2ia-note">基础 VAE、文本编码器与 UNet 均不由 optimizer 更新；损失梯度仍需经过 UNet 前向图返回 Adapter。</text>
+<path d="M825 270 V310 H377 V350" class="t2ia-dash"/><path d="M371 342 l6 8 6-8" class="t2ia-dash"/>
+<path d="M978 270 V318 H582 V350" class="t2ia-dash"/><path d="M576 342 l6 8 6-8" class="t2ia-dash"/>
+<text x="676" y="300" class="svg-small">F¹…F³ 送 down；F⁴ 送 mid 后</text>
+<text x="540" y="673" text-anchor="middle" class="svg-title">多 Adapter：对相同尺度的 F_c 加权求和；ω 人工调节，不要求总和为 1。</text>
+</svg></div>
+<p class="figure-caption"><strong>图 1：T2I-Adapter 的特征路径。</strong><span>条件图被独立映射成四个尺度的特征，逐点加到 UNet 编码路径；基础模型不参与梯度更新。图中 XL 尺寸对应当前官方配置，论文 SD1.4 的尺寸见正文对照表。</span></p>
+
+<section class="doc-block" id="scope-intuition">
+  <h2>1. 先划清问题与版本：Adapter 学的是“对齐”，不是再造一个生成器</h2>
+  <p>文本提示词可以表达“一只戴兔耳的钢铁侠”，却很难精确说明每条轮廓在哪里、颜色块占多大、人物关节怎样连接。T2I-Adapter 的出发点不是认为 Stable Diffusion 缺少图像知识，而是认为<strong>外部控制信号与模型内部知识没有对齐</strong>。因此它保留已经训练好的文本编码器、VAE 和 UNet，只学习一个小网络，把草图、深度、分割、姿态或色板翻译为 UNet 中间特征的修正量。</p>
+  <p>初学者可以把它想成给熟悉绘画的人配一名“制图翻译”：画家本身不需重新学画画，翻译只需把工程线稿变成画家在各层草图阶段能理解的提示。但这个类比有边界：Adapter 并非输出另一张图，也不与文字做 token 级 cross-attention；它输出的是有空间尺寸的<strong>四尺度特征列表</strong>，逐元素加到 UNet 编码器特征上。</p>
+  <p>论文报告基础 Adapter 约 77M 参数、约 300MB 存储；压缩版 small 为 18M、tiny 为 5M。这里的“小”是相对于生成主干而言，并不意味着没有卷积开销。更关键的效率点在于：Adapter 不含时间输入，对同一条件图只前向一次；扩散去噪虽然迭代几十次，却重复利用同一份特征，而不是每一步重新抽取条件。</p>
+  <div class="doc-warning"><strong>不能混读的两个版本。</strong>论文第 3.3 节描述 SD1.4：条件图 512×512，PixelUnshuffle 将分辨率降到 64×64，四个尺度为 64、32、16、8；每尺度一层卷积和两个 residual blocks。当前本地官方包则实现 <code>Adapter_XL</code>：训练配置为 1024×1024，<code>PixelUnshuffle(16)</code> 先到 64×64，配置每尺度两个残差块，只有第三次 stage 入口下采样。后者不是前者逐行一致的源码，不能用 XL 类默认值去反推论文所有超参数。</div>
+  <p>本文数学方法以论文为准，源码细节以已读取的 XL 包为准。官方仓库 README 指向独立 <code>SD</code> 分支，但该分支不在本地压缩包中，所以本文不会虚构 SD1.4 的文件名、参数名或测试输出。</p>
+</section>
+
+<section class="doc-block" id="diffusion-objective">
+  <h2>2. 从加噪到噪声回归：Adapter 的监督信号从哪里来</h2>
+  <p>Stable Diffusion 先用 VAE 编码器 E 将像素图像 X<sub>0</sub> 压为潜变量 Z<sub>0</sub>=E(X<sub>0</sub>)，再在该空间做扩散。对每个样本采时间 t 和标准高斯噪声 ε，构造：</p>
+  <div class="math-scroll"><div class="math">Z<sub>t</sub> = √(ᾱ<sub>t</sub>) Z<sub>0</sub> + √(1−ᾱ<sub>t</sub>) ε，&nbsp;&nbsp; ε ~ N(0,I)<span class="equation-number">(1)</span></div></div>
+  <p>ᾱ<sub>t</sub> 是噪声调度中从起始到 t 的累积保留系数；t 越靠近训练时间轴的高噪端，第二项越强。它不是图像上的 mask，也没有直接对控制图加噪。控制图 C 经 Adapter 得到 F<sub>c</sub>，文字 y 经文本编码器 τ 得到 token 特征，UNet 以 Z<sub>t</sub>、t、τ(y)、F<sub>c</sub> 共同预测噪声：</p>
+  <div class="math-scroll"><div class="math">L<sub>AD</sub> = E<sub>Z<sub>0</sub>,t,ε,F<sub>c</sub></sub>[ ||ε − ε<sub>θ</sub>(Z<sub>t</sub>,t,τ(y),F<sub>c</sub>)||<sub>2</sub><sup>2</sup> ]<span class="equation-number">(2)</span></div></div>
+  <p>这仍是扩散模型的 ε 回归，而不是“生成图与控制图的 L1”或感知损失。监督之所以能让 Adapter 学会对齐，是因为 F<sub>c</sub> 会改变 UNet 的预测；若预测噪声仍有误差，梯度沿 UNet 的冻结前向计算图返回 F<sub>c</sub>，最后只更新 Adapter 参数。冻结参数并不等于外层套一个 <code>no_grad</code>：那会同时切断通往 Adapter 的梯度。</p>
+  <p>文字条件仍走原有 cross-attention。对 latent 的 UNet 特征 φ(Z<sub>t</sub>) 产生 Query，对文字嵌入 τ(y) 产生 Key、Value：</p>
+  <div class="math-scroll"><div class="math">Q=W<sub>Q</sub>φ(Z<sub>t</sub>)，K=W<sub>K</sub>τ(y)，V=W<sub>V</sub>τ(y)；Attention(Q,K,V)=softmax(QK<sup>T</sup>/√d)V<span class="equation-number">(3)</span></div></div>
+  <p>所以两条控制通道必须分清：<strong>文本经注意力选择语义信息，控制图经卷积金字塔提供空间特征</strong>。Adapter 不替换 CLIP，不修改文本 token 长度，也不直接修改 VAE 解码器。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · train_sketch.py · 加噪、条件与回归目标</span><pre><code>latents = vae.encode(pixel_values).latent_dist.sample()
+latents = latents * vae.config.scaling_factor
+noise = torch.randn_like(latents)
+timesteps = torch.rand((bsz,), device=latents.device)
+timesteps = (1 - timesteps**3) * noise_scheduler.config.num_train_timesteps
+timesteps = timesteps.long()
+noisy_latents = noise_scheduler.add_noise(latents, noise, timesteps)
+
+down_block_additional_residuals = adapter(edge)
+model_pred = unet(
+    noisy_latents, timesteps,
+    encoder_hidden_states=prompt_embeds["prompt_embeds"],
+    added_cond_kwargs=unet_added_cond_kwargs,
+    down_block_additional_residuals=[
+        sample.to(dtype=weight_dtype)
+        for sample in down_block_additional_residuals]
+).sample
+if noise_scheduler.config.prediction_type == "epsilon":
+    target = noise
+elif noise_scheduler.config.prediction_type == "v_prediction":
+    target = noise_scheduler.get_velocity(latents, noise, timesteps)
+loss = F.mse_loss(model_pred.float(), target.float(), reduction="mean")</code></pre></div>
+  <p>论文公式写 ε 目标，官方 XL 脚本则同时支持 <code>epsilon</code> 与 <code>v_prediction</code>，这属于实现层面的调度兼容，不应把论文式（6）改写成只支持 v-prediction。VAE latent 还乘以 <code>scaling_factor</code>；推理解码前会除回去。漏掉任何一侧都会让 UNet 或 VAE 接收到错误数值尺度。</p>
+</section>
+
+<section class="doc-block" id="condition-representations">
+  <h2>3. 条件图不是统一 RGB 图片：五类控制与 XL 预处理</h2>
+  <p>论文涵盖草图、语义分割、姿态关键点、深度和空间色板。结构条件可以保留三通道绘制，也可以是一通道边缘，但必须与该 Adapter 训练时看到的表示一致。色板则刻意去除细节：先将原图以 bicubic 下采样 64 倍，再以 nearest 上采样回原尺寸，留下空间排列的粗色块。它不是颜色直方图，后者会丢掉“哪种颜色在哪里”。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table">
+    <thead><tr><th>条件</th><th>论文中的监督来源</th><th>本地 XL 预处理或配置</th><th>容易误读之处</th></tr></thead>
+    <tbody>
+      <tr><td>草图</td><td>COCO17，PiDiNet 类边缘预测后以 0.5 阈值化</td><td>训练随机阈值 0.3–0.8；推理默认阈值 0.5</td><td>训练不是始终固定 0.5</td></tr>
+      <tr><td>语义分割</td><td>COCO-Stuff，80 thing、91 stuff、1 unlabeled</td><td>枚举保留，但 <code>get_cond_model</code> 对 seg 抛 NotImplementedError</td><td>不能声称 XL 包直接支持训练分割提取器</td></tr>
+      <tr><td>姿态</td><td>LAION-AESTHETICS 子集，MMPose 提关键点</td><td>openpose YAML 的 cin=768，PixelUnshuffle(16) 后对应 RGB</td><td>关键点坐标要先绘成空间图，不是直接送入点列表</td></tr>
+      <tr><td>深度</td><td>LAION 子集，MiDaS 生成深度</td><td>api.py 含 MiDaS/ZoeDepth 分支，但包内依赖并不完整</td><td>深度数值需归一化，预测器不是 Adapter 本体</td></tr>
+      <tr><td>空间色板</td><td>64× bicubic 下采样 + nearest 上采样</td><td><code>get_cond_color</code> 保留同样思想</td><td>当前 app.py 只挂 sketch/canny/openpose 三个页签</td></tr>
+    </tbody>
+  </table></div>
+  <div class="code-block"><span class="code-label">官方源码节选 · Adapter/extra_condition/api.py · 色板与多尺度前的尺寸约束</span><pre><code>def get_cond_color(opt, cond_image, cond_inp_type='image', cond_model=None):
+    color = cv2.imread(cond_image) if isinstance(cond_image, str) \
+            else cv2.cvtColor(cond_image, cv2.COLOR_RGB2BGR)
+    color = resize_numpy_image(color,
+        max_resolution=opt.max_resolution,
+        resize_short_edge=opt.resize_short_edge)
+    opt.H, opt.W = color.shape[:2]
+    if cond_inp_type == 'image':
+        color = cv2.resize(color, (opt.W // 64, opt.H // 64),
+                           interpolation=cv2.INTER_CUBIC)
+        color = cv2.resize(color, (opt.W, opt.H),
+                           interpolation=cv2.INTER_NEAREST)
+    return img2tensor(color).unsqueeze(0).div(255.).to(opt.device)</code></pre></div>
+  <p><code>resize_numpy_image</code> 将高宽取整到 64 的倍数，再使用 LANCZOS4 缩放；这是预处理约定，不是“任意分辨率都天然支持”。草图训练的 <code>random_threshold</code> 从 0.3 到 0.8 随机采阈值，源码还写有“random masking”注释，但当前函数没有遮挡操作。因而正文只能确认随机阈值，不能把注释当成已实现的 mask 或 condition dropout。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · train_sketch.py · 草图条件生成</span><pre><code>def random_threshold(edge, low_threshold=0.3, high_threshold=0.8):
+    threshold = round(random.uniform(low_threshold, high_threshold), 1)
+    return edge > threshold
+
+# 每个训练 batch：图像先归一化，再即时生成草图条件。
+batch["jpg"] = batch["jpg"].cuda() * 2. - 1.
+edge = 0.5 * batch["jpg"] + 0.5
+edge = sketch_model(edge)[-1]
+edge = random_threshold(edge).to(dtype=weight_dtype)</code></pre></div>
+  <p>这个随机阈值增强让 Adapter 面对不同稀疏程度的线条，而不是死记某个边缘检测阈值。它与“把整个条件丢弃”的 dropout 不同：前者仍保留一个有效控制图，后者才是训练无条件分支所需的条件置零或置空。</p>
+</section>
+
+<section class="doc-block" id="adapter-pyramid">
+  <h2>4. 轻量金字塔逐层拆解：PixelUnshuffle、残差块与下采样各做什么</h2>
+  <p>PixelUnshuffle 不是普通插值。它把每个 r×r 空间邻域重排到通道维，空间边长除以 r、通道数乘 r²，不丢失这些像素值。论文 SD1.4 的 512×512 条件到 64×64 意味着 r=8，所以一通道草图变为 64 通道，三通道图变为 192 通道。当前 XL 配置却用 r=16：1024×1024→64×64；sketch/canny 的一通道输入变为 256 通道，与 YAML 的 <code>cin: 256</code> 一致；openpose 三通道变为 768，与其 <code>cin: 768</code> 一致。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · Adapter/models/adapters.py · Adapter_XL 主干</span><pre><code>class Adapter_XL(nn.Module):
+    def __init__(self, channels=[320, 640, 1280, 1280],
+                 nums_rb=3, cin=64, ksize=3, sk=False, use_conv=True):
+        super().__init__()
+        self.unshuffle = nn.PixelUnshuffle(16)
+        self.channels = channels
+        self.nums_rb = nums_rb
+        self.body = []
+        for i in range(len(channels)):
+            for j in range(nums_rb):
+                if (i == 2) and (j == 0):
+                    self.body.append(ResnetBlock(channels[i-1], channels[i],
+                        down=True, ksize=ksize, sk=sk, use_conv=use_conv))
+                elif (i == 1) and (j == 0):
+                    self.body.append(ResnetBlock(channels[i-1], channels[i],
+                        down=False, ksize=ksize, sk=sk, use_conv=use_conv))
+                else:
+                    self.body.append(ResnetBlock(channels[i], channels[i],
+                        down=False, ksize=ksize, sk=sk, use_conv=use_conv))
+        self.body = nn.ModuleList(self.body)
+        self.conv_in = nn.Conv2d(cin, channels[0], 3, 1, 1)
+
+    def forward(self, x):
+        x = self.conv_in(self.unshuffle(x))
+        features = []
+        for i in range(len(self.channels)):
+            for j in range(self.nums_rb):
+                x = self.body[i*self.nums_rb+j](x)
+            features.append(x)
+        return features</code></pre></div>
+  <p>真实配置的 <code>nums_rb=2</code>，所以 XL 不是类默认的三块，也不是论文所述“一块卷积加两个 RB”的直接复刻。<code>conv_in</code> 完成统一入口投影，之后每个 stage 收集一次输出。唯一 <code>down=True</code> 在 i=2 的第一块，因此空间尺寸是 64→64→32→32，而通道是 320→640→1280→1280。这正好对上 SDXL UNet 的 block 输出布局，而不是 SD1.4 论文的四个逐次减半尺度。</p>
+  <div class="code-block"><span class="code-label">官方配置 · configs/train/Adapter-XL-sketch.yaml</span><pre><code>target: Adapter.models.adapters.Adapter_XL
+params:
+  cin: 256
+  channels: [320, 640, 1280, 1280]
+  nums_rb: 2
+  ksize: 1
+  sk: true
+  use_conv: false</code></pre></div>
+  <p>残差块主路是 <code>block1 → ReLU → block2</code>。当 <code>sk=true</code> 且输入输出通道一致时，<code>in_conv=None</code>、<code>skep=None</code>，返回 h+x；通道变化时仍需 <code>in_conv</code>，但 <code>skep</code> 仍为 None，因此返回 h+x 中的 x 已经是投影后特征。<code>sk=false</code> 时才额外建立从原输入到输出的 <code>skep</code> 卷积。名称 <code>skep</code> 应是源码拼写，读代码时不能擅自改成 <code>skip</code> 后搜索。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · Adapter/models/adapters.py · ResnetBlock 的真实分支</span><pre><code>if in_c != out_c or sk == False:
+    self.in_conv = nn.Conv2d(in_c, out_c, ksize, 1, ksize//2)
+else:
+    self.in_conv = None
+self.block1 = nn.Conv2d(out_c, out_c, 3, 1, 1)
+self.act = nn.ReLU()
+self.block2 = nn.Conv2d(out_c, out_c, ksize, 1, ksize//2)
+self.skep = None if sk else nn.Conv2d(in_c, out_c, ksize, 1, ksize//2)
+
+def forward(self, x):
+    if self.down:
+        x = self.down_opt(x)  # use_conv=False 时为 stride-2 average pool
+    if self.in_conv is not None:
+        x = self.in_conv(x)
+    h = self.block2(self.act(self.block1(x)))
+    return h + (self.skep(x) if self.skep is not None else x)</code></pre></div>
+  <p>注意这个残差块没有 BatchNorm，也不是 UNet 的 ResnetBlock：没有时间嵌入、没有 GroupNorm、没有 attention。所谓轻量不仅是参数少，也是功能刻意窄——只把空间条件编码成能与主干相加的特征，把复杂语义综合留给冻结 UNet。代价是它对训练分布与主干特征空间更依赖。</p>
+</section>
+
+<section class="doc-block" id="shapes-injection">
+  <h2>5. 用具体形状跟踪一次前向：四个特征究竟加在 UNet 哪里</h2>
+  <p>设 batch B=1，论文 SD1.4 输入条件 C 为 [1,1,512,512]。PixelUnshuffle(8) 后为 [1,64,64,64]，再产生四个尺度 [1,320,64,64]、[1,640,32,32]、[1,1280,16,16]、[1,1280,8,8]。同一原图的 VAE latent 是 [1,4,64,64]，所以 UNet 第一尺度与 latent 空间尺寸相同，随后逐级减半。这里通道列表是论文所用 SD1.x UNet 的标准对应，具体 SD1.4 分支实现未包含在本地包，不能冒充从该分支打印所得。</p>
+  <p>当前官方 XL 示例则不同。设 C 为 [1,1,1024,1024]，PixelUnshuffle(16) 得 [1,256,64,64]，<code>conv_in</code> 得 [1,320,64,64]。两个残差块后保留为 F<sub>c</sub><sup>1</sup>；通道投影和两个块得到 [1,640,64,64] 的 F<sub>c</sub><sup>2</sup>；一次平均池化下采样及块得到 [1,1280,32,32] 的 F<sub>c</sub><sup>3</sup>；最后两块得到 [1,1280,32,32] 的 F<sub>c</sub><sup>4</sup>。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table">
+    <thead><tr><th>阶段</th><th>论文 SD1.4：条件→特征</th><th>官方 XL：条件→特征</th><th>作用</th></tr></thead>
+    <tbody>
+      <tr><td>重排</td><td>512²→64²，r=8</td><td>1024²→64²，r=16</td><td>把像素邻域折入通道</td></tr>
+      <tr><td>输出 1</td><td>320×64²</td><td>320×64²</td><td>较细空间结构</td></tr>
+      <tr><td>输出 2</td><td>640×32²</td><td>640×64²</td><td>中间语义与布局</td></tr>
+      <tr><td>输出 3</td><td>1280×16²</td><td>1280×32²，池化一次</td><td>更大感受野</td></tr>
+      <tr><td>输出 4</td><td>1280×8²</td><td>1280×32²</td><td>最粗控制；XL 对应 mid 入口</td></tr>
+    </tbody>
+  </table></div>
+  <p>论文式（4）是最直接的融合：F̂<sub>enc</sub><sup>i</sup>=F<sub>enc</sub><sup>i</sup>+F<sub>c</sub><sup>i</sup>。相加要求 channel、height、width 完全匹配；batch 可以对应单条控制广播到 CFG 双 batch，但不能含混。没有拼接、零卷积、Softmax 或注意力权重。Adapter 的初始输出也不保证为零，所以刚初始化就可能扰动基础 UNet，这一点与 ControlNet 的零初始化残差不同。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · models/unet.py · Adapter 加法点与 ControlNet 分支判别</span><pre><code>is_controlnet = (mid_block_additional_residual is not None
+                 and down_block_additional_residuals is not None)
+is_adapter = (mid_block_additional_residual is None
+              and down_block_additional_residuals is not None)
+for downsample_block in self.down_blocks:
+    if downsample_block.has_cross_attention:
+        additional_residuals = {}
+        if is_adapter and len(down_block_additional_residuals) > 0:
+            additional_residuals["additional_residuals"] = \
+                down_block_additional_residuals.pop(0)
+        sample, res_samples = downsample_block(
+            hidden_states=sample, temb=emb,
+            encoder_hidden_states=encoder_hidden_states,
+            **additional_residuals)
+    else:
+        sample, res_samples = downsample_block(sample, emb)
+        if is_adapter and len(down_block_additional_residuals) > 0:
+            sample += down_block_additional_residuals.pop(0)
+# 中间块之后再消费最后一个 Adapter 特征。
+sample = self.mid_block(sample, emb,
+                        encoder_hidden_states=encoder_hidden_states)
+if is_adapter and len(down_block_additional_residuals) > 0:
+    sample += down_block_additional_residuals.pop(0)</code></pre></div>
+  <p>这段代码解释了一个容易被“加到 encoder 所有 scale”概括掩盖的细节：对带 cross-attention 的 down block，官方自定义 UNet 把当前 residual 通过 <code>additional_residuals</code> 参数交给 diffusers 的 block 内部；无 cross-attention 的 block 才在返回后直接 <code>sample += ...</code>；最后还有 mid block 后的加法。因此不能只在自己的简化 UNet 里给初始 conv 输出加一次，便声称实现了四尺度 Adapter。</p>
+  <p>对带注意力的块，准确位置依赖对应版本 diffusers <code>CrossAttnDownBlock2D.forward</code> 的实现，本地源码包没有包含该依赖文件。本文不会把不可见的内部行号写死；能确定的是自定义 UNet 的传参接口、消费顺序及其余明确加法点。调试时应打印每个 down block 前后的 shape 和残差范数，而不是只看最终生成图。</p>
+</section>
+
+<section class="doc-block" id="frozen-training">
+  <h2>6. 冻结基础模型与完整训练步：梯度能穿过 UNet，却只更新 Adapter</h2>
+  <p>论文使用 SD1.4，训练 10 epochs、batch size 8、Adam 学习率 1×10<sup>−5</sup>，图像和条件均为 512×512，硬件为 4 张 32GB V100、三天内完成。数据量分别为草图 COCO17 164K、分割 COCO-Stuff 164K，以及姿态/颜色/深度的 LAION-AESTHETICS 600K 图文对。这些是论文报告的训练配置，不是当前 XL 脚本默认参数。</p>
+  <p>当前 <code>train_sketch.py</code> 明确冻结 VAE 和两个文本编码器，优化器只接收 <code>adapter.parameters()</code>。源码没有显式 <code>unet.requires_grad_(False)</code>，因此 UNet 参数可能仍建立梯度；但是它们不在优化器参数列表里，不会被 <code>optimizer.step()</code> 更新。这一点比笼统说“UNet 完全无梯度”更准确，也解释了为何该脚本的显存优化还有改进空间。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · train_sketch.py · 冻结、优化器与反传边界</span><pre><code>vae.requires_grad_(False)
+text_encoder_one.requires_grad_(False)
+text_encoder_two.requires_grad_(False)
+# 注意：此处没有 unet.requires_grad_(False)。
+adapter = instantiate_from_config(config.model.params.adapter_config).cuda()
+params_to_optimize = adapter.parameters()
+optimizer = optimizer_class(params_to_optimize, lr=args.learning_rate,
+    betas=(args.adam_beta1, args.adam_beta2),
+    weight_decay=args.adam_weight_decay, eps=args.adam_epsilon)
+
+loss = F.mse_loss(model_pred.float(), target.float(), reduction="mean")
+accelerator.backward(loss)
+if accelerator.sync_gradients:
+    accelerator.clip_grad_norm_(adapter.parameters(), args.max_grad_norm)
+optimizer.step()
+lr_scheduler.step()
+optimizer.zero_grad(set_to_none=args.set_grads_to_none)</code></pre></div>
+  <div class="algorithm"><strong>一个可复现的训练步应包含：</strong><ol>
+    <li>从三元组 (X<sub>0</sub>, C, y) 取 batch；若从原图在线提草图，边缘检测器保持冻结，并应用与训练设计一致的随机阈值。</li>
+    <li>VAE 采样 Z<sub>0</sub>，乘 scaling factor；文本编码得到 SDXL 的拼接 token embedding、pooled embedding 及 size/crop time ids。</li>
+    <li>为每个样本采 ε 与 cubic 时间 t，按 scheduler 构造 noisy latent。</li>
+    <li>仅对条件 C 做一次 Adapter 前向，得到四个 F<sub>c</sub>；转换为 UNet 的 weight dtype。</li>
+    <li>UNet 预测 ε 或 velocity，float32 计算 mean MSE；反传到 Adapter，裁剪其梯度，更新 Adapter 与学习率调度器。</li>
+    <li>基础 VAE、文本编码器、UNet 权重均不进入优化器；保存的 hook 也针对所准备的 Adapter，而非重新保存整个扩散模型。</li>
+  </ol></div>
+  <p>XL 数据配置从 LAION 与 Lexica WebDataset 以 0.7/0.3 混合，Resize 1024 后 RandomCrop 1024。源码把每个 epoch 的更新数设为 <code>ceil(1e7 / gradient_accumulation_steps)</code>，而不是按 dataloader 长度计算，且 stream 会 repeat。因而要复现“60,000 steps”应按 README 命令理解，不要把纸面 <code>num_train_epochs=100</code> 当作有限数据集的普通 100 遍遍历。</p>
+</section>
+
+<section class="doc-block" id="cubic-and-dropout">
+  <h2>7. cubic timestep 与 condition dropout：两个目的不同的训练旋钮</h2>
+  <p>扩散训练若以均匀 t 覆盖所有噪声级别，很多高噪样本的全局布局尚未形成，控制图信号可能被后续去噪弱化。论文把 DDIM 推理均分三阶段，发现越晚加入 Adapter 指导，作用越弱。于是训练时增加早期采样阶段的概率，使用：</p>
+  <div class="math-scroll"><div class="math">u ~ U(0,T)，&nbsp;&nbsp; t = [1−(u/T)<sup>3</sup>]T<span class="equation-number">(4)</span></div></div>
+  <p>设 u/T=x，则 t/T=1−x³。x 均匀而 t 并非均匀：密度 p(t/T)=⅓(1−t/T)<sup>−2/3</sup>。它偏向 t 接近 T 的一端，也就是高噪、反向生成的早期阶段，而不是偏向“接近 0”的干净端。比如 x=0.5 时 t/T=0.875；均匀映射会得 0.5。这个方向若写反，训练将强调错误阶段。</p>
+  <p>为什么不让 Adapter 也接收 t？论文承认时间嵌入能增强指导，但这样 Adapter 必须参与每次去噪迭代，违背“一次前向”的轻量设计。cubic sampling 是训练侧折中：保持 Adapter 时间无关，通过多学习高噪阶段的样本，让固定特征仍能控制全局结构。</p>
+  <p><strong>condition dropout 是另一件事。</strong>Classifier-free guidance 推理需要同一网络对无条件和有条件文本分别预测，再外推文本方向。训练文本无条件能力通常通过一定比例把 prompt 置空，而不是随机把边缘图清零。官方参数解析器提供 <code>proportion_empty_prompts</code>，<code>encode_prompt</code> 中按样本把 caption 变为空字符串；然而主循环调用 <code>compute_embeddings(... proportion_empty_prompts=0)</code>，所以当前实际路径关闭文本 dropout。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · train_sketch.py · 有空文本机制，但主循环传 0</span><pre><code>for caption in prompt_batch:
+    if random.random() &lt; proportion_empty_prompts:
+        captions.append("")
+
+# 实际训练调用：不是 args.proportion_empty_prompts。
+prompt_embeds, unet_added_cond_kwargs = compute_embeddings(
+    batch=batch, proportion_empty_prompts=0,
+    text_encoders=text_encoders, tokenizers=tokenizers)</code></pre></div>
+  <p>不要把“冻结基础模型自带 CFG 能力”误写成“当前训练脚本以某比例做了 condition dropout”。本地包没有将空间 Adapter 条件随机置零的 forward 逻辑，也没有用空 Adapter 特征训练一个空间无条件分支。<code>Sampling.py</code> 中的两次 UNet 输入共享同一份 Adapter features，差别来自 negative/positive 文本；因此它的 CFG 公式是文本 guidance scale，不是 Adapter 条件的独立 CFG。</p>
+</section>
+
+<section class="doc-block" id="inference-call-chain">
+  <h2>8. 官方调用链：从 Gradio 条件提取到 DDPM 循环和 VAE 解码</h2>
+  <p>本地主分支的完整路径是 <code>app.py:run</code> → <code>get_cond_*</code> 得到控制图 → <code>instantiate_from_config</code> 构造并加载 <code>Adapter_XL</code> → <code>adapter(cond)</code> 一次 → 对特征列表乘 <code>con_strength</code> → <code>diffusion_inference.inference</code> → 自定义 <code>UNet.forward</code> 每步消费副本 → scheduler 更新 latent → VAE decode。Gradio 的 <code>create_demo_*</code> 只负责收集输入，不应被误认为采样器。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · app.py · 条件特征只计算一次并加权</span><pre><code>adapter = instantiate_from_config(adapter_config).cuda()
+adapter.load_state_dict(torch.load(config.model.params.adapter_config.pretrained))
+cond = process_cond_module(global_opt, input_image,
+                           cond_inp_type=in_type, cond_model=cond_model)
+with torch.no_grad():
+    adapter_features = adapter(cond)
+    for i in range(len(adapter_features)):
+        adapter_features[i] = adapter_features[i] * con_strength
+    result = sampler.inference(
+        prompt=prompt + ', ' + a_prompt, prompt_n=n_prompt,
+        steps=ddim_steps,
+        adapter_features=copy.deepcopy(adapter_features),
+        guidance_scale=scale, size=(cond.shape[-2], cond.shape[-1]),
+        seed=seed)</code></pre></div>
+  <div class="code-block"><span class="code-label">官方源码节选 · Adapter/Sampling.py · 双文本 CFG 与特征缓存复用</span><pre><code>noisy_latents = torch.randn((1, 4, size[0]//8, size[1]//8)).to("cuda")
+with torch.no_grad():
+    for t in tqdm.tqdm(self.scheduler.timesteps):
+        input = torch.cat([noisy_latents] * 2)
+        noise_pred = self.model(
+            input, t, encoder_hidden_states=prompt_embeds["prompt_embeds"],
+            added_cond_kwargs=unet_added_cond_kwargs,
+            down_block_additional_residuals=copy.deepcopy(adapter_features))[0]
+        noise_pred_uncond, noise_pred_text = noise_pred.chunk(2)
+        noise_pred = noise_pred_uncond + guidance_scale * (
+            noise_pred_text - noise_pred_uncond)
+        noisy_latents = self.scheduler.step(noise_pred, t, noisy_latents)[0]
+image = self.vae.decode(
+    noisy_latents.cpu() / self.vae.config.scaling_factor, return_dict=False)[0]</code></pre></div>
+  <p><code>copy.deepcopy(adapter_features)</code> 很必要，因为自定义 UNet 对传入的 <code>down_block_additional_residuals</code> 使用 <code>pop(0)</code>，会消耗列表。若每步传同一个列表而不复制，第一轮后四个元素被弹出，后续轮次便失去控制。这是理解调用链时非常具体、也极易漏掉的实现约束。</p>
+  <p>采样器实际为 <code>DDPMScheduler</code>，变量名和界面却写 <code>ddim_steps</code>；不能仅凭 UI 名称声称这里调用 DDIM。<code>inference_base.py</code> 提供 <code>cond_tau</code> 和 <code>cond_weight</code> 参数，但主分支 app 没使用 <code>cond_tau</code>，实际强度滑块是 <code>con_strength</code>。因此“可只在前若干步注入”的接口声明，不等于当前 XL 主链已实现时间截断。</p>
+  <p>另一个入口 <code>test.py</code> 使用 Hugging Face <code>StableDiffusionXLAdapterPipeline</code>：加载 lineart adapter、SDXL、VAE 和 EulerAncestral scheduler，以 <code>image=condition</code>、<code>adapter_conditioning_scale=0.8</code> 调用 pipeline。这是官方仓库推荐的外部库调用方式，不是本地单元测试，也不是 app.py 那条手写采样链。</p>
+</section>
+
+<section class="doc-block" id="composition">
+  <h2>9. 多 Adapter 组合：加的是各尺度特征，不是图片，也不自动学权重</h2>
+  <p>论文式（5）将 K 个 Adapter 的同尺度输出加权相加：</p>
+  <div class="math-scroll"><div class="math">F<sub>c</sub><sup>i</sup> = Σ<sub>k=1</sub><sup>K</sup> ω<sub>k</sub> F<sub>AD,k</sub><sup>i</sup>(C<sub>k</sub>)，&nbsp;&nbsp; i∈{1,2,3,4}<span class="equation-number">(5)</span></div></div>
+  <p>例如草图控制轮廓、色板控制颜色时，先各自得到四尺度列表，再逐尺度求 <code>F_sketch[i] + ω_color F_color[i]</code>。并不是把草图与色板在像素空间叠加，也不是串联两个 Adapter。因为加法天然要求相同通道与空间形状，不同基础模型、不同尺度布局的 Adapter 不能直接混合。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · Adapter/extra_condition/api.py · 可复用的加权组合函数</span><pre><code>def get_adapter_feature(inputs, adapters):
+    ret_feat_map, ret_feat_seq = None, None
+    if not isinstance(inputs, list):
+        inputs, adapters = [inputs], [adapters]
+    for input, adapter in zip(inputs, adapters):
+        cur_feature = adapter['model'](input)
+        if isinstance(cur_feature, list):
+            if ret_feat_map is None:
+                ret_feat_map = [x * adapter['cond_weight'] for x in cur_feature]
+            else:
+                ret_feat_map = [x + y * adapter['cond_weight']
+                                for x, y in zip(ret_feat_map, cur_feature)]
+        else:
+            if ret_feat_seq is None:
+                ret_feat_seq = cur_feature * adapter['cond_weight']
+            else:
+                ret_feat_seq = torch.cat(
+                    [ret_feat_seq, cur_feature * adapter['cond_weight']], dim=1)
+    return ret_feat_map, ret_feat_seq</code></pre></div>
+  <p>这个函数同时处理两类输出：list 形式的卷积特征逐尺度相加，非 list 的序列特征沿 token 维拼接。后者适用于风格等序列条件，但不能把序列特征直接塞进 UNet 的 <code>down_block_additional_residuals</code>，两者的接收位置不同。</p>
+  <p>权重 ω<sub>k</sub> 是人工可调系数，不要求总和为 1，也不是 Softmax。ω=0 应严格移除该 Adapter 特征贡献，ω&lt;0 虽数学上可写但通常不是正常控制用法；增大权重通常增强条件一致性，却可能减少纹理丰富度或让条件互相争夺。论文也明确把“组合需要手动调权”列为局限，未来才考虑自适应融合。</p>
+  <div class="doc-note"><p>源码边界：组合函数存在，但当前 XL <code>app.py</code> 的 UI 每次只实例化一个 Adapter，并直接乘 <code>con_strength</code>，没有调用 <code>get_adapter_feature</code>。README 的 CoAdapter 更新指向另一个 <code>app_coadapter.py</code>，该文件不在本地 ZIP。因此本文只把上述函数视为官方组合原语，不虚构本地 CoAdapter 演示链路或运行结果。</p></div>
+</section>
+
+<section class="doc-block" id="controlnet-difference">
+  <h2>10. 与 ControlNet 的真实区别：网络复制、注入接口和初始状态都不同</h2>
+  <p>“两者都是冻结 SD、用控制图生成”远远不够。Adapter 是一个独立的轻量条件编码器，只读取 C，输出四尺度 F<sub>c</sub>；ControlNet 则复制预训练 UNet 的编码器与中间块，控制分支读取 noisy latent、timestep、文本 embedding 以及经过条件嵌入的 C。也就是说，ControlNet 的控制特征会随每个 t 和当前 Z<sub>t</sub> 改变，T2I-Adapter 的固定特征则不会。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table">
+    <thead><tr><th>比较维度</th><th>T2I-Adapter</th><th>ControlNet</th></tr></thead>
+    <tbody>
+      <tr><td>条件支路结构</td><td>PixelUnshuffle + 小型卷积/残差金字塔</td><td>可训练的 UNet encoder/mid 副本</td></tr>
+      <tr><td>支路输入</td><td>条件 C；不含 Z<sub>t</sub> 和 t</td><td>条件嵌入以及 noisy latent、t、文本等主干输入</td></tr>
+      <tr><td>每轮去噪计算</td><td>Adapter 一次后缓存四尺度特征</td><td>控制副本通常每轮重新前向</td></tr>
+      <tr><td>融合方式</td><td>直接加到 down block 工作特征，XL 还加到 mid 输出</td><td>把零卷积后的残差加到 down_block_res_samples 的 skip 集合，并加 mid residual</td></tr>
+      <tr><td>初始化</td><td>没有零卷积保证，初始条件扰动一般非零</td><td>zero convolution 使初始附加残差为零，保留原始输出</td></tr>
+      <tr><td>同文件判别</td><td><code>mid is None and down is not None</code></td><td><code>mid is not None and down is not None</code></td></tr>
+    </tbody>
+  </table></div>
+  <p>在官方 <code>models/unet.py</code> 中，ControlNet 分支在 down blocks 全部结束后，将 <code>down_block_additional_residuals</code> 与 <code>down_block_res_samples</code> 逐项相加，再把 <code>mid_block_additional_residual</code> 加到中间输出。这些 down res samples 是送往 decoder 的 skip 张量，和 Adapter 在 down block 工作路径上的注入不是同一个变量集合。这是源码能直接证明的结构差异。</p>
+  <p>训练目标都可保持原扩散 MSE、基础模型都可不更新，组合也都可通过加权残差实现，但这些相似性不能抹平支路容量和时间依赖。ControlNet 复制主干的代价更大，却能根据当前去噪状态动态修正；Adapter 更省支路计算，却必须让一份静态条件特征适配所有时刻。cubic timestep 正是在补偿这个设计选择。</p>
+  <p>也不要把“encoder-only 注入”当成永远优于 ControlNet 的普遍定理。论文表 2 比较的是 Adapter 的注入位置：encoder 四尺度 FID 17.36、decoder 四尺度 18.32、两者同时 18.08；原因是 encoder 注入有更长的信息通路供主干继续加工，而双向过强控制可能限制纹理。它没有因此证明任意任务上 Adapter 都胜过 ControlNet。</p>
+</section>
+
+<section class="doc-block" id="ablation-limits">
+  <h2>11. 消融、成本与失败边界：什么时候“轻量”反而成为限制</h2>
+  <p>论文对注入尺度数做了有价值的选择依据。四尺度 encoder 注入取得 FID 17.36；保留三个、两个、一个尺度时分别为 17.86、18.77、22.66，且尺度不足时优先丢弃小尺度特征。这提示粗尺度之外的高分辨率控制也有贡献，不能只保留最深层的全局布局。这里的 FID 是论文 sketch 对比协议中的数值，不能脱离 COCO validation 的 5,000 张、每次随机推理一次的设置跨表排名。</p>
+  <p>总体比较中，文本+segmentation 的 FID/CLIP 为 16.78/0.2652，文本+sketch 为 17.36/0.2666，原 SD 文本为 24.68/0.2648。FID 衡量生成集与参考集分布距离，CLIP Score 衡量文本图像相容性；它们都不能单独证明逐像素符合控制图。要调试控制强度，应另看边缘对齐、姿态关键点或深度一致性。</p>
+  <p>模型压缩消融得到 77M、18M、5M 三档，tiny 在草图上仍具吸引力；作者给更粗粒度的色板使用 small，其余结构模式用 base。设计逻辑是条件图比自然图像稀疏，不必复制完整生成网络。但“稀疏”不等于“容易”：遮挡姿态、细小边缘、透视突变或多对象交叠都可能需要更大的上下文和动态修正。</p>
+  <h3>11.1 控制弱、纹理被破坏与组合冲突的定位</h3>
+  <ul>
+    <li><strong>控制弱：</strong>先核对条件图通道和训练分布，再检查四个残差是否每轮都非空。若列表没有 deep copy，第一轮 pop 后控制消失；若分辨率或 cin 不匹配，则通常更早报 shape 错。</li>
+    <li><strong>纹理单一或质量下降：</strong>检查控制权重是否过大、是否同时向 encoder 和 decoder 重复注入。论文观察到双向注入更强但纹理丰富度受限，不能把“更贴线稿”当作唯一目标。</li>
+    <li><strong>多条件互相覆盖：</strong>逐个把 ω 置零，测量每个 F<sub>c</sub><sup>i</sup> 的 L2 范数，再逐尺度分析冲突。加权和没有归一化，某一支特征数值尺度更大时，相同 ω 并不代表相同实际强度。</li>
+    <li><strong>换模型后失效：</strong>论文只承诺同一基础 T2I 衍生模型上的直接泛化，例如 SD1.4 训练的 Adapter 用于 SD1.5、Anything-V4；跨到 SDXL 需要匹配的 XL Adapter，而不是任意换 UNet。</li>
+  </ul>
+  <p>成本上，77M 参数只说明存储与可训练规模，不等于完整推理只占 300MB。仍需加载基础 UNet、文本编码器和 VAE，并保存四个空间特征；官方 README 对 XL 推理给出至少 15GB GPU memory 的说明。Adapter 省去每步支路前向，却不省基础扩散的多次 UNet 计算。当前 XL 的双文本 CFG 还在每一步把 latent 复制成 batch 2，显存和吞吐都应按这条实际链估计。</p>
+</section>
+
+<section class="doc-block" id="debug-tests">
+  <h2>12. 调试与单元测试：先验证不变量，再看一张“似乎能生成”的图</h2>
+  <p>本地官方 ZIP 没有 <code>tests/</code> 或 pytest 用例，唯一 <code>test.py</code> 是生成示例。下面给出明确标注的<strong>教学测试建议</strong>，没有在本机运行模型，也不是作者仓库已有测试。它们把上述结构变成可自动检查的断言，适合在具备依赖与权重的环境中补充。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：PixelUnshuffle、金字塔形状和池化下采样测试</span><pre><code>import torch
+from Adapter.models.adapters import Adapter_XL
+
+def test_xl_sketch_feature_shapes():
+    torch.manual_seed(0)
+    model = Adapter_XL(cin=256, channels=[320, 640, 1280, 1280],
+                       nums_rb=2, ksize=1, sk=True, use_conv=False).eval()
+    x = torch.randn(2, 1, 1024, 1024)
+    with torch.no_grad():
+        feats = model(x)
+    assert [tuple(f.shape) for f in feats] == [
+        (2, 320, 64, 64), (2, 640, 64, 64),
+        (2, 1280, 32, 32), (2, 1280, 32, 32)]
+    # 重排可逆：pixel_shuffle 后必须逐值还原输入。
+    assert torch.equal(torch.nn.functional.pixel_shuffle(
+        model.unshuffle(x), 16), x)</code></pre></div>
+  <p>这个测试覆盖的不是“输出漂亮”，而是 XL 结构最容易被论文图误导的地方：64、64、32、32 的空间布局、通道配置以及 PixelUnshuffle 的无损重排性质。测试模型仍需分配大卷积权重；资源紧张时可在 CPU meta device 检查模块构造，或把 channels 等比例缩小后测试相对形状，但那样就不能断言正式通道数。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：逐点加法、组合权重与梯度边界</span><pre><code>def test_additive_injection_and_weights():
+    enc = [torch.full((1, 4, 8, 8), 2.0) for _ in range(4)]
+    a = [torch.ones_like(enc[0]) * 3 for _ in range(4)]
+    b = [torch.ones_like(enc[0]) * 5 for _ in range(4)]
+    out = [e + 0.2*x + 0.7*y for e, x, y in zip(enc, a, b)]
+    assert all(torch.allclose(v, torch.full_like(v, 6.1)) for v in out)
+    zero = [e + 0.0*x + 0.0*y for e, x, y in zip(enc, a, b)]
+    assert all(torch.equal(e, z) for e, z in zip(enc, zero))
+
+def test_only_adapter_receives_optimizer_grad(adapter, unet):
+    adapter.zero_grad(set_to_none=True)
+    unet.zero_grad(set_to_none=True)
+    # 构造与真实 UNet 相同接口的一次 loss 后：
+    # assert all(p.grad is not None for p in adapter.parameters() if p.requires_grad)
+    # 若显式 unet.requires_grad_(False)，再断言所有 unet p.grad is None。
+    # 原脚本未显式冻结 unet，故不能事先宣称 p.grad 必为 None。</code></pre></div>
+  <p>数值例子 2+0.2×3+0.7×5=6.1，能检查“逐尺度加权再相加”是否误写成拼接或平均。梯度测试必须区分两件事：<code>requires_grad_(False)</code> 的参数不应有梯度；仅仅不在 optimizer 里的参数可能仍有 .grad，只是不会更新。若要测试冻结效果，应在相同随机输入下保存 UNet 权重副本，执行 optimizer.step 后逐值相等，同时确认 Adapter 至少一项参数变化。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：cubic 时间方向与条件 dropout</span><pre><code>def test_cubic_sampling_properties(T=1000):
+    u = torch.linspace(0, T, 10001)
+    t = (1 - (u/T)**3) * T
+    assert torch.all(t[:-1] &gt;= t[1:])       # u 越大，t 越小
+    assert t[0].item() == T and t[-1].item() == 0
+    assert torch.allclose(t[u/T == 0.5], torch.tensor(0.875*T))
+    # 对均匀 u/T=x，t/T=1-x³；故 P(t/T &gt; q)=(1-q)^(1/3)。
+    q = 0.5
+    assert abs((1-q)**(1/3) - (t/T &gt; q).float().mean().item()) &lt; 0.001
+
+def captions_with_dropout(captions, p, rng):
+    return ["" if rng.random() &lt; p else c for c in captions]
+# p=0 必须保留所有文本；p=1 必须全为空；这是对训练开关的直接测试。</code></pre></div>
+  <p>还需做一条集成 smoke test：用假 UNet 记录每次收到的 residual 列表，运行两个采样 step，断言两次都有四个张量且其数值相同，从而捕获被 <code>pop</code> 消耗的问题。再分别令 <code>mid_block_additional_residual</code> 为 None 与非 None，断言走 Adapter 与 ControlNet 的不同分支。所有测试都应固定随机种子，避免把随机生成质量当作通过标准。</p>
+  <h3>12.1 面向实际排错的观测清单</h3>
+  <ol>
+    <li>在 Adapter 输出端记录 <code>shape/dtype/device/mean/std/L2</code>，检查四尺度是否对应目标 UNet。</li>
+    <li>在每个 down block 入口和 mid block 后记录注入前后差值，验证 <code>sample_after−sample_before==scaled_adapter_feature</code>。</li>
+    <li>连续两个 timestep 检查 residual 列表长度；若第二次为 0，优先查 deepcopy 与 pop。</li>
+    <li>核对 cond、VAE latent 与 UNet latent 的 H/8 关系；XL 条件为 1024 时 latent 为 128，而 Adapter 从 64 起步，不要把二者混为同一分辨率。</li>
+    <li>把 <code>guidance_scale</code> 与 <code>con_strength</code> 分开扫描：前者是正负文本噪声差外推，后者是空间特征幅度，两者不能互相替代。</li>
+    <li>对条件为空、错误通道、非 64 倍数尺寸、权重缺失、dtype 不一致分别建立失败用例，而不是只保留一条成功演示。</li>
+  </ol>
+</section>
+
+<section class="doc-block" id="reproduction-checklist">
+  <h2>13. 复现路线与证据清单：把论文目标、源码配置和未完成项分开</h2>
+  <p>若目标是复现<strong>论文结果</strong>，应使用官方 SD 分支及对应权重，固定 SD1.4、512×512、论文条件生成方式、10 epochs、batch 8、学习率 1e−5、四尺度 encoder 注入与 cubic timestep；比较 FID 时使用相同 COCO validation 5,000 样本和单次随机推理协议。当前 XL ZIP 无法独立提供这条路径，不应把 SDXL 训练 60k steps 的日志当作论文表 1 复现。</p>
+  <p>若目标是运行<strong>当前官方 XL 代码</strong>，则按 configs 中 1024 输入、cin=256/768、nums_rb=2、ksize=1、sk=true、use_conv=false 构造 Adapter；使用与 sketch/canny/openpose 匹配的权重；保留 SDXL 双文本编码、pooled embedding 和 time ids。官方 README 的示例命令为 4×A100、FP16、单卡 batch 1、梯度累积 4、60,000 steps；这些是文档配置，不是本文实测。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table">
+    <thead><tr><th>证据</th><th>已实际读取并核对的内容</th><th>不能据此声称的内容</th></tr></thead>
+    <tbody>
+      <tr><td>arXiv v2 第 3–4 节</td><td>公式、条件类型、训练设置、组合、消融与局限</td><td>本地训练或推理已成功</td></tr>
+      <tr><td>adapters.py 与 XL YAML</td><td>PixelUnshuffle(16)、残差分支、cin 与四输出形状</td><td>SD1.4 分支逐行实现完全相同</td></tr>
+      <tr><td>models/unet.py</td><td>Adapter/ControlNet 判别、pop 消费顺序、显式加法点</td><td>不可见 diffusers 内部的具体行号</td></tr>
+      <tr><td>train_sketch.py</td><td>cubic timestep、loss、优化器边界、空文本参数实际传 0</td><td>空间 condition dropout 已实现</td></tr>
+      <tr><td>app.py、Sampling.py、api.py</td><td>单次 Adapter 前向、强度、CFG、组合原语</td><td>当前 app 已实现 cond_tau 或 CoAdapter UI</td></tr>
+      <tr><td>test.py</td><td>diffusers SDXL pipeline 推理示例</td><td>仓库自带单元测试或测试通过</td></tr>
+    </tbody>
+  </table></div>
+  <p>本文只对 20 个官方 Python 文件做了不导入模块的 AST 语法解析，全部可解析；这并不等于依赖完整、权重可下载、前向可运行或生成质量通过。未执行安装脚本、训练、采样与测试建议。真正的工程验收还需在隔离环境中固定 diffusers 版本，运行形状与注入单测，再以同一 seed 对照无 Adapter 基线和有 Adapter 输出。</p>
+  <p>最后回到核心：T2I-Adapter 的价值不在一个玄学“控制强度”滑块，而在一个可检验的映射——<strong>条件图经过轻量、时间无关的空间金字塔，形成与冻结 UNet 编码路径同形状的特征；训练只让这份对齐特征承担噪声预测误差，推理则缓存并在每次去噪时复用</strong>。读懂这条路径，才能正确实现多尺度注入、组合权重、调试消失的控制信号，也才能看清它与 ControlNet 的真正取舍。</p>
+  <p class="source-list"><strong>原始来源：</strong><a href="https://arxiv.org/abs/2302.08453">论文 arXiv:2302.08453</a>；<a href="https://github.com/TencentARC/T2I-Adapter/tree/c408b059c36e3f9ce336b66746bd606edaa5483a">官方仓库固定提交</a>。代码块中标为“教学实现”的测试仅用于说明应测不变量，不属于官方仓库。</p>
+</section>
+</main>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const nav = document.querySelector('.toc-rail');
+  const targets = [...document.querySelectorAll('section[id]')].filter(
+    section => !section.classList.contains('no-toc') && section.querySelector(':scope > h2')
+  );
+  const title = document.createElement('div');
+  title.className = 'toc-title';
+  title.textContent = document.body.dataset.toc || '本文目录';
+  const links = targets.map(target => {
+    const a = document.createElement('a');
+    a.href = '#' + target.id;
+    a.dataset.target = target.id;
+    a.textContent = target.querySelector(':scope > h2').textContent.trim();
+    a.title = a.textContent;
+    a.setAttribute('aria-label', a.textContent);
+    return a;
+  });
+  if (nav) nav.replaceChildren(title, ...links);
+  const setActive = id => links.forEach(a => a.classList.toggle('active', a.dataset.target === id));
+  if (targets[0]) setActive(targets[0].id);
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries.filter(e => e.isIntersecting).sort(
+        (a,b) => Math.abs(a.boundingClientRect.top)-Math.abs(b.boundingClientRect.top))[0];
+      if (visible) setActive(visible.target.id);
+    }, {rootMargin:'-12% 0px -68% 0px',threshold:.01});
+    targets.forEach(t => observer.observe(t));
+  }
+  const fallback = text => {
+    const area = document.createElement('textarea');
+    area.value = text; area.style.position='fixed'; area.style.opacity='0';
+    document.body.appendChild(area); area.select(); document.execCommand('copy'); area.remove();
+  };
+  document.querySelectorAll('.code-block').forEach(block => {
+    const code = block.querySelector('pre code'); if (!code) return;
+    const button = document.createElement('button');
+    button.type='button'; button.className='copy-code'; button.textContent='复制';
+    block.appendChild(button);
+    button.addEventListener('click', async () => {
+      try {
+        if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(code.innerText);
+        else fallback(code.innerText);
+        button.textContent='已复制';
+      } catch (_) {
+        try { fallback(code.innerText); button.textContent='已复制'; }
+        catch (_) { button.textContent='复制失败'; }
+      }
+      setTimeout(() => button.textContent='复制',1600);
+    });
+  });
+});
+</script>
+</body></html>
