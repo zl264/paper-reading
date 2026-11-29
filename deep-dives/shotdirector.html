@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ShotDirector：参数化运镜与多镜头转场｜论文深度精读</title><style>
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ShotDirector：可控多镜头视频生成｜深度精读</title><style>
 :root {
   --page: #ffffff;
   --ink: #2f302d;
@@ -668,7 +668,7 @@ a:hover {
   }
 }
 
-  
+
 
     .doc-page { --code-bg: #151922; }
     .doc-block h3 { margin: 32px 0 10px; color: var(--ink); font-size: 19px; line-height: 1.45; }
@@ -712,24 +712,536 @@ a:hover {
       .code-block { break-inside: avoid; }
       .math-scroll { overflow: visible; }
     }
-   .doc-page{max-width:1520px}.doc-block h3{margin:28px 0 10px;font-size:19px}.reading-note{color:var(--muted);font-size:14px}.lead{font-size:17px}.paper-nav{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;font-size:13px}.math-scroll{width:fit-content;max-width:100%;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;margin:14px 0}.math{padding:13px 16px;width:max-content;font-family:"Cambria Math",Cambria,serif;font-size:17px;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0;background:#151922;border-radius:14px;overflow:hidden}.code-block pre{padding:47px 20px 20px;overflow:auto;max-width:100%;color:#e5e7eb;font-size:13px;line-height:1.65}.code-label{position:absolute;top:12px;left:18px;color:#9aa4b2;font-size:12px}.copy-code{position:absolute;right:9px;top:8px;background:#202633;color:#cbd5e1;border:1px solid #3a4352;border-radius:7px;padding:4px 9px;font-size:12px;cursor:pointer}.table-frame{width:100%;overflow:auto;border:1px solid var(--line);border-radius:14px}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px}.doc-data-table th,.doc-data-table td{padding:11px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}.doc-data-table th{background:var(--soft)}.doc-warning{padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;margin:20px 0}.diagram-frame{padding:18px;overflow:auto;border:1px solid var(--line);border-radius:14px}.figure-svg{width:100%;min-width:650px;height:auto}.svg-title{font-size:16px;font-weight:600;fill:#2f302d}.svg-small{font-size:12px;fill:#5c6470}.figure-caption{color:var(--muted);font-size:14px}.file-ref{font-size:13px;color:#526d8c;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0}.checklist li{padding-left:23px;position:relative;margin:8px 0}.checklist li:before{content:'✓';position:absolute;left:0;color:#0f766e}@media print{.toc-rail,.copy-code{display:none}.doc-page{margin:0;width:100%;max-width:none}}</style></head><body><nav class="toc-rail"></nav><main class="doc-page"><header class="doc-title" id="top"><h1>ShotDirector：参数化运镜与多镜头转场</h1><p class="doc-subtitle">ShotDirector 将低层镜头一致性与电影转场设计分开。</p><p class="reading-note">依据 <a href="https://arxiv.org/abs/2512.10286">arXiv:2512.10286</a> 原文与公开资料阅读。本页代码为解释机制的教学实现/伪代码，未标为官方源码；未执行模型训练或推理。</p><div class="paper-nav"><a href="../index.html">论文精读首页</a><a href="../categories/video-generation.html">所属分类：视频生成与时空一致性</a></div></header>
-<section class="doc-block" id="problem"><h2>1. 任务与核心问题</h2><p>ShotDirector 将低层镜头一致性与电影转场设计分开。</p><p>6-DoF 相机、分层镜头 prompt、shot-aware mask 与多镜头生成。。视频模型不仅需要图像质量，还要处理时序、内容和条件的同步；不能把单帧指标当成完整视频能力。</p><div class="doc-note"><p><strong>范围提醒：</strong>原论文与后续版本可能采用不同骨干、训练数据或推理配置。本页聚焦标题对应工作，不将后续功能混入原始方法。</p></div></section>
-<section class="doc-block" id="principle"><h2>2. 原理与条件建模</h2><p>ShotDirector 将低层镜头一致性与电影转场设计分开。 6-DoF 相机、分层镜头 prompt、shot-aware mask 与多镜头生成。。可将条件视频生成概括为：</p><div class="math-scroll"><div class="math">x<sub>1:T</sub> ∼ p<sub>θ</sub>(x<sub>1:T</sub> | c<sub>content</sub>,c<sub>motion</sub>,h<sub>history</sub>)<span class="equation-number">(1)</span></div></div><p>其中 content、motion 与 history 的具体形式依方法不同。需要明确它是否逐帧自回归、是否同时生成整段、是否使用外部几何或历史，以及训练与推理时这些信息是否相同。</p></section>
-<section class="doc-block" id="architecture"><h2>3. 详细结构与数据流</h2><p>6-DoF 相机、分层镜头 prompt、shot-aware mask 与多镜头生成。。实现时先把输入视频转换为 latent/token，再经过时间或跨视角交互，最后通过相应解码器输出帧。每一阶段的帧数、空间分辨率和条件来源必须一致。</p><div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>组件</th><th>输入</th><th>输出与检查点</th></tr></thead><tbody><tr><td>编码/压缩</td><td>RGB、文本、参考图或历史</td><td>视频 latent/token；空间和时间压缩率</td></tr><tr><td>时空/条件交互</td><td>noisy token、条件、mask/cache</td><td>交换时间与内容信息，避免未来泄漏</td></tr><tr><td>预测与解码</td><td>去噪状态或下一帧分布</td><td>噪声/速度/token，再经 VAE 或像素头</td></tr></tbody></table></div><div class="diagram-frame"><svg class="figure-svg" viewBox="0 0 1000 250" role="img" aria-label="ShotDirector：参数化运镜与多镜头转场 的数据流"><rect x="20" y="70" width="225" height="85" rx="12" fill="#eef5ff" stroke="#257de0"/><text x="132" y="107" text-anchor="middle" class="svg-title">视频 / 文本 / 控制条件</text><text x="132" y="134" text-anchor="middle" class="svg-small">输入与历史状态</text><path d="M245 112 H375" stroke="#788493"/><rect x="380" y="70" width="250" height="85" rx="12" fill="#eefaf6" stroke="#00a887"/><text x="505" y="107" text-anchor="middle" class="svg-title">时空生成与条件融合</text><text x="505" y="134" text-anchor="middle" class="svg-small">ShotDirector</text><path d="M630 112 H755" stroke="#788493"/><rect x="760" y="70" width="220" height="85" rx="12" fill="#fffaf0" stroke="#d28e05"/><text x="870" y="107" text-anchor="middle" class="svg-title">输出视频 / 评价</text><text x="870" y="134" text-anchor="middle" class="svg-small">质量、同步、时延</text></svg></div></section>
-<section class="doc-block" id="implementation"><h2>4. 具体实现：核心计算代码</h2><p>下面的代码突出论文机制的输入、状态和输出，不是完整官方训练框架。真实实现还需模型权重、VAE/tokenizer、条件预处理、分布式训练与评估。</p><div class="code-block"><span class="code-label">教学实现 / 伪代码 · 非官方源码</span><pre><code># 教学实现 · 非官方源码：按镜头组织条件
-for shot in storyboard:
-    camera = camera_encoder(shot.six_dof_poses,shot.intrinsics)
-    prompt = hierarchical_prompt(shot.action,shot.cinematic_transition)
-    mask = shot_aware_mask(shot.time_interval)
-    tokens = video_dit(tokens,camera,prompt,mask)
-# 转场条件不是简单的文本拼接，需明确镜头边界。</code></pre></div></section>
-<section class="doc-block" id="training"><h2>5. 训练与推理算法</h2><ol><li>构造同步的视频、文本/运动/历史条件，先验证时间对齐。</li><li>根据方法训练扩散、token 或自回归目标；区分 teacher forcing 与模型自身历史。</li><li>推理按同一控制接口输入，逐段或整段采样；注意条件切换、随机种子和缓存更新。</li><li>输出前分别检查画面质量、时序一致性、条件遵循和实际延迟。</li></ol><div class="code-block"><span class="code-label">教学检查 · 非官方源码</span><pre><code># 最小训练/推理检查
-assert video.shape[time_dim] == condition.shape[time_dim]
-assert torch.isfinite(loss)
-loss.backward()
-assert any(p.grad is not None for p in trainable_modules)
-# 若使用因果 cache，检查当前 chunk 无法读取未来帧。
-# 若使用 CFG，明确负分支保留哪些条件。</code></pre></div></section>
-<section class="doc-block" id="comparison"><h2>6. 与相关方法的区别</h2><p>本工作的主要技术边界是：6-DoF 相机、分层镜头 prompt、shot-aware mask 与多镜头生成。。它不应与只做文本到视频的模型、只控制相机的模型或纯逐场景 3D 重建混为一谈。比较时应固定骨干、帧数、分辨率和评价指标。</p></section>
-<section class="doc-block" id="limits"><h2>7. 局限、成本与复现检查</h2><ul class="checklist"><li>长时误差、动作幅度、身份保持和跨镜头/跨视角一致性需分别评价。</li><li>推理速度必须说明硬件、采样步数、视频长度、VAE 与缓存成本。</li><li>公开代码缺失时，不应声称已核验官方训练源码；教学实现只用于理解。</li><li>数据版权、人物肖像、驾驶/医疗数据的适用范围需要单独核对。</li></ul></section>
-<section class="doc-block doc-sources" id="sources"><h2>8. 原文与来源</h2><ul><li><a href="https://arxiv.org/abs/2512.10286">论文与版本记录</a></li><li><a href="https://arxiv.org/html/2512.10286">论文 HTML：结构、公式与实验</a></li></ul><p>本页为中文技术阅读笔记，不声称执行论文训练或性能复现。</p></section><section class="doc-block"><h2>返回分类</h2><div class="paper-nav"><a href="../index.html">论文精读首页</a><a href="../categories/video-generation.html">生成模型与基础架构</a></div></section></main><script>document.addEventListener('DOMContentLoaded',()=>{const nav=document.querySelector('.toc-rail'),ts=[...document.querySelectorAll('section[id]')].filter(x=>x.querySelector('h2'));if(nav){const title=document.createElement('div');title.className='toc-title';title.textContent='代表论文深度精读';const links=ts.map(t=>{let a=document.createElement('a');a.href='#'+t.id;a.textContent=t.querySelector('h2').textContent;a.dataset.target=t.id;return a});nav.replaceChildren(title,...links);const obs=new IntersectionObserver(es=>{let v=es.filter(e=>e.isIntersecting).sort((a,b)=>Math.abs(a.boundingClientRect.top)-Math.abs(b.boundingClientRect.top))[0];if(v)links.forEach(a=>a.classList.toggle('active',a.dataset.target===v.target.id))},{rootMargin:'-12% 0px -68% 0px'});ts.forEach(t=>obs.observe(t))}document.querySelectorAll('.code-block').forEach(b=>{let c=b.querySelector('code'),btn=document.createElement('button');btn.textContent='复制';btn.className='copy-code';b.appendChild(btn);btn.onclick=async()=>{try{await navigator.clipboard.writeText(c.innerText);btn.textContent='已复制'}catch(_){btn.textContent='请手动复制'}setTimeout(()=>btn.textContent='复制',1600);}});});</script></body></html>
+
+.doc-page{max-width:1520px}.doc-block h3{margin:30px 0 10px;color:var(--ink);font-size:19px;line-height:1.45}.lead{font-size:17px;line-height:1.85}.reading-note{margin-top:20px;color:var(--muted);font-size:14px}.paper-nav,.paper-meta{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px;font-size:13px}.paper-nav a,.paper-meta a,.paper-meta span{padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:#526071}.paper-meta a{color:var(--accent)}.math-scroll{width:fit-content;max-width:100%;margin:15px 0 20px;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;border-radius:0 10px 10px 0}.math{width:max-content;padding:13px 16px;color:#27364a;font-family:"Cambria Math","STIX Two Math",Cambria,serif;font-size:17px;line-height:1.75;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0 24px;overflow:hidden;border:1px solid #242b38;border-radius:14px;background:#151922}.code-block pre{max-width:100%;max-height:680px;margin:0;padding:48px 20px 20px;overflow:auto;color:#e5e7eb;font-size:13px;line-height:1.65;tab-size:4}.code-block code{font-family:"Cascadia Code",Consolas,monospace}.code-label{position:absolute;top:12px;left:18px;max-width:calc(100% - 100px);overflow:hidden;color:#9aa4b2;font-size:12px;text-overflow:ellipsis;white-space:nowrap}.copy-code{position:absolute;top:8px;right:9px;padding:4px 9px;border:1px solid #3a4352;border-radius:7px;background:#202633;color:#cbd5e1;font:inherit;font-size:12px;cursor:pointer}.doc-warning{margin:22px 0;padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;color:#5b4b2f}.table-frame,.table-scroll{width:100%;max-width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:#fff}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.45}.doc-data-table th,.doc-data-table td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.doc-data-table th{background:var(--soft);color:#566173}.diagram-frame{padding:18px}.figure-svg{display:block;width:100%;height:auto;min-width:620px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}.svg-title{fill:#2f302d;font-size:16px;font-weight:600}.svg-small{fill:#5c6470;font-size:12px}.figure-caption{margin-top:9px;color:var(--muted);font-size:14px}.figure-caption strong,.figure-caption span{display:block}.file-ref{display:inline-block;margin:-8px 0 20px;color:#526d8c;font-size:13px;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0!important}.checklist li{position:relative;padding-left:25px;margin:8px 0}.checklist li::before{content:"✓";position:absolute;left:0;color:#0f766e}.doc-sources li{margin:10px 0;overflow-wrap:anywhere}.toc-rail{padding:28px 16px 36px;scrollbar-width:thin;scrollbar-color:#d5d9e1 transparent}.toc-title{padding:0 12px 16px;margin-bottom:8px;border-bottom:1px solid var(--line);font-size:14px;line-height:1.45}.toc-rail a{display:block;padding:8px 11px 8px 15px;border-left:2px solid transparent;border-radius:0 7px 7px 0;font-size:12.5px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:1180px){.doc-page{width:100%;margin-left:0;padding:40px 22px 60px}.toc-rail{display:none}}
+@media print{.toc-rail,.copy-code{display:none!important}.doc-page{width:100%;margin:0;padding:24px;max-width:none}.code-block,.table-frame,.diagram-frame{break-inside:avoid}}
+</style></head><body data-toc="ShotDirector：可控多镜头视频生成"><nav class="toc-rail"></nav><main class="doc-page"><header class="doc-title" id="top">
+  <h1>ShotDirector：让模型学会“下一镜怎么拍”，而不只是两段画面能否拼在一起</h1>
+  <p class="doc-subtitle">从 ShotWeaver40K 双镜头数据、内外参到逐像素 Plücker 射线，从 11+10 个潜变量时间片与分层文本可见性，到 Wan2.1 DiT 中逐层相机注入、两路引导与 UniPC 解码；逐行追踪作者固定提交，并专门讲清源码相较论文新增的实现细节。</p>
+  <p class="reading-note"><strong>证据范围：</strong>本文完整阅读 Xiaoxue Wu、Xinyuan Chen、Yaohui Wang、Yu Qiao 的 <a href="https://arxiv.org/abs/2512.10286v1">arXiv:2512.10286v1</a>，完整题名是 <em>ShotDirector: Directorially Controllable Multi-Shot Video Generation with Cinematographic Transitions</em>；本地原文标注 2025-12-11，作者机构为复旦大学与上海人工智能实验室。项目页直接链接的 <a href="https://github.com/UknowSth/ShotDirector">作者官方仓库</a>截至 2026-11-30 已公开推理代码和检查点，本文静态核验固定提交 <a href="https://github.com/UknowSth/ShotDirector/tree/102f52cf89bd5a5e2766598eaa32f596ee620f82"><code>102f52cf89bd5a5e2766598eaa32f596ee620f82</code></a>。<strong>训练循环、数据构建脚本、完整评估流水线与 ShotWeaver40K 数据集尚未公开</strong>，故不能把本文称为完整训练源码精读。所有“官方源码节选”均来自已读固定提交；补足的数学检查代码均标为教学实现。未加载权重、未执行作者脚本、未训练或生成视频，论文指标和 README 耗时绝不是本地实测。</p>
+  <div class="paper-nav"><a href="../index.html">← 论文精读首页</a><a href="../categories/video-generation.html">所属分类：视频生成与时空一致性</a></div>
+</header>
+
+<div class="table-scroll diagram-frame">
+<svg class="figure-svg" viewBox="0 0 1240 1120" role="img" aria-labelledby="sd-title sd-desc">
+  <title id="sd-title">ShotDirector 的双镜头联合去噪：分层文本、双分支相机与可见性掩码</title>
+  <desc id="sd-desc">三条文本分别编码为两个镜头局部描述与一条主体、总体叙事、转场类型全局描述。两个相机的内参和外参分别产生像素射线 Plucker 图及十二维外参数。前者通过四维卷积，后者通过线性层和转移层，在每个 DiT 块进入自注意力。第八十一帧的输入产生二十一个潜变量时间片，官方示例按十一比十分给两个镜头。第零至十七块全连接，第十八至二十六块只保留本镜头、全片首帧及对应文本可见，最后三块恢复全连接。每个采样步运行有条件有相机、有文本无相机和无文本无相机三次前向，分别做相机与文本引导，最后由 UniPC 和 VAE 输出八十一张四百八十乘八百三十二的视频帧。</desc>
+  <defs><style>
+    .sd-h{font:600 17px sans-serif;fill:#243244}.sd-t{font:13px sans-serif;fill:#4b5968}.sd-m{font:12px Consolas,monospace;fill:#455366}.sd-w{fill:none;stroke:#65758a;stroke-width:1.8}.sd-b{fill:none;stroke:#276fbd;stroke-width:2}.sd-o{fill:none;stroke:#b86629;stroke-width:2;stroke-dasharray:6 4}.sd-g{fill:none;stroke:#14816c;stroke-width:2}
+  </style></defs>
+  <rect x="8" y="8" width="1224" height="1104" rx="20" fill="#fbfcfe" stroke="#d9e1eb"/>
+  <text x="620" y="40" text-anchor="middle" class="sd-h">ShotDirector：不是独立生成两段再拼接，而是在同一 21 帧 latent 上联合去噪</text>
+  <text x="620" y="64" text-anchor="middle" class="sd-t">实线=视觉/速度主路径；橙色虚线=参数条件；绿色虚线=语义条件。依据 arXiv v1 与固定提交 102f52cf，图为原创重绘。</text>
+
+  <rect x="28" y="88" width="290" height="158" rx="12" fill="#eef7f4" stroke="#17836c"/>
+  <text x="173" y="116" text-anchor="middle" class="sd-h">① 三条分层文本（不是轨迹）</text>
+  <text x="46" y="143" class="sd-t">prompt[0]：镜头 1 内容、景别、角度、光线</text>
+  <text x="46" y="167" class="sd-t">prompt[1]：镜头 2 内容、景别、角度、光线</text>
+  <text x="46" y="191" class="sd-t">prompt[2]：主体属性 + 总叙事 + 转场类型</text>
+  <text x="46" y="219" class="sd-m">3 × UMT5：[≤512,4096] → [3,512,1536]</text>
+
+  <rect x="28" y="268" width="290" height="214" rx="12" fill="#fff5eb" stroke="#c97532"/>
+  <text x="173" y="297" text-anchor="middle" class="sd-h">② 每镜头各一台参数相机</text>
+  <text x="46" y="325" class="sd-t">外参 E=[R|t]：[2,3,4]；内参 K：[2,3,3]</text>
+  <text x="46" y="352" class="sd-m">E flatten → [2,12] → 每层 Linear+Transfer</text>
+  <text x="46" y="380" class="sd-t">c2w=E⁻¹；d=R K⁻¹[u,v,1]（单位化）</text>
+  <text x="46" y="407" class="sd-m">p=(o×d,d) → P:[2,480,832,6]</text>
+  <text x="46" y="435" class="sd-t">按 latent 时间重复：11 次 / 10 次</text>
+  <text x="46" y="461" class="sd-m">4×Conv3d(1,2,2) → [1,L,1536]</text>
+
+  <rect x="375" y="88" width="264" height="138" rx="12" fill="#eef5ff" stroke="#2878c7"/>
+  <text x="507" y="118" text-anchor="middle" class="sd-h">③ 一次构造整段高斯噪声</text>
+  <text x="507" y="146" text-anchor="middle" class="sd-m">z₁:[1,16,21,60,104]</text>
+  <text x="507" y="173" text-anchor="middle" class="sd-t">VAE stride (4,8,8)，patch (1,2,2)</text>
+  <text x="507" y="200" text-anchor="middle" class="sd-m">Conv3d → [1,32760,1536]</text>
+  <path d="M318 167H375" class="sd-g"/><path d="M318 375H351V270H375" class="sd-o"/>
+
+  <rect x="375" y="248" width="264" height="234" rx="13" fill="#fff" stroke="#397baa"/>
+  <text x="507" y="278" text-anchor="middle" class="sd-h">④ 30 个 Wan DiT 块</text>
+  <text x="507" y="306" text-anchor="middle" class="sd-t">每层自注意力前加入两种相机嵌入</text>
+  <text x="507" y="331" text-anchor="middle" class="sd-m">Norm(x)·(1+e₁)+e₀+Cₑ+Cₚ</text>
+  <text x="507" y="359" text-anchor="middle" class="sd-t">Q,K 使用三维 RoPE；再经残差投影</text>
+  <text x="507" y="387" text-anchor="middle" class="sd-t">文本在 Cross-Attention 进入</text>
+  <text x="507" y="414" text-anchor="middle" class="sd-t">Q=视觉 token；K,V=分层文本 token</text>
+  <text x="507" y="442" text-anchor="middle" class="sd-t">时间嵌入 e∈[1,6,1536] 调制全块</text>
+  <text x="507" y="468" text-anchor="middle" class="sd-m">dim=1536；12 heads；FFN=8960</text>
+  <path d="M507 226V248" class="sd-b"/>
+
+  <rect x="691" y="88" width="521" height="394" rx="13" fill="#f7f8fc" stroke="#7a87a0"/>
+  <text x="951" y="119" text-anchor="middle" class="sd-h">⑤ Shot-aware mask：在 logits 进入 softmax 前决定可见性</text>
+  <rect x="716" y="144" width="220" height="119" rx="10" fill="#eef5ff" stroke="#2878c7"/>
+  <text x="826" y="173" text-anchor="middle" class="sd-h">块 0–17：18 层</text>
+  <text x="826" y="201" text-anchor="middle" class="sd-t">所有视觉 token 互相可见</text>
+  <text x="826" y="227" text-anchor="middle" class="sd-t">建立整段场景与运动上下文</text>
+  <text x="826" y="250" text-anchor="middle" class="sd-m">attn_mask=None</text>
+  <rect x="960" y="144" width="226" height="119" rx="10" fill="#fff5eb" stroke="#c97532"/>
+  <text x="1073" y="173" text-anchor="middle" class="sd-h">块 18–26：9 层</text>
+  <text x="1073" y="201" text-anchor="middle" class="sd-t">本镜头全部 token + 全片首帧</text>
+  <text x="1073" y="227" text-anchor="middle" class="sd-t">本地文本 + 第三条全局文本</text>
+  <text x="1073" y="250" class="sd-m">布尔 premask / premask_text</text>
+  <rect x="716" y="287" width="220" height="98" rx="10" fill="#eef5ff" stroke="#2878c7"/>
+  <text x="826" y="316" text-anchor="middle" class="sd-h">块 27–29：3 层</text>
+  <text x="826" y="343" text-anchor="middle" class="sd-t">重新允许跨镜头全连接</text>
+  <text x="826" y="368" text-anchor="middle" class="sd-m">配置区间含首尾端点</text>
+  <rect x="960" y="287" width="226" height="98" rx="10" fill="#fff" stroke="#7a87a0"/>
+  <text x="1073" y="316" text-anchor="middle" class="sd-h">镜头时间边界</text>
+  <text x="1073" y="343" text-anchor="middle" class="sd-m">21 latent → [11,10]</text>
+  <text x="1073" y="368" text-anchor="middle" class="sd-t">示例不是可输入的切换帧参数</text>
+  <text x="716" y="417" class="sd-t">p=0 时没有额外随机跨镜头连接；p&gt;0 才随机开放若干边。</text>
+  <text x="716" y="443" class="sd-t">“首帧全局可见”在这里是第一个 patch 时间片，不是参考图输入。</text>
+  <text x="716" y="468" class="sd-m">L=21×30×52=32760；文本 key=3×512=1536</text>
+  <path d="M639 365H691" class="sd-b"/>
+
+  <rect x="28" y="532" width="1184" height="216" rx="13" fill="#f3f6fb" stroke="#8a9bb3"/>
+  <text x="620" y="564" text-anchor="middle" class="sd-h">⑥ 每个 UniPC 去噪步做三次完整前向，再将两种控制分别外推</text>
+  <rect x="52" y="592" width="276" height="99" rx="10" fill="#eef7f4" stroke="#17836c"/>
+  <text x="190" y="621" text-anchor="middle" class="sd-h">v_cond：文本 + 相机</text>
+  <text x="190" y="649" text-anchor="middle" class="sd-t">context=三条分层描述</text>
+  <text x="190" y="675" text-anchor="middle" class="sd-m">use_camera=1</text>
+  <rect x="355" y="592" width="276" height="99" rx="10" fill="#fff5eb" stroke="#c97532"/>
+  <text x="493" y="621" text-anchor="middle" class="sd-h">v_text：仅文本</text>
+  <text x="493" y="649" text-anchor="middle" class="sd-t">同样三条文本与同样 mask</text>
+  <text x="493" y="675" text-anchor="middle" class="sd-m">use_camera=0</text>
+  <rect x="658" y="592" width="276" height="99" rx="10" fill="#f0f1f4" stroke="#7a8798"/>
+  <text x="796" y="621" text-anchor="middle" class="sd-h">v_null：负提示、无相机</text>
+  <text x="796" y="649" text-anchor="middle" class="sd-t">负提示复制三份以对齐布局</text>
+  <text x="796" y="675" text-anchor="middle" class="sd-m">use_camera=0</text>
+  <rect x="961" y="592" width="226" height="99" rx="10" fill="#fff" stroke="#607997"/>
+  <text x="1074" y="620" text-anchor="middle" class="sd-h">UniPC 更新整段 zσ</text>
+  <text x="1074" y="647" text-anchor="middle" class="sd-t">50 步；shift=8</text>
+  <text x="1074" y="674" text-anchor="middle" class="sd-t">不逐镜头分别采样</text>
+  <text x="620" y="721" text-anchor="middle" class="sd-m">v = v_null + 15·(v_cond−v_text) + 6·(v_text−v_null)</text>
+  <path d="M328 641H355M631 641H658M934 641H961" class="sd-w"/>
+
+  <rect x="192" y="805" width="302" height="104" rx="12" fill="#eef5ff" stroke="#2878c7"/>
+  <text x="343" y="835" text-anchor="middle" class="sd-h">⑦ 解 patch 与 Wan VAE 解码</text>
+  <text x="343" y="864" text-anchor="middle" class="sd-m">[1,32760,1536] → [1,16,21,60,104]</text>
+  <text x="343" y="891" text-anchor="middle" class="sd-m">→ RGB [3,81,480,832]，归一化范围约 [−1,1]</text>
+  <path d="M1074 691V776H343V805" class="sd-b"/>
+  <rect x="556" y="805" width="492" height="104" rx="12" fill="#eef7f4" stroke="#17836c"/>
+  <text x="802" y="835" text-anchor="middle" class="sd-h">⑧ 输出与作者声明的资源成本</text>
+  <text x="802" y="864" text-anchor="middle" class="sd-t">MP4：81 帧，16 fps，约 5.06 秒；两个镜头在一次生成中形成</text>
+  <text x="802" y="891" text-anchor="middle" class="sd-t">README：单 A800 约 30GB / 15 分钟；本文未运行，不是本地实测</text>
+  <path d="M494 857H556" class="sd-b"/>
+
+  <rect x="28" y="952" width="1184" height="132" rx="13" fill="#fffaf0" stroke="#d0a446"/>
+  <text x="52" y="982" class="sd-h">三个读图时不可省略的边界</text>
+  <text x="52" y="1012" class="sd-t">1）81→21 是 Wan 的时间压缩，不能把“11+10”误称为 21 张 RGB 帧；论文训练集则是 5–12 秒双镜头片段。</text>
+  <text x="52" y="1040" class="sd-t">2）相机分支是逐层条件，没有独立的显式切镜算子；转场由文本、相机、数据先验与受限注意力共同学习。</text>
+  <text x="52" y="1068" class="sd-t">3）公开仓库是推理实现；训练循环、数据构建、评估总脚本未随固定提交发布。图中的训练目标需以这些缺口为边界。</text>
+</svg>
+</div>
+<p class="figure-caption"><strong>图 1：ShotDirector 的条件流、镜头可见性与三前向引导。</strong><span>图中形状来自固定提交的 1.3B 配置与默认 832×480、81 帧推理设置；层号从 0 开始。绿色、橙色只辅助区分文本和相机，节点文字已经完整标明语义。</span></p>
+
+
+<section class="doc-block" id="problem-and-evidence">
+  <h2>1. 真正的任务：控制“转场的导演语义”，而非只维持人物一致</h2>
+  <p>单镜头文本到视频模型通常处理“一个连续视角里发生了什么”；多镜头生成还要决定在哪里断、下一镜看什么、以怎样的景别和角度接续。两个结果都可能有稳定的人物身份，却一个像同一动作的另一种机位，另一个像两个无关片段。ShotDirector 把后者归因于<strong>缺少可控制的剪辑语言</strong>，而不是笼统归因于分辨率或网络深度不足。它要联合建模四类转场：shot/reverse shot（对话中的正反打）、cut-in（向同一主体更近的构图切入）、cut-out（向更广的环境构图切出）、multi-angle（同一动作换机位）。</p>
+  <p>可以把它理解为“导演给摄影组和剪辑组同一份分镜”：总体故事与角色设定保证讲的是同一件事，每镜头描述规定此刻拍什么，转场类型告诉剪辑师为什么在这里切，内外参数则给摄影组更具体的位置、朝向与焦距约束。但生成器并不是一个真的会做离散编辑决策的软件代理；它仍然是从高斯噪声反复去噪的 DiT。<strong>切镜不是调用 <code>cut()</code>，也不是分别采样两段视频后 concatenate</strong>，而是双镜头数据中的模式经条件、注意力和参数更新内化到同一个生成过程。</p>
+  <p>作者把现有工作分成逐镜头拼接与端到端交互两类。前者如 StoryDiffusion、VideoStudio、VGoT，往往靠参考图、身份嵌入或关键帧在外部约束一致性；后者如 Mask2DiT、CineTrans、LCT 与 MoGA，让不同镜头在扩散网络内发生交互。ShotDirector 属于后者，但进一步区分“发生过视觉断裂”和“这个断裂符合指定电影语法”。因此评价也不能只看 FVD 或主体相似度：若模型完全不切，跨镜头视觉一致性甚至可能更高。</p>
+  <div class="doc-note"><p><strong>源码状态不能停留在论文初稿时代。</strong>项目页和仓库现已提供推理入口 <code>generate.py</code>、改造后的 <code>wan/text2video.py</code> 与 <code>wan/modules/model.py</code>，README 也链接模型检查点；但固定提交文件树中没有训练入口，没有 ShotWeaver 数据生成代码，也没有复算表 1–3 的完整指标脚本。本文会优先用真实代码解释推理，再把论文披露的训练阶段和未披露项明确分开。</p></div>
+</section>
+
+<section class="doc-block" id="interface-and-storyboard">
+  <h2>2. 输入输出接口：三条文本、两台相机，没有主体轨迹通道</h2>
+  <p>公开示例的每条输入不是单个 prompt，而是长度为 3 的文本列表。索引 0、1 分别是两个镜头的内容和摄影描述，例如人物动作、近景/中景、俯仰角、景深与色调；索引 2 同时给出跨镜头主体属性、总体叙事、转场类型以及对这个转场的文字解释。文本里用 <code>&lt;Man 1&gt;</code> 一类标签指代主体，但它只是字符串的一部分，并非经过独立主体检测器、ID embedding 或实例追踪网络。固定提交的 <code>evaluation/prompts.json</code> 含 3 个完整示例，每个都有两个 <code>[3,4]</code> 外参和两个 <code>[3,3]</code> 内参；论文所述 90 条评价提示并未全部随此文件公开。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>输入 / 输出</th><th>源码具体形式</th><th>在模型中的职责</th><th>不要误读为</th></tr></thead><tbody>
+    <tr><td>镜头局部文本</td><td><code>prompt[0:2]</code>，经 UMT5 编码</td><td>与当前镜头视觉 token 交叉注意</td><td>两份独立扩散任务</td></tr>
+    <tr><td>全局文本</td><td><code>prompt[2]</code>：主体、总叙事、转场语义</td><td>两镜头都可读，提供一致性与转场先验</td><td>单独训练的文本规划器</td></tr>
+    <tr><td>外参与内参</td><td>E:[2,3,4]，K:[2,3,3]</td><td>外参直接编码；E、K 联合形成 Plücker 图</td><td>欧拉角六维向量或主体坐标轨迹</td></tr>
+    <tr><td>镜头时长分配</td><td>21 个 latent 时间片固定为 <code>[11,10]</code></td><td>对齐相机、局部文本和视觉 mask</td><td>用户可以任意指定的每镜帧数接口</td></tr>
+    <tr><td>输出视频</td><td>[3,81,480,832]，16 fps 写 MP4</td><td>一次生成的双镜头连续时间轴</td><td>两段视频的事后拼接结果</td></tr>
+  </tbody></table></div>
+  <p>用户特别关心的“主体轨迹条件”在论文方法中<strong>不存在</strong>。主体一致性由全局文本中的属性描述、全片第一 latent 帧的视觉可见性、Wan 基座先验及训练数据共同促成；附录提出的多主体 bounding-box 级标注是未来改进，不是现有输入。相机参数则只含两台相机的配置，公开 <code>Camera</code> 类没有接受每个像素随时间变化的人物运动轨迹，也没有点跟踪或光流输入。这与主体驱动、点拖拽或轨迹控制视频方法应严格区分。</p>
+  <p>完整入口链是 <code>generate.py:main → OmegaConf.load(configs/inference.yaml) → generate(args) → WanT2V.__init__ → 注入/加载相机模块 → Camera.output_* → WanT2V.generate → WanModel.forward → WanVAE.decode → cache_video</code>。配置默认 81 帧、50 步、UniPC、<code>sample_shift=8</code>、文本引导 6、相机引导 15，启用第三条全局文本，mask 层为 18–26。参数相机和文本不是预处理时合并成一句自然语言，而是在网络的不同位置进入。</p>
+</section>
+
+<section class="doc-block" id="backbone-and-tensor-shapes">
+  <h2>3. Wan2.1-T2V-1.3B 基座：把 81 帧 RGB 变成 32760 个 token</h2>
+  <p>论文第 4.1 节指定 Wan2.1-T2V-1.3B，而非 14B 或 Wan2.2 作为训练基座。仓库的 <code>wan/configs/wan_t2v_1_3B.py</code> 给出 VAE 时间/高/宽压缩为 (4,8,8)，DiT patch 为 (1,2,2)，隐藏维 1536、30 层、12 头、每头 128 维、FFN 维 8960，文本编码器输出 4096 维。VAE latent 通道为 16，这是 16 通道视频压缩表示，不是 RGB 三通道，也不是 DiT 的 1536 通道。</p>
+  <p>对默认 832×480、81 帧，<code>target_shape</code> 依次算得 C=16、F′=(81−1)/4+1=21、h=480/8=60、w=832/8=104。空间 patch 后 Hₚ=30、Wₚ=52，时间 patch 仍为 21，因此 L=21×30×52=32760。以下数值链完整对应官方配置；论文自身没有集中列出这些数字，它们是<strong>论文基座与固定源码联合确定的推理形状</strong>，不是另一次本地实验。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>阶段</th><th>默认输入形状</th><th>变换与输出</th><th>梯度/条件说明</th></tr></thead><tbody>
+    <tr><td>随机起点</td><td>GPU 随机数生成器与 seed</td><td>z₁:[1,16,21,60,104]</td><td>推理无梯度；同一 seed 重用于三次前向的相同 latent</td></tr>
+    <tr><td>视频 patch embedding</td><td>[1,16,21,60,104]</td><td>Conv3d(1,2,2) → [1,1536,21,30,52] → [1,32760,1536]</td><td>三维 RoPE 在 Q/K 上编码 F、H、W</td></tr>
+    <tr><td>文本</td><td>3 条字符串</td><td>3×[≤512,4096] → 补齐 → [3,512,1536] → [1,1536,1536]</td><td>cross-attention 的 K/V；1536 key 中前两个恰好也是隐藏维，纯属数值巧合</td></tr>
+    <tr><td>扩散时间</td><td>t:[1]</td><td>正弦嵌入 256 → e:[1,1536] → e₀:[1,6,1536]</td><td>提供 shift/scale/gate；并非视频时间编码</td></tr>
+    <tr><td>每块输出</td><td>x:[1,32760,1536]</td><td>self-attn → cross-attn → FFN，形状不变</td><td>相机加在 self-attn 输入；文本 mask 只约束 cross-attn</td></tr>
+    <tr><td>输出与解码</td><td>预测速度 v:[1,16,21,60,104]</td><td>UniPC 循环 → z₀ → VAE → [3,81,480,832]</td><td>最终保存 MP4；fps=16</td></tr>
+  </tbody></table></div>
+  <p>Wan 块采用 pre-norm 加 AdaLN 式时间调制：<code>modulation + e₀</code> 被拆成 6 份，分别控制 self-attention 输入、self-attention 残差门控、FFN 输入和 FFN 残差门控。self-attention 对整个 F×H×W token 序列计算，Q/K 经三维旋转位置编码；cross-attention 的视觉 Q 读取文本 K/V；最后 FFN 以 GELU 扩展至 8960 再投回 1536。ShotDirector 保留这些基本单元，增加的是相机分支和 mask 路由，不是另造一个 U-Net 或自回归帧解码器。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/UknowSth/ShotDirector/blob/102f52cf89bd5a5e2766598eaa32f596ee620f82/wan/modules/model.py#L622-L672">wan/modules/model.py:622–672</a> · patch、相机广播与分层文本拼接</span><pre><code>x = [self.patch_embedding(u.unsqueeze(0)) for u in x]
+_, h, w = x[0].shape[-3], x[0].shape[-2], x[0].shape[-1]
+x = [u.flatten(2).transpose(1, 2) for u in x]
+# 三维射线图：[B,F,H,W,6] → 四维卷积 → 与视觉 token 对齐。
+if camera_info.ndim == 5:
+    camera_info = rearrange(camera_info, 'b f h w d -&gt; b d f h w')
+    camera_info = self.patch_embedding_cam(camera_info)
+    camera_info = rearrange(camera_info, 'b d f h w -&gt; b (f h w) d')
+context = [self.text_embedding(torch.stack([
+    torch.cat([u, u.new_zeros(self.text_len-u.size(0),u.size(1))])
+    for u in v])) for v in context]
+context = torch.concat([u.reshape(1,-1,self.dim) for u in context],dim=0)</code></pre></div>
+  <p>注意 <code>context</code> 的嵌套列表保留了“样本 → 文本段”两层含义；不能简单 <code>stack(context)</code> 成 [3,512,D] 后送给普通 Wan cross-attention，因为后续 mask 要按每段 512 个 key 精确切片。所有文本都被补齐到固定 512，padding 内虽然仍可能含有 <code>text_embedding</code> 的偏置与非线性输出，但其语义不应被误当作额外描述；公开实现没有为文本另传 <code>context_lens</code>。</p>
+</section>
+
+<section class="doc-block" id="flow-matching-objective">
+  <h2>4. 训练目标从直线插值到速度回归：ShotDirector 改条件，不新造扩散损失</h2>
+  <p>论文正文把 ShotDirector 称为扩散 Transformer，未单列新的训练公式；官方 <code>wan/utils/flow_match.py</code> 则明确给出 flow matching 的数学约定。令 z₀ 是干净双镜头视频 latent，ε∼N(0,I) 与它同形，σ∈[0,1] 是噪声水平：σ=0 接近干净数据，σ=1 接近噪声。前向路径取 z<sub>σ</sub>=(1−σ)z₀+σε。对固定 z₀、ε，沿 σ 求导，瞬时速度恰好是 ε−z₀。因此训练一个网络 v<sub>θ</sub>(z<sub>σ</sub>,σ,c) 去逼近这个速度，就得到</p>
+  <div class="math-scroll"><div class="math">z<sub>σ</sub> = (1−σ)z₀ + σε，　L(θ)=E<sub>z₀,ε,σ</sub>‖(ε−z₀)−v<sub>θ</sub>(z<sub>σ</sub>,σ,c)‖²<span class="equation-number">(1)</span></div></div>
+  <p>这里 c 不只是文本，而是分层文本、两个镜头的内外参和由镜头索引决定的可见性。条件路径的严格写法应是 v<sub>θ</sub>(z<sub>σ</sub>,σ;y₀,y₁,y<sub>g</sub>,E₀,K₀,E₁,K₁,M)。M 不参与被回归的目标值，而改变中间注意力，使预测能够同时利用局部镜头细节和全局叙事。论文没有提出转场分类交叉熵、人物轨迹 L2、额外的身份对比损失或“镜头边界损失”；这些都不能擅加进作者训练配置。</p>
+  <p>为什么预测 ε−z₀ 而不是直接预测 RGB？VAE 已把高维像素压成较紧凑的视频 latent，速度网络只需在压缩时空网格上反复修正。为什么采用线性路径？它把监督目标写成解析可算的差，不需要为每条训练样本模拟完整 SDE。它与经典 DDPM 的 ε 预测可以相互转换，但不能在同一实现里混用 scheduler：本仓库的 Euler 形式为 z<sub>σ′</sub>=z<sub>σ</sub>+(σ′−σ)v<sub>θ</sub>；推理默认采用更高阶的 UniPC，不是逐步简单执行这一条一阶式。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/UknowSth/ShotDirector/blob/102f52cf89bd5a5e2766598eaa32f596ee620f82/wan/utils/flow_match.py#L40-L73">wan/utils/flow_match.py:40–73</a> · flow matching 的更新、加噪与监督</span><pre><code># timestep 对应 self.sigmas 中最近的位置。
+sigma = self.sigmas[timestep_id]
+sigma_ = self.sigmas[timestep_id + 1]
+prev_sample = sample + model_output * (sigma_ - sigma)
+# 训练路径与目标（推理 generate() 实际使用 UniPC scheduler）。
+sample = (1 - sigma) * original_samples + sigma * noise
+target = noise - sample       # 此处 sample 参数表示原始 z₀</code></pre></div>
+  <p>训练算法在概念上可以完整描述为：编码真实双镜头视频得到 z₀；对三个文本段分别编码并补齐；把两个相机配置按镜头时间范围广播；构造视觉/文本 mask；采 σ 和 ε，生成 z<sub>σ</sub>；前向计算速度；用速度 MSE 反传到当前阶段允许更新的参数。可是公开树没有 <code>train.py</code>，所以 σ 的实际采样分布、batch size、梯度累积、EMA 更新频率、训练分辨率/帧数、损失 reduction、是否采用条件 dropout 等，均不能靠 Wan 默认脚本补成 ShotDirector 已确认事实。</p>
+</section>
+
+<section class="doc-block" id="dataset-shotweaver">
+  <h2>5. ShotWeaver40K：从 16K 部电影到双镜头 40K，筛选本身就是方法的一部分</h2>
+  <p>如果训练集把毫无因果关系的画面也标成“专业转场”，模型学到的只能是突兀变化；如果两个镜头近乎相同，模型又会把灯光闪烁当成切镜。因此作者不是简单把所有电影相邻片段拼起来，而是先分割，再寻找适合组成双镜头叙事的镜头。原始来源为 16K 部完整电影；TransNetV2 的切分阈值 0.45；相邻镜头以 ImageBind 提特征，片段首末帧相似度低于 0.90 会丢弃，拼接阈值 0.65。这里每个阈值属于不同阶段，不能用一个 CLIP 分数代替整个筛选。</p>
+  <p>粗过滤检查帧率、分辨率、5–12 秒时长和美学质量，尤其检查切镜附近帧的清晰度；因为本研究定义在两个构图之间的转场，最终只保留<strong>恰好两个镜头</strong>，得到约 500K 候选。精过滤对过高相似性使用 CLIP：大于 0.95 就移除，以排除错误切分、无转场或闪光。过低相似性则交给 Qwen 视觉语言模型判断空间/因果是否仍可理解，因为作者认为图像特征更容易捕捉风格与色调，而不是叙事可推断性。最终留下 40K。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>数据阶段</th><th>操作 / 数值</th><th>希望排除的学习噪声</th></tr></thead><tbody>
+    <tr><td>原始电影</td><td>16K 部完整影片</td><td>随机构图变化，保留丰富剪辑语言</td></tr>
+    <tr><td>Seg-and-Stitch</td><td>TransNetV2 0.45；首末相似 0.90；拼接 0.65</td><td>不合格边界、首末缺少联系的候选</td></tr>
+    <tr><td>粗过滤</td><td>5–12 秒、帧率、分辨率、美学与边界清晰度</td><td>低画质与含混的转场附近帧</td></tr>
+    <tr><td>精过滤</td><td>CLIP 相似 &gt;0.95 剔除；低相似由 Qwen 判断</td><td>假切镜，以及因果/空间上无法理解的跳变</td></tr>
+    <tr><td>最终标注</td><td>40K 双镜头；GPT-5-mini 分层文本；VGGT 相对相机位姿</td><td>缺少转场类型、摄影语义或参数监督</td></tr>
+  </tbody></table></div>
+  <p>每条文本标注既含主体和总体故事，又含逐镜头内容、摄影特征、转场类型和转场描述。相机由 VGGT 估计，论文说旋转与平移“相对第一镜头”，不是物理世界中的绝对测量。平均时长 8.72 秒、平均美学分 6.21、相邻镜头帧对平均 CLIP 相似度 0.7817，均为论文数据统计。由于数据尚未发布，本文无法本地检查片名、版权许可、类别平衡、相机估计失败率或训练/评价去重；使用电影数据复现时也必须另行处理版权与人物肖像，而不能把“公开电影”误当成“可任意再分发训练集”。</p>
+  <div class="doc-warning"><strong>数据先验与网络结构同样重要。</strong>把四种类型名称直接加入 prompt，却在随机拼接的任意两段视频上训练，标签与视觉证据会互相矛盾。ShotDirector 的“导演式”能力来自结构化条件与有叙事可解释性的双镜头样本对齐，不是 shot-aware mask 单独创造的知识。</div>
+</section>
+
+<section class="doc-block" id="camera-geometry">
+  <h2>6. 相机几何：为什么 12 个外参数还不够，Plücker 又表示了什么</h2>
+  <p>相机内参 K∈R<sup>3×3</sup> 包含 fx、fy 和主点 cx、cy；外参 E=[R|t]∈R<sup>3×4</sup> 将世界点变到相机坐标。R 是旋转，t 是这个世界到相机变换的平移，<strong>t 不是直接的世界坐标相机中心</strong>。官方先将 E 补成 4×4 矩阵再求逆得到 c2w，c2w 的左上 R<sup>T</sup> 给出射线旋转，右上 o=−R<sup>T</sup>t 才是世界坐标相机中心。外参分支将 3×4 展平成 12 维，不把这 12 个数字误称为“6-DoF 的 6 维向量”：6-DoF 指三个旋转自由度和三个平移自由度，矩阵存储仍有 12 个数。</p>
+  <div class="math-scroll"><div class="math">d̃<sub>u,v</sub>=R<sub>c2w</sub>K⁻¹[u,v,1]<sup>T</sup>，　d=d̃/‖d̃‖，　p<sub>u,v</sub>=(o×d,d)∈R⁶<span class="equation-number">(2)</span></div></div>
+  <p>对每个像素 (u,v)，K⁻¹ 先把像素坐标变成相机坐标的射线方向，R<sub>c2w</sub> 再转到世界坐标。o×d 是直线的矩，d 是方向，二者构成 Plücker 表示。它把整张内参相关的观察射线场保存为 H×W×6 图：焦距改变会改变不同像素的方向，旋转改变全场方向，平移改变 o 和矩。相比之下，单独的 E 分支提供紧凑的全局位姿，但默认不含焦距与主点，难以独立表达视角宽窄和像素级光线变化。</p>
+  <p>一个有用的几何不变量是：把相机中心沿同一射线方向移动，o′=o+αd，则 o′×d=o×d+αd×d=o×d。即矩不随该线上代表点改变，这符合“同一条光线”的抽象。但归一化 d 并不让整个六维向量对任意场景尺度都不变；沿光线的非零移动会改变 |o×d|。另外像素坐标使用 +0.5 的中心采样，跨 resize/crop 时 fx、fy 必须乘同一缩放，主点还需相应处理。公开 <code>evaluation/eval_prompts.py</code> 计算过缩放，却把 cx、cy 强制重置为目标宽高的一半；这是源码选择，不是任意相机都成立的摄影定理。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/UknowSth/ShotDirector/blob/102f52cf89bd5a5e2766598eaa32f596ee620f82/generate.py#L49-L100">generate.py:49–100</a> · c2w 求逆与逐像素 Plücker 图</span><pre><code>w2c_mat = np.array(extrinsic).reshape(3,4)
+w2c_mat_4x4 = np.eye(4)
+w2c_mat_4x4[:3,:] = w2c_mat
+self.c2w_mat = np.linalg.inv(w2c_mat_4x4)
+# j,i 对应行、列；像素中心加 0.5。
+xs = (i-self.cx)/self.fx
+ys = (j-self.cy)/self.fy
+directions = torch.stack((xs,ys,torch.ones_like(i)),dim=-1)
+directions = directions / directions.norm(dim=-1,keepdim=True)
+rays_d = directions @ c2w[:3,:3].transpose(-1,-2)
+rays_d = rays_d / (rays_d.norm(dim=-1,keepdim=True)+1e-8)
+rays_o = c2w[:3,3][None].expand_as(rays_d)
+plucker = torch.cat([torch.cross(rays_o,rays_d,dim=-1),rays_d],dim=-1)
+return plucker.reshape(H,W,6)</code></pre></div>
+  <p>数值例：取 K 中 fx=fy=100、cx=cy=0，E 为单位旋转零平移。像素齐次坐标 [10,0,1] 给出未归一方向 [0.1,0,1]，归一化后约为 [0.099504,0,0.995037]；o=0，所以矩也是 0，Plücker 向量为 [0,0,0,0.099504,0,0.995037]。若只把外参 E 输入网络，这一焦距与离轴位置的信息不会自动出现；这正是第二条分支有存在价值的具体几何原因。</p>
+</section>
+
+<section class="doc-block" id="dual-camera-injection">
+  <h2>7. 双分支注入源码：条件不是只加一次，而是进入 30 个块的自注意力</h2>
+  <p>论文式 (1)–(5) 概括为 C<sub>extrinsic</sub>=MLP(flatten E)，C<sub>Plücker</sub>=Conv(P)，再与镜头视觉 latent 相加。源码给出了更完整的结构。外参先在 <code>WanT2V.generate</code> 按 11、10 个时间片重复，得到 [1,21,12]；每个 Wan 块将它复制到该块空间网格，展平成 [1,L,12]，经 <code>Linear(12,1536)</code> 与两层 Linear+GELU 的 transfer layer，得到 C<sub>E</sub>:[1,L,1536]。论文说外参编码器从 ReCamMaster 初始化、transfer layer 零初始化；公开生成代码则先用线性层占位，再从 <code>encoder.pt</code> 与 <code>trans.pt</code> 读取作者检查点，不能将初始化占位误认为最终权重。</p>
+  <p>Plücker 分支先得到 [1,21,480,832,6]，换成 [1,6,21,480,832]。<code>patch_embedding_cam</code> 实际包含四个 Conv3d，核和步长均为 (1,2,2)：6→1536→1536→1536→1536，前三层后各有 GELU。输出经展平成为 [1,32760,1536]，空间尺寸与视觉 token 的 30×52 完全对齐。每个块还有 <code>Linear(1536,1536)</code> 的 <code>cam_encoder1</code>，将其作为 C<sub>P</sub> 加到自注意力输入。</p>
+  <div class="math-scroll"><div class="math">a = LN(x)·(1+e₁)+e₀+C<sub>E</sub>+C<sub>P</sub>，　y=P<sub>proj</sub>(SelfAttn(a,M<sub>v</sub>))，　x←x+e₂⊙y<span class="equation-number">(3)</span></div></div>
+  <p>因此“z′=z+C<sub>E</sub>+C<sub>P</sub>”是论文的模块级抽象，源码精确位置是<strong>经过 norm 和时间调制之后的 self-attention 输入</strong>，而不是在 VAE latent 或视觉 patch embedding 上只加一次。Q、K 都由 a 投影并施加 RoPE，V 也由 a 投影，所以相机可改变注意力的匹配和内容；<code>projector</code> 初始化为单位矩阵，训练后属于被更新的 Wan 模型参数。残差门控 e₂、后续 cross-attention 和 FFN 继续传播相机影响。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/UknowSth/ShotDirector/blob/102f52cf89bd5a5e2766598eaa32f596ee620f82/wan/modules/model.py#L331-L375">wan/modules/model.py:331–375</a> · 每层双分支融合（保留实际注入位置）</span><pre><code>cam_emb = self.transfer_layer(self.cam_encoder(camera_info_recam))
+cam_emb = cam_emb * use_camera
+cam_emb1 = self.cam_encoder1(camera_info)
+cam_emb1 = cam_emb1 * use_camera
+# 下面以两路均存在为准；e[1],e[0] 是该层的时间调制。
+y = self.projector(self.self_attn(
+    self.norm1(x).float() * (1 + e[1]) + e[0] + cam_emb + cam_emb1,
+    seq_lens, grid_sizes, freqs, attn_mask))
+with amp.autocast(dtype=torch.float32):
+    x = x + y * e[2]</code></pre></div>
+  <p>为什么不用单一替代表示？只输入 E 的 12 维分支紧凑、易与已有 ReCamMaster 编码器衔接，却省略 K，也没有像素射线空间对应；只输入 Plücker 图包含内参与空间方向，却需要全分辨率卷积和更多计算，且真实视频的位姿噪声可能让训练不稳定。二者相加提供互补条件，而不是数学上证明“完全无冗余”。第 4.3 节消融中去掉任一支路都会让 RotErr/TransErr 比完整模型差，支持这种互补性，但不证明所有场景下双分支都是最优。</p>
+  <div class="doc-note"><p><strong>死代码不是有效分支。</strong><code>WanAttentionBlock.__init__</code> 还定义了 <code>cam_attn</code>、<code>norm_cam</code>、<code>modulation_cam</code> 等占位，forward 里也有额外 camera-self-attention 分支；公开 <code>generate.py</code> 没有实例化这些模块，默认只走上面的双路加法。不能因看到类属性就把方法扩写成“三套相机注意力”。</p></div>
+</section>
+
+<section class="doc-block" id="shot-mask-visual">
+  <h2>8. 视觉 shot-aware mask：局部镜头 + 全片首帧，以及源码中的随机开放概率</h2>
+  <p>把 token 按顺序 (f,h,w) 展开后，每个 query 对应某个镜头中的一个潜变量时空位置。设当前镜头为 s(q)，本镜头 token 集合为 𝒮<sub>s(q)</sub>，全片第一个 patch 时间片为 𝒢={f=0 的所有空间 token}。默认 p=0 时，视觉可见集合是 Ω<sub>v</sub>(q)=𝒮<sub>s(q)</sub>∪𝒢。注意力 logits 对允许位置不变，对禁止位置加 −∞，softmax 分母也只在允许集合上归一化：</p>
+  <div class="math-scroll"><div class="math">A<sub>qj</sub>=softmax<sub>j∈Ω(q)</sub>(Q<sub>q</sub>K<sub>j</sub><sup>T</sup>/√d)，　Attn(Q,K,V;M)=AV<span class="equation-number">(4)</span></div></div>
+  <p>为什么不是两个镜头完全断开？全片首帧像一个轻量视觉锚点，提供主体、风格和场景的共同线索；本镜头内部仍保持密集时空交互，允许动作和构图成形。为什么不是全部时刻都跨镜头？作者发现全局可见的视觉 token 容易泄漏另一个镜头的构图信息，弱化景别和视角差异，导致“不敢切”。mask 的意图是让一致性和多样性各有通道，不是用一条身份损失强行把两帧拉得一样。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/UknowSth/ShotDirector/blob/102f52cf89bd5a5e2766598eaa32f596ee620f82/wan/text2video.py#L315-L355">wan/text2video.py:315–355</a> · 21 个时间片、视觉与文本 mask 的真实构造</span><pre><code>tt,h,w = latents[0].shape[-3],latents[0].shape[-2]//2,latents[0].shape[-1]//2
+frame_tokens = h*w
+mask_info = [tt-tt//2,tt//2]      # tt=21 → [11,10]
+camera_info = camera_info.repeat_interleave(torch.tensor(mask_info),dim=0).unsqueeze(0)
+camera_info_recam = camera_info_recam.repeat_interleave(torch.tensor(mask_info),dim=0).unsqueeze(0)
+premask = torch.rand(tt*h*w,tt*h*w,device=noise[0].device) &lt; p
+premask[:,:frame_tokens] = True    # 所有 query 都能读全片第一 latent 帧
+for start,length in ((0,mask_info[0]),(mask_info[0]*frame_tokens,mask_info[1])):
+    pass                         # 原代码用 temp_index 累加；这里只展示区间含义
+# 原实现的对角块与本镜头范围等价：
+# premask[start:start+length*frame_tokens, 同范围] = True</code></pre></div>
+  <p>上面的最后几行是为了避免用新 API 替换原变量名而保留的<strong>区间释义</strong>；固定提交真正执行的是单个 <code>temp_index</code> 循环，对每个 <code>o∈mask_info</code> 将 <code>premask[temp_index:temp_index+o*frame_tokens, 同范围]=True</code>。阅读时应以链接原码为准。这个细节本身也提醒：论文图里的“local”不是按 81 张 RGB 帧直接切，而是 VAE 压缩后的 21 个时间位置按 11+10 划分。</p>
+  <p>源码还有论文正文未展开的 <code>mask_p</code>：<code>rand(L,L)&lt;p</code> 先随机生成有向连接，再强制首帧列与镜头对角块为真。p=0 对应论文定义；p&gt;0 会额外开放某些跨镜头 key，不是随机丢弃 token，也不是 dropout。这个 <code>premask</code> 在每一个适用层和三种引导分支中复用，一次生成过程中不会每层重采样。默认 dense 布尔矩阵为 L×L；在 L=32760 时，单个 bool mask 就含 1,073,297,600 项，约 1.0 GiB（十进制约 1.07GB），三次前向相同矩阵的存储可复用，但显式注意力的内存代价仍是核心瓶颈。</p>
+</section>
+
+<section class="doc-block" id="shot-mask-text-layers">
+  <h2>9. 文本 mask 与作用层：分层提示不是“全局句永远覆盖局部句”</h2>
+  <p>文本被组织成三块 512-token 的 key/value。普通模式 <code>general_pr=False</code> 时，镜头 i 的视觉 query 只能读第 i 个局部文本块；这对应公式中局部描述与视觉 token 的对齐。论文实验和公开配置开启 <code>general_prompt=True</code>，所以还要把最后一个 512 块对所有视觉 query 设为可见：镜头 0 可读 prompt[0] 与 prompt[2]，镜头 1 可读 prompt[1] 与 prompt[2]。第三条不能被误认作第三个镜头，它同时携带主体、总体故事和转场语义。</p>
+  <div class="math-scroll"><div class="math">Ω<sub>t</sub>(q)=Text<sub>s(q)</sub>∪Text<sub>global</sub>，　Q=W<sub>Q</sub>x，　K/V=W<sub>K,V</sub>[y₀,y₁,y<sub>g</sub>]<span class="equation-number">(5)</span></div></div>
+  <p>对应 mask 为 [L,1536]，镜头 0 的行允许 [0:512] 和 [1024:1536]，镜头 1 允许 [512:1024] 和 [1024:1536]。用“拼接全局与局部 K*、V*”描述时，实际实现没有另建变长张量，而是将完整 context 传入后用布尔 mask 遮蔽；语义相同，显存和 kernel 行为不同。局部描述、主体标签、转场词不再靠文本编码器单向混合后平均，而是通过可控的 key 可见性分别进入不同镜头。</p>
+  <p><strong>作用范围也有源码级精度。</strong>WanModel 以零起始层号遍历 30 块，只有 <code>start_masked_layer ≤ ii ≤ end_masked_layer</code> 才同时传视觉和文本 mask。默认配置为 18 与 26，含两端即第 18、19、…、26 共 9 层；0–17 的 18 层和 27–29 的 3 层传 <code>None</code>，完全可见。论文只说“initial layers 保持所有 token 可见”，没有指出末 3 层也恢复全连接，更没公开论文实验的精确层号；默认 YAML 是当前推理设置，不应倒填为论文唯一配置。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/UknowSth/ShotDirector/blob/102f52cf89bd5a5e2766598eaa32f596ee620f82/wan/modules/model.py#L683-L701">wan/modules/model.py:683–701</a> 与 <a class="file-ref" href="https://github.com/UknowSth/ShotDirector/blob/102f52cf89bd5a5e2766598eaa32f596ee620f82/wan/modules/attention.py#L180-L188">attention.py:180–188</a> · 逐层路由和 pre-softmax mask</span><pre><code>if ii &gt;= self.start_masked_layer and ii &lt;= self.end_masked_layer:
+    x = block(x,e0,seq_lens,grid_sizes,self.freqs,context,context_lens,
+              premask,premask_text,camera_info,camera_info_recam,use_camera)
+else:
+    x = block(x,e0,seq_lens,grid_sizes,self.freqs,context,context_lens,
+              None,None,camera_info,camera_info_recam,use_camera)
+# self/cross attention 最终共用：
+q,k,v = q.transpose(1,2),k.transpose(1,2),v.transpose(1,2)
+out = F.scaled_dot_product_attention(q,k,v,attn_mask=attn_mask,
+                                    is_causal=False,dropout_p=0.)</code></pre></div>
+  <p>这段实现将原来的 flash-attention 调用替换为 PyTorch <code>scaled_dot_product_attention</code>。这并不保证它一定采用内存高效的 fused kernel：任意显式 mask 与 dtype、形状都可能限制后端。更重要的是，mask 在 softmax 前生效；若先正常 softmax 再把禁止位置乘零，每行概率和会小于 1，注意力输出的尺度与语义都会改变。边界检查也不能只数 True 的个数：同一 query 在每个适用 self-attention 层都必须看见自己的对角块和首帧，在 cross-attention 层则必须看见正确的局部与全局文本。</p>
+</section>
+
+<section class="doc-block" id="training-stages">
+  <h2>10. 训练冻结与两阶段数据配比：先学条件接口，再联合调整注意力</h2>
+  <p>论文第 3.4 节给出的 warm-up 不是“先训练全部 Wan，再插入相机”。初始时基座来自 Wan2.1，外参编码器借 ReCamMaster，接零初始 transfer MLP；Plücker 分支随机初始化。warm-up 只训练双分支编码器，而且外参分支只训练 transfer layer，即既有外参 encoder 保持冻结。这样先让新增条件以温和增量适配 Wan 特征空间，避免一开始随机/不可靠相机信号大幅破坏通用视频先验。随后解冻 self-attention 参数，与双分支共同优化，让 Q/K/V 和输出投影真正学会在镜头边界前后利用条件。</p>
+  <p>冻结不意味着把相关前向放进 <code>no_grad</code>。例如基座 self-attention 权重冻结时，损失仍需通过它向 C<sub>E</sub>、C<sub>P</sub> 反传，才能更新相机模块；正确实现是冻结对应 <code>requires_grad</code> 并只把当前阶段参数交给优化器，而不是切断整条计算图。零初始 transfer 与 Plücker 末层在官方生成脚本中也可见：初始相机贡献接近零，利于保留 Wan 功能；但零初始化模块内部哪些层先收到梯度取决于路径，不应笼统称“所有新层从第一步都有同样梯度”。</p>
+  <p>第二阶段针对真实电影相机估计不够可靠的问题，将 SynCamVideo 合成数据混入，真实:合成为 7:3。第一阶段只用 ShotWeaver40K，Adam 学习率 1×10⁻⁴，训练 10,000 步；第二阶段学习率 5×10⁻⁵，训练 3,000 步。作者说硬件为 NVIDIA A800，但没有公布 GPU 数量、全局 batch、总训练小时和能耗，不能从 13,000 步推一个虚构训练时长。合成数据提供更可信的相机监督，真实数据提供转场语义和电影外观，这个配比是经验选择，不是理论最优比例。</p>
+  <div class="algorithm"><strong>按论文可确认的训练顺序（不是已公开训练脚本）：</strong><ol>
+    <li>加载 Wan2.1-T2V-1.3B，安装外参与 Plücker 双分支；加载 ReCamMaster 外参 encoder，transfer 零初始化，Plücker 分支按论文随机初始化。</li>
+    <li>warm-up 冻结基座和已有外参 encoder，只优化 transfer 与 Plücker 路径；训练样本按双镜头边界对齐文本、相机、mask。</li>
+    <li>在 ShotWeaver40K 上执行第一阶段 10,000 步，Adam lr=1e−4；使用 Wan flow-matching 速度回归。</li>
+    <li>解冻 self-attention 进行联合优化；第二阶段混入 SynCamVideo，按真实:合成=7:3，3,000 步，lr=5e−5。</li>
+    <li>保存基座增量、外参 encoder 和 transfer 等对应权重。公开推理分别读取 <code>model.pt</code>、<code>encoder.pt</code>、<code>trans.pt</code>；训练保存格式与 EMA 细节未公开。</li>
+  </ol></div>
+  <div class="code-block"><span class="code-label">教学伪代码 · 非官方源码：只表达论文披露的冻结边界，不是可复现训练器</span><pre><code># 未公开的 σ 采样、数据 loader、分布式与 EMA 不在此虚构。
+for p in wan.parameters(): p.requires_grad = False
+for p in pretrained_extrinsic_encoder.parameters(): p.requires_grad = False
+for p in transfer_layer.parameters(): p.requires_grad = True
+for p in plucker_branch.parameters(): p.requires_grad = True
+optimizer = Adam(list(transfer_layer.parameters())+
+                 list(plucker_branch.parameters()),lr=1e-4)
+# 10k steps 后，解冻 self-attention，再建立/迁移优化器状态；
+# 第二阶段以 lr=5e-5、real:synthetic=7:3 训练 3k steps。
+# 注意：官方没有公开此伪代码对应的 train.py。</code></pre></div>
+  <p>与全量从第一步微调相比，warm-up 更保护已有生成能力，但可能限制早期跨模态协同；与完全冻结 Wan 相比，后续解冻 self-attention 给模型更大适应性，却增加优化参数、显存和灾难性遗忘风险。两种替代方案都合理，但不能从消融表推断哪一个一定更省显存，因为表中没有参数量、峰值内存或吞吐对照。</p>
+</section>
+
+<section class="doc-block" id="inference-and-guidance">
+  <h2>11. 推理全链路：同一份噪声、三次前向、两种 classifier-free guidance</h2>
+  <p>推理从 z₁∼N(0,I) 开始，而不是先编码参考视频。三条文本经 UMT5，负提示复制三份得到形状一致的负条件。相机配置按 [11,10] 扩展，视觉与文本 mask 只创建一次。对 50 个 UniPC 时刻，每次都运行：v<sub>cond</sub>=模型(正分层文本,相机开)，v<sub>text</sub>=模型(正分层文本,相机关)，v<sub>null</sub>=模型(负文本,相机关)。注意第二项不是普通意义上的“只有文本的无条件分支”，它是用于分离相机贡献的正文本参考。</p>
+  <div class="math-scroll"><div class="math">v̂=v<sub>null</sub>+s<sub>cam</sub>(v<sub>cond</sub>−v<sub>text</sub>)+s<sub>text</sub>(v<sub>text</sub>−v<sub>null</sub>)<span class="equation-number">(6)</span></div></div>
+  <p>展开可得 v̂=s<sub>cam</sub>v<sub>cond</sub>+(s<sub>text</sub>−s<sub>cam</sub>)v<sub>text</sub>+(1−s<sub>text</sub>)v<sub>null</sub>。默认 s<sub>cam</sub>=15、s<sub>text</sub>=6，所以 v<sub>text</sub> 的系数为 −9；这不是笔误，也不是普通单一 CFG 能表达的设置。相机差分衡量“在相同文本下打开相机会怎样改变速度”，文本差分衡量“在相机关闭时正文本相对负文本的贡献”。两者都做大尺度外推，可增强控制，也可能放大过饱和、几何畸变或条件冲突。不能用熟悉的 CFG=5 来猜默认行为。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/UknowSth/ShotDirector/blob/102f52cf89bd5a5e2766598eaa32f596ee620f82/wan/text2video.py#L358-L390">wan/text2video.py:358–390</a> · 三前向、双引导、UniPC 和 VAE</span><pre><code>noise_pred_cond = self.model(latent_model_input,t=timestep,**arg_c)[0]
+noise_pred_uncond = self.model(latent_model_input,t=timestep,**arg_null)[0]
+noise_pred_text = self.model(latent_model_input,t=timestep,**arg_text)[0]
+noise_pred = (noise_pred_uncond
+    + cam_guide_scale*(noise_pred_cond-noise_pred_text)
+    + guide_scale*(noise_pred_text-noise_pred_uncond))
+temp_x0 = sample_scheduler.step(noise_pred.unsqueeze(0),t,
+    latents[0].unsqueeze(0),return_dict=False,generator=seed_g)[0]
+latents = [temp_x0.squeeze(0)]
+videos = self.vae.decode(latents)</code></pre></div>
+  <p>相机关闭通过 <code>use_camera=0</code> 乘到每个块的 C<sub>E</sub> 和 C<sub>P</sub> 实现，相机张量本身仍被编码，不是完全跳过卷积计算。因此“三次前向”已经描述主要 DiT 成本，但不能简单说相机分支只运行一次；其卷积在每个模型调用前都执行。默认 t5_cpu 和 offload_model 用于把文本编码器/模型在 CPU 与 GPU 间转移，降低驻留显存却增加传输开销。UniPC 的 shift=8 将噪声调度映射为 σ′=8σ/(1+7σ)，改变时刻分配，不等价于把训练分辨率或帧数放大 8 倍。</p>
+  <p>当 50 步结束，latent 仍是 [1,16,21,60,104]，经 VAE 解码为 [3,81,480,832]。<code>cache_video</code> 以 16 fps 写入，所以时长为 81/16≈5.0625 秒。这解释了公开推理样例是约 5 秒，而训练数据候选时长为 5–12 秒：两者不矛盾，训练剪辑可重采样到固定帧数。不要写成“输出两个 81 帧镜头”，总数就是 81 帧。</p>
+</section>
+
+<section class="doc-block" id="results-and-ablation">
+  <h2>12. 实验与消融应怎样读：高分一致性可能恰好意味着“不敢切”</h2>
+  <p>论文评价集为 90 条带分层文本和相机位姿的提示，四类数量是 cut-in 24、cut-out 26、shot/reverse shot 25、multi-angle 15。Transition Confidence 用 TransNetV2 的逐帧转场概率取最大值 max σ(d)，只回答“是否有清晰转场”，不知道类型是否正确。Type Accuracy 由 Qwen 分类并与提示真值比较，回答“类型是否符合要求”。整体质量还包括美学、成像、ViCLIP 文本视频一致性与 FVD；跨镜头语义一致性用各镜头 ViCLIP 特征，视觉一致性平均主体 DINOv2 与背景 DreamSim 相似度。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>论文表 2 消融</th><th>Confidence↑</th><th>Type Acc↑</th><th>FVD↓</th><th>Semantic / Visual↑</th></tr></thead><tbody>
+    <tr><td>无 shot-aware mask</td><td>0.7572</td><td>0.5422</td><td>70.36</td><td>0.7183 / 0.7910</td></tr>
+    <tr><td>无 semantic mask</td><td>0.8913</td><td>0.6428</td><td>71.54</td><td>0.6901 / 0.7761</td></tr>
+    <tr><td>无 visual mask</td><td>0.8044</td><td>0.5583</td><td>69.47</td><td>0.7909 / 0.8052</td></tr>
+    <tr><td>无训练</td><td>0.1402</td><td>0.2489</td><td>70.71</td><td>0.8419 / 0.8256</td></tr>
+    <tr><td>无第二阶段</td><td>0.8615</td><td>0.6300</td><td>68.97</td><td>0.7713 / 0.8076</td></tr>
+    <tr><td>完整模型</td><td><strong>0.8956</strong></td><td><strong>0.6744</strong></td><td><strong>68.45</strong></td><td>0.7918 / 0.8251</td></tr>
+  </tbody></table></div>
+  <p>完整模型相对无 mask 的最大收益是转场控制；视觉 mask 对此尤其重要，因为遮蔽另一镜头的大量内容能减少构图泄漏。语义 mask 的 Confidence 0.8913 接近完整模型，但语义一致性明显低，支持作者“文本层次主要平衡一致性”的解释。无训练版本语义/视觉一致性却最高，不是它更懂人物，而是低 Confidence 0.1402 表明它经常不形成明显多镜头；几乎保持同一画面当然容易让相邻段特征相似。所以任何“consistency 越高越好”的独立排行榜都可能奖励失败。</p>
+  <p>相机消融中，完整模型 RotErr/TransErr=0.5907/0.5393；无相机为 0.6330/0.5740，无 Plücker 为 0.6262/0.5727，无外参为 0.5972/0.5445。去掉外参的损失小于去掉 Plücker，作者据此认为内参与空间射线图贡献更大。然而这些数值不提供误差棒或显著性检验，不能宣称任一支路在所有提示上必然贡献相同；控制精度和文本/视觉转场准确性也是不同维度。主表 ShotDirector 的 Type Acc=0.6744、FVD=68.45，均为<strong>论文报告而非本地实测</strong>；公开仓库的 3 条 prompt 与评估提示工具不足以一键复算 90 条协议。</p>
+</section>
+
+<section class="doc-block" id="cost-and-implementation-gaps">
+  <h2>13. 成本、复现缺口与扩展边界：公开推理不等于完整可复现</h2>
+  <p>README 声明单张 A800 生成一个样本约 15 分钟、约 30GB。这个数字应结合 50 步、每步三次完整 1.3B DiT 前向、L=32760、显式注意力 mask、CPU offload 和 81 帧 VAE 解码理解；不能当作任意 GPU 的保证，也不能把 50 步误写成 50 次总前向。粗略只按 DiT 调用计，一次视频至少有 150 次模型前向，另有每次的相机卷积与三次文本/负文本分支相关计算。本文没有实测吞吐、显存或功耗。</p>
+  <p>显式视觉 mask 的 L² 项提供了可量化的警告：32760²=1,073,297,600 个布尔项，约 1.0 GiB；若某后端实例化 FP16  logits/权重矩阵，单项矩阵约 2.0 GiB，12 头与中间激活还会扩大开销。实际 PyTorch SDPA 可能选择不物化完整权重的高效实现，因此这里只是数据规模推导，不是测得峰值。减少分辨率或帧数会改变 L 与镜头边界，不是只改输出设置；简单缩短 mask 区间则会改变方法本身。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>复现环节</th><th>固定提交已提供</th><th>仍缺或必须注意</th></tr></thead><tbody>
+    <tr><td>推理与权重</td><td>生成入口、Wan 改造、YAML、三个检查点路径</td><td>强依赖 Slurm 环境变量与固定 prompt 文件，不是通用 CLI</td></tr>
+    <tr><td>训练</td><td>论文阶段、步数、lr、冻结策略</td><td>train.py、batch、数据采样、EMA、完整配置未公开</td></tr>
+    <tr><td>ShotWeaver</td><td>论文筛选阈值、统计、标注模型</td><td>数据、完整 VLM prompts 的可执行构建链未公开</td></tr>
+    <tr><td>评价</td><td>3 条示例 JSON、内参调整工具</td><td>90 条完整集合、指标总装、模型版本/解码参数未集齐</td></tr>
+    <tr><td>扩展</td><td>保留 Wan 模块，论文展示迁移 VACE 参考视频能力</td><td>参考图不是基本 T2V 接口的主体轨迹；扩展效果非本地验证</td></tr>
+  </tbody></table></div>
+  <p>代码入口还有实际可移植性限制：<code>generate.py</code> 在模块顶层读取 <code>SLURM_LOCALID</code>、<code>SLURM_PROCID</code>、<code>SLURM_NTASKS</code>，普通单机 shell 若未设置会直接报错；随后导入 <code>evaluation.eval_prompts</code> 并遍历其中的 prompts。想换自定义故事板需要改 JSON 或入口，而不是 <code>--prompt</code> 传一句话。公开 README 的 <code>python generate.py</code> 也没有展开这些环境准备。这是静态代码能够确认的部署注意点，不是本地运行失败日志。</p>
+  <p>方法扩展同样应保持边界。论文展示将 VACE 模块权重直接迁移到 ShotDirector，以参考图生成指定主体的多镜头视频，说明基座接口仍有兼容性；这不意味着基础模型原生支持任意主体轨迹、长片自动分镜或多于两个镜头。附录将更长、更复杂转场列为未来工作，当前数据集刻意只含双镜头。直接循环调用模型拼接更多镜头，会重新引入外部拼接一致性难题，不能无条件称为原模型的内生能力。</p>
+</section>
+
+<section class="doc-block" id="failure-debugging">
+  <h2>14. 失败调试：沿“文本—几何—mask—引导—解码”定位，不要只加采样步</h2>
+  <p>论文附录明确展示多主体外观混合：不同人物的视觉特征被生成到同一主体上。这说明全局主体标签并没有建立可靠的一对一实例绑定。作者建议未来加入 bounding-box 级标注，恰好反证当前接口没有框级约束。调试时应先交换 prompt[0] 与 prompt[1] 的人物标签，保持其余条件固定，看混合是否随局部文本走；再只改全局描述，判断身份线索来自哪条文本；最后记录各镜头 cross-attention mask，排除镜头 0 错读镜头 1 描述。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>症状</th><th>优先检查</th><th>定位方法 / 可行处理</th></tr></thead><tbody>
+    <tr><td>没有明确切镜</td><td>模型权重是否加载、mask 层 18–26、转场类型与 camera 差异</td><td>比较无训练/无 mask 对照；检查对角块与首帧列，不要盲目提高视觉一致性</td></tr>
+    <tr><td>切了但类型不对</td><td>第三条文本是否启用、局部景别描述是否与类型冲突</td><td>固定 seed 只改 cut-in/cut-out 与对应相机；用同一 VLM 协议分类，区分检测与类型错误</td></tr>
+    <tr><td>人物或背景跨镜头泄漏</td><td>文本可见范围、主体属性歧义、mask_p</td><td>保存 [L,1536] 文本 mask；默认 p=0；用独立主体属性与框级标注作为扩展实验</td></tr>
+    <tr><td>相机运动或焦距不遵循</td><td>w2c/c2w 是否颠倒、K 是否随 resize 同步、双分支权重</td><td>先算射线方向与 R 正交性，再比较 v_cond−v_text；不要只调大 cam guidance</td></tr>
+    <tr><td>畸变、过饱和、细节崩坏</td><td>默认 s_cam=15、s_text=6 的强外推与条件冲突</td><td>以固定 seed 分别扫两个尺度；同时记录 RotErr、类型准确率和美学，而非只看一种控制</td></tr>
+    <tr><td>启动即缺环境变量/显存异常</td><td>Slurm 变量、CUDA/flash-attn 依赖、显式 L×L mask</td><td>用环境配置或改单机入口；固定日志记录硬件、shape、offload、实际 SDPA 后端</td></tr>
+  </tbody></table></div>
+  <p>一个特别有效的隔离试验是分别将 <code>use_camera</code> 置 0、1，同时固定文本、噪声、UniPC 时刻与 mask。若 C<sub>E</sub> 和 C<sub>P</sub> 确实为零/非零，而预测完全不变，优先检查 encoder/transfer 权重是否真正匹配加载，而非先怪 prompt。若速度差异极大且画面崩坏，则检查 15 倍相机差分是否把真实数据的位姿噪声放大。这里建议的诊断是工程实践，不是论文额外实验结果。</p>
+  <p>对“切镜发生位置不对”的问题，还要认识到公开版本只将 21 个 latent 时间片分为 11+10，没有独立 cut-at-frame 控件。因此不能通过改文本中的“第 40 帧切换”就期待精确帧级定位。若改 <code>mask_info</code>，必须同步改相机重复、两个文本段的对应范围、首帧集合与数据分布，并接受这已偏离公开默认。镜头边界由 learned prior 与结构化条件共同形成，不是精确的编辑器时间线。</p>
+</section>
+
+<section class="doc-block" id="teaching-implementation">
+  <h2>15. 可运行教学实现：用 NumPy 检查几何和 mask，而不是再写一个假 DiT</h2>
+  <p>作者代码已经公开，最有价值的教学补充不是虚构另一个 1.3B 网络，而是把容易出错、又不需要 GPU 权重的部分写成可测试函数。下面这段纯 NumPy 实现对应 <code>Camera.output_plucker</code> 的坐标约定与论文式 (2)，同时显式检查 R 正交性、行列像素中心和输出形状。它不是官方文件，也不是生成模型；价值在于能在复现前排除几何错误。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：可直接运行的 Plücker 参考实现与几何断言</span><pre><code>import numpy as np
+
+def plucker_rays(extrinsic, intrinsic, height, width):
+    E = np.asarray(extrinsic,dtype=np.float64)
+    K = np.asarray(intrinsic,dtype=np.float64)
+    assert E.shape == (3,4) and K.shape == (3,3)
+    R = E[:,:3]
+    assert np.allclose(R.T@R,np.eye(3),atol=1e-5)
+    assert np.isclose(np.linalg.det(R),1.0,atol=1e-5)
+    w2c = np.eye(4); w2c[:3] = E
+    c2w = np.linalg.inv(w2c)
+    u,v = np.meshgrid(np.arange(width)+0.5,
+                      np.arange(height)+0.5)
+    pixels = np.stack([u.ravel(),v.ravel(),
+                       np.ones(height*width)],axis=0)
+    d = c2w[:3,:3] @ np.linalg.inv(K) @ pixels
+    d = d / np.linalg.norm(d,axis=0,keepdims=True)
+    o = np.broadcast_to(c2w[:3,3,None],d.shape)
+    moment = np.cross(o.T,d.T).T
+    return np.concatenate([moment,d],axis=0).T.reshape(height,width,6)
+
+K = np.array([[100.,0.,0.],[0.,100.,0.],[0.,0.,1.]])
+E = np.concatenate([np.eye(3),np.zeros((3,1))],axis=1)
+P = plucker_rays(E,K,1,2)   # 第二像素 u=1.5，方向 x=0.015
+assert P.shape == (1,2,6)
+assert np.allclose(np.linalg.norm(P[...,3:],axis=-1),1.0)
+assert np.allclose(P[0,0,:3],0.0)  # o=0 ⇒ o×d=0</code></pre></div>
+  <p>注意此数值例使用像素中心 +0.5，所以第二个像素的 u=1.5，而不是第 6 节为手算简便采用的 [10,0,1]。要验证 Plücker 矩的不变量，可取 o′=o+αd，再确认 cross(o′,d)=cross(o,d)；要验证 c2w 与 w2c 的含义，可对同一世界点计算 E 变换与逆变换，确认恢复原点。若测试在非整数平移后错误地要求 moment 不变，则测试本身就已经混淆“沿光线滑动”和“任意平移”。</p>
+  <p>下面的 mask 构造保留官方核心语义，但用小尺寸返回可读的镜头索引和布尔矩阵，避免在 CPU 教学中创建 32760² 大数组。它同时体现三点：镜头长度按 latent 而非 RGB 计算；视觉 query 总能读全片第一帧；全局文本不是第三个镜头。这些函数可成为接入作者 PyTorch 代码前的参考输出。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：小型视觉/文本 mask、逐行不变量与镜头边界测试</span><pre><code>import numpy as np
+
+def shot_masks(latent_lengths=(3,2), hw=2, text_len=4, p=0.0):
+    assert len(latent_lengths) == 2 and min(latent_lengths) &gt; 0
+    N = sum(latent_lengths)*hw
+    rng = np.random.default_rng(7)
+    visual = rng.random((N,N)) &lt; p
+    visual[:,:hw] = True                 # 全片首 latent 帧的所有空间 token
+    text = np.zeros((N,3*text_len),dtype=bool)
+    start = 0
+    for shot,length in enumerate(latent_lengths):
+        stop = start + length*hw
+        visual[start:stop,start:stop] = True
+        text[start:stop,shot*text_len:(shot+1)*text_len] = True
+        start = stop
+    text[:,2*text_len:3*text_len] = True  # 共享主体、总叙事与转场语义
+    assert visual.shape == (N,N) and text.shape == (N,3*text_len)
+    assert np.all(visual[:,:hw])
+    assert np.all(text[:,2*text_len:])
+    # 对角块36+16，首帧列20；首帧与第一镜头重叠6×2=12，总计60。
+    assert visual.sum() == 36 + 16 + 20 - 12
+    return visual,text
+
+V,T = shot_masks()
+# 第一镜头有 3×2=6 token，第二镜头有 2×2=4 token。
+assert not V[0,6] and V[6,6]       # 默认不读另一镜头；本镜头可读
+assert T[0,:4].all() and not T[0,4:8].any()
+assert T[-1,4:8].all() and not T[-1,:4].any()
+# 切镜必须改变至少一个条件边界；仅交换全局文本不会改变局部文本 mask。</code></pre></div>
+  <p>教学函数采用与官方一致的“布尔 True 为允许”约定，可直接对照 PyTorch SDPA。它没有实现官方 <code>repeat_interleave</code> 后的相机卷积、RoPE 或多头注意力，不应把通过这两个测试说成“模型已复现”。测试只在本地 NumPy 环境运行逻辑时才有意义；正文保留代码是为了让读者在自己的隔离环境复核。更大的 PyTorch 测试应进一步确认 False 行经过 softmax 后概率严格为 0、每行权重和为 1。</p>
+</section>
+
+<section class="doc-block" id="tests-and-reproduction-checklist">
+  <h2>16. 单元测试与复现清单：先证条件路径正确，再评价电影感</h2>
+  <p>固定提交没有针对 ShotDirector 的 pytest 套件，因此以下测试是教学建议，不是作者已有测试报告。最小测试集应覆盖张量形状、几何恒等式、可见性、零初始化、梯度路径和引导恒等式。尤其是冻结测试：用小型 Wan block 替代 1.3B 模型，先执行 warm-up 一步，确认基座与已有外参 encoder 权重逐值不变，而 transfer/Plücker 至少一个参数有梯度；再解冻 self-attention，确认 q/k/v 参数确实改变。只断言 <code>loss.isfinite()</code> 无法发现 mask 或条件接错。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：纯数值双引导恒等式与梯度边界测试规范</span><pre><code>import numpy as np
+
+def two_way_guidance(v_null,v_text,v_cond,s_text=6.0,s_cam=15.0):
+    # 与 text2video.py 的操作顺序一致。
+    return v_null+s_cam*(v_cond-v_text)+s_text*(v_text-v_null)
+
+def test_guidance_identities():
+    a,b,c = [np.array([x],dtype=float) for x in (1.,2.,4.)]
+    assert np.allclose(two_way_guidance(a,b,c,0,0),a)  # 两种引导均零 → 无条件
+    assert np.allclose(two_way_guidance(a,b,c,1,0),b)  # s_cam=0 仍保留文本分支
+    assert np.allclose(two_way_guidance(a,b,b,6,15),   # cond=text 时相机差分为零
+                       two_way_guidance(a,b,b,6,0))
+
+def test_freeze_contract(step,base,old_encoder,transfer,plucker):
+    before = [x.copy() for x in base]
+    step()  # 由接入者提供小型 PyTorch 模型的单步更新
+    assert all(np.array_equal(a,b) for a,b in zip(before,base))
+    assert any(x.grad is not None for x in transfer)
+    assert any(x.grad is not None for x in plucker)
+    assert all(x.grad is None for x in old_encoder)</code></pre></div>
+  <p>可执行的验收顺序应是：第一，确认提交、配置文件、权重文件和 Python/CUDA 依赖被记录；第二，用 21×30×52 形状手算验证 32760 token 与 [11,10] 镜头；第三，用一条 prompt 在开启/关闭全局文本、视觉 mask、两个相机分支时保存中间形状；第四，固定 seed 检查三前向与双 guidance 公式；第五，解码后核对 81 帧与 16 fps；最后才运行 TransNetV2、Qwen、ViCLIP、FVD、DINOv2 与 DreamSim。若前五步没通过，最终“电影感”评价没有意义。</p>
+  <p>论文评测还依赖多个外部模型，公平比较必须锁定 VLM prompt、抽帧策略、解码分辨率、种子与真实视频参考集。Transition Confidence 最大帧概率对单个闪光也敏感，Type Accuracy 又受 VLM 识别能力影响，不能当成人工电影语言评价的完美替代。至少应配合人工看完整双镜头，分别标注“是否切、切在哪、类型、主体绑定、构图与运动”，并报告方差。本文没有运行这些模型，也没有把论文表格当本地复现结果。</p>
+</section>
+
+<section class="doc-block doc-sources" id="sources">
+  <h2>17. 来源、证据分级与阅读结论</h2>
+  <p><strong>一句话结论：</strong>ShotDirector 的真正贡献是把双镜头转场从“帧之间突然变了”改写为可条件化的导演决策空间：局部/全局文本规定叙事与转场语义，外参与 Plücker 图提供摄影参数，受限注意力平衡镜头差异与全片一致性，Wan flow-matching 基座在整段 latent 上完成联合生成。它没有独立的剪辑规划 LLM、主体轨迹网络或后期拼接器；这些边界与公式同样重要。</p>
+  <ul>
+    <li><strong>论文一手来源：</strong><a href="https://arxiv.org/abs/2512.10286v1">arXiv:2512.10286v1 摘要与版本</a>；<a href="https://arxiv.org/html/2512.10286v1">完整 HTML（方法、实验、附录 A–E）</a>。作者、日期、数据阈值、训练步数、表 1–5 和失败案例以本地完整原文核对。</li>
+    <li><strong>作者项目与公开范围：</strong><a href="https://uknowsth.github.io/ShotDirector/">ShotDirector 官方项目页</a>；<a href="https://github.com/UknowSth/ShotDirector/tree/102f52cf89bd5a5e2766598eaa32f596ee620f82">作者官方仓库固定提交 102f52cf</a>；<a href="https://github.com/UknowSth/ShotDirector/blob/102f52cf89bd5a5e2766598eaa32f596ee620f82/README.md">README：推理安装、检查点和 A800 成本声明</a>；<a href="https://huggingface.co/NumlockUknowSth/ShotDirector">README 所链接的模型页</a>。本文未下载/加载大模型权重。</li>
+    <li><strong>逐行源码：</strong><a href="https://github.com/UknowSth/ShotDirector/blob/102f52cf89bd5a5e2766598eaa32f596ee620f82/generate.py">generate.py：相机几何、模块初始化、权重加载、输入输出</a>；<a href="https://github.com/UknowSth/ShotDirector/blob/102f52cf89bd5a5e2766598eaa32f596ee620f82/wan/text2video.py">wan/text2video.py：21→11+10、mask、三前向双引导与 UniPC</a>；<a href="https://github.com/UknowSth/ShotDirector/blob/102f52cf89bd5a5e2766598eaa32f596ee620f82/wan/modules/model.py">wan/modules/model.py：Wan block、双分支逐层注入、mask 层路由</a>；<a href="https://github.com/UknowSth/ShotDirector/blob/102f52cf89bd5a5e2766598eaa32f596ee620f82/wan/modules/attention.py">wan/modules/attention.py：SDPA 与布尔 mask</a>。</li>
+    <li><strong>配置与数据接口：</strong><a href="https://github.com/UknowSth/ShotDirector/blob/102f52cf89bd5a5e2766598eaa32f596ee620f82/configs/inference.yaml">inference.yaml：81 帧、50 步、6/15 引导、18–26 mask 层</a>；<a href="https://github.com/UknowSth/ShotDirector/blob/102f52cf89bd5a5e2766598eaa32f596ee620f82/wan/configs/wan_t2v_1_3B.py">wan_t2v_1_3B.py：VAE、patch、1536/30/12/8960</a>；<a href="https://github.com/UknowSth/ShotDirector/blob/102f52cf89bd5a5e2766598eaa32f596ee620f82/evaluation/prompts.json">prompts.json：3 条真实分层输入示例</a>。</li>
+    <li><strong>基座和工具原始文献：</strong><a href="https://arxiv.org/abs/2503.20314">Wan</a>；<a href="https://arxiv.org/abs/2409.12191">Qwen2-VL</a>；<a href="https://arxiv.org/abs/2503.11647">ReCamMaster</a>；SynCamMaster、VGGT、TransNetV2、ImageBind 等均按论文引用，仅用于说明上游来源，不把它们的实现细节写成 ShotDirector 自有代码。</li>
+  </ul>
+  <div class="doc-warning"><strong>最终边界：</strong>本文是“原论文 + 已公开固定提交推理源码”的源码级精读，不是对未公开训练工程的猜测。教学 NumPy 与测试代码只用于验证数学/掩码/梯度约定；论文效果、作者 README 的 15 分钟和 30GB 都未在本地复测。两个交付文件只是本地阅读素材，未发布、未修改站内索引、未执行 git 提交。</div>
+</section>
+</main>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const nav = document.querySelector('.toc-rail');
+  const targets = [...document.querySelectorAll('section[id]')].filter(
+    section => !section.classList.contains('no-toc') && section.querySelector(':scope > h2')
+  );
+  const title = document.createElement('div');
+  title.className = 'toc-title';
+  title.textContent = document.body.dataset.toc || '本文目录';
+  const links = targets.map(target => {
+    const a = document.createElement('a');
+    a.href = '#' + target.id;
+    a.dataset.target = target.id;
+    a.textContent = target.querySelector(':scope > h2').textContent.trim();
+    a.title = a.textContent;
+    a.setAttribute('aria-label', a.textContent);
+    return a;
+  });
+  if (nav) nav.replaceChildren(title, ...links);
+  const setActive = id => links.forEach(a => a.classList.toggle('active', a.dataset.target === id));
+  if (targets[0]) setActive(targets[0].id);
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries.filter(e => e.isIntersecting).sort(
+        (a,b) => Math.abs(a.boundingClientRect.top)-Math.abs(b.boundingClientRect.top))[0];
+      if (visible) setActive(visible.target.id);
+    }, {rootMargin:'-12% 0px -68% 0px',threshold:.01});
+    targets.forEach(t => observer.observe(t));
+  }
+  const fallback = text => {
+    const area = document.createElement('textarea');
+    area.value = text; area.style.position='fixed'; area.style.opacity='0';
+    document.body.appendChild(area); area.select(); document.execCommand('copy'); area.remove();
+  };
+  document.querySelectorAll('.code-block').forEach(block => {
+    const code = block.querySelector('pre code'); if (!code) return;
+    const button = document.createElement('button');
+    button.type='button'; button.className='copy-code'; button.textContent='复制';
+    block.appendChild(button);
+    button.addEventListener('click', async () => {
+      try {
+        if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(code.innerText);
+        else fallback(code.innerText);
+        button.textContent='已复制';
+      } catch (_) {
+        try { fallback(code.innerText); button.textContent='已复制'; }
+        catch (_) { button.textContent='复制失败'; }
+      }
+      setTimeout(() => button.textContent='复制',1600);
+    });
+  });
+});
+</script>
+</body></html>
