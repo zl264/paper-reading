@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HumanVid：相机可控的人像动画数据与模型｜论文深度精读</title><style>
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HumanVid：相机可控人体动画与数据构建｜深度精读</title><style>
 :root {
   --page: #ffffff;
   --ink: #2f302d;
@@ -668,7 +668,7 @@ a:hover {
   }
 }
 
-  
+
 
     .doc-page { --code-bg: #151922; }
     .doc-block h3 { margin: 32px 0 10px; color: var(--ink); font-size: 19px; line-height: 1.45; }
@@ -712,23 +712,574 @@ a:hover {
       .code-block { break-inside: avoid; }
       .math-scroll { overflow: visible; }
     }
-   .doc-page{max-width:1520px}.doc-block h3{margin:28px 0 10px;font-size:19px}.reading-note{color:var(--muted);font-size:14px}.lead{font-size:17px}.paper-nav{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;font-size:13px}.math-scroll{width:fit-content;max-width:100%;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;margin:14px 0}.math{padding:13px 16px;width:max-content;font-family:"Cambria Math",Cambria,serif;font-size:17px;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0;background:#151922;border-radius:14px;overflow:hidden}.code-block pre{padding:47px 20px 20px;overflow:auto;max-width:100%;color:#e5e7eb;font-size:13px;line-height:1.65}.code-label{position:absolute;top:12px;left:18px;color:#9aa4b2;font-size:12px}.copy-code{position:absolute;right:9px;top:8px;background:#202633;color:#cbd5e1;border:1px solid #3a4352;border-radius:7px;padding:4px 9px;font-size:12px;cursor:pointer}.table-frame{width:100%;overflow:auto;border:1px solid var(--line);border-radius:14px}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px}.doc-data-table th,.doc-data-table td{padding:11px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}.doc-data-table th{background:var(--soft)}.doc-warning{padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;margin:20px 0}.diagram-frame{padding:18px;overflow:auto;border:1px solid var(--line);border-radius:14px}.figure-svg{width:100%;min-width:650px;height:auto}.svg-title{font-size:16px;font-weight:600;fill:#2f302d}.svg-small{font-size:12px;fill:#5c6470}.figure-caption{color:var(--muted);font-size:14px}.file-ref{font-size:13px;color:#526d8c;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0}.checklist li{padding-left:23px;position:relative;margin:8px 0}.checklist li:before{content:'✓';position:absolute;left:0;color:#0f766e}@media print{.toc-rail,.copy-code{display:none}.doc-page{margin:0;width:100%;max-width:none}}</style></head><body><nav class="toc-rail"></nav><main class="doc-page"><header class="doc-title" id="top"><h1>HumanVid：相机可控的人像动画数据与模型</h1><p class="doc-subtitle">HumanVid 解决人像动画数据、相机运动与人体运动联合控制的问题。</p><p class="reading-note">依据 <a href="https://arxiv.org/abs/2407.17438">arXiv:2407.17438</a> 原文与公开资料阅读。本页代码为解释机制的教学实现/伪代码，未标为官方源码；未执行模型训练或推理。</p><div class="paper-nav"><a href="../index.html">论文精读首页</a><a href="../categories/video-generation.html">所属分类：视频生成与时空一致性</a></div></header>
-<section class="doc-block" id="problem"><h2>1. 任务与核心问题</h2><p>HumanVid 解决人像动画数据、相机运动与人体运动联合控制的问题。</p><p>真实/合成数据、人体姿态、相机轨迹与高质量过滤。。视频模型不仅需要图像质量，还要处理时序、内容和条件的同步；不能把单帧指标当成完整视频能力。</p><div class="doc-note"><p><strong>范围提醒：</strong>原论文与后续版本可能采用不同骨干、训练数据或推理配置。本页聚焦标题对应工作，不将后续功能混入原始方法。</p></div></section>
-<section class="doc-block" id="principle"><h2>2. 原理与条件建模</h2><p>HumanVid 解决人像动画数据、相机运动与人体运动联合控制的问题。 真实/合成数据、人体姿态、相机轨迹与高质量过滤。。可将条件视频生成概括为：</p><div class="math-scroll"><div class="math">x<sub>1:T</sub> ∼ p<sub>θ</sub>(x<sub>1:T</sub> | c<sub>content</sub>,c<sub>motion</sub>,h<sub>history</sub>)<span class="equation-number">(1)</span></div></div><p>其中 content、motion 与 history 的具体形式依方法不同。需要明确它是否逐帧自回归、是否同时生成整段、是否使用外部几何或历史，以及训练与推理时这些信息是否相同。</p></section>
-<section class="doc-block" id="architecture"><h2>3. 详细结构与数据流</h2><p>真实/合成数据、人体姿态、相机轨迹与高质量过滤。。实现时先把输入视频转换为 latent/token，再经过时间或跨视角交互，最后通过相应解码器输出帧。每一阶段的帧数、空间分辨率和条件来源必须一致。</p><div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>组件</th><th>输入</th><th>输出与检查点</th></tr></thead><tbody><tr><td>编码/压缩</td><td>RGB、文本、参考图或历史</td><td>视频 latent/token；空间和时间压缩率</td></tr><tr><td>时空/条件交互</td><td>noisy token、条件、mask/cache</td><td>交换时间与内容信息，避免未来泄漏</td></tr><tr><td>预测与解码</td><td>去噪状态或下一帧分布</td><td>噪声/速度/token，再经 VAE 或像素头</td></tr></tbody></table></div><div class="diagram-frame"><svg class="figure-svg" viewBox="0 0 1000 250" role="img" aria-label="HumanVid：相机可控的人像动画数据与模型 的数据流"><rect x="20" y="70" width="225" height="85" rx="12" fill="#eef5ff" stroke="#257de0"/><text x="132" y="107" text-anchor="middle" class="svg-title">视频 / 文本 / 控制条件</text><text x="132" y="134" text-anchor="middle" class="svg-small">输入与历史状态</text><path d="M245 112 H375" stroke="#788493"/><rect x="380" y="70" width="250" height="85" rx="12" fill="#eefaf6" stroke="#00a887"/><text x="505" y="107" text-anchor="middle" class="svg-title">时空生成与条件融合</text><text x="505" y="134" text-anchor="middle" class="svg-small">HumanVid</text><path d="M630 112 H755" stroke="#788493"/><rect x="760" y="70" width="220" height="85" rx="12" fill="#fffaf0" stroke="#d28e05"/><text x="870" y="107" text-anchor="middle" class="svg-title">输出视频 / 评价</text><text x="870" y="134" text-anchor="middle" class="svg-small">质量、同步、时延</text></svg></div></section>
-<section class="doc-block" id="implementation"><h2>4. 具体实现：核心计算代码</h2><p>下面的代码突出论文机制的输入、状态和输出，不是完整官方训练框架。真实实现还需模型权重、VAE/tokenizer、条件预处理、分布式训练与评估。</p><div class="code-block"><span class="code-label">教学实现 / 伪代码 · 非官方源码</span><pre><code># 教学伪代码 · 非官方源码：人像动画的双条件
-human_motion = pose_encoder(pose_sequence)
-camera_motion = camera_encoder(camera_trajectory)
-reference = appearance_encoder(portrait)
-video = video_diffusion(reference,human_motion,camera_motion)
-# 数据管线需过滤质量、身份、遮挡与相机/动作不同步。</code></pre></div></section>
-<section class="doc-block" id="training"><h2>5. 训练与推理算法</h2><ol><li>构造同步的视频、文本/运动/历史条件，先验证时间对齐。</li><li>根据方法训练扩散、token 或自回归目标；区分 teacher forcing 与模型自身历史。</li><li>推理按同一控制接口输入，逐段或整段采样；注意条件切换、随机种子和缓存更新。</li><li>输出前分别检查画面质量、时序一致性、条件遵循和实际延迟。</li></ol><div class="code-block"><span class="code-label">教学检查 · 非官方源码</span><pre><code># 最小训练/推理检查
-assert video.shape[time_dim] == condition.shape[time_dim]
-assert torch.isfinite(loss)
-loss.backward()
-assert any(p.grad is not None for p in trainable_modules)
-# 若使用因果 cache，检查当前 chunk 无法读取未来帧。
-# 若使用 CFG，明确负分支保留哪些条件。</code></pre></div></section>
-<section class="doc-block" id="comparison"><h2>6. 与相关方法的区别</h2><p>本工作的主要技术边界是：真实/合成数据、人体姿态、相机轨迹与高质量过滤。。它不应与只做文本到视频的模型、只控制相机的模型或纯逐场景 3D 重建混为一谈。比较时应固定骨干、帧数、分辨率和评价指标。</p></section>
-<section class="doc-block" id="limits"><h2>7. 局限、成本与复现检查</h2><ul class="checklist"><li>长时误差、动作幅度、身份保持和跨镜头/跨视角一致性需分别评价。</li><li>推理速度必须说明硬件、采样步数、视频长度、VAE 与缓存成本。</li><li>公开代码缺失时，不应声称已核验官方训练源码；教学实现只用于理解。</li><li>数据版权、人物肖像、驾驶/医疗数据的适用范围需要单独核对。</li></ul></section>
-<section class="doc-block doc-sources" id="sources"><h2>8. 原文与来源</h2><ul><li><a href="https://arxiv.org/abs/2407.17438">论文与版本记录</a></li><li><a href="https://arxiv.org/html/2407.17438">论文 HTML：结构、公式与实验</a></li></ul><p>本页为中文技术阅读笔记，不声称执行论文训练或性能复现。</p></section><section class="doc-block"><h2>返回分类</h2><div class="paper-nav"><a href="../index.html">论文精读首页</a><a href="../categories/video-generation.html">生成模型与基础架构</a></div></section></main><script>document.addEventListener('DOMContentLoaded',()=>{const nav=document.querySelector('.toc-rail'),ts=[...document.querySelectorAll('section[id]')].filter(x=>x.querySelector('h2'));if(nav){const title=document.createElement('div');title.className='toc-title';title.textContent='代表论文深度精读';const links=ts.map(t=>{let a=document.createElement('a');a.href='#'+t.id;a.textContent=t.querySelector('h2').textContent;a.dataset.target=t.id;return a});nav.replaceChildren(title,...links);const obs=new IntersectionObserver(es=>{let v=es.filter(e=>e.isIntersecting).sort((a,b)=>Math.abs(a.boundingClientRect.top)-Math.abs(b.boundingClientRect.top))[0];if(v)links.forEach(a=>a.classList.toggle('active',a.dataset.target===v.target.id))},{rootMargin:'-12% 0px -68% 0px'});ts.forEach(t=>obs.observe(t))}document.querySelectorAll('.code-block').forEach(b=>{let c=b.querySelector('code'),btn=document.createElement('button');btn.textContent='复制';btn.className='copy-code';b.appendChild(btn);btn.onclick=async()=>{try{await navigator.clipboard.writeText(c.innerText);btn.textContent='已复制'}catch(_){btn.textContent='请手动复制'}setTimeout(()=>btn.textContent='复制',1600);}});});</script></body></html>
+
+.doc-page{max-width:1520px}.doc-block h3{margin:30px 0 10px;color:var(--ink);font-size:19px;line-height:1.45}.lead{font-size:17px;line-height:1.85}.reading-note{margin-top:20px;color:var(--muted);font-size:14px}.paper-nav,.paper-meta{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px;font-size:13px}.paper-nav a,.paper-meta a,.paper-meta span{padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:#526071}.paper-meta a{color:var(--accent)}.math-scroll{width:fit-content;max-width:100%;margin:15px 0 20px;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;border-radius:0 10px 10px 0}.math{width:max-content;padding:13px 16px;color:#27364a;font-family:"Cambria Math","STIX Two Math",Cambria,serif;font-size:17px;line-height:1.75;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0 24px;overflow:hidden;border:1px solid #242b38;border-radius:14px;background:#151922}.code-block pre{max-width:100%;max-height:680px;margin:0;padding:48px 20px 20px;overflow:auto;color:#e5e7eb;font-size:13px;line-height:1.65;tab-size:4}.code-block code{font-family:"Cascadia Code",Consolas,monospace}.code-label{position:absolute;top:12px;left:18px;max-width:calc(100% - 100px);overflow:hidden;color:#9aa4b2;font-size:12px;text-overflow:ellipsis;white-space:nowrap}.copy-code{position:absolute;top:8px;right:9px;padding:4px 9px;border:1px solid #3a4352;border-radius:7px;background:#202633;color:#cbd5e1;font:inherit;font-size:12px;cursor:pointer}.doc-warning{margin:22px 0;padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;color:#5b4b2f}.table-frame,.table-scroll{width:100%;max-width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:#fff}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.45}.doc-data-table th,.doc-data-table td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.doc-data-table th{background:var(--soft);color:#566173}.diagram-frame{padding:18px}.figure-svg{display:block;width:100%;height:auto;min-width:620px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}.svg-title{fill:#2f302d;font-size:16px;font-weight:600}.svg-small{fill:#5c6470;font-size:12px}.figure-caption{margin-top:9px;color:var(--muted);font-size:14px}.figure-caption strong,.figure-caption span{display:block}.file-ref{display:inline-block;margin:-8px 0 20px;color:#526d8c;font-size:13px;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0!important}.checklist li{position:relative;padding-left:25px;margin:8px 0}.checklist li::before{content:"✓";position:absolute;left:0;color:#0f766e}.doc-sources li{margin:10px 0;overflow-wrap:anywhere}.toc-rail{padding:28px 16px 36px;scrollbar-width:thin;scrollbar-color:#d5d9e1 transparent}.toc-title{padding:0 12px 16px;margin-bottom:8px;border-bottom:1px solid var(--line);font-size:14px;line-height:1.45}.toc-rail a{display:block;padding:8px 11px 8px 15px;border-left:2px solid transparent;border-radius:0 7px 7px 0;font-size:12.5px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:1180px){.doc-page{width:100%;margin-left:0;padding:40px 22px 60px}.toc-rail{display:none}}
+@media print{.toc-rail,.copy-code{display:none!important}.doc-page{width:100%;margin:0;padding:24px;max-width:none}.code-block,.table-frame,.diagram-frame{break-inside:avoid}}
+</style></head><body data-toc="HumanVid：相机可控人体动画与数据构建"><nav class="toc-rail"></nav><main class="doc-page"><header class="doc-title" id="top">
+  <h1>HumanVid：用真实与合成数据拆开“人在动”与“镜头在动”</h1>
+  <p class="doc-subtitle">从 Pexels 规则筛选、SMPL-X/动漫角色与规则轨迹渲染，到 TUM 位姿、逐像素 Plücker 射线、ReferenceNet 外观写入和相机/骨架入口相加；再沿两阶段训练、24 帧滑窗 DDIM 推理与失败案例读懂官方代码。</p>
+  <p class="reading-note"><strong>证据范围：</strong>本文依据 <a href="https://arxiv.org/abs/2407.17438v3">HumanVid: Demystifying Training Data for Camera-controllable Human Image Animation，arXiv v3（2024-11-21）</a>及其附录，并静态阅读 <a href="https://github.com/zhenzhiwang/HumanVid">作者官方 HumanVid 仓库</a>随任务提供的完整源码快照；README 记录训练代码和检查点于 2025-04-23 发布。压缩包含 113 个条目且完整性检查通过，但快照不含提交哈希，因此下文以文件和行号定位，<strong>不虚构 commit</strong>。官方代码、官方配置、论文陈述和教学实现均分别标注。<strong>未安装依赖、未加载权重、未训练或运行推理；论文数值、README 声明和静态推导都不是本地实测。</strong></p>
+  <div class="paper-nav"><a href="../index.html">← 论文精读首页</a><a href="../categories/video-generation.html">所属分类：视频生成与时空一致性</a></div>
+</header>
+
+<div class="table-scroll diagram-frame">
+<svg class="figure-svg" viewBox="0 0 1240 1390" role="img" aria-labelledby="hv-title hv-desc">
+  <title id="hv-title">HumanVid 数据生产、CamAnimate 条件注入与两阶段训练推理</title>
+  <desc id="hv-desc">真实 Pexels 视频经姿态与人数规则筛选，人体用 SAM 掩膜后用 DROID-SLAM 估计相机；SMPL-X 和动漫资产经动作重定向、UE5 或 Blender 和规则相机轨迹产生合成数据。两者转为 RGB、DWPose 和相对 Plucker 射线。相机编码器和骨架编码器输出相同形状，在去噪 U-Net 的输入卷积之后相加；ReferenceNet 通过特征银行提供外观。阶段一学习图像外观，阶段二只训练相机编码器与时序模块。推理按二十四帧窗口去噪，重叠平均后逐帧 VAE 解码。</desc>
+  <defs><style>
+    .hv-h{font:600 17px sans-serif;fill:#273344}.hv-t{font:13px sans-serif;fill:#49596b}.hv-m{font:12px Consolas,monospace;fill:#415269}.hv-l{fill:none;stroke:#697b90;stroke-width:1.7}.hv-data{fill:none;stroke:#237a6b;stroke-width:2}.hv-cam{fill:none;stroke:#b7682b;stroke-width:2;stroke-dasharray:6 4}.hv-main{fill:none;stroke:#2c70ad;stroke-width:2.2}
+  </style></defs>
+  <rect x="8" y="8" width="1224" height="1374" rx="20" fill="#fbfcfe" stroke="#d8e0e9"/>
+  <text x="620" y="39" text-anchor="middle" class="hv-h">HumanVid：数据先解耦“人体 / 相机”，网络再分别接收条件</text>
+  <text x="620" y="64" text-anchor="middle" class="hv-t">依据 arXiv v3 与官方源码静态阅读原创重绘；形状是配置推导，未运行模型。</text>
+
+  <rect x="28" y="88" width="574" height="285" rx="13" fill="#eef7f4" stroke="#27816d"/>
+  <text x="315" y="117" text-anchor="middle" class="hv-h">① 真实视频：自然外观，相机标签需要估计</text>
+  <text x="48" y="147" class="hv-t">Pexels 约 100 关键词 → DWPose 统计 → 规则筛选</text>
+  <text x="48" y="174" class="hv-m">r&gt;0.07；n≤4；Δp̄&gt;0.01；|n−round(n)|&lt;0.01（论文）</text>
+  <text x="48" y="201" class="hv-t">公开元信息脚本的人数稳定阈值实际为 0.025，需分开记录</text>
+  <text x="48" y="231" class="hv-t">SAM 掩掉动态人 → DROID-SLAM 背景特征 / 密集 BA</text>
+  <text x="48" y="258" class="hv-t">TRAM + 深度语义恢复尺度；失败时保守回退静态相机</text>
+  <rect x="48" y="280" width="240" height="67" rx="9" fill="#fff" stroke="#83a99e"/>
+  <text x="168" y="307" text-anchor="middle" class="hv-h">约 20K / 10M 帧</text>
+  <text x="168" y="332" text-anchor="middle" class="hv-t">1080P；外观与场景丰富</text>
+  <rect x="320" y="280" width="254" height="67" rx="9" fill="#fff" stroke="#83a99e"/>
+  <text x="447" y="307" text-anchor="middle" class="hv-h">姿态与相机均为估计</text>
+  <text x="447" y="332" text-anchor="middle" class="hv-t">长视频再切成约 10 秒片段</text>
+
+  <rect x="638" y="88" width="574" height="285" rx="13" fill="#fff5ec" stroke="#c17a3e"/>
+  <text x="925" y="117" text-anchor="middle" class="hv-h">② 合成视频：外观有域差，几何监督可直接导出</text>
+  <text x="658" y="147" class="hv-t">SMPL-X：271 体型、100 皮肤、111 服装、1,691 纹理</text>
+  <text x="658" y="174" class="hv-t">Anime：约 10K VRoidHub 角色；AMASS / Rokoko 重定向</text>
+  <text x="658" y="201" class="hv-t">UE5（类人）或 Blender（动漫）；HDRI / 3D 场景</text>
+  <text x="658" y="232" class="hv-t">关键帧半圆柱采样：半径 3–5m，高 0.6–1.2m</text>
+  <text x="658" y="259" class="hv-t">look-at 人脸 + roll ±30° + 样条 + 人体位置跟随</text>
+  <rect x="658" y="280" width="240" height="67" rx="9" fill="#fff" stroke="#c9a482"/>
+  <text x="778" y="307" text-anchor="middle" class="hv-h">SMPL-X 50K / 8M</text>
+  <text x="778" y="332" text-anchor="middle" class="hv-t">720P；相机和骨架真值</text>
+  <rect x="930" y="280" width="254" height="67" rx="9" fill="#fff" stroke="#c9a482"/>
+  <text x="1057" y="307" text-anchor="middle" class="hv-h">Anime 25K / 2M</text>
+  <text x="1057" y="332" text-anchor="middle" class="hv-t">1080P；不是同一渲染器</text>
+
+  <rect x="165" y="410" width="910" height="139" rx="13" fill="#f2f5fa" stroke="#8294aa"/>
+  <text x="620" y="440" text-anchor="middle" class="hv-h">③ 统一三元组与相对几何（每一帧索引必须一致）</text>
+  <text x="193" y="471" class="hv-m">RGB / DWPose：[F,3,H,W]　+　TUM：t,tx,ty,tz,qx,qy,qz,qw[,fx,fy,scale]</text>
+  <text x="193" y="499" class="hv-t">参考帧归零：c2wₜ,rel = w2c_ref · c2wₜ；合成默认 w2c，真实默认 c2w</text>
+  <text x="193" y="527" class="hv-m">d=normalize(R·[(u−cx)/fx,(v−cy)/fy,1])；P=(o×d,d) → [F,6,H,W]</text>
+  <path d="M315 373V410M925 373V410" class="hv-data"/>
+
+  <rect x="28" y="590" width="250" height="175" rx="12" fill="#eef7f4" stroke="#27816d"/>
+  <text x="153" y="620" text-anchor="middle" class="hv-h">④ 参考人物图</text>
+  <text x="153" y="651" text-anchor="middle" class="hv-m">VAE mean → [1,4,h,w]</text>
+  <text x="153" y="680" text-anchor="middle" class="hv-t">ReferenceNet（SD1.5）t=0</text>
+  <text x="153" y="708" text-anchor="middle" class="hv-t">self-attn feature bank</text>
+  <text x="153" y="738" text-anchor="middle" class="hv-m">CLIP image → [B,1,D]</text>
+
+  <rect x="28" y="800" width="250" height="160" rx="12" fill="#f1f8f5" stroke="#27816d"/>
+  <text x="153" y="830" text-anchor="middle" class="hv-h">⑤ 骨架视频 P</text>
+  <text x="153" y="860" text-anchor="middle" class="hv-m">[B,3,F,H,W]</text>
+  <text x="153" y="889" text-anchor="middle" class="hv-t">PoseGuider：3→16→32→96→256</text>
+  <text x="153" y="918" text-anchor="middle" class="hv-t">zero conv → 320，空间 ÷8</text>
+  <text x="153" y="946" text-anchor="middle" class="hv-m">G_pose(P):[B,320,F,h,w]</text>
+
+  <rect x="934" y="590" width="278" height="370" rx="12" fill="#fff5ec" stroke="#c17a3e"/>
+  <text x="1073" y="620" text-anchor="middle" class="hv-h">⑥ 相机 Plücker 视频 R</text>
+  <text x="1073" y="651" text-anchor="middle" class="hv-m">[B,6,F,H,W] → [BF,6,H,W]</text>
+  <text x="1073" y="682" text-anchor="middle" class="hv-t">PixelUnshuffle(8)</text>
+  <text x="1073" y="711" text-anchor="middle" class="hv-m">[BF,384,H/8,W/8]</text>
+  <text x="1073" y="743" text-anchor="middle" class="hv-t">Conv 384→320 + 2 残差组</text>
+  <text x="1073" y="773" text-anchor="middle" class="hv-t">[(Bhw),F,320] 时序注意力</text>
+  <text x="1073" y="805" text-anchor="middle" class="hv-t">8 头 + 正弦位置编码</text>
+  <text x="1073" y="840" text-anchor="middle" class="hv-t">1×1 zero-conv，只输出一级</text>
+  <text x="1073" y="875" text-anchor="middle" class="hv-m">G_cam(R):[B,320,F,h,w]</text>
+  <text x="1073" y="910" text-anchor="middle" class="hv-t">两阶段都更新；初始化自 CameraCtrl</text>
+  <text x="1073" y="940" text-anchor="middle" class="hv-t">不是六维欧拉角直接拼接</text>
+
+  <rect x="357" y="590" width="498" height="370" rx="13" fill="#eef4fb" stroke="#377bac"/>
+  <text x="606" y="620" text-anchor="middle" class="hv-h">⑦ Denoising UNet：条件的精确注入位置</text>
+  <text x="606" y="653" text-anchor="middle" class="hv-m">noisy zₜ:[B,4,F,H/8,W/8]</text>
+  <text x="606" y="684" text-anchor="middle" class="hv-m">h₀ = Conv_in(zₜ) + G_pose(P) + G_cam(R)</text>
+  <text x="606" y="715" text-anchor="middle" class="hv-t">三项必须都是 [B,320,F,H/8,W/8]</text>
+  <rect x="382" y="740" width="448" height="80" rx="9" fill="#fff" stroke="#8da9c0"/>
+  <text x="606" y="768" text-anchor="middle" class="hv-t">空间 self-attn：Q 读当前帧，K/V 拼参考 bank</text>
+  <text x="606" y="796" text-anchor="middle" class="hv-t">图像 cross-attn + FFN；外观不是 RGB 直接复制</text>
+  <rect x="382" y="840" width="448" height="91" rx="9" fill="#fff" stroke="#8da9c0"/>
+  <text x="606" y="868" text-anchor="middle" class="hv-t">AnimateDiff V3 motion module（阶段 2）</text>
+  <text x="606" y="896" text-anchor="middle" class="hv-m">[B,C,F,h,w] → [(Bhw),F,C]</text>
+  <text x="606" y="919" text-anchor="middle" class="hv-t">同空间位置沿视频帧注意；t 是噪声时刻，不是 F</text>
+  <path d="M278 678H357M278 880H323V755H357M934 785H855" class="hv-main"/>
+
+  <rect x="28" y="1000" width="574" height="154" rx="13" fill="#f2f5fa" stroke="#8294aa"/>
+  <text x="315" y="1031" text-anchor="middle" class="hv-h">⑧ 两阶段训练：参数冻结与数据顺序同样重要</text>
+  <text x="48" y="1061" class="hv-t">阶段 1：F=1、B=8，无 motion；训练双 U-Net / pose / camera</text>
+  <text x="48" y="1089" class="hv-t">阶段 2：F=24、B=1，冻结主体，只更新 motion + camera</text>
+  <text x="48" y="1117" class="hv-m">v-prediction + Min-SNR(γ=5) + noise_offset=0.05</text>
+  <text x="48" y="1142" class="hv-t">论文 30K/10K；公开 YAML 30010/20010，不能混写。</text>
+
+  <rect x="638" y="1000" width="574" height="154" rx="13" fill="#f2f5fa" stroke="#8294aa"/>
+  <text x="925" y="1031" text-anchor="middle" class="hv-h">⑨ DDIM 推理：外观 CFG，不是相机独立 CFG</text>
+  <text x="658" y="1061" class="hv-t">ReferenceNet 仅在第 0 步写 bank；窗口条件逐步重算</text>
+  <text x="658" y="1089" class="hv-m">p = p_zeroCLIP + guidance·(p_imageCLIP−p_zeroCLIP)</text>
+  <text x="658" y="1117" class="hv-t">两分支使用相同 pose / camera；24 帧窗口重叠 4 帧</text>
+  <text x="658" y="1142" class="hv-t">所有窗口预测按 counter 平均，再 scheduler step。</text>
+  <path d="M606 960V980H315V1000M606 980H925V1000" class="hv-main"/>
+
+  <rect x="165" y="1193" width="910" height="142" rx="13" fill="#fffaf0" stroke="#c4a04b"/>
+  <text x="620" y="1224" text-anchor="middle" class="hv-h">⑩ 输出与最重要的失败边界</text>
+  <text x="193" y="1254" class="hv-m">[B,4,F,h,w] → 每帧独立 SD VAE decode → [B,3,F,H,W]（无时间压缩）</text>
+  <text x="193" y="1284" class="hv-t">相机方向、内参 crop、RGB/骨架帧索引、bank 生命周期、闭环窗口均须分别验证</text>
+  <text x="193" y="1313" class="hv-t">FID/FVD 不等于旋转/平移误差；动态人体上的 COLMAP 失败使定量相机评价仍是缺口</text>
+  <path d="M925 1154V1174H620V1193" class="hv-main"/>
+</svg>
+</div>
+<p class="figure-caption"><strong>图 1：HumanVid 的双数据生产线与 CamAnimate 数据流。</strong><span>图中实线和虚线仅辅助区分数据/相机路径，每个节点均有文字标签；B、F、H、W 分别为批量、帧数、图像高宽，h=H/8、w=W/8。官方实现的 pose 与 camera 在 U-Net 输入卷积后同形相加，ReferenceNet 用特征 bank 注入外观；图中阶段步数同时保留论文与公开 YAML 差异。</span></p>
+
+<div class="table-scroll diagram-frame">
+<svg class="figure-svg" viewBox="0 0 1240 570" role="img" aria-labelledby="hv2-title hv2-desc">
+  <title id="hv2-title">一个竖屏训练样本的张量形状追踪</title>
+  <desc id="hv2-desc">批量为一、二十四帧、宽五百一十二高八百九十六的样本，RGB 和骨架从二十四乘三乘八百九十六乘五百一十二转成 latent 一乘四乘二十四乘一百一十二乘六十四。Plucker 为二十四乘六乘八百九十六乘五百一十二，经像素重排为三百八十四通道，与骨架特征都产生一乘三百二十乘二十四乘一百一十二乘六十四。参考图经 VAE 和 ReferenceNet 写入注意力银行。视频帧 F 与扩散步 t 是两条不同的时间轴。</desc>
+  <defs><style>.hs-h{font:600 16px sans-serif;fill:#29374a}.hs-t{font:13px sans-serif;fill:#4a5a6b}.hs-m{font:12px Consolas,monospace;fill:#415269}.hs-l{fill:none;stroke:#647a92;stroke-width:1.8}</style></defs>
+  <rect x="8" y="8" width="1224" height="554" rx="20" fill="#fbfcfe" stroke="#d8e0e9"/>
+  <text x="620" y="42" text-anchor="middle" class="hs-h">形状走查：B=1，F=24，H×W=896×512（所有数字来自配置与网络步长推导）</text>
+  <rect x="35" y="78" width="260" height="113" rx="11" fill="#eef7f4" stroke="#27816d"/>
+  <text x="165" y="107" text-anchor="middle" class="hs-h">RGB / DWPose / Plücker</text>
+  <text x="165" y="136" text-anchor="middle" class="hs-m">RGB, pose: [24,3,896,512]</text>
+  <text x="165" y="163" text-anchor="middle" class="hs-m">camera: [24,6,896,512]</text>
+  <text x="165" y="184" text-anchor="middle" class="hs-t">同一 batch_index；随后通道/时间换位</text>
+  <rect x="345" y="78" width="260" height="113" rx="11" fill="#fff5ec" stroke="#c17a3e"/>
+  <text x="475" y="107" text-anchor="middle" class="hs-h">两个独立条件编码器</text>
+  <text x="475" y="136" text-anchor="middle" class="hs-m">Camera unshuffle: 6→384 channels</text>
+  <text x="475" y="163" text-anchor="middle" class="hs-m">Pose / camera 均输出 320</text>
+  <text x="475" y="184" text-anchor="middle" class="hs-t">时序注意力只沿 F，不改变空间形状</text>
+  <rect x="655" y="78" width="260" height="113" rx="11" fill="#eef4fb" stroke="#377bac"/>
+  <text x="785" y="107" text-anchor="middle" class="hs-h">目标与融合特征</text>
+  <text x="785" y="136" text-anchor="middle" class="hs-m">zₜ: [1,4,24,112,64]</text>
+  <text x="785" y="163" text-anchor="middle" class="hs-m">cond: [1,320,24,112,64]</text>
+  <text x="785" y="184" text-anchor="middle" class="hs-t">Conv_in 后相加，不是 channel concat</text>
+  <rect x="965" y="78" width="240" height="113" rx="11" fill="#f2f5fa" stroke="#8294aa"/>
+  <text x="1085" y="107" text-anchor="middle" class="hs-h">监督与反传</text>
+  <text x="1085" y="136" text-anchor="middle" class="hs-m">预测速度与 zₜ 同形</text>
+  <text x="1085" y="163" text-anchor="middle" class="hs-t">加权 MSE 对所有元素平均</text>
+  <text x="1085" y="184" text-anchor="middle" class="hs-t">冻结权重≠切断梯度路径</text>
+  <path d="M295 135H345M605 135H655M915 135H965" class="hs-l"/>
+
+  <rect x="35" y="238" width="555" height="124" rx="11" fill="#f2f5fa" stroke="#8294aa"/>
+  <text x="312" y="269" text-anchor="middle" class="hs-h">参考图是另一路，不会增加视频 F</text>
+  <text x="312" y="300" text-anchor="middle" class="hs-m">ref RGB [1,3,896,512] → VAE [1,4,112,64]</text>
+  <text x="312" y="330" text-anchor="middle" class="hs-t">ReferenceNet bank 的空间 token 沿 key/value 拼入目标 self-attention</text>
+  <text x="312" y="352" text-anchor="middle" class="hs-t">CLIP 只有一个图像 token；推理零向量分支用于外观 CFG</text>
+
+  <rect x="638" y="238" width="567" height="124" rx="11" fill="#fffaf0" stroke="#c4a04b"/>
+  <text x="921" y="269" text-anchor="middle" class="hs-h">两种“时间”不要混淆</text>
+  <text x="921" y="300" text-anchor="middle" class="hs-t">F=24：视频帧轴，时序 attention / context window 使用</text>
+  <text x="921" y="330" text-anchor="middle" class="hs-t">t∈{0,…,999}：扩散噪声轴，time embedding / scheduler 使用</text>
+  <text x="921" y="352" text-anchor="middle" class="hs-t">sample_rate=4 是抽帧间隔；不表示输出必为 24 fps</text>
+
+  <rect x="35" y="407" width="1170" height="114" rx="11" fill="#fff" stroke="#b8c3d0"/>
+  <text x="60" y="439" class="hs-h">最低限度单元测试</text>
+  <text x="60" y="469" class="hs-t">相对首帧 c2w=I；RᵀR=I、detR=1；Plücker 方向范数=1，矩·方向=0；pose/camera 融合形状完全一致。</text>
+  <text x="60" y="497" class="hs-t">24 帧窗口索引同步、counter 无零项、参考 bank 不跨样本泄漏；论文与 YAML 的步数、数据阶段和筛选阈值分别记录。</text>
+</svg>
+</div>
+<p class="figure-caption"><strong>图 2：数值形状、参考外观与两条时间轴。</strong><span>该图把第 7–13 节的代码路径压缩为一个竖屏样本。VAE 仅做八倍空间压缩；Plücker 经 PixelUnshuffle 后六通道变为 384 通道，再由两个编码器分别对齐到 320 通道。</span></p>
+
+
+<section class="doc-block" id="task-and-thesis">
+  <h2>1. HumanVid 首先是数据论文，其次才是 CamAnimate 网络论文</h2>
+  <p>任务输入是一张人物参考图、一段目标人体骨架序列和一条相机轨迹，输出是人物执行目标动作、背景按相机变化而移动的视频。这里同时存在两类像素变化：人的关节运动与相机的六自由度运动。若只给二维骨架而不给相机，同一组屏幕坐标既可能来自人物走近镜头，也可能来自人物在原地而镜头后退，训练目标就会互相矛盾。HumanVid 的关键主张不是“更大的 U-Net 必然更好”，而是<strong>让训练数据把外观、人体运动与相机运动的监督拆开</strong>。</p>
+  <p>真实互联网视频提供自然皮肤、头发、布料、表情与复杂场景，却很难获得精确相机参数；合成视频能直接导出位姿，却有角色、纹理、场景与真实世界的域差。作者将两者组合：约 2 万条筛选后的真实 1080P 视频，以及 SMPL-X 和动漫角色两条合成生产线。CamAnimate 只是用于证明这份数据有效的基线，把 Animate Anyone 式外观/骨架控制与 CameraCtrl 式相机控制拼入同一扩散训练过程。</p>
+  <p>读这篇工作要避免三个常见误解。第一，“合成人体”不是简单贴骨架，论文的 SMPL-X 分支包含体型、皮肤、衣服物理仿真与 UE5 渲染。第二，“相机可控”不是把 yaw/pitch 六个数拼入文本，而是把内参和相对外参变成每个像素位置的射线特征。第三，二维骨架仍是相机画面中的目标投影，不是世界坐标中独立的 SMPL-X 轨迹；控制解耦依靠配对数据和条件分工，不意味着网络恢复了完整三维场景。</p>
+  <div class="doc-note"><p><strong>证据分层：</strong>论文第 3 节与附录 A.1 是方法/实验叙述；本文所读源码已包含训练与推理，不再沿用 README 早期“完整代码稍后发布”的旧说明。代码中出现但未被调用的类、论文与 YAML 不一致的步数，会分别指出，不能拼成一条看似完整却并不存在的执行路径。</p></div>
+</section>
+
+<section class="doc-block" id="dataset-scale">
+  <h2>2. 数据地图：真实外观与精确合成监督分别补什么</h2>
+  <p>论文表 1 的口径必须逐项读：真实部分 20K clips、10M frames、1080P，相机与人体姿态都是估计/fitting；SMPL-X 合成部分 50K clips、8M frames、720P；Anime 合成部分 25K clips、2M frames、1080P，后两者相机和人体姿态都有 ground truth。不能把这些直接相加成“10 万条同分布视频”，更不能把合成总帧数理解为与真实 1080P 数据同等自然度。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>数据组成</th><th>论文规模与多样性</th><th>提供的监督</th><th>主要短板</th></tr></thead><tbody>
+    <tr><td>Internet / Pexels</td><td>约 20K 段、10M 帧、1080P；表 2 列 24,012 subjects、平均 16.65 秒</td><td>RGB；DWPose；TRAM/SAM/DROID-SLAM 估计相机</td><td>动态人体遮挡背景，位姿与深度有噪声；链接会失效且不能再分发原片</td></tr>
+    <tr><td>Synthetic / SMPL-X</td><td>50K 段、8M 帧、720P；271 体型、100 皮肤、1,691 衣料纹理；平均 6.34 秒</td><td>RGB、2D 骨架、相机内外参真值；管线还可产生 mask/depth/normal</td><td>场景、资产及真实感有限；论文明确说发布数据不提供 mask/depth/normal</td></tr>
+    <tr><td>Synthetic / Anime</td><td>25K 段、2M 帧、1080P；约 10K VRoidHub 资产、40 motions；平均 3.2 秒</td><td>Blender 渲染、重定向动作、相机和骨架真值</td><td>头发/衣服随身体重定向而非全部独立物理仿真；动漫与真人存在域差</td></tr>
+  </tbody></table></div>
+  <p>SMPL-X 角色使用 50 个女性和 50 个男性商业高分辨率皮肤 albedo，覆盖七个人群，并有 111 套服装；服装先经商业软件物理仿真，避免宽松裙摆像刚性外壳。场景来自约 100 张 HDRI 加论文表 2 所列 587 个 3D 场景。作者特意排除草地、沙漠等从各方向看起来几乎相同的背景，因为这类画面即使相机动了，也提供不了清楚的视觉监督。</p>
+  <p>数据策略与两种极端替代不同：只用真实数据，外观丰富但相机标签不准确；只用合成数据，相机准确但外观迁移差。论文消融中，两阶段都使用合成数据的 Variant 2 在 TikTok 上 FVD 为 980.3，而最终“第一阶段无合成、第二阶段有合成”的设置为 691.8，说明<strong>何时引入合成数据与是否引入同样重要</strong>。这不是证明所有任务的固定配方，而是揭示真实外观先学习、时序和相机后适配的经验设计。</p>
+  <div class="doc-warning"><strong>发布边界：</strong>附录 B 要求下载互联网 URL、合成视频和相机，再生成 DWPose、真实视频轨迹及 JSON 元信息。官方 README 2025-05-09 记录运动相机测试集因链接失效只发布 71 条，是原 40 横屏 + 40 竖屏的子集。因此“论文构造了 80 条”与“当前可下载 80 条”不是一回事。</div>
+</section>
+
+<section class="doc-block" id="real-data-filter">
+  <h2>3. 真实数据筛选：四个阈值在排除什么，又没有排除什么</h2>
+  <p>作者用约 100 个关键词经 Pexels API 收集视频，再让姿态检测器统计上半身关键点置信度、最大人体框面积占画面比 r、平均每帧人数 n 和平均关键点位置变化 Δp̄。筛选条件为 r&gt;0.07、n≤4、Δp̄&gt;0.01、|n−round(n)|&lt;0.01。目标不是泛泛的“高清”，而是尽量让像素运动只由人物和相机产生，减少切镜、特效、遮挡和其他物体运动对条件学习的污染。</p>
+  <p>面积阈值排除人物过小、背景占主导的镜头；人数上限减少拥挤交互和 ID 混乱；平均关键点运动排除近乎静止的素材；人数均值接近整数则排除人物频繁进出画面。最后一条的直觉是：人数 2、2、2 的均值为 2，而 1、2、1 的均值不是整数。不过它并不能识别人数恒定但彼此遮挡的情况，也不证明没有镜头切换；n≤4 更不是“单人视频”。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · tools/extract_pexels_meta_info.py:39–72 · 元数据级有效性检查</span><pre><code>for line in lines:
+    if line.startswith(os.path.basename(video_mp4_path)):
+        visited = True
+        value = line.strip().split(",")
+        if "False" in value:
+            flag = False
+            break
+        num_humans = int(float(value[3]))
+        if abs(round(float(value[3])) - float(value[3])) &gt; 2.5e-2:
+            flag = False
+            break
+if not flag:
+    continue
+kps_path = os.path.join(current_pose_dir, relative_video_name)
+camera_file = video_mp4_path.replace("/videos/", "/camera/").replace(".mp4", ".txt")
+if os.path.exists(kps_path) and os.path.exists(camera_file) \
+        and os.path.getsize(kps_path) &gt; 0:
+    meta_infos[orientation].append({"video_path": video_mp4_path,
+                                    "kps_path": kps_path})</code></pre></div>
+  <p>这里有一个不能抹平的论文/代码差异：论文写 |n−round(n)|&lt;0.01，公开脚本对应行用 &gt;2.5e−2 判失败，等价接受阈值是 0.025；CSV 其他列被压成是否含字符串 <code>False</code>，源码并未完整展示 r、Δp̄ 的生成与四条件计算。因此本块是<strong>已发布元信息过滤的一部分</strong>，不是论文全套采集器的逐字实现。复现者需保存原始 CSV schema，否则 <code>value[3]</code> 的含义不可移植。</p>
+  <p>随后 <code>tools/get_video_segments.py</code> 将长视频近似切为 10 秒：段数 <code>round(video_length / (10*fps))</code> 至少为 1，再均匀分段，末段若短于目标帧数一半就并入前段。它只根据长度切片，不检测语义边界。实际训练数据文件还要合并横竖屏列表，并确认 RGB、骨架和相机文件逐帧等长。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：把论文四条规则写成可单测谓词，阈值以论文为准</span><pre><code>def paper_quality_gate(stats):
+    # bbox_ratio、mean_people、mean_keypoint_shift 均须与标注器同一定义。
+    return {
+        "large_enough": stats.bbox_ratio &gt; 0.07,
+        "few_people": stats.mean_people &lt;= 4,
+        "moving": stats.mean_keypoint_shift &gt; 0.01,
+        "stable_count": abs(stats.mean_people-round(stats.mean_people)) &lt; 0.01,
+    }
+# 四项都通过只是候选；还要做 RGB/DWPose/camera 等长检查与人工抽检。
+# 该函数未在官方仓库中出现，也不能代替未公开的完整筛选流水线。</code></pre></div>
+  <p>相机标注沿 TRAM 路线：SAM 掩掉动态人体，DROID-SLAM 只用背景特征做密集 BA，借 ZoeDepth 的背景语义线索恢复米制尺度。无纹理背景导致 SLAM 失败时被当成静态相机，这是一种保守 fallback，<strong>“估计失败”与“物理相机确实不动”并不等价</strong>。作者还滤掉骑行等过大旋转/平移和突然切镜，避免把超过任务分布的轨迹作为学习对象。</p>
+</section>
+
+<section class="doc-block" id="synthetic-construction">
+  <h2>4. 合成生产线：角色、重定向、场景、关键帧相机缺一不可</h2>
+  <p>Human-like 分支从 AGORA/CAESAR 来源的体型集合采样 SMPL-X 身体，按 BABEL 动作标注从 AMASS 采样，再将动作重定向到带服装的角色。Anime 分支从 VRoidHub 人工挑选约 10K 资产，借 Rokoko 处理不同骨骼长度；衣服和头发作为身体一部分随源运动变化。SMPL-X 使用 UE5 Movie Render Queue，Anime 使用 Blender。它们共享“可控制场景与摄影机”的思想，但不是同一个渲染器，也不是同一套人体参数化。</p>
+  <p>相机轨迹由关键帧规则生成。在人体前方的半圆柱内采样半径 3–5 米、高度 0.6–1.2 米的相机位置；设置 yaw 和 pitch 朝向人物，并采样 −30° 到 30° 的 roll；用样条连接位置和旋转。每帧再把人物相对关键帧的位置偏移加到相机位置上，形成跟随。附录 A.3 说明当前轨迹用首末两个关键帧，管线也能扩到三或五个。它并不要求镜头始终固定，更不只是一个 zoom/orbit 枚举器。</p>
+  <div class="math-scroll"><div class="math">c<sub>k</sub> ~ SemiCylinder(r∈[3,5] m, z∈[0.6,1.2] m)，　look-at: (yaw,pitch) → face；　c<sub>k,t</sub> = spline(c<sub>k</sub>) + (h<sub>t</sub>−h<sub>k</sub>)<span class="equation-number">(1)</span></div></div>
+  <p>式 (1) 中 c<sub>k,t</sub> 是第 k 个关键轨迹分支在帧 t 的中心，h<sub>t</sub> 是人体位置。最后一项让相机跟随人物，避免人物离开取景；样条给出连续位置和朝向，roll 保留额外镜头语言。为何不只随机每一帧相机？独立噪声会产生抖动和不可实现的轨迹，样条关键帧把随机覆盖与时间平滑分开。为何不只固定相机？那会让网络把背景静止误当作普遍规律，无法学习 Plücker 条件对应的视觉变化。</p>
+  <p>该设计也有边界：look-at 人脸使轨迹强烈以人物为中心，不等于任意电影手持、前景遮挡、跟拍车或变焦镜头；3–5 米与高度范围限制了机位；两个关键帧虽覆盖较大六维位移分布，却不能代表复杂导演意图。附录图 9 比较逐帧 XYZ 与 roll/yaw/pitch 偏移，说明合成轨迹分布比真实部分更宽，但论文未给足够精确的相机误差指标，不能把“分布更宽”写成“控制已被严格定量证明”。</p>
+  <div class="doc-note"><p><strong>源码公开范围：</strong>仓库公开了已渲染文件的元信息检查、2D 点转 DWPose 和训练代码，没有公开完整 UE5/Blender 场景生成、样条实现及服装仿真的可执行工程。本节角色和相机生成步骤以论文为证据，不将下面数据加载代码误称为渲染器源码。</p></div>
+</section>
+
+<section class="doc-block" id="camera-coordinate-plucker">
+  <h2>5. 相机数据合同：TUM 八列之后，w2c/c2w 分支最易出错</h2>
+  <p>真实视频每行是 <code>timestamp tx ty tz qx qy qz qw</code>，UE 还多两列归一化焦距 fx、fy，代码还接受第 11 列 scale。四元数先归一化再转旋转矩阵。关键约定来自路径名：<code>bedlam/blender/ue_rendered</code> 被解释为 world-to-camera，随后求逆得 c2w；<code>pexels/inference/ubc/tiktok/webvid/test</code> 被解释为 camera-to-world，平移可乘 scale，再求逆得 w2c。相同数值如果文件路径不含这些关键词会直接报错，如果放错目录则会得到相反几何。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · src/dataset/dance_image_h_v_camera.py:30–66 · 数据集相关的位姿方向约定</span><pre><code>rotation_matrix = self.quaternion_to_rotation_matrix(qx, qy, qz, qw)
+translation_vector = np.array([tx, ty, tz])
+scale = entry[10] if len(entry) == 11 else 1.0
+if "bedlam" in pose_file_name or "blender" in pose_file_name \
+        or "ue_rendered" in pose_file_name:
+    self.w2c_mat = np.eye(4)
+    self.w2c_mat[:3, :3] = rotation_matrix
+    self.w2c_mat[:3, 3] = translation_vector
+    self.c2w_mat = np.linalg.inv(self.w2c_mat)
+elif "pexels" in pose_file_name or "inference" in pose_file_name \
+        or "test" in pose_file_name:  # 完整条件还含 ubc/tiktok/webvid
+    self.c2w_mat = np.eye(4)
+    self.c2w_mat[:3, :3] = rotation_matrix
+    self.c2w_mat[:3, 3] = translation_vector * scale
+    self.w2c_mat = np.linalg.inv(self.c2w_mat)
+else:
+    raise ValueError(f"Unknown camera pose dataset name: {pose_file_name}")</code></pre></div>
+  <p>内参也有启发式细节。横屏时从 <code>entry[8]</code> 取 fx，并令 fy=fx·(W/H)；竖屏从 <code>entry[9]</code> 取 fy，并令 fx=fy·(H/W)，主点固定为归一化 (0.5,0.5)。随后乘目标 W/H 得像素内参。README 以 36mm CMOS、横屏 50mm、竖屏 75mm 的互联网视频经验解释焦距选择，这不是相机标定真值。尤其 resize/crop 后仍直接用目标图像中心，而实际 <code>RandomResizeCrop</code> 含随机缩放和中心裁剪，严格几何上主点应随 crop 更新，公开实现没有这一修正。</p>
+  <p>每个训练片段把参考帧相机设为坐标原点：abs2rel=T·w2c<sub>ref</sub>，c2w<sub>t,rel</sub>=abs2rel·c2w<sub>t</sub>，<code>zero_t_first_frame=True</code> 时 T 为单位阵。于是参考帧中心 o=(0,0,0)、旋转为单位阵，后续帧表示相对运动。这既消除世界坐标任意性，也让不同来源视频能以相同首帧相机对齐。代价是全局尺度和世界位置不再保留，不能把输出解释为绝对地图中的轨迹。</p>
+</section>
+
+<section class="doc-block" id="plucker-geometry">
+  <h2>6. 从像素到 Plücker：为什么 6 通道射线图比 6-DoF 向量更有用</h2>
+  <p>设像素中心为 (u+0.5,v+0.5)，内参为 fx、fy、cx、cy。先构造相机坐标方向 d̃=[(u−cx)/fx,(v−cy)/fy,1] 并单位化，再乘相对 c2w 的旋转 R 得世界方向 d；相对相机中心 o 是 c2w 的平移列。最终 Plücker 向量 p=(o×d,d)∈R⁶，对 H×W 个像素重复，形成 [F,6,H,W]。前三维是直线矩，后三维是方向，不是把 XYZ 和 roll/yaw/pitch 原样存六遍。</p>
+  <div class="math-scroll"><div class="math">d̃<sub>uv</sub>=[(u−c<sub>x</sub>)/f<sub>x</sub>, (v−c<sub>y</sub>)/f<sub>y</sub>,1]<sup>T</sup>，　d=R d̃/‖d̃‖，　p<sub>uv</sub>=(o×d,d)<span class="equation-number">(2)</span></div></div>
+  <p>内参改变视场中每个像素的方向，外参旋转整张射线场，平移通过 o×d 改变矩；一个全局 6-DoF 向量无法显式给出这些逐像素对应。替代方案一：只输入 3×4 外参，紧凑但不含 K 和空间方向；替代方案二：把内外参扁平化后 MLP 到 token，节省图像卷积，却要求网络自己学习像素射线几何。HumanVid 借 CameraCtrl 采用密集条件图，代价是 896×512 图像上每帧要保存和卷积 6HW 个数。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · src/dataset/dance_image_h_v_camera.py:112–130 · 射线构造与返回形状</span><pre><code>fx, fy, cx, cy = K.chunk(4, dim=-1)       # K:[B,V,4]
+xs = (i - cx) / fx * zs
+ys = (j - cy) / fy * zs
+directions = torch.stack((xs, ys, zs), dim=-1)  # [B,V,HW,3]
+directions = directions / directions.norm(dim=-1, keepdim=True)
+rays_d = directions @ c2w[..., :3, :3].transpose(-1, -2)
+rays_o = c2w[..., :3, 3]                        # [B,V,3]
+rays_o = rays_o[:, :, None].expand_as(rays_d)
+rays_dxo = torch.cross(rays_o, rays_d)
+plucker = torch.cat([rays_dxo, rays_d], dim=-1)
+return plucker.reshape(B, c2w.shape[1], H, W, 6)</code></pre></div>
+  <p>数值例：W=896,H=512，若相对 c2w=I、fx=fy=448、cx=448、cy=256，中心像素采用 u+0.5=448.5,v+0.5=256.5，则方向不是精确 [0,0,1]，而是约 [0.001116,0.001116,0.999998]；中心 o=0，所以矩为 0。这个 0.5 像素细节说明不能为了“中心射线”随手用整数格点而忽略代码约定。若相机沿该射线移动 o′=o+αd，则 o′×d=o×d，矩不变；反之侧向移动会改变矩。这提供几何不变量，但尺度归一化仍不是任意尺度完全不变。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：无需模型的几何/形状单元测试</span><pre><code>def assert_plucker_invariants(P, c2w, H, W):
+    # P:[F,6,H,W]；c2w:[F,4,4]。下面是测试思路，不是仓库测试文件。
+    assert P.shape == (len(c2w), 6, H, W)
+    moment, direction = P[:, :3], P[:, 3:]
+    assert torch.allclose(direction.norm(dim=1), torch.ones_like(direction[:, 0]),
+                          atol=1e-5)
+    assert torch.allclose((moment*direction).sum(dim=1),
+                          torch.zeros_like(direction[:, 0]), atol=1e-5)  # (o×d)·d=0
+    identity = torch.allclose(c2w, torch.eye(4).expand_as(c2w), atol=1e-6)
+    if identity:
+        assert torch.count_nonzero(moment) == 0
+# 另测 RᵀR=I、det(R)=1、四元数范数=1；裁剪测试应暴露主点未更新的问题。</code></pre></div>
+  <p>还有一个容易漏掉的不变量：<code>get_relative_pose</code> 后参考 c2w 应严格接近单位阵，后续帧才含有意义的变化。静态相机可把每帧都设为同一个参考位姿，所有矩为零、方向仅由内参决定。无相机文件时，官方 <code>camera_file_to_embedding</code> 也会构造静态参数，而不是抛弃相机分支。这使同一模型兼容旧式静相机动画。</p>
+</section>
+
+<section class="doc-block" id="dataset-loader-tensors">
+  <h2>7. Dataset 调用链：参考帧、目标帧、骨架与相机怎样对齐</h2>
+  <p>第一阶段图像数据集 <code>HumanDanceCameraDataset.__getitem__</code> 从 meta 取 RGB 与 DWPose 视频及起止帧，在片段内随机选参考图；目标图尽量离参考图超过 <code>sample_margin=30</code> 帧，以学习非平凡姿态迁移。第二阶段视频数据集在片段内选择 stride，使 24 帧能落入可用区间，参考帧尽量落在当前目标片段之外。两者都对 RGB、参考图和骨架使用相同随机缩放/中心裁剪状态，RGB 归一到 [−1,1]，骨架保持 [0,1]。</p>
+  <p>横竖屏不在一个 batch 中混合：<code>OrientationBatchSampler</code> 分别洗牌，以 0.5 概率优先选横屏，再取同方向的完整 batch。这对应论文“每批只采一种方向、批间随机”的设定。一个竖屏训练例取 B=1,F=24,W=512,H=896：RGB 初始为 [1,24,3,896,512]，骨架同形，Plücker 为 [1,24,6,896,512]；训练器将时间/通道换位为 [1,3,24,896,512] 和 [1,6,24,896,512]。VAE 逐帧压缩八倍后 latent 为 [1,4,24,112,64]。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>张量 / 模块</th><th>数值例（B=1,F=24,512×896）</th><th>输入→输出</th><th>条件与梯度</th></tr></thead><tbody>
+    <tr><td>RGB 与 VAE</td><td>[1,24,3,896,512]→[1,4,24,112,64]</td><td>逐帧 VAE encode ×0.18215；decode 逆向</td><td>VAE 冻结、no_grad；target 在 latent 空间</td></tr>
+    <tr><td>PoseGuider</td><td>[1,3,24,896,512]→[1,320,24,112,64]</td><td>16→32→96→256，三次 stride 2，再 320</td><td>阶段 1 更新，阶段 2 冻结但梯度可穿过</td></tr>
+    <tr><td>CameraPoseEncoder</td><td>[1,6,24,896,512]→PixelUnshuffle(8)→[24,384,112,64]</td><td>Conv 384→320，2 个残差+时序注意力，zero-conv 320</td><td>两阶段都更新；特征与 pose 同形相加</td></tr>
+    <tr><td>ReferenceNet</td><td>参考 latent [1,4,112,64]</td><td>t=0 前向，空间 self-attn 写 feature bank</td><td>CLIP image embed [1,1,D]；读端拼接参考 token</td></tr>
+    <tr><td>Denoising UNet</td><td>noisy z<sub>t</sub> [1,4,24,112,64]</td><td>conv_in 后加条件；空间、参考、时序模块；输出同形预测</td><td>阶段 1 无 motion module；阶段 2 只解冻 motion+camera</td></tr>
+  </tbody></table></div>
+  <div class="code-block"><span class="code-label">官方源码节选 · src/dataset/dance_video_h_v_camera.py:183–188,263–275 · 采样和条件逐帧对应</span><pre><code>max_sample_rate = (segment_length - 1) // (self.n_sample_frames - 1)
+sample_rate = np.random.randint(2, min(max_sample_rate, self.sample_rate) + 1) \
+    if max_sample_rate &gt; 1 else 1
+clip_length = (self.n_sample_frames - 1) * sample_rate + 1
+start_idx = random.randint(0, segment_length - clip_length) + start_frame
+batch_index = np.linspace(start_idx, start_idx + clip_length - 1,
+                          self.n_sample_frames, dtype=int).tolist()
+cam_params = [cam_params[ref_img_idx]] + [cam_params[t] for t in batch_index]
+c2w_poses = self.get_relative_pose(cam_params)[1:]
+plucker_embedding = ray_condition(intrinsics, c2w, img_size[1], img_size[0],
+    device='cpu', flip_flag=flip_flag)[0].permute(0,3,1,2).contiguous()
+# 返回 [F,6,H,W]；batch_index 同时用于 RGB、DWPose 与 camera。</code></pre></div>
+  <p>同一 <code>batch_index</code> 是时序一致性的最低保障；若 RGB 抽 stride 4 而骨架逐帧，动作幅度就会错四倍。代码也暴露危险行为：读坏视频/骨架或长度不等时会写日志并 <code>os.remove</code> 文件，然后递归换索引。它不是纯只读 Dataset，可能损坏原始缓存；<code>get_new_index</code> 的 <code>randint</code> 上界还可取到集合长度，导致越界。复现前应先做副本、改为隔离坏样本，并把递归改成有上限循环。这些是静态审计结论，不是本地触发日志。</p>
+</section>
+
+<section class="doc-block" id="network-injection">
+  <h2>8. 条件注入：pose+camera 不是 ControlNet 多级旁路，而是入口同形相加</h2>
+  <p>两阶段 <code>Net.forward</code> 结构相同：CameraPoseEncoder 接收 [B,6,F,H,W]，内部先展开成 [BF,6,H,W]，PixelUnshuffle(8) 后变 [BF,384,H/8,W/8]，再经 384→320 卷积、两组残差与时序注意力，最终 zero-conv 输出 [BF,320,H/8,W/8]，重排为 [B,320,F,H/8,W/8]。公开 YAML 的 <code>channels:[320]</code> 意味着只返回一层相机特征；不要按类构造器的 [320,640,1280,1280] 默认参数误写成四级输出。</p>
+  <p>PoseGuider 从三通道骨架图卷积到 16，三次下采样通道为 32、96、256，最后零初始化 3D 卷积到 320。它与 camera feature 相加后传为 <code>pose_cond_fea</code>。Denoising UNet 首先对四通道 noisy latent 做 <code>conv_in</code> 得到 320 通道，再执行 <code>sample = sample + pose_cond_fea</code>。因此变量名虽叫 pose，实际包含两种条件。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · train_stage_2.py:70–89 + src/models/unet_3d.py:481–485 · 真实融合位置</span><pre><code>camera_embedding_feature = self.camera_pose_encoder(camera_embedding)[0]
+camera_embedding_feature = rearrange(camera_embedding_feature,
+                                    '(b f) c h w -&gt; b c f h w', b=b)
+pose_fea = self.pose_guider(pose_img)
+if not uncond_fwd:
+    self.reference_unet(ref_image_latents, torch.zeros_like(timesteps),
+                        encoder_hidden_states=clip_image_embeds, return_dict=False)
+    self.reference_control_reader.update(self.reference_control_writer)
+model_pred = self.denoising_unet(
+    noisy_latents, timesteps,
+    pose_cond_fea=pose_fea + camera_embedding_feature,
+    encoder_hidden_states=clip_image_embeds).sample
+# UNet3DConditionModel.forward 内部：
+sample = self.conv_in(sample)
+if pose_cond_fea is not None:
+    sample = sample + pose_cond_fea</code></pre></div>
+  <p>CameraPoseEncoder 的每组时序注意力把 [BF,C,h,w] 改成 [(Bhw),F,C]，即同一空间位置沿时间互相注意，加入正弦位置编码，再还原。这让相机分支可以表达“同一条像素射线随时间如何变化”，而不仅是 24 张独立射线图。CameraCtrl 初始化提供已有几何先验，zero-conv 则使新装分支初始贡献温和。注意官方同时从零初始化了 PoseGuider 的末层，但训练前又从 Moore-AnimateAnyone 权重加载，最终并非随机零输出。</p>
+  <div class="math-scroll"><div class="math">h<sub>0</sub>=Conv<sub>in</sub>(z<sub>t</sub>)+G<sub>pose</sub>(P)+Z(G<sub>cam</sub>(R))<span class="equation-number">(3)</span></div></div>
+  <p>式 (3) 中 P 是 RGB 骨架视频，R 是 Plücker 视频，Z 是 zero-conv。与逐层 ControlNet residual 相比，这种入口相加简单、参数少、实现直接，但条件控制都需经后续 U-Net 传播，不能分别给出每个尺度的显式控制强度；与单一条件串联相比，独立 encoder 至少让骨架纹理与相机几何先在各自网络中处理。两者同形相加不证明信息在数学上完全解耦，最终解耦仍依赖数据监督与可训练路径。</p>
+</section>
+
+<section class="doc-block" id="reference-and-motion">
+  <h2>9. ReferenceNet 与时序模块：外观“银行”和跨帧注意力如何工作</h2>
+  <p>ReferenceNet 是 SD1.5 U-Net 的二维副本。它在每个训练前向以 t=0 编码参考图 latent，并在空间 self-attention 的归一化特征处写入 bank。Denoising UNet 读端将当前 token 与重复 F 次的参考 token 沿 key/value 维拼接，Q 仍是目标帧，因此每个目标位置都能查询参考人物细节。随后才做图像 embedding 的 cross-attention 和 FFN。这里不是把参考 RGB 直接贴到输出，也不是计算 CLIP 相似度损失。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · src/models/mutual_self_attention.py:137–164,302–338 · 参考特征写入与读取</span><pre><code>if MODE == "write":
+    self.bank.append(norm_hidden_states.clone())
+if MODE == "read":
+    bank_fea = [rearrange(d.unsqueeze(1).repeat(1, video_length, 1, 1),
+                          "b t l c -&gt; (b t) l c") for d in self.bank]
+    modify_norm_hidden_states = torch.cat([norm_hidden_states] + bank_fea, dim=1)
+    hidden_states_uc = self.attn1(
+        norm_hidden_states, encoder_hidden_states=modify_norm_hidden_states,
+        attention_mask=attention_mask) + hidden_states
+# update(writer) 将 writer 的每层 bank clone 到 reader；结束时 clear()。</code></pre></div>
+  <p>推理 CFG 时读端对条件分支使用参考 bank，对无条件分支又改为只做自身 self-attention；同时 CLIP embedding 的零分支只影响 cross-attention。训练 <code>uncond_ratio=0.1</code> 时还会跳过 ReferenceNet、清空 bank，并把 CLIP 输入置零，但骨架和相机条件没有关闭。所以这里的“uncond”是<strong>外观条件丢弃</strong>，不是所有条件全空的通用无条件扩散。</p>
+  <p>第二阶段 AnimateDiff V3 motion module 插在 Denoising UNet 的空间块之后。对 [B,C,F,h,w]，先变 [(BF),C,h,w] 做空间处理，再变 [(Bhw),F,C] 做时序 self-attention。公开 v2 配置在 1、2、4、8 倍分辨率处使用 motion modules，并开启 mid block；每层包含两个 Temporal_Self 和 GEGLU FFN，8 头，位置表长 32。时间注意力的 F 与扩散 timestep t 完全不同：前者是视频帧，后者是噪声强度。</p>
+  <p>训练阶段 1 设置 <code>use_motion_module=False</code>，latent 时间维只有 1，集中学习图像外观、姿态和入口相机；阶段 2 加载 AnimateDiff 并处理 F=24。相比从一开始全时空训练，两阶段节省图像学习时的时序计算，也让已有图像权重不被随机时序模块过早扰动；相比只训练 motion，它还在阶段 2 更新 camera encoder，使几何特征适应时序模块，而不是把一条学好的相机特征冻结给新网络。</p>
+</section>
+
+<section class="doc-block" id="training-objective">
+  <h2>10. 扩散目标与完整训练循环：v-prediction、noise offset、Min-SNR</h2>
+  <p>对干净视频 latent z<sub>0</sub>，DDIMScheduler 以累计 ᾱ<sub>t</sub> 加噪：z<sub>t</sub>=√ᾱ<sub>t</sub>z<sub>0</sub>+√(1−ᾱ<sub>t</sub>)ε。公开配置 <code>enable_zero_snr=True</code> 将 prediction type 设为 v_prediction，因此目标为 v<sub>t</sub>=√ᾱ<sub>t</sub>ε−√(1−ᾱ<sub>t</sub>)z<sub>0</sub>，不是 RGB MSE，也不是 HumanVid 新提出的特殊控制损失。控制通过 ε̂/v̂ 网络的输入生效。</p>
+  <div class="math-scroll"><div class="math">v<sub>t</sub>=√ᾱ<sub>t</sub>ε−√(1−ᾱ<sub>t</sub>)z<sub>0</sub>，　L=E[w<sub>t</sub>·mean(v<sub>θ</sub>(z<sub>t</sub>,t,c)−v<sub>t</sub>)²]<span class="equation-number">(4)</span></div></div>
+  <p><code>noise_offset=0.05</code> 给所有空间/时间位置加入每个样本、每个通道共享的随机偏移，鼓励学习全局亮度与对比变化；它不再是严格标准高斯 ε，训练 scheduler 的 <code>get_velocity</code> 使用的是包含 offset 的同一 <code>noise</code>，所以目标和加噪保持一致。Min-SNR 权重先算 SNR=ᾱ/(1−ᾱ)，v-prediction 时 SNR←SNR+1，再取 w=min(SNR,γ)/SNR，γ=5。作用是限制某些信噪比区域的梯度主导，而不是给相机和姿态各一个手工权重。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · train_stage_1.py:555–617,633–654 · 加噪、目标及加权 MSE</span><pre><code>latents = vae.encode(pixel_values).latent_dist.sample().unsqueeze(2) * 0.18215
+noise = torch.randn_like(latents)
+noise += cfg.noise_offset * torch.randn(
+    (noise.shape[0], noise.shape[1], 1, 1, 1), device=noise.device)
+timesteps = torch.randint(0, train_noise_scheduler.num_train_timesteps,
+                          (latents.shape[0],), device=latents.device).long()
+noisy_latents = train_noise_scheduler.add_noise(latents, noise, timesteps)
+target = train_noise_scheduler.get_velocity(latents, noise, timesteps)
+model_pred = net(noisy_latents, timesteps, ref_image_latents,
+                 image_prompt_embeds, tgt_pose_img, camera_pose, uncond_fwd)
+snr = compute_snr(train_noise_scheduler, timesteps) + 1  # v_prediction 分支
+weights = torch.minimum(snr, torch.full_like(snr, cfg.snr_gamma)) / snr
+loss = F.mse_loss(model_pred.float(), target.float(), reduction="none")
+loss = (loss.mean(dim=list(range(1, loss.ndim))) * weights).mean()</code></pre></div>
+  <p>每步的准确顺序是：数据采样与几何对齐；冻结 VAE 编码目标/参考；CLIP image encoder 产生单个图像 token；随机 t 和 noise；ReferenceNet 在非丢弃时写 bank；pose/camera encoder 产生同形条件；Denoising UNet 预测速度；Min-SNR 加权 MSE；Accelerator 累积/反传，梯度裁剪 1.0，AdamW step，清 bank。没有额外身份、光流、相机旋转/平移或骨架 L2 项。参考 bank 不是跨 step cache，而是当前前向临时状态，同步梯度后清理。</p>
+  <p>数值上，第一阶段 B=8 的图像 latent 为 [8,4,1,H/8,W/8]；第二阶段 B=1 为 [1,4,24,H/8,W/8]。训练从 SD1.5 初始化两套 U-Net，VAE 用 sd-vae-ft-mse，PoseGuider 从 Moore-AnimateAnyone 权重，CameraPoseEncoder 从 CameraCtrl，motion module 从 AnimateDiff V3。这个组合也解释为何不能把代码或论文简称为“从零训练的 HumanVid 模型”。</p>
+</section>
+
+<section class="doc-block" id="training-stages-config">
+  <h2>11. 两阶段冻结与数据配方：论文数字和当前 YAML 要分开</h2>
+  <p>论文 A.1 报告：阶段 1 训练所有网络参数，batch 8，30K iterations；阶段 2 冻结 denoising U-Net、reference U-Net、pose guider，只训练 camera encoder 和 motion module，batch 1、24 fps、10K iterations；两阶段 lr=1e−5、AdamW，使用 8×A100 训练、1×A100 测试。源码更精确地显示阶段 1 冻结 VAE 与 CLIP，reference U-Net 的 <code>up_blocks.3</code> 也不更新，因此“所有网络”应理解为四套可训练主体，不含所有依赖。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · train_stage_2.py:194–206,242–266 · 冻结后选择性解冻</span><pre><code>vae.requires_grad_(False)
+image_enc.requires_grad_(False)
+reference_unet.requires_grad_(False)
+denoising_unet.requires_grad_(False)
+pose_guider.requires_grad_(False)
+camera_pose_encoder.requires_grad_(True)
+for name, module in denoising_unet.named_modules():
+    if "motion_modules" in name:
+        for params in module.parameters():
+            params.requires_grad = True
+trainable_params = list(filter(lambda p: p.requires_grad, net.parameters()))
+optimizer = torch.optim.AdamW(trainable_params, lr=learning_rate,
+    betas=(cfg.solver.adam_beta1,cfg.solver.adam_beta2),
+    weight_decay=cfg.solver.adam_weight_decay, eps=cfg.solver.adam_epsilon)</code></pre></div>
+  <p>阶段 2 虽然冻结 PoseGuider 与 U-Net 主权重，<code>camera_pose_encoder</code> 的梯度仍可经 U-Net 前向传回；不能用 <code>torch.no_grad()</code> 包住整个 denoising 网络。保存时名称是 <code>motion_module-*.pth</code>，但代码实际把 <code>unwrap_net.denoising_unet</code> 的整个 state_dict 传入 <code>save_checkpoint</code>，其中可能包含冻结键；文件名不保证物理上只有 motion 参数。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>项目</th><th>论文 A.1 / 消融</th><th>所读官方 YAML / 代码</th><th>复现建议</th></tr></thead><tbody>
+    <tr><td>阶段 1 步数与 batch</td><td>30K，8/GPU；4×有效 batch 可累积到 256</td><td><code>max_train_steps=30010</code>，bs=8，accum=1</td><td>以纸面 30K 或保存 step=30000 对齐，不默认跑完额外 10</td></tr>
+    <tr><td>阶段 2 步数</td><td>10K</td><td><code>max_train_steps=20010</code>，每 2000 保存</td><td>必须记录具体 checkpoint；不能声称当前 YAML 等于论文训练量</td></tr>
+    <tr><td>数据</td><td>最终阶段 1 无合成，阶段 2 加入合成</td><td>两阶段 horizontal 都写 <code>pexels-ue_*</code>；vertical 为 pexels/tiktok/ubc</td><td>文件命名暗示混入 UE，与消融叙述需作者配置/日志进一步核对</td></tr>
+    <tr><td>时序</td><td>24 fps</td><td>F=24、sample_rate=4；sample rate 是帧间隔不是 fps</td><td>记录原视频 fps 和 stride，勿把 24 帧误写成 24fps</td></tr>
+  </tbody></table></div>
+  <p>有效 batch 的“4×”不是把单卡 B=8 改成 32：论文明确受显存限制，每 GPU 始终 8；可用 8 张 A100、累积 4 得 8×8×4=256，或 32 张 A100、不累积同样得 256。保持 30K steps 后移动相机测试的 FVD/FID 明显提升，说明数据规模可以利用更大有效 batch；但这不独立证明 batch 是唯一原因，也不提供吞吐或误差棒。</p>
+  <div class="doc-warning"><strong>当前快照不是开箱即用的证明。</strong><code>train_stage_1.py</code> 导入 <code>src.dataset.dance_image_h_v_camera_depth_normal</code>，源码树没有该文件；<code>train_stage_2.py</code> 从 <code>dance_video_h_v_camera</code> 导入 <code>HumanDanceCameraVideoDataset</code>，同时从图像数据文件导入方向 batch sampler，数据模块间存在交叉依赖；验证函数还有 <code>sample_dict["img"]</code>/<code>["tgt_img"]</code> 键名不一致，且默认关闭相机传入的 Pose2ImagePipeline 不适合作为相机训练验证。本文未运行，以上是静态入口审计，应在隔离副本修复后再复现。</div>
+</section>
+
+<section class="doc-block" id="inference-pipeline">
+  <h2>12. 推理全链路：参考图只写一次 bank，相机每个窗口都重新编码</h2>
+  <p>实际入口是 <code>scripts/pose2vid.py:main → camera_file_to_embedding → Camera/ray_condition → Pose2VideoPipeline(pipeline_pose2vid_long).__call__ → ReferenceAttentionControl → UNet3DConditionModel → DDIM step → 逐帧 VAE decode → save_videos_grid</code>。默认脚本参数为 W=512,H=320,L=320、30 steps、CFG=3.5，但会按实际骨架方向交换为长边/短边；L 是期望帧数而非 latents 通道。若骨架少于 L×3，会逐步减小 stride，再选择等间隔目标帧。</p>
+  <p>pipeline 先得到 CLIP image embedding [1,1,D]，CFG 时拼成 [2,1,D]（零向量与图像向量）；参考图经 VAE 的 <code>latent_dist.mean</code>，不使用训练时的随机 sample。初始噪声为 [1,4,F,H/8,W/8]。ReferenceNet 只在去噪第 0 步前向并更新 bank，后续复用；骨架与相机则按每个 context 窗口切片，相机过 temporal encoder、骨架过 PoseGuider，再同形相加。</p>
+  <div class="code-block"><span class="code-label">官方源码节选与等价缩写 · src/pipelines/pipeline_pose2vid_long.py:514–563 · 窗口条件、双分支 CFG 与 DDIM 更新；repeat 显式展开以突出 CFG 两分支，原码使用条件表达式</span><pre><code>latent_model_input = torch.cat([latents[:, :, c] for c in context]) \
+    .repeat(2 if do_classifier_free_guidance else 1, 1, 1, 1, 1)
+cur_pose_cond = torch.cat([pose_cond_tensor[:, :, c] for c in context])
+pose_fea = self.pose_guider(cur_pose_cond)
+cur_camera_embedding = torch.cat([camera_embedding[:, :, c] for c in context])
+camera_b = cur_camera_embedding.shape[0]
+cur_camera_embedding = self.camera_pose_encoder(cur_camera_embedding)[0]
+cur_camera_embedding = rearrange(cur_camera_embedding,
+                                 '(b f) c h w -&gt; b c f h w', b=camera_b)
+pred = self.denoising_unet(latent_model_input, t,
+    encoder_hidden_states=encoder_hidden_states[:b],
+    pose_cond_fea=pose_fea.repeat(2,1,1,1,1) +
+                  cur_camera_embedding.repeat(2,1,1,1,1))[0]
+noise_pred[:, :, c] += pred
+counter[:, :, c] += 1
+noise_pred_uncond, noise_pred_cond = (noise_pred / counter).chunk(2)
+noise_pred = noise_pred_uncond + guidance_scale * (noise_pred_cond-noise_pred_uncond)
+latents = self.scheduler.step(noise_pred, t, latents).prev_sample</code></pre></div>
+  <p>此处的 cond/uncond 命名沿用文本扩散，但本质是<strong>参考图像/CLIP 外观引导</strong>；两个分支的 pose 和 camera 完全相同。不能像某些双 CFG 工作那样写出“v_null+s<sub>cam</sub>(v_cam−v_text)+…”并归给 HumanVid。CFG&gt;1 时每次窗口前向 batch 为 2，30 步若只有单窗口则 30 次 U-Net 双分支调用，不是 60 次独立 U-Net 调用，但计算接近两 batch。</p>
+  <p>VAE decode 把 [B,4,F,h,w] 展成 [BF,4,h,w]，为降低峰值内存逐帧解码，再还原 [B,3,F,H,W] 并映射到 [0,1]。该 VAE 没有时间压缩，所以 F 不变；不能套用 Wan/CogVideoX 的四倍时间压缩。保存 fps 默认继承骨架视频 fps，除非 CLI 显式覆盖；stride 采样会让实际播放速度与原始时间关系发生变化，复现对比必须同步处理 GT。</p>
+</section>
+
+<section class="doc-block" id="long-video-context">
+  <h2>13. 长视频不是一次吃 320 帧：24 帧闭环窗口与重叠平均</h2>
+  <p>pipeline 默认 <code>context_frames=24,context_stride=1,context_overlap=4,context_schedule="uniform"</code>。当 F≤24 时只产生一个 [0…F−1] 窗口；更长时按 <code>context_size−context_overlap=20</code> 的步长生成长度 24 的索引，起点受 ordered-halving 偏移影响，索引对 F 取模，构成闭环。每个 DDIM step 中所有窗口预测相加，<code>counter</code> 记录每帧被覆盖次数，再逐帧相除。</p>
+  <div class="math-scroll"><div class="math">p̄<sub>f</sub>=[Σ<sub>w:f∈w</sub>p<sub>w,f</sub>]/[Σ<sub>w:f∈w</sub>1]，　z<sub>t−1</sub>=SchedulerStep(p̄,z<sub>t</sub>,t)<span class="equation-number">(5)</span></div></div>
+  <p>重叠平均不是训练时的时序损失，也不创造全局身份记忆；它减少窗口接缝处独立预测的不连续，参考 bank 提供共同外观，闭环取模让末尾与开头可在一个窗口相遇。若生成的是有明显动作演进而非循环的视频，闭环上下文可能把末帧信息泄漏给首帧，这是 AnimateDiff 式长视频策略的性质，不是 HumanVid 数据证明的镜头物理约束。</p>
+  <p>一个具体例子：F=48、stride=1、overlap=4 且先忽略 ordered-halving 偏移，窗口以 0、20、40 起步，分别是 0–23、20–43、40–47 再接 0–15。帧 20–23 被前两个窗口覆盖，首尾区域也被闭环窗口覆盖；平均在预测域完成，之后才 scheduler step。真实代码的 pad 和起点可能不同，因此测试不要硬编码这个无偏移列表，而应验证：每个窗口长度不超过 24、所有索引合法、counter 无零除、所有输出帧都得到更新。</p>
+  <p>相机条件窗口与 latent/pose 必须使用同一个 context 列表，尤其取模后的时间顺序不是递增序列；如果先对 camera 排序再切片，会破坏闭环对应。位置编码只看窗口内 0…23 的位置，不能直接知道全局帧号，因此长时相机轨迹的一致性主要来自局部条件与共享参考，而不是一个显式全局相机 token。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：滑窗不变量测试，不执行扩散或作者代码</span><pre><code>def check_context_coverage(windows, num_frames, max_frames=24):
+    counts = [0] * num_frames
+    for window in windows:
+        assert 0 &lt; len(window) &lt;= max_frames
+        assert len(set(window)) == len(window)       # 单窗内不能重复采同一帧
+        assert all(0 &lt;= f &lt; num_frames for f in window)
+        for f in window:
+            counts[f] += 1
+    assert all(n &gt; 0 for n in counts), "有帧从未被去噪"
+    # 对任意常数预测 p，counter 归一化后必须仍为 p。
+    return counts
+# 另以 F=1,24,25,48 测试；闭环取模序列不应被排序。</code></pre></div>
+</section>
+
+<section class="doc-block" id="evaluation-ablation">
+  <h2>14. 评价与消融：高 PSNR 不是相机控制精度的替代品</h2>
+  <p>统一协议以原视频中间帧为参考，在 [1,72) 范围 stride 3 采 24 帧，计算 PSNR、SSIM、LPIPS、FID、FVD。TikTok 用 340 个视频的最后 40 个测试；UBC-Fashion 采用官方划分，论文正文同时写“500 training and 100 testing”；移动相机为 40 横屏 + 40 竖屏。作者特别提醒：相机运动或人体转身时，重建指标依赖逐像素对应，生成合理但不同的新视角会被惩罚，应更重视 FID/FVD 和用户评价。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>实验（论文报告，非本地实测）</th><th>关键数值</th><th>能支持的结论</th><th>不能越界声称</th></tr></thead><tbody>
+    <tr><td>TikTok 静相机对比</td><td>CamAnimate SSIM .778、PSNR 18.762、LPIPS .247、FVD 691.8、FID 41.35</td><td>在统一协议下优于所列复现/官方基线的大多数指标</td><td>任意身份、动作与镜头下都优于所有后续方法</td></tr>
+    <tr><td>移动相机横屏，4×batch</td><td>PSNR 19.534、LPIPS .275、FVD 732.7、FID 46.06</td><td>较大有效 batch 在该测试集改善生成与重建指标</td><td>batch 增大必然按固定比例提高相机几何精度</td></tr>
+    <tr><td>训练策略消融</td><td>无合成 FVD 1066.9；两阶段均合成 980.3；最终 691.8</td><td>最终数据调度优于两个对照</td><td>合成数据单独足够学真实人物外观</td></tr>
+    <tr><td>用户研究</td><td>20 人、10 samples；平均分 .440，Top-1 .73</td><td>在指定问卷与样本上受偏好</td><td>大样本统计显著性或通用电影级质量</td></tr>
+  </tbody></table></div>
+  <p>相机条件必要性还有直接对照：在 HumanVid 上训练无相机的 Animate Anyone 变体，TikTok SSIM .658、FVD 1133.1，CamAnimate 为 .778、691.8。解释是移动背景与人体骨架的模糊映射让无相机模型难以学习；但网络和数据同时适配、基线实现差异仍要记录，不能把全部提升精确归因于一个 zero-conv。</p>
+  <p>最重要的评价缺口是相机轨迹误差。CameraCtrl 的静态场景可用 COLMAP 重估并计算 Translation/Rotation Error；HumanVid 同时有人体与相机运动，SfM 特征易被动态人体破坏，作者无法可靠从生成视频重估，因此把定量相机验证留作未来工作。本文也不能由 FID/FVD 倒推出旋转误差。若要补充，应使用合成已知相机、独立 SLAM 置信度和人工轨迹评分做三角验证，而非把失败 SLAM 当裁判。</p>
+</section>
+
+<section class="doc-block" id="failure-debugging">
+  <h2>15. 失败场景与定位：从标签、几何、条件和缓存逐层隔离</h2>
+  <p>HumanVid 的失败不只是“生成不够清晰”。数据标签错、相机方向反、crop 后内参不一致、参考 bank 状态错误、长窗接缝和条件冲突都可能呈现为相似的视频抖动。固定 seed 做条件差分，比盲目加采样步更能定位。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>症状</th><th>优先原因</th><th>定位与处理</th></tr></thead><tbody>
+    <tr><td>人动了但背景不动，或相机方向相反</td><td>w2c/c2w 约定由路径决定；参考相对位姿错；camera checkpoint 未加载</td><td>画参考与后续相机中心；检查首帧 c2w=I；比较 camera encoder 开关的预测；按来源显式传方向而非靠文件名</td></tr>
+    <tr><td>视角尺度、边缘拉伸异常</td><td>横竖屏 fx/fy 分支、随机 crop 主点未修正、resize 后骨架与射线不匹配</td><td>叠加骨架与 RGB；数值追踪像素中心射线；保存实际 crop 参数并更新 K；检查 [F,6,H,W] 排列</td></tr>
+    <tr><td>人物身份漂移、脸和衣服不稳定</td><td>单图不可见区域、参考 bank 未更新/被清、合成域差、姿态估计错</td><td>固定相机/姿态只换参考图；验证 writer→reader 每层 bank；用真实数据外观阶段和独立身份检查，不只调大 CFG</td></tr>
+    <tr><td>动作幅度不对、脚部滑动</td><td>RGB 与 DWPose 帧索引/fps 不一致，2D 骨架无法表达深度和接触</td><td>检查 batch_index 与视频等长；逐帧可视化；将接触/三维信息作为扩展监督而非现有功能</td></tr>
+    <tr><td>长窗接缝、首尾动作突变</td><td>context 索引不同步、闭环不适合非循环片段、局部位置编码无全局帧号</td><td>打印每个 context 与 counter；固定同一窗口比较重叠预测；必要时改闭环策略并重新验证</td></tr>
+    <tr><td>人群遮挡或背景动态时标签崩坏</td><td>DWpose/SLAM 噪声，人数规则不能识别同人数遮挡</td><td>查看置信度与 SAM mask；低置信剔除而非强行当静相机；人工抽检人数恒定片段</td></tr>
+    <tr><td>训练时原文件消失或递归崩溃</td><td>Dataset 在解码失败时删除文件并递归重采，索引上界有误</td><td>先备份并改只读隔离名单；限制重试次数、修复 randint 上界；保留异常类型和路径日志</td></tr>
+  </tbody></table></div>
+  <p>论文自己列出的局限包括互联网姿态/SLAM 标签噪声、合成资产和场景有限、渲染质量不及专业实拍。方法层面，二维骨架不提供可靠遮挡、三维接触和衣服动力学；单张参考图无法唯一决定背面；SLAM 失败转静态会把错误监督引入训练。训练时使用稀疏目标帧/采样间隔，也不保证快速动作细节都被覆盖。</p>
+  <p>一个可执行的相机隔离试验是：同一参考图、骨架、noise、scheduler 与窗口下，分别输入静态相对 c2w 和纯水平平移，保存 camera feature 的范数及最终预测差异。若输入 Plücker 明显变化而 camera feature 恒零，检查 zero-conv/checkpoint；若 feature 变化而画面无系统响应，检查 U-Net 是否加载对应 stage 权重、条件是否在 conv_in 后相加；若响应过大或画面崩坏，再检查几何尺度和 CFG。该诊断流程是本文提出的工程建议，不是论文报告的额外实验。</p>
+</section>
+
+<section class="doc-block" id="reproduction-sources">
+  <h2>16. 复现清单与原始来源：先验证数据合同，再谈模型指标</h2>
+  <p>官方环境文件指向 Python 3.10、diffusers 0.24.0、accelerate 0.21.0、PyTorch/CUDA 相关依赖，README 还依赖 Moore-AnimateAnyone 的权重准备方式。本文未执行安装。建议把“论文精确复现”和“当前代码可运行修复”分成两个分支记录：前者冻结论文 30K/10K、数据阶段、有效 batch 和测试协议；后者逐项记录缺失模块、YAML 与论文差异、URL 失效及代码键名修复，不能混为同一结果。</p>
+  <ol class="checklist">
+    <li>核对真实/合成资产许可与可用性；真实 URL 不再等于可重新分发视频，移动测试集当前发布 71 条而非完整 80 条。</li>
+    <li>建立 RGB、DWPose、TUM camera 三元组；逐帧等长，检查四元数范数、有限数、时间戳、横竖屏和分段边界。</li>
+    <li>把位姿方向作为显式 metadata，不依赖子串；测试 w2c·c2w=I、首帧相对位姿=I、RᵀR=I 与 detR=1。</li>
+    <li>测试 Plücker 的方向单位范数、矩与方向正交、单位相机零矩，以及 crop/resize 后 K 是否满足预期。</li>
+    <li>以 B=1,F=24 做 shape dry-run：pose [1,3,24,896,512]、camera [1,6,24,896,512]、融合 [1,320,24,112,64]。</li>
+    <li>确认阶段 1/2 的 <code>requires_grad</code>、优化器键、checkpoint 缺失/多余键；特别核实数据配方和 20K/10K 步数差异。</li>
+    <li>验证 ReferenceAttentionControl 的 bank 生命周期、训练 uncond 分支与推理 CFG 外观分支，避免旧参考图泄漏到下一个样本。</li>
+    <li>验证 context 覆盖与重叠平均，记录 fps、stride、帧数；解码仍为逐帧 SD VAE，不要引入他模型时间压缩假设。</li>
+    <li>分别记录论文指标、官方 checkpoint 复算和本地修改版；相机控制另需可信几何评价，不能以 FVD 单独代替。</li>
+  </ol>
+  <div class="doc-note"><p><strong>官方与教学实现的最后边界：</strong>本文标注“官方源码节选”的代码来自随任务提供的 HumanVid 快照，个别长行仅作等价换行，调用链与行号以原文件为准；标注“教学实现”的筛选谓词、几何断言和滑窗测试是帮助理解的原创补充，未在官方仓库出现，也未运行。所有模型效果、硬件配置和实验数值均引用论文或 README，而非本地实测。</p></div>
+  <ul class="doc-sources">
+    <li><a href="https://arxiv.org/abs/2407.17438v3">论文原文：HumanVid，arXiv:2407.17438v3</a>，重点见第 3 节、表 1–7、附录 A.1–A.5、附录 B。</li>
+    <li><a href="https://github.com/zhenzhiwang/HumanVid">作者官方代码与 README</a>；核心文件为 <code>train_stage_1.py</code>、<code>train_stage_2.py</code>、<code>src/dataset/dance_image_h_v_camera.py</code>、<code>dance_video_h_v_camera.py</code>、<code>src/cameractrl/pose_adaptor.py</code>、<code>src/models/mutual_self_attention.py</code>、<code>src/pipelines/pipeline_pose2vid_long.py</code>。</li>
+    <li><a href="https://humanvid.github.io/">作者项目页与视频示例</a>；<a href="https://huggingface.co/zhenzhiwang/humanvid">作者检查点</a>；<a href="https://huggingface.co/datasets/zhenzhiwang/HumanVid">作者合成数据页</a>。本文未下载或加载这些权重进行实测。</li>
+    <li>方法依赖的原始工作：<a href="https://arxiv.org/abs/2311.17117">Animate Anyone</a>、<a href="https://arxiv.org/abs/2404.02101">CameraCtrl</a>、<a href="https://arxiv.org/abs/2307.04725">AnimateDiff</a>、<a href="https://arxiv.org/abs/2403.17346">TRAM</a>、<a href="https://arxiv.org/abs/2105.02798">DWPose</a>。比较实现边界以 HumanVid 论文说明为准。</li>
+  </ul>
+</section>
+</main>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const nav = document.querySelector('.toc-rail');
+  const targets = [...document.querySelectorAll('section[id]')].filter(
+    section => !section.classList.contains('no-toc') && section.querySelector(':scope > h2')
+  );
+  const title = document.createElement('div');
+  title.className = 'toc-title';
+  title.textContent = document.body.dataset.toc || '本文目录';
+  const links = targets.map(target => {
+    const a = document.createElement('a');
+    a.href = '#' + target.id;
+    a.dataset.target = target.id;
+    a.textContent = target.querySelector(':scope > h2').textContent.trim();
+    a.title = a.textContent;
+    a.setAttribute('aria-label', a.textContent);
+    return a;
+  });
+  if (nav) nav.replaceChildren(title, ...links);
+  const setActive = id => links.forEach(a => a.classList.toggle('active', a.dataset.target === id));
+  if (targets[0]) setActive(targets[0].id);
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries.filter(e => e.isIntersecting).sort(
+        (a,b) => Math.abs(a.boundingClientRect.top)-Math.abs(b.boundingClientRect.top))[0];
+      if (visible) setActive(visible.target.id);
+    }, {rootMargin:'-12% 0px -68% 0px',threshold:.01});
+    targets.forEach(t => observer.observe(t));
+  }
+  const fallback = text => {
+    const area = document.createElement('textarea');
+    area.value = text; area.style.position='fixed'; area.style.opacity='0';
+    document.body.appendChild(area); area.select(); document.execCommand('copy'); area.remove();
+  };
+  document.querySelectorAll('.code-block').forEach(block => {
+    const code = block.querySelector('pre code'); if (!code) return;
+    const button = document.createElement('button');
+    button.type='button'; button.className='copy-code'; button.textContent='复制';
+    block.appendChild(button);
+    button.addEventListener('click', async () => {
+      try {
+        if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(code.innerText);
+        else fallback(code.innerText);
+        button.textContent='已复制';
+      } catch (_) {
+        try { fallback(code.innerText); button.textContent='已复制'; }
+        catch (_) { button.textContent='复制失败'; }
+      }
+      setTimeout(() => button.textContent='复制',1600);
+    });
+  });
+});
+</script>
+</body></html>
