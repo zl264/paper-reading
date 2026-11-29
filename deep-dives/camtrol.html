@@ -1,0 +1,1250 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CamTrol：免训练相机控制与布局先验｜深度精读</title><style>
+:root {
+  --page: #ffffff;
+  --ink: #2f302d;
+  --muted: #6b7280;
+  --faint: #9aa1ad;
+  --line: #e6e8ec;
+  --line-strong: #d4d8df;
+  --soft: #f7f8fa;
+  --soft-2: #f1f4f7;
+  --accent: #2563eb;
+  --teal: #0f766e;
+  --rose: #b83f58;
+  --gold: #b7791f;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--page);
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.72;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+.doc-page {
+  width: calc(100% - 284px);
+  max-width: none;
+  margin: 0 0 0 284px;
+  padding: 56px 56px 80px;
+}
+
+.doc-title {
+  margin-bottom: 32px;
+}
+
+.doc-title h1 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 36px;
+  line-height: 1.18;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+
+.doc-subtitle {
+  margin: 18px 0 0;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1.7;
+}
+
+.doc-block {
+  margin: 36px 0;
+  scroll-margin-top: 28px;
+}
+
+.doc-block h2,
+.doc-chart h2,
+.doc-table h2,
+.doc-diagram h2 {
+  margin: 0 0 12px;
+  color: var(--ink);
+  font-size: 23px;
+  line-height: 1.35;
+  font-weight: 620;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+
+.doc-block p,
+.doc-chart p,
+.doc-table p,
+.doc-diagram p {
+  margin: 10px 0 16px;
+  color: #4b5059;
+  text-wrap: pretty;
+}
+
+.doc-block ul,
+.doc-block ol {
+  margin: 10px 0 0;
+  padding-left: 24px;
+}
+
+.doc-block li {
+  margin: 8px 0;
+}
+
+.doc-block strong,
+.doc-callout strong,
+.doc-note strong {
+  color: var(--ink);
+  font-weight: 620;
+}
+
+.doc-callout {
+  margin: 28px 0 34px;
+  padding: 16px 18px;
+  border: 1px solid #dfe5e2;
+  border-radius: 16px;
+  background: #f7faf8;
+}
+
+.doc-callout p {
+  margin: 6px 0 0;
+  color: #46534f;
+}
+
+.doc-note {
+  margin: 22px 0;
+  padding: 13px 15px;
+  border-left: 3px solid var(--line-strong);
+  border-radius: 0 16px 16px 0;
+  background: var(--soft);
+  color: #535a66;
+}
+
+.doc-note p {
+  margin: 0;
+}
+
+.doc-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 30px 0 42px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.doc-metric {
+  min-width: 0;
+  padding: 16px 17px;
+}
+
+.doc-metric + .doc-metric {
+  border-left: 1px solid var(--line);
+}
+
+.doc-metric span {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.doc-metric strong {
+  display: block;
+  margin: 6px 0 3px;
+  color: var(--ink);
+  font-size: 23px;
+  line-height: 1.18;
+  font-weight: 640;
+}
+
+.doc-metric small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.doc-chart,
+.doc-table,
+.doc-diagram {
+  margin: 46px 0;
+  scroll-margin-top: 28px;
+}
+
+.chart-frame,
+.table-frame,
+.diagram-frame {
+  position: relative;
+  margin-top: 18px;
+}
+
+.mermaid-frame {
+  width: fit-content;
+  max-width: 100%;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.mermaid {
+  margin: 0;
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+
+.mermaid svg {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+}
+
+.diagram-zoom-trigger {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 1px 2px rgba(32, 33, 36, 0.04);
+  opacity: 0;
+  transition: opacity 140ms ease, color 140ms ease, background 140ms ease;
+}
+
+.lucide-icon {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  pointer-events: none;
+}
+
+.mermaid-frame:hover .diagram-zoom-trigger,
+.mermaid-frame:focus-within .diagram-zoom-trigger {
+  opacity: 1;
+}
+
+.diagram-zoom-trigger:hover,
+.diagram-zoom-trigger:focus-visible {
+  background: #fff;
+  color: var(--ink);
+  outline: none;
+}
+
+.diagram-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: none;
+  padding: 34px;
+  background: rgba(25, 28, 34, 0.62);
+}
+
+.diagram-lightbox.open {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.diagram-lightbox-panel {
+  position: relative;
+  width: min(1120px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 22px 60px rgba(15, 23, 42, 0.28);
+  padding: 28px;
+}
+
+.diagram-lightbox-content {
+  min-width: 880px;
+  padding-top: 6px;
+}
+
+.diagram-lightbox-content svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.diagram-lightbox-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+}
+
+.diagram-lightbox-close:hover,
+.diagram-lightbox-close:focus-visible {
+  background: var(--soft);
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-menu {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.chart-frame:hover .chart-menu,
+.chart-frame:focus-within .chart-menu {
+  opacity: 1;
+}
+
+.chart-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 1px 2px rgba(32, 33, 36, 0.04);
+}
+
+.chart-menu-trigger span {
+  display: block;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.chart-menu-trigger:hover,
+.chart-menu-trigger:focus-visible {
+  background: #fff;
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-menu-popover {
+  display: none;
+  position: absolute;
+  right: 0;
+  top: 34px;
+  width: 156px;
+  padding: 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 8px 18px rgba(32, 33, 36, 0.12);
+}
+
+.chart-menu:hover .chart-menu-popover,
+.chart-menu:focus-within .chart-menu-popover {
+  display: block;
+}
+
+.chart-menu-popover button {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+
+.chart-menu-popover button.active,
+.chart-menu-popover button:hover,
+.chart-menu-popover button:focus-visible {
+  background: var(--soft-2);
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-canvas {
+  width: 100%;
+  height: 390px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.figure-caption {
+  margin-top: 9px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.48;
+}
+
+.figure-caption strong {
+  display: block;
+  color: #343941;
+  font-weight: 620;
+}
+
+.figure-caption span {
+  display: block;
+  margin-top: 2px;
+}
+
+.table-scroll {
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.doc-data-table {
+  width: auto;
+  min-width: 0;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.doc-data-table th,
+.doc-data-table td {
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.doc-data-table th {
+  background: var(--soft);
+  color: #566173;
+  font-weight: 620;
+}
+
+.doc-data-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.doc-data-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.diagram-flow {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto 1fr;
+  gap: 10px;
+  align-items: stretch;
+  min-width: 640px;
+}
+
+.diagram-node {
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.diagram-node strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--ink);
+  font-weight: 620;
+}
+
+.diagram-node span {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.diagram-arrow {
+  display: flex;
+  align-items: center;
+  color: var(--faint);
+  font-size: 22px;
+}
+
+.doc-sources {
+  margin-top: 48px;
+  padding-top: 4px;
+}
+
+.source-links {
+  margin: 16px 0 0;
+  padding-left: 22px;
+  color: #535a66;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.source-links li {
+  margin: 7px 0;
+}
+
+.toc-rail {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 10;
+  width: 284px;
+  padding: 28px 18px 40px;
+  overflow-y: auto;
+  border-right: 1px solid #e3e4ec;
+  background: #ffffff;
+}
+
+.toc-title {
+  padding: 0 10px 14px;
+  color: #4636c4;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: .5px;
+}
+
+.toc-rail a {
+  display: block;
+  margin: 1px 0;
+  padding: 5px 10px;
+  border-left: 3px solid transparent;
+  border-radius: 7px;
+  color: #5a6070;
+  font-size: 13.5px;
+  line-height: 1.45;
+  text-decoration: none;
+  transition: all .15s ease;
+}
+
+.toc-rail a:hover {
+  background: #eeecfc;
+  color: #5845e6;
+  text-decoration: none;
+}
+
+.toc-rail a.active {
+  border-left-color: #5845e6;
+  background: #eeecfc;
+  color: #4636c4;
+  font-weight: 600;
+}
+
+@media (max-width: 1180px) {
+  .toc-rail {
+    display: none;
+  }
+
+  .doc-page {
+    width: 100%;
+    margin-left: 0;
+    padding: 40px 22px 60px;
+  }
+}
+
+@media (max-width: 820px) {
+  .doc-page {
+    width: 100%;
+    padding-top: 44px;
+  }
+
+  .doc-title h1 {
+    font-size: 30px;
+  }
+
+  .doc-subtitle {
+    font-size: 16px;
+  }
+
+  .doc-metrics {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .doc-metric:nth-child(odd) {
+    border-left: 0;
+  }
+
+  .doc-metric:nth-child(n + 3) {
+    border-top: 1px solid var(--line);
+  }
+
+  .chart-canvas {
+    height: 360px;
+  }
+
+  .diagram-lightbox {
+    padding: 18px;
+  }
+
+  .diagram-lightbox-panel {
+    width: calc(100vw - 24px);
+    max-height: calc(100vh - 24px);
+    padding: 22px;
+  }
+
+  .diagram-lightbox-content {
+    min-width: 760px;
+  }
+}
+
+@media (max-width: 560px) {
+  .doc-page {
+    width: 100%;
+  }
+
+  .doc-title h1 {
+    font-size: 27px;
+  }
+
+  .doc-block h2,
+  .doc-chart h2,
+  .doc-table h2,
+  .doc-diagram h2 {
+    font-size: 21px;
+  }
+
+  .doc-metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .doc-metric,
+  .doc-metric + .doc-metric {
+    border-left: 0;
+  }
+
+  .doc-metric + .doc-metric {
+    border-top: 1px solid var(--line);
+  }
+
+  .chart-canvas {
+    height: 320px;
+  }
+}
+
+
+
+    .doc-page { --code-bg: #151922; }
+    .doc-block h3 { margin: 32px 0 10px; color: var(--ink); font-size: 19px; line-height: 1.45; }
+    .doc-block h4 { margin: 23px 0 8px; color: var(--ink); font-size: 16px; }
+    .doc-block li { color: #4b5059; }
+    .lead { font-size: 17px; line-height: 1.85; }
+    .reading-note { margin-top: 22px; color: var(--muted); font-size: 14px; }
+    .math-scroll { width: fit-content; max-width: 100%; margin: 15px 0 20px; overflow-x: auto; border-left: 3px solid #dce5f3; background: #f8fafc; border-radius: 0 10px 10px 0; }
+    .math { width: max-content; min-width: 0; padding: 13px 16px; color: #27364a; font-family: "Cambria Math", "STIX Two Math", Cambria, serif; font-size: 17px; line-height: 1.75; white-space: nowrap; }
+    .mi { font-family: "Cambria Math", "STIX Two Math", Cambria, serif; white-space: nowrap; }
+    .math small { color: var(--muted); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; white-space: normal; }
+    .code-block { position: relative; width: fit-content; max-width: 100%; margin: 18px 0 24px; overflow: hidden; border: 1px solid #242b38; border-radius: 14px; background: var(--code-bg); }
+    .code-block pre { max-width: 100%; margin: 0; padding: 48px 20px 20px; overflow: auto; color: #e5e7eb; font-size: 13px; line-height: 1.65; tab-size: 4; }
+    .code-block code { font-family: "Cascadia Code", "SFMono-Regular", Consolas, "Liberation Mono", monospace; }
+    .code-label { position: absolute; top: 12px; left: 18px; z-index: 1; max-width: calc(100% - 100px); overflow: hidden; color: #9aa4b2; font-size: 12px; letter-spacing: .025em; text-overflow: ellipsis; white-space: nowrap; }
+    .copy-code { position: absolute; top: 8px; right: 9px; z-index: 2; padding: 4px 9px; border: 1px solid #3a4352; border-radius: 7px; background: #202633; color: #cbd5e1; font: inherit; font-size: 12px; cursor: pointer; }
+    .copy-code:hover, .copy-code:focus-visible { background: #2a3343; color: #fff; outline: none; }
+    .algorithm { width: fit-content; max-width: 100%; margin: 18px 0; padding: 16px 18px; border: 1px solid var(--line); border-radius: 14px; background: #fbfcfd; }
+    .algorithm ol { margin: 8px 0 0; padding-left: 22px; }
+    .algorithm li { margin: 7px 0; color: #4b5059; }
+    .doc-data-table code, .doc-block p code, .doc-block li code, .doc-note code, .doc-callout code, .doc-sources code { padding: 2px 5px; border-radius: 5px; background: #f1f4f7; color: #334155; font-family: "Cascadia Code", Consolas, monospace; font-size: .88em; overflow-wrap: anywhere; }
+    .code-block code { padding: 0; background: transparent; color: inherit; }
+    .file-ref { display: inline-block; margin: -8px 0 20px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+    .file-ref a { color: #526d8c; }
+    .checklist { list-style: none; padding-left: 0 !important; }
+    .checklist li { position: relative; padding-left: 25px; }
+    .checklist li::before { content: "✓"; position: absolute; left: 0; color: var(--teal); font-weight: 700; }
+    .doc-sources li { margin: 10px 0; overflow-wrap: anywhere; }
+    .source-scope { color: var(--muted); font-size: 14px; }
+    .equation-number { float: right; color: var(--faint); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+    .no-toc { scroll-margin-top: 28px; }
+    .tree { white-space: pre; }
+    @media (max-width: 560px) {
+      .doc-block h3 { font-size: 17px; }
+      .math { font-size: 15px; padding: 12px 13px; }
+      .code-block pre { font-size: 12px; padding-left: 15px; padding-right: 15px; }
+      .lead { font-size: 16px; }
+    }
+    @media print {
+      .copy-code, .toc-rail { display: none !important; }
+      .code-block { break-inside: avoid; }
+      .math-scroll { overflow: visible; }
+    }
+
+.doc-page{max-width:1520px}.doc-block h3{margin:30px 0 10px;color:var(--ink);font-size:19px;line-height:1.45}.lead{font-size:17px;line-height:1.85}.reading-note{margin-top:20px;color:var(--muted);font-size:14px}.paper-nav,.paper-meta{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px;font-size:13px}.paper-nav a,.paper-meta a,.paper-meta span{padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:#526071}.paper-meta a{color:var(--accent)}.math-scroll{width:fit-content;max-width:100%;margin:15px 0 20px;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;border-radius:0 10px 10px 0}.math{width:max-content;padding:13px 16px;color:#27364a;font-family:"Cambria Math","STIX Two Math",Cambria,serif;font-size:17px;line-height:1.75;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0 24px;overflow:hidden;border:1px solid #242b38;border-radius:14px;background:#151922}.code-block pre{max-width:100%;max-height:680px;margin:0;padding:48px 20px 20px;overflow:auto;color:#e5e7eb;font-size:13px;line-height:1.65;tab-size:4}.code-block code{font-family:"Cascadia Code",Consolas,monospace}.code-label{position:absolute;top:12px;left:18px;max-width:calc(100% - 100px);overflow:hidden;color:#9aa4b2;font-size:12px;text-overflow:ellipsis;white-space:nowrap}.copy-code{position:absolute;top:8px;right:9px;padding:4px 9px;border:1px solid #3a4352;border-radius:7px;background:#202633;color:#cbd5e1;font:inherit;font-size:12px;cursor:pointer}.doc-warning{margin:22px 0;padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;color:#5b4b2f}.table-frame,.table-scroll{width:100%;max-width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:#fff}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.45}.doc-data-table th,.doc-data-table td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.doc-data-table th{background:var(--soft);color:#566173}.diagram-frame{padding:18px}.figure-svg{display:block;width:100%;height:auto;min-width:620px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}.svg-title{fill:#2f302d;font-size:16px;font-weight:600}.svg-small{fill:#5c6470;font-size:12px}.figure-caption{margin-top:9px;color:var(--muted);font-size:14px}.figure-caption strong,.figure-caption span{display:block}.file-ref{display:inline-block;margin:-8px 0 20px;color:#526d8c;font-size:13px;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0!important}.checklist li{position:relative;padding-left:25px;margin:8px 0}.checklist li::before{content:"✓";position:absolute;left:0;color:#0f766e}.doc-sources li{margin:10px 0;overflow-wrap:anywhere}.toc-rail{padding:28px 16px 36px;scrollbar-width:thin;scrollbar-color:#d5d9e1 transparent}.toc-title{padding:0 12px 16px;margin-bottom:8px;border-bottom:1px solid var(--line);font-size:14px;line-height:1.45}.toc-rail a{display:block;padding:8px 11px 8px 15px;border-left:2px solid transparent;border-radius:0 7px 7px 0;font-size:12.5px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:1180px){.doc-page{width:100%;margin-left:0;padding:40px 22px 60px}.toc-rail{display:none}}
+@media print{.toc-rail,.copy-code{display:none!important}.doc-page{width:100%;margin:0;padding:24px;max-width:none}.code-block,.table-frame,.diagram-frame{break-inside:avoid}}
+</style></head><body data-toc="CamTrol：免训练相机控制与布局先验"><nav class="toc-rail"></nav><main class="doc-page"><header class="doc-title" id="top">
+  <h1>CamTrol：不训练相机编码器，怎样把三维运镜写进噪声布局</h1>
+  <p class="doc-subtitle">从单图深度、显式外参与逐视角点云补全，到 noisy latent 的像素布局重排、t₀ 保真—动态权衡和 SVD 基座接入；逐式拆解训练-free 推理，并给出不冒充官方源码的教学实现、失败定位与单元测试。</p>
+  <p class="reading-note"><strong>证据范围与未实测声明：</strong>精读 Chen Hou、Zhibo Chen 的 <em>Training-free Camera Control for Video Generation</em>，<a href="https://arxiv.org/abs/2406.10126v4">arXiv:2406.10126v4</a>（2025-02-25，项目页标为 ICLR 2025），覆盖正文、附录算法与运动模糊说明。已静态核对 <a href="https://lifedecoder.github.io/CamTrol/">作者项目页</a>及其 <a href="https://github.com/Lifedecoder/CamTrol/tree/5c6ac2e908f6eeb06790d905f575541d8cf5a0a5">Lifedecoder/CamTrol 固定提交 5c6ac2e9</a>：该仓库是演示站，文件树无 Python 算法实现、训练/推理配置或 README，项目页也没有 Code/GitHub 算法仓库链接。网上同名 LAARRRY/CamTrol 未获项目页链接，<strong>不作为官方源码</strong>。因此下文没有虚构 CamTrol 文件名或提交号，所有核心实现均为“教学实现”。另只读核验 Stability-AI <a href="https://github.com/Stability-AI/generative-models/tree/e8cd657656fa5d61688191730d0e03242bf4ed44">generative-models 提交 e8cd6576</a>，仅作为 SVD 基座接口事实。<strong>未安装模型、未加载权重、未运行深度估计、补洞、训练或视频推理，也未执行文中 PyTorch 教学代码；论文耗时和指标绝不是本地实测。</strong></p>
+  <div class="paper-nav"><a href="../index.html">← 论文精读首页</a><a href="../categories/camera-pose.html">所属分类：相机位姿可控视频生成</a></div>
+</header>
+
+<section class="doc-block" id="task-and-evidence">
+  <h2>1. 任务重述：控制的是相机坐标系，不是给视频加“运动”标签</h2>
+  <p>CamTrol 接受文本提示 p、相机运动 P 和可选输入图像 I₀，输出符合这条运镜的视频。只有文本时，先用 Stable Diffusion 2.1 或 SDXL 生成首帧；已有图像时直接做图像到视频。它面对的不是“让画面里人物动起来”这么宽泛的目标，而是把 zoom、pan、tilt、truck、pedestal、roll、绕物体 rotate 或任意精确外参序列，转换为视频中的透视变化，同时仍允许主体与背景发生合理动态。</p>
+  <p>传统方法把相机参数变成 embedding，再添加编码器或时序注意力分支，用 RealEstate10k、MVImageNet 等带位姿的视频微调。CamTrol 的发问相反：预训练视频模型已经从大规模数据学过视角变化，能否不把参数重新训练一遍，而是把位姿翻译成它本来就懂的输入？答案是两阶段翻译：<strong>先把位姿变成三维点云渲染图像，再把图像序列变成带布局的噪声起点</strong>。基座不是被教会新条件，而是被放到一个已经包含运镜线索的中间状态继续去噪。</p>
+  <p>可以类比为布景师先在模型舞台上从几个机位拍粗略照片，再让画家依据这一叠带噪草图完成动画。类比只在“草图约束构图”处成立：真实方法没有可微的几何损失传进生成器，不保证视频每像素满足重投影，也不恢复一个度量精确的完整三维世界。point cloud 是粗略 layout guidance；最终动态与纹理来自冻结的视频扩散先验。</p>
+  <div class="doc-warning"><strong>源码边界决定本文怎么读。</strong>作者公开的是 v4 论文和演示站，不是可逐函数审查的算法仓库。因此“源码级”在这里具体指：逐公式还原数据流，给出张量级教学实现，并静态核读 SVD 官方入口来定位可替换的采样起点；不能写成“CamTrol 的 camera.py 在官方第几行做了什么”。原文也未披露渲染 splat 半径、重叠点匹配、优化 d 的学习率/轮数、K 的具体焦距、VAE 编码细节等，本文均不补造成官方事实。</div>
+</section>
+
+<section class="doc-block" id="two-stage-map">
+  <h2>2. 两阶段总图：显式几何在外，噪声布局在内，参数始终冻结</h2>
+  <p>阶段 I 的输入是 [3,H,W] 的 RGB 图和 N 个相机外参，输出 V₀={I₀,…,I<sub>N−1</sub>}∈R<sup>N×3×H×W</sup>。阶段 II 将 V₀ 对齐到视频基座的潜表示，在扩散时刻 t₀ 构造 noisy motion latents，再执行 t₀→…→0 的反向过程，最后解码为 RGB 视频。前者回答“从这个机位能看见什么”，后者回答“怎样让预训练视频模型保留这种构图变化，同时补齐缺损、生成动态”。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>阶段</th><th>真实计算对象</th><th>输入 → 输出</th><th>没有发生的事</th></tr></thead><tbody>
+    <tr><td>首帧准备</td><td>现成 SD/SDXL 或用户图片</td><td>p → I₀:[3,H,W]</td><td>不是视频基座从纯文本直接精确读取 P</td></tr>
+    <tr><td>点云初始化</td><td>ZoeDepth + RGB-D 反投影 φ</td><td>(I₀,D₀,K,P₀) → 点坐标与 RGB</td><td>不是用多视图真值训练一个 NeRF</td></tr>
+    <tr><td>显式相机</td><td>K 与 Pᵢ=[Rᵢ|tᵢ]</td><td>3D 点 → 当前相机像素</td><td>不是把 3×4 矩阵拼进 CLIP 文本</td></tr>
+    <tr><td>逐视角补全</td><td>SD inpainting、深度估计、标量 dᵢ</td><td>空洞渲染 → 修补图 → 更新点云</td><td>不是训练 inpainting 或深度网络</td></tr>
+    <tr><td>布局先验</td><td>式 (4) 的加噪状态</td><td>V₀ → V<sub>t₀</sub>，形状不变</td><td>不是在每个去噪步执行 latent warp</td></tr>
+    <tr><td>视频生成</td><td>现成 εθ、调度器、条件接口、VAE</td><td>V<sub>t₀</sub> → 视频 latent → RGB</td><td>无 camera encoder、ControlNet、LoRA 或微调</td></tr>
+  </tbody></table></div>
+  <p>两阶段缺一不可。直接把 V₀ 当输出，会得到静态点云漫游，还有遮挡空洞；只给基座一句“camera pans right”，论文图 5 的消融显示通常不能稳定跟随。点云让相机条件可计算、可组合，噪声让这种外部几何进入基座原来的分布演化。注意“layout prior”不是额外的 ControlNet 特征，也不是从 attention map 提取的 loss；它指初始/中间噪声的空间排列对生成布局具有因果影响。</p>
+  <svg class="figure-svg" viewBox="0 0 1120 400" role="img" aria-label="CamTrol 两阶段原创数据流图：单图点云、显式外参、逐视角补洞、布局噪声和冻结基座去噪">
+    <defs><style>.ct{font:600 17px Arial,'Microsoft YaHei',sans-serif;fill:#27364a}.cs{font:13px Arial,'Microsoft YaHei',sans-serif;fill:#566577}</style></defs>
+    <rect x="8" y="8" width="1104" height="384" rx="18" fill="#fff" stroke="#dce3ec"/>
+    <text x="28" y="42" class="ct">CamTrol：P 不进入相机编码器，而是先变成 V₀，再变成 Vt₀</text>
+    <text x="28" y="78" class="ct">阶段 I：显式 3D 点云与相机</text>
+    <rect x="28" y="100" width="192" height="128" rx="12" fill="#f3efff" stroke="#7964b4"/>
+    <text x="124" y="128" text-anchor="middle" class="ct">I₀ + ZoeDepth</text>
+    <text x="124" y="154" text-anchor="middle" class="cs">[3,H,W] + [H,W]</text>
+    <text x="124" y="180" text-anchor="middle" class="cs">K、P₀ 反投影</text>
+    <text x="124" y="206" text-anchor="middle" class="cs">点云 XYZ + RGB</text>
+    <rect x="260" y="100" width="216" height="128" rx="12" fill="#eef5ff" stroke="#3276b1"/>
+    <text x="368" y="128" text-anchor="middle" class="ct">显式 Pᵢ=[Rᵢ|tᵢ]</text>
+    <text x="368" y="154" text-anchor="middle" class="cs">投影 ψ、z-buffer</text>
+    <text x="368" y="180" text-anchor="middle" class="cs">Iᵢ 与 known/hole mask</text>
+    <text x="368" y="206" text-anchor="middle" class="cs">旋转、平移、复杂轨迹</text>
+    <rect x="516" y="100" width="238" height="128" rx="12" fill="#fff4eb" stroke="#c76a2c"/>
+    <text x="635" y="128" text-anchor="middle" class="ct">逐视角修补与融合</text>
+    <text x="635" y="154" text-anchor="middle" class="cs">SD inpaint 25 步 → 深度</text>
+    <text x="635" y="180" text-anchor="middle" class="cs">重叠区 L1 求标量 dᵢ</text>
+    <text x="635" y="206" text-anchor="middle" class="cs">i=1…N−1，串行</text>
+    <path d="M220 164H260M476 164H516M635 228V251H368V228" fill="none" stroke="#65788c" stroke-width="2"/>
+    <rect x="794" y="100" width="298" height="128" rx="12" fill="#f8fafc" stroke="#73839a"/>
+    <text x="943" y="128" text-anchor="middle" class="ct">输出静态布局 V₀</text>
+    <text x="943" y="154" text-anchor="middle" class="cs">[N,3,H,W]</text>
+    <text x="943" y="180" text-anchor="middle" class="cs">SVD 例：[14,3,576,1024]</text>
+    <text x="943" y="206" text-anchor="middle" class="cs">不是最终视频，不含物体动态</text>
+    <path d="M754 164H794" fill="none" stroke="#65788c" stroke-width="2"/>
+    <text x="28" y="285" class="ct">阶段 II：noisy latent 布局先验</text>
+    <rect x="28" y="305" width="330" height="66" rx="12" fill="#f3efff" stroke="#7964b4"/>
+    <text x="193" y="332" text-anchor="middle" class="cs">VAE / 轴序适配 → V₀</text>
+    <text x="193" y="356" text-anchor="middle" class="cs">Vt₀=√ᾱV₀+√(1−ᾱ)ε</text>
+    <rect x="398" y="305" width="330" height="66" rx="12" fill="#eefaf6" stroke="#18836c"/>
+    <text x="563" y="332" text-anchor="middle" class="cs">冻结视频基座：从 t₀ 去噪到 0</text>
+    <text x="563" y="356" text-anchor="middle" class="cs">无训练、无 camera token、无中途 warp</text>
+    <rect x="768" y="305" width="324" height="66" rx="12" fill="#eef5ff" stroke="#3276b1"/>
+    <text x="930" y="332" text-anchor="middle" class="cs">VAE 解码 → [N,3,H,W]</text>
+    <text x="930" y="356" text-anchor="middle" class="cs">补全缺损 + 动态 + 指定运镜</text>
+    <path d="M943 228V272H193V305M358 338H398M728 338H768" fill="none" stroke="#65788c" stroke-width="2"/>
+  </svg>
+  <p class="figure-caption"><strong>图 1：两阶段数据流。</strong><span>同图的扩展版单独位于 parallel_diagrams/camtrol.html，另含方法边界和成本；本图是原创重绘，不是官方源码调用图。</span></p>
+</section>
+
+<section class="doc-block" id="rgbd-geometry">
+  <h2>3. 从 I₀、D₀ 到点云：针孔反投影、坐标约定与可验证不变量</h2>
+  <p>给定 I₀∈R<sup>3×H×W</sup>，现成单目深度估计器产生 D₀∈R<sup>H×W</sup>。论文写 P₀=ϕ([I₀,D₀],K,P₀)，其中花体 P₀ 是点云，粗体 P₀ 是初始外参，二者不要混淆。为把符号落到可实现层面，采用一种明确的教学约定：X<sup>c</sup> 为初始相机坐标，K∈R<sup>3×3</sup>，像素齐次坐标为 (u,v,1)，深度 d=D(u,v) 是沿光轴的 z，而非光线欧氏长度。反投影是 X<sup>c</sup>=dK<sup>−1</sup>[u,v,1]<sup>T</sup>；若 P<sup>w</sup><sub>0</sub>=[R₀|t₀] 表示世界到相机，则 X<sup>w</sup>=R₀<sup>T</sup>(X<sup>c</sup>−t₀)。论文只说 K、P₀ 按惯例设定，并未规定所有实现必须选这套方向，实际接入必须固定并记录。</p>
+  <div class="math-scroll"><div class="math">[u′,v′,w′]<sup>T</sup> = K(RᵢX<sup>w</sup>+tᵢ)， (x,y)=(u′/w′,v′/w′)， z=w′<span class="equation-number">(1)</span></div></div>
+  <p>式 (1) 是教学展开：PᵢX 将世界点变到第 i 个相机，K 再投影到传感器平面；只有 z&gt;0 的点应进入可见性处理。u′、v′、w′ 是未除深度的齐次分量，整数像素格需要四舍五入或 splat，多个点碰撞须按 z-buffer 取近处。输出不仅有 RGB 图，还应有 valid mask、深度缓冲和必要时的源点索引。只保存合成 RGB 就无法区分“投影像素有效但颜色为黑”和“这里根本没有点”。</p>
+  <p>用一个数值例子跟踪：K 的焦距 f=100、主点 (c<sub>x</sub>,c<sub>y</sub>)=(50,50)，某点 X<sup>c</sup>=(0.1,−0.2,2)，D 对应 2，则投影为 (55,40)。若纯向右平移相机 0.1，在本文约定下新相机坐标变为 (0,−0.2,2)，投影回到 (50,40)，近处背景随相机反向移动。若点深度错误放大为 4，平移造成的视差将减半；这直接解释了为什么深度尺度不是无关预处理，而会改变运镜幅度和形变。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非 CamTrol 官方源码：RGB-D 反投影与 z-buffer 点渲染（对应式 1–3）</span><pre><code>import torch
+
+def unproject(rgb, depth, K, R0=None, t0=None):
+    # rgb [3,H,W]；depth [H,W]；本文 P0 采用 world-to-camera。
+    c, h, w = rgb.shape
+    assert c == 3 and depth.shape == (h, w)
+    yy, xx = torch.meshgrid(
+        torch.arange(h, device=depth.device),
+        torch.arange(w, device=depth.device), indexing="ij")
+    uv1 = torch.stack([xx, yy, torch.ones_like(xx)], dim=0).reshape(3, -1)
+    rays = torch.linalg.inv(K) @ uv1.float()
+    xc = rays * depth.reshape(1, -1)
+    R0 = torch.eye(3, device=depth.device) if R0 is None else R0
+    t0 = torch.zeros(3, 1, device=depth.device) if t0 is None else t0
+    xw = R0.T @ (xc - t0)
+    return {"xyz": xw.T, "color": rgb.reshape(3, -1).T}
+
+def render(points, P, K, height, width):
+    # P [3,4]；返回 RGB、有效 mask、z-buffer。不是可微 NeRF。
+    xyz, rgb = points["xyz"], points["color"]
+    xc = (P[:, :3] @ xyz.T + P[:, 3:4]).T
+    z = xc[:, 2]
+    uvw = (K @ xc.T).T
+    xy = torch.round(uvw[:, :2] / z.clamp_min(1e-8)[:, None]).long()
+    visible = (z > 0) & (xy[:, 0] >= 0) & (xy[:, 0] < width) \
+            & (xy[:, 1] >= 0) & (xy[:, 1] < height)
+    out = xyz.new_zeros(height, width, 3)
+    mask = torch.zeros(height, width, dtype=torch.bool, device=xyz.device)
+    zbuf = torch.full((height, width), float("inf"), device=xyz.device)
+    for p, color, depth in zip(xy[visible], rgb[visible], z[visible]):
+        x, y = p.tolist()
+        if depth < zbuf[y, x]:
+            out[y, x], zbuf[y, x], mask[y, x] = color, depth, True
+    return out.permute(2, 0, 1), mask, zbuf
+# 此循环用于清楚表达遮挡；高效实现需向量化 scatter/splat，参数未由论文披露。</code></pre></div>
+  <p>这段代码刻意展示的是定义而非高性能实现。它没有抗锯齿、圆盘 splat、空洞膨胀和点云融合，不能据此复现论文画质。真正复现时先验证 K 是否使用像素中心 u+0.5、深度是相对量还是度量 z、外参方向、c2w/w2c、旋转左乘/右乘，再谈网络效果。把这些几何不变量做错，后续调 t₀ 只会掩盖而不是修复错误。</p>
+</section>
+
+<section class="doc-block" id="trajectory-modeling">
+  <h2>4. 显式相机轨迹：运动名称只是接口，真正输入是逐帧 R、t</h2>
+  <p>论文把轨迹写为 {P₁,…,P<sub>N−1</sub>}，每个外参包含旋转和平移。pan/tilt 是在固定位置改变朝向；truck/pedestal 是整个相机水平/垂直平移；zoom 是朝主体前进或后退，并不等价于后期裁图；roll 是绕视线方向旋转；rotate 则围绕主体运动。由于全部落实为矩阵，基本动作能在同一时刻叠加，也能按时间串接，还可直接输入从 RealEstate10k 或 COLMAP/ParticleSFM 估计的复杂外参。这里“支持任意复杂轨迹”指几何接口可表达，并不保证单图点云在大角度遮挡下仍能产生正确内容。</p>
+  <div class="math-scroll"><div class="math">Pᵢ = P(δᵢ)P<sub>base</sub>， Rᵢ∈SO(3)：Rᵢ<sup>T</sup>Rᵢ=I， det(Rᵢ)=1<span class="equation-number">(2)</span></div></div>
+  <p>式 (2) 的左乘表示在世界坐标施加相对变换，右乘则通常在相机局部坐标施加，二者不可混用。旋转矩阵必须正交且行列式为 +1；任意 3×3 参数直接当 R 会把透视变成剪切。混合运动需要明确增量插值，例如平移线性插值、旋转用轴角或四元数球面插值；简单逐元素插值 R 后不正交，是常见 bug。若直接加载参考轨迹，还要统一时间索引、初始归一化和位移尺度。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非 CamTrol 官方源码：可组合轴角外参，而不是文本运镜标签</span><pre><code>import math
+import torch
+
+def axis_angle_rotation(axis, angle):
+    axis = torch.as_tensor(axis, dtype=torch.float32)
+    axis = axis / axis.norm().clamp_min(1e-12)
+    x, y, z = axis
+    Kx = torch.tensor([[0.,-z,y],[z,0.,-x],[-y,x,0.]])
+    I = torch.eye(3)
+    return I + math.sin(angle)*Kx + (1-math.cos(angle))*(Kx@Kx)
+
+def relative_pose(pan=0., tilt=0., roll=0., translation=(0.,0.,0.)):
+    # 教学局部相机坐标：pan 绕 y，tilt 绕 x，roll 绕 z。
+    R = (axis_angle_rotation((0,1,0), pan)
+         @ axis_angle_rotation((1,0,0), tilt)
+         @ axis_angle_rotation((0,0,1), roll))
+    P = torch.eye(4)
+    P[:3,:3], P[:3,3] = R, torch.as_tensor(translation)
+    return P
+
+def interpolate_pose(i, frames, pan=0., tilt=0., roll=0., translation=(0.,0.,0.)):
+    # 平移线性、单轴/轴角旋转；多轴序列若要求最小角路径应改用四元数 slerp。
+    if frames < 2 or not 0 <= i < frames:
+        raise ValueError("frames >= 2 and 0 <= i < frames are required")
+    ratio = i / (frames - 1)
+    xyz = tuple(ratio * float(v) for v in translation)
+    return relative_pose(ratio*pan, ratio*tilt, ratio*roll, xyz)
+# P_i = interpolate_pose(...) @ P_base；不要对完整 4x4 做线性混合。</code></pre></div>
+  <p>论文附录 F 对绕主体旋转进一步给 R<sub>y</sub>(θᵢ) 和 t=[f sinθᵢ,0,f−f cosθᵢ]<sup>T</sup>。f 是中心 patch 的平均深度，patch 偏移 j,k∈[−10,10]，即 21×21 个位置，不是 20×20，也不是图像全局深度均值。该构造让相机围绕近中心内容转动；如果主体不在中心或中心恰好是背景，f 不代表主体距离，绕转就会偏心。应把这看为启发式旋转中心，而非自动三维跟踪。</p>
+</section>
+
+<section class="doc-block" id="iterative-completion">
+  <h2>5. 多视图一致性：补洞只是第一步，dᵢ 负责跨视角深度对齐</h2>
+  <p>相机移动后，原先被遮挡或从未拍摄的区域没有点，渲染会出现空洞。论文用带 mask 的 Stable Diffusion inpainting 填补新视图，再对修补图 Ĩᵢ 做深度估计得到 D̃ᵢ，把它重新 lift 回三维，逐步完成点云。附录 D 明确补洞反向步数为 25，使用 runwayml/stable-diffusion-inpainting；首帧文本可由 SD 2.1/SDXL 生成。mask 的 1/0 语义取决于具体 inpainting 接口，论文未给像素级实现，教学代码必须写注释而不能猜成通用约定。</p>
+  <p>新视图的深度即使在二维上合理，也未必与旧点云处于同一尺度。作者因此在每一步优化一个深度系数 dᵢ：</p>
+  <div class="math-scroll"><div class="math">dᵢ=argmin<sub>d</sub> Σ<sub>M</sub> ‖φ([Ĩᵢ,dD̃ᵢ],K,Pᵢ)−P<sub>i−1</sub>‖<sub>1</sub><span class="equation-number">(3)</span></div></div>
+  <p>M 是当前与上一视角共享的重叠区域；非重叠区域没有旧点可比较，不应计损失。花体 P<sub>i−1</sub> 是已有点云，公式把候选 RGB-D 映射到同一坐标系后，在 M 上计算 L1 差异。L1 相比 L2 对错误边缘和离群点更不敏感，但原文没有公布优化器细节。物理上 d 通常应为正；d=0 会把所有新点压到相机中心，若只做无约束最小化可能得到无意义解。可合理加入 d&gt;0 约束，但必须标为实现选择。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非 CamTrol 官方源码：标量深度系数与逐视角状态更新</span><pre><code>import torch
+
+def depth_scale_objective(depth, scale, correspondences):
+    # 教学最小可测形式：depth/current_xyz/target_xyz 已按真实重叠 M 对齐。
+    # current_xyz(depth) 必须是候选点在同一世界系中的坐标，而非图像像素距离。
+    current_xyz, target_xyz = correspondences
+    pred = current_xyz(depth * scale)
+    valid = torch.isfinite(pred).all(dim=-1) & torch.isfinite(target_xyz).all(dim=-1)
+    if not valid.any():
+        raise ValueError("empty overlap M: scale is unobservable")
+    return (pred[valid] - target_xyz[valid]).abs().mean()
+
+def align_positive_scale(depth, correspondences, iterations=100, lr=0.05):
+    # log_scale> -inf => d>0；100/0.05 是教学默认，不是论文超参数。
+    log_scale = torch.tensor(0., dtype=depth.dtype, requires_grad=True)
+    opt = torch.optim.Adam([log_scale], lr=lr)
+    for _ in range(iterations):
+        opt.zero_grad(set_to_none=True)
+        loss = depth_scale_objective(depth, log_scale.exp(), correspondences)
+        loss.backward()
+        opt.step()
+    return log_scale.detach().exp()
+
+def stage_one_next_view(rendered, mask, inpaint_fn, depth_fn):
+    # 本教学接口约定 mask=True 是需要补的未知区；调用前转换到基座约定。
+    known_rgb = rendered * (~mask).float().unsqueeze(0)
+    filled = inpaint_fn(known_rgb, mask)       # 预训练 SD inpainting，不更新参数
+    depth = depth_fn(filled)                   # ZoeDepth，权重冻结
+    return filled, depth
+# 完整循环还需在当前 P_i 下反投影、建立 M、优化 d_i、融合点云、重新渲染 I_i。</code></pre></div>
+  <p>算法 1 的循环是 i=1…N−1：inpainting(I<sub>i−1</sub>,Pᵢ,p)、depth(Ĩᵢ)、迭代求 dᵢ、构造 Pᵢ、再渲染 Iᵢ。它是<strong>时间串行</strong>的多视角预处理，不是一次并行 N 张图。需要防止将“用上一帧和当前位姿补洞”误读为只用二维光流 warp：核心证据来自重新投影的三维点。还要缓存每步 mask、空洞比、重叠数、dᵢ 和 loss；否则出现漂移时无法知道是遮挡、深度还是点融合造成。</p>
+  <p>同一场景生成多条轨迹时，论文指出重建完成的点云可以固定，避免每条轨迹独立重建造成空间不一致。这是一个实际缓存边界：缓存的是共同三维场景，不是把上一条视频的 noisy latent 复用到另一条相异轨迹；后者会错误注入旧运动布局。</p>
+</section>
+
+<section class="doc-block" id="layout-inversion">
+  <h2>6. 噪声布局先验：不是擦除内容，而是让几何排列在加噪后仍可继承</h2>
+  <p>阶段 I 的 N 张图围绕同一场景，共享区域随位姿发生规律位移。若把这些图像置于扩散状态，相近的 RGB/潜特征会形成跨帧相关的空间排布；生成器去噪时并非只看到彼此独立的随机向量，而是继承了“某个结构在各帧应该往哪里移动”的初始布局。这就是原文所谓 noisy pixels rearrangement 的准确含义：<strong>先在点云空间让像素按相机重排，再对整段重排结果加噪</strong>，不是拿一张随机噪声按 Plücker 射线去平移，也不是对最终 RGB 做 affine 即完成。</p>
+  <div class="math-scroll"><div class="math">V<sub>t₀</sub>=√ᾱ<sub>t₀</sub>V₀ + √(1−ᾱ<sub>t₀</sub>)ε， ε∼𝒩(0,I)<span class="equation-number">(4)</span></div></div>
+  <p>式 (4) 中 V₀ 在原论文符号里是 N×3×H×W 的渲染序列；ᾱ<sub>t₀</sub> 是调度器累计信号系数，ε 与状态同形。系数平方和为 1，使零均值、单位方差信号与独立标准高斯噪声混合后的边际方差仍为单位。若把同一个 ε 错误地重复到所有帧，会增加不必要的跨帧锁定；若每帧独立采样但仍以相应 Iᵢ 为信号中心，空间布局仍可保留。原文式 (4) 没有证明“所有帧必须共享同一份 ε”，不要擅自添加。</p>
+  <p>从条件分布看，q(V<sub>t₀</sub>|V₀) 的均值为 √ᾱV₀、方差为 (1−ᾱ)I。t₀ 小，信号系数大、均值离布局近；t₀ 大，均值向零收缩、随机项占比升高，状态更接近普通视频生成的噪声分布。论文图 2 所说“两个分布逐渐靠近”正是这种直觉，而不是声称带布局的加噪样本与高斯分布在有限 t₀ 严格相等。布局信息是条件均值中的结构，不必以低频可见图像的形式裸露。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非 CamTrol 官方源码：式 (4) 的同形加噪与统计检查</span><pre><code>import torch
+
+def motion_inversion(renderings, alpha_bar_t0, generator=None):
+    # renderings 已对齐基座表示；教学示例可先用 [N,3,H,W]。
+    # 潜扩散实现必须替换为 encode/normalize 后的 V0，不能直接假定 RGB。
+    if not 0.0 < alpha_bar_t0 < 1.0:
+        raise ValueError("interior t0 requires 0 < alpha_bar < 1")
+    noise = torch.randn(renderings.shape, dtype=renderings.dtype,
+                        device=renderings.device, generator=generator)
+    vt = alpha_bar_t0**0.5 * renderings + (1-alpha_bar_t0)**0.5 * noise
+    assert vt.shape == renderings.shape
+    return vt, noise
+
+def inversion_moments(renderings, alpha_bar_t0, noise):
+    expected_mean = alpha_bar_t0**0.5 * renderings
+    expected_var = (1-alpha_bar_t0) * torch.ones_like(renderings)
+    return expected_mean, expected_var
+# 解析矩检查优于抽样均值 assert；实际采样检验需足够样本并设容差。</code></pre></div>
+  <p>原文把这一步称为 Camera Motion Inversion，并说 inversion/generation 都使用 25 steps；但展示的公式是可直接采样的前向 q，而不是明确的逐层网络 DDIM 反演公式。最稳妥的解读是“将渲染序列放到选定的中间噪声时刻”，<strong>不能在无算法源码时声称作者必然使用 null-text inversion、网络梯度反演或逐帧独立 DDIM 反演</strong>。如果工程上选择真正 DDIM inversion，需要报告额外网络前向、条件设置与随机性，那是另一个实现决策。</p>
+</section>
+
+<section class="doc-block" id="denoising-and-t0">
+  <h2>7. 完整生成与 t₀：DDIM 更新逐项读，兼看消融暴露的偏差</h2>
+  <p>得到 V<sub>t₀</sub> 后，视频模型 εθ 在 t=t₀,…,1 预测噪声，逐渐去掉随机扰动。原论文式 (5) 的 ε<sub>θ</sub><sup>(t)</sup>(V<sub>t</sub>) 与 V<sub>t</sub> 同形；从它先恢复干净端估计，再结合当前噪声预测和可选随机项走到下一时刻：</p>
+  <div class="math-scroll"><div class="math">V̂<sub>0|t</sub>=(V<sub>t</sub>−√(1−α<sub>t</sub>)εθ<sup>(t)</sup>(V<sub>t</sub>))/√α<sub>t</sub><span class="equation-number">(5)</span></div></div>
+  <div class="math-scroll"><div class="math">V<sub>t−1</sub>=√α<sub>t−1</sub>V̂<sub>0|t</sub> + √(1−α<sub>t−1</sub>−σ<sub>t</sub>²)εθ<sup>(t)</sup>(V<sub>t</sub>)+σ<sub>t</sub>ε<span class="equation-number">(6)</span></div></div>
+  <p>式 (5) 解释“网络预测的是加入的噪声，不是下一帧 RGB”；式 (6) 是原式整理：√α<sub>t−1</sub> 乘干净估计，第二项保留模型给出的方向，σ<sub>t</sub>ε 注入采样随机性。原论文设 σ=1 鼓励多样性，但严谨复现还需知道调度表、索引及 σ 究竟常数还是 DDIM eta 的简写，不能只靠一行公式覆盖所有基座。σ=0 通常对应确定性 DDIM；若把基座自身 stochastic sampler 误当 σ=0，会改变多样性对照。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非 CamTrol 官方源码：论文 DDIM 形式的子序列去噪</span><pre><code>import math
+import torch
+
+def ddim_from_layout(vt0, timesteps, alpha_bar, eps_model, cond, eta=0.0):
+    # timesteps 必须按 t0 → 更小值排序；alpha_bar 是累计系数表。
+    # 原论文写 sigma=1；这里显式 eta 是便于对照的教学参数，不声称等价。
+    x = vt0
+    for k, t in enumerate(timesteps):
+        t_prev = timesteps[k+1] if k+1 < len(timesteps) else 0
+        a_t, a_prev = alpha_bar[t], alpha_bar[t_prev]
+        eps_hat = eps_model(x, t, cond)
+        x0 = (x - math.sqrt(1-a_t)*eps_hat) / math.sqrt(a_t)
+        variance = max(0., (1-a_prev)/(1-a_t) * (1-a_t/a_prev))
+        sigma = eta * math.sqrt(variance)
+        direction = math.sqrt(max(0., 1-a_prev-sigma*sigma)) * eps_hat
+        noise = torch.randn_like(x) if t_prev > 0 and sigma > 0 else 0.
+        x = math.sqrt(a_prev)*x0 + direction + sigma*noise
+    return x
+# 仅适用于对应 alpha_bar/epsilon 接口；SVD 官方 v-scaling + EDM 不可直接照搬。</code></pre></div>
+  <p>t₀ 控制的是“从多脏的草图开始画”。小 t₀ 保留更多 V₀，相机对齐强但更像静态场景平移；大 t₀ 给模型更多重写空间，动态与自然度可能更好，却容易偏离指定轨迹。论文实验取 t₀=20/15/10：FVD 分别 1079.88/778.46/754.14，RPE-R 分别 0.012/0.010/0.008，CLIP-SIM 分别 0.3100/0.3110/0.3107。作者特别提醒，小 t₀ 的更低 FVD 可能因为它更像 RealEstate10k 中静态、运镜场景，不能据此说 t₀=10 在所有维度最好。</p>
+  <p>论文的经验规则是中等运动用较小 t₀，剧烈运动用较大 t₀，让模型有能力修补大空洞和透视畸变。这看似与“大运动更需小 t₀ 保持轨迹”相反，实际反映几何引导越不完美，越需要生成分布纠错。调试时应同时记录 ParticleSFM 轨迹误差与动态/质量，不要只看单帧锐利度，也不要把 t₀ 当无单位“相机强度”跨调度器直接比较。</p>
+</section>
+
+<section class="doc-block" id="shapes-and-example">
+  <h2>8. 张量形状总账：SVD 14 帧实例与三个常被混淆的轴</h2>
+  <p>论文主比较用 SVD，14 帧、解码 batch 为 14、原分辨率 576×1024，inversion 和 generation 均 25 步。Stability-AI 的固定源码明确给 <code>shape=(num_frames,4,H//8,W//8)</code>，scale_factor=0.18215。因此单样本 VAE latent 为 [14,4,72,128]。论文式 (4) 用 RGB 记号 V₀ 简化方法叙述；在真正 latent video diffusion 接入时，应把渲染图编码并采用基座的通道/帧轴和归一化，而不是假定直接对 0–255 RGB 应用 SVD 的噪声表。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>对象</th><th>数值例子</th><th>形状 / 语义</th><th>证据边界</th></tr></thead><tbody>
+    <tr><td>输入图像</td><td>576×1024</td><td>I₀:[3,576,1024]</td><td>论文 SVD 主设置</td></tr>
+    <tr><td>单目深度</td><td>ZoeDepth</td><td>D₀:[576,1024]；正值，尺度需对齐</td><td>论文模型；具体预处理未公开</td></tr>
+    <tr><td>初始点云</td><td>满射时 HW=589,824</td><td>XYZ:[589824,3]，RGB:[589824,3]</td><td>由本文展开；有效点可少于 HW</td></tr>
+    <tr><td>相机序列</td><td>N=14</td><td>P:[14,3,4] 或齐次 [14,4,4]</td><td>矩阵存放是教学接口；论文给逐帧外参</td></tr>
+    <tr><td>每视角 mask/depth</td><td>与渲染同分辨率</td><td>mask:[576,1024]，z:[576,1024]</td><td>渲染必须项；论文明确 mask，缓冲为实现展开</td></tr>
+    <tr><td>渲染序列</td><td>14 帧</td><td>V₀:[14,3,576,1024]</td><td>论文式 (3)/(4)</td></tr>
+    <tr><td>SVD latent</td><td>f=8，C=4</td><td>Z₀:[14,4,72,128]</td><td>官方 SVD 入口；非 CamTrol 官方实现</td></tr>
+    <tr><td>条件 concat</td><td>首帧 latent 扩到 14 帧</td><td>[14,4,72,128]，与 noisy latent 拼成 UNet 8 通道</td><td>SVD 配置 in_channels=8；不能当 CamTrol 新增通道</td></tr>
+    <tr><td>去噪状态与预测</td><td>25 个基座调度点，取前缀/子序列</td><td>Z<sub>t</sub>、εθ 输出均保持帧数与空间形状</td><td>ε 参数化是论文形式；SVD 配置为 v-scaling</td></tr>
+    <tr><td>解码输出</td><td>decoding_t=14</td><td>[14,4,72,128] → [14,3,576,1024]</td><td>基座官方入口，未本地执行</td></tr>
+  </tbody></table></div>
+  <p>三个轴尤其不能混：N 是视频帧，C=4 是 VAE latent 通道，t 是扩散时刻。SVD 这一设置不表示“四帧视频”或“4 倍时间压缩”。当换到 CogVideoX 等三维 VAE 时，必须检查时间压缩与帧数公约数；49 个 RGB 帧未必就是 49 个 latent 时间位置。论文只展示 49 帧输出，没有公开 CamTrol 的适配代码，所以本文不编造它的精确 latent 形状。</p>
+  <p>mask 通常以 RGB 像素网格产生，若要在 latent 域使用必须下采样，但 CamTrol 的主体流程并没有把每步 mask 注入 UNet；它是阶段 I 补洞和阶段 II 前几何质量的输入。若将 mask 形状错当 [N,4,h,w] 去乘 latent，既没有原文依据，也会混淆空洞区域与 VAE 特征。点云坐标长度 HW 也不等于 token 数：渲染到 H×W 后才会经过各自的编码器。</p>
+</section>
+
+<section class="doc-block" id="svd-integration">
+  <h2>9. 基座适配的源码落点：替换采样起点，不是插入一个新相机层</h2>
+  <p>官方 SVD <code>scripts/sampling/simple_video_sample.py:sample</code> 在图像条件准备后构造 <code>randn=torch.randn(shape)</code>，然后 <code>model.sampler(denoiser, randn, cond=c, uc=uc)</code>，最后 <code>model.decode_first_stage(samples_z)</code>。这就是理论上替换起点的位置：保留图像条件、运动 bucket、fps、cond_aug、CFG 与 sampler，但将 <code>randn</code> 换成与基座调度一致的 noisy layout state。<strong>这是一条“论文方法 → SVD 官方基座接口”的教学集成路线，不是 CamTrol 作者公开代码的调用链。</strong></p>
+  <div class="code-block"><span class="code-label">官方基座源码节选 · <a class="file-ref" href="https://github.com/Stability-AI/generative-models/blob/e8cd657656fa5d61688191730d0e03242bf4ed44/scripts/sampling/simple_video_sample.py#L179-L254">simple_video_sample.py:179–254</a> · 不是 CamTrol 作者算法源码</span><pre><code># Stability-AI SVD 官方入口，省略批处理与图像预处理。
+shape = (num_frames, C, H // F, W // F)  # F=8, C=4
+value_dict["cond_frames_without_noise"] = image
+value_dict["motion_bucket_id"] = motion_bucket_id
+value_dict["fps_id"] = fps_id
+value_dict["cond_aug"] = cond_aug
+value_dict["cond_frames"] = image + cond_aug * torch.randn_like(image)
+# c / uc 由 conditioner 生成，crossattn/concat 再复制并折入 T。
+randn = torch.randn(shape, device=device)
+additional_model_inputs["image_only_indicator"] = torch.zeros(2, num_frames).to(device)
+additional_model_inputs["num_video_frames"] = batch["num_video_frames"]
+def denoiser(input, sigma, c):
+    return model.denoiser(model.model, input, sigma, c, **additional_model_inputs)
+samples_z = model.sampler(denoiser, randn, cond=c, uc=uc)
+model.en_and_decode_n_samples_a_time = decoding_t
+samples_x = model.decode_first_stage(samples_z)
+# 教学替换发生在 model.sampler 的 randn 实参，而非新增相机网络。</code></pre></div>
+  <p>真正的难点在 sampler 的尺度约定。SVD 配置是 <code>EulerEDMSampler</code>、EDM discretization、sigma_max=700、LinearPredictionGuider(min=1,max=2.5)，denoiser 为 <code>VScalingWithEDMcNoise</code>。<code>BaseDiffusionSampler.prepare_sampling_loop</code> 还执行 <code>x *= sqrt(1+sigmas[0]²)</code>。所以“V<sub>t₀</sub>=√ᾱV₀+…”属于论文 DDIM 语言，不能直接拿一个 DDIM alpha_bar 算出的张量塞给当前 SVD 并声称数值等价；需要把中间时刻、状态参数化和 sampler 起点缩放一起推导。</p>
+  <div class="code-block"><span class="code-label">官方基座源码节选 · <a class="file-ref" href="https://github.com/Stability-AI/generative-models/blob/e8cd657656fa5d61688191730d0e03242bf4ed44/sgm/modules/diffusionmodules/sampling.py#L41-L57">sampling.py:41–57</a> 与 <a class="file-ref" href="https://github.com/Stability-AI/generative-models/blob/e8cd657656fa5d61688191730d0e03242bf4ed44/sgm/models/diffusion.py#L118-L150">diffusion.py:118–150</a> · 状态尺度与 VAE 边界</span><pre><code># BaseDiffusionSampler.prepare_sampling_loop
+sigmas = self.discretization(self.num_steps if num_steps is None else num_steps,
+                             device=self.device)
+uc = default(uc, cond)
+x *= torch.sqrt(1.0 + sigmas[0] ** 2.0)
+s_in = x.new_ones([x.shape[0]])
+return x, s_in, sigmas, num_sigmas, cond, uc
+
+# DiffusionEngine 编解码缩放
+z = 1.0 / self.scale_factor * z       # decode_first_stage
+# encode_first_stage 在编码拼接后：
+z = self.scale_factor * z             # 当前 SVD 配置 0.18215
+# 若实现截断 EDM 循环，应避免对已经按目标 sigma 构造的 x 再乘起点因子。</code></pre></div>
+  <div class="code-block"><span class="code-label">教学实现 · 非 CamTrol 官方源码：基座无关适配器，禁止误用 EDM/DDIM</span><pre><code>from dataclasses import dataclass
+import torch
+
+@dataclass
+class BaseSpec:
+    latent_frames: int
+    channels: int
+    height: int
+    width: int
+    prediction_type: str
+    noise_convention: str
+
+def validate_layout_state(z, spec):
+    expected = (spec.latent_frames, spec.channels, spec.height, spec.width)
+    if tuple(z.shape) != expected:
+        raise ValueError(f"layout latent {tuple(z.shape)} != {expected}")
+    if not torch.isfinite(z).all():
+        raise ValueError("non-finite point-cloud/VAE output")
+    return z
+
+def generate_from_layout(layout_latent, spec, encode_schedule, sampler, denoiser, cond, uc):
+    # encode_schedule 必须来自目标基座：DDIM alpha_bar 或 EDM sigma 不能混用。
+    validate_layout_state(layout_latent, spec)
+    start_state, remaining_schedule = encode_schedule(layout_latent, spec)
+    # remaining_sampler 必须从该中间状态继续，不能再次自动乘最大 sigma 因子。
+    return sampler(denoiser, start_state, remaining_schedule, cond=cond, uc=uc)
+# 未实现内容：真实 VAE batch 编码、EDM 截断、CogVideoX packing、采样超参校准。</code></pre></div>
+  <p>论文展示三类泛化：SVD（U-Net、I2V、14 帧）、CogVideoX（DiT、720×480、49 帧）、VideoFusion（分解扩散、128×128、16 帧）。这说明方法概念不依赖特定注意力类型，因为相机没有进入 attention；但不等于所有模型“零改动”。最低要求是：把 N 张布局图转换为该基座 latent，选择兼容的 t₀/噪声级别，保留原条件接口，从对应中间时刻采样，并正确解码。对 I2V 还要协调首帧图像条件与 noisy layout 对后续帧的约束；对纯 T2V，文本由基座原 cross-attention 进入。</p>
+</section>
+
+<section class="doc-block" id="full-inference">
+  <h2>10. 从 p、I₀、P 到 MP4：完整 training-free 推理清单与缓存边界</h2>
+  <p>下面把附录算法 1 展开成工程顺序。整个过程没有训练集 iteration、参数 optimizer、EMA 或反传到 εθ；唯一出现“优化”的是每个新视角的标量深度系数。首帧扩散、深度、补洞和视频扩散都是现成模型的推理。训练-free 并不排除随机性：首帧、补洞、式 (4) 加噪和随机反向采样都可能消耗随机数，若需可复现必须分生成器记录 seed。</p>
+  <ol>
+    <li><strong>输入与首帧：</strong>解析 p、可选 I₀、N 帧轨迹 P；若无 I₀，以 SD 2.1/SDXL 生成。归一化 RGB 到目标编码器要求，记录 H、W、颜色空间和 seed。</li>
+    <li><strong>初始化：</strong>ZoeDepth 估计 D₀，按约定 K、P₀ 反投影；保存 XYZ/RGB 和坐标约定。对无效深度、非有限值、空点集立即失败，不把 NaN 传入渲染。</li>
+    <li><strong>逐视角阶段 I：</strong>对 i=1…N−1，用当前 Pᵢ 投影；生成 known/unknown mask；SD inpainting 25 步补洞；重估 D̃ᵢ；在 M 上优化正 dᵢ；反投影并融合点云；再渲染 Iᵢ。缓存 mask、空洞比、重叠点数、dᵢ 和对齐损失。</li>
+    <li><strong>形成布局：</strong>按帧序堆叠 V₀=[I₀,…,I<sub>N−1</sub>]；若基座为潜扩散，逐批 VAE 编码并施加其 scale。N 必须与基座期望帧数或时间 packing 对齐，不能静默截尾。</li>
+    <li><strong>运动反演：</strong>按基座噪声调度选 t₀，生成同形 ε，得到中间 noisy layout。对于论文 DDIM 实现使用 ᾱ；对于 SVD EDM 接口另行完成参数换算与截断。保存实际 sigma/timestep，而不只存“15”。</li>
+    <li><strong>基座条件：</strong>I2V 构造 cond/uc 的首帧 latent、图像 CLIP、fps、motion bucket、cond_aug；T2V 构造文本上下文与 CFG。所有这些沿用基座默认，不创建 CamTrol 相机 embedding。</li>
+    <li><strong>反向去噪：</strong>从 t₀ 沿剩余调度到 0，逐步预测基座要求的 ε/v/x₀ 参数化，执行随机或确定更新；不得在中途再次 warp latent，也不得把 t₀ 当视频帧索引。</li>
+    <li><strong>解码与输出：</strong>按 decoding_t 分块 VAE 解码，反归一化、clamp、按 N,H,W 轴写视频。论文 SVD 默认 6 fps；评测参考视频也重采样为 6 fps。输出前检查 N、像素范围、首尾帧、NaN 及时间抖动。</li>
+  </ol>
+  <div class="code-block"><span class="code-label">教学伪代码 · 非官方源码：两阶段编排、缓存与冻结边界</span><pre><code>@torch.no_grad()
+def camtrol_teaching_pipeline(prompt, image, poses, components, t0, seed):
+    # components 是调用者注入的预训练模型；此函数不含 CamTrol 官方实现。
+    if image is None:
+        image = components.text_to_image(prompt, seed=seed)
+    depth = components.depth(image)
+    cloud = initialize_rgbd_cloud(image, depth, components.K, poses[0])
+    frames, diagnostics = [image], []
+    for i in range(1, len(poses)):
+        rendered, hole_mask = render_layout(cloud, poses[i])
+        filled = components.inpaint(rendered, hole_mask, prompt, steps=25)
+        new_depth = components.depth(filled)
+        scale, overlap = fit_depth_scale(cloud, filled, new_depth, poses[i])
+        cloud = fuse_rgbd(cloud, filled, scale*new_depth, poses[i])
+        frames.append(render_layout(cloud, poses[i]).image)
+        diagnostics.append((hole_mask.float().mean(), overlap, scale))
+    layout = components.encode_layout(torch.stack(frames))
+    state = components.noise_at(layout, t0, seed=seed+1)
+    latent = components.sample_remaining(state, t0, prompt, image)
+    video = components.decode(latent)
+    return video, {"stage_one": diagnostics, "t0": t0}
+# @no_grad 覆盖此编排；若标量 d 用 autograd 优化，应在独立局部上下文中只优化 d。</code></pre></div>
+  <p>上面的 <code>@no_grad</code> 与标量优化注释有一个重要实现细节：若把整个阶段 I 都包在 no_grad，<code>d.backward()</code> 无法工作；因此标量求解可在独立局部梯度上下文执行，或在解析/网格搜索中不求导。它仍不是训练，因为 θ、深度和补洞网络都不更新。不要把“某次调用 optimizer.step() 更新一个标量”误判为训练视频模型，也不要用“training-free”掩盖这段计算。</p>
+  <p>可缓存的内容包括首帧、基础点云、某一固定轨迹的 V₀，以及同一场景点云的多轨迹复用。不能直接跨 t₀ 缓存 V<sub>t₀</sub> 而仍声称比较不同反演强度，不能跨随机 seed 复用同一 ε 却宣称独立多样性实验，也不能把视频去噪中间 cache 当成跨场景通用。每次运行应记录基座版本、调度、VAE 轴序和完整 P，否则无法定位“同参数结果不同”的来源。</p>
+</section>
+
+<section class="doc-block" id="design-alternatives">
+  <h2>11. 为什么是点云和噪声，而不是 3DGS、相机编码器或纯二维 warp</h2>
+  <p>附录 E 将点云与 3D Gaussian Splatting 对比：点云可由单张 RGB-D 直接反投影，并通过二维补洞逐步扩场景；经典 3DGS 通常需多视图图像和逐场景优化。阶段 I 只要粗略布局，并不追求精确重建，因此点云足够且更省时。该理由不是“3DGS 永远无法单图生成”，而是论文所选经典优化式表示与目标不匹配的工程取舍；后续单图 GS 工作不能被这段文字一概否定。</p>
+  <p>与 MotionCtrl/CameraCtrl 式训练相比，CamTrol 避免收集位姿视频和新增编码器，也不会因有限房地产数据微调而明显丢失基座的动态先验。代价是把控制责任转移到外部几何：单目深度错、补洞错、轨迹大时，错误会先在 V₀ 里固化。训练式方法可以学习从位姿到视角的统计映射，CamTrol 则显式执行几何映射，再由基座做概率补全；二者不是同一控制通道的两种超参。</p>
+  <p>与纯二维 warp 相比，RGB-D 点云能利用深度产生视差，并在相机坐标中组合旋转和平移；简单全图平移/缩放给所有像素相同位移，无法区分近景和远景，也无法合理绕转。不过点云仍来自单目深度，不是多视图真值，遮挡面只能由 inpainting 猜测。与端到端 3D 视频模型相比，CamTrol 不需要受控三维数据、可处理多样风格，但输出是“3D rotation-like”视频，不应直接当度量准确的 mesh、多视图监督真值或完整可编辑资产。</p>
+  <p>选择噪声布局而非对 UNet 中间特征施加重映，保持了基座完整性，不必知道每层 token 拓扑；但它是一种软先验，没有每一步硬约束，所以 t₀ 太大时轨迹会弱。替代设计“每步强制重投影”可能提高几何一致性，却不断把基座拉出自然分布并需要 mask/latent 对齐。CamTrol 把大部分控制压到起点，是一种少侵入、少模型假设但有保真—多样性权衡的方案。</p>
+</section>
+
+<section class="doc-block" id="experiments-cost">
+  <h2>12. 实验怎么读：基座公平比较、额外开销不是零、指标也不是几何真值</h2>
+  <p>主实验统一采用 SVD 基座，对 MotionCtrl、CameraCtrl 与 CamTrol 比较。SVD 原训练分辨率为 576×1024，SVD 版 CameraCtrl 只支持 320×576；MotionCtrl 和 CamTrol 先用 576×1024，再缩到 320×576 计算指标。14 帧、25 inversion steps、25 generation steps。评价从 RealEstate10k 随机取 500 个 prompt-trajectory 对；SVD 是 I2V，故先用 SD 生成首帧。FVD/FID/IS/CLIP-SIM 评价质量或文本相似，ParticleSFM 估计轨迹后计算 ATE、RPE-T、RPE-R。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>论文报告</th><td>FVD↓</td><td>ATE↓</td><td>RPE-T↓</td><td>RPE-R↓</td><td>解释限制</td></tr></thead><tbody>
+    <tr><td>SVD</td><td>1107.93</td><td>4.23</td><td>1.79</td><td>0.021</td><td>无显式运镜控制的基线</td></tr>
+    <tr><td>MotionCtrl+SVD</td><td>810.59</td><td>4.19</td><td>1.07</td><td>0.012</td><td>位姿微调模型，不是同参数量比较</td></tr>
+    <tr><td>CameraCtrl+SVD</td><td>951.80</td><td>4.22</td><td>1.17</td><td>0.013</td><td>原输入分辨率受限</td></tr>
+    <tr><td>CamTrol+SVD</td><td>778.46</td><td>4.17</td><td>1.07</td><td>0.010</td><td>表格最优不等于每场景无误</td></tr>
+    <tr><td>Reference</td><td>—</td><td>3.60</td><td>0.89</td><td>0.008</td><td>真实视频上运动估计的参考下界</td></tr>
+  </tbody></table></div>
+  <p>ATE/RPE 的“真值轨迹”和生成视频的估计轨迹都经过视觉 SfM，会受动态物体、弱纹理、尺度和遮挡影响。Reference 行并非全零正好说明指标包含估计噪声。跨基座只比较 FVD 也不公平：训练数据、分辨率、首帧生成、fps、参考集都会改变数值。消融 t₀ 的低 FVD 还受 RealEstate10k 静态场景偏向影响，不能将其作为“更接近所有真实视频”的普遍结论。</p>
+  <p>成本表必须拆开读。576×320、25 generation steps、14 帧、decoding_t=14、未使用 xformers：SVD/CamTrol(t₀=15) 的生成阶段最大显存均 11542 MB；CamTrol 预处理 56 s、inference 8 s，SVD inference 11 s。附录 576×1024 表中，SVD/CamTrol 峰值均 34236 MB，CamTrol 预处理 149 s、inference 22 s，SVD inference 32 s。显存“与基座相同”是<strong>生成阶段无额外大分支</strong>，不是整个管线只占 11.5 GB；预处理还包含深度和 SD 补洞，耗时不可忽略。</p>
+  <p>训练-free 省去离线训练资源与模型存储分支，但每来一个新场景仍可能需要串行 N−1 次补洞和深度估计。比较端到端延迟应报告 56+8=64 s 或 149+22=171 s 的对应口径，而不是只摘 8/22 s 宣称比基座更快。不同表分辨率不同，也不能把 576×320 与 576×1024 数字混算成加速比。本文没有 GPU 实测，以上仅是原论文报告。</p>
+</section>
+
+<section class="doc-block" id="not-other-methods">
+  <h2>13. 方法边界：不要把 Latent-Reframe 或 LightMotion 套进 CamTrol</h2>
+  <p>三篇都“免训练、涉及 latent、控制相机”，最容易被二手总结混成一个模板。真正区别在操作发生的时间、三维点云来源和修复机制。CamTrol 在视频基座开始前，由单张输入图逐步建立点云渲染 V₀，再生成 V<sub>t₀</sub> 作为起点；它没有在去噪中途把当前 latent 重排，也没有 latent code harmonization。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>方法</th><th>相机/点云在哪里产生</th><th>latent 操作</th><th>修补与额外依赖</th><th>绝不能移植到 CamTrol 的描述</th></tr></thead><tbody>
+    <tr><td>CamTrol</td><td>单图 ZoeDepth；显式 Pᵢ；逐视角扩点云</td><td>渲染序列加噪，作为 t₀ 起点</td><td>外部 SD inpainting；标量深度对齐；原基座去噪</td><td>中途 reframe、time-aware 视频点云、SNR correction</td></tr>
+    <tr><td>Latent-Reframe</td><td>去噪中途从当前视频估计 time-aware point cloud</td><td>按目标位姿重排当前 latent</td><td>RePaint 式 latent inpainting；known/unknown 不同噪声级的 harmonization</td><td>不是“单图预渲染 → 一次性起点”</td></tr>
+    <tr><td>LightMotion</td><td>不依赖 CamTrol 的深度点云重建</td><td>latent permutation、background-aware resampling、cross-frame alignment</td><td>针对 permutation/resampling 的 SNR shift 再注噪校正；强调无 inpainting/depth</td><td>不是显式三维相机轨迹渲染器</td></tr>
+  </tbody></table></div>
+  <p>这个区分也决定调试方法。若你看到“已知区比未知区少三个噪声级”的代码，那对应 Latent-Reframe 的 harmonization，不是 CamTrol；若看到背景感知重采样和为修补 SNR 偏移再注噪，那属于 LightMotion；若看到 N−1 次 RGB 图像补洞和 dD̃ᵢ 的对齐，才是本文 CamTrol 的阶段 I。同样，不能借 LightMotion 的“无深度、无补洞”来描述 CamTrol 的成本，恰好相反，后者主要开销就在这些步骤。</p>
+  <p>与相机训练法的边界同样重要：CamTrol 没有把 P 编码成 token，没有 Plücker 射线通道，也没有时序注意力里的 camera residual。它的“explicit camera”发生在三维几何计算中，而不是网络内显式相机模块。若一张架构图画出 Camera Encoder→Temporal Attention，就已经不是本文方法。</p>
+</section>
+
+<section class="doc-block" id="failure-debugging">
+  <h2>14. 失败调试：按阶段 I、阶段 II、基座接口分层，不要一上来调大模型</h2>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>症状</th><th>优先检查</th><th>定位实验 / 修复方向</th></tr></thead><tbody>
+    <tr><td>运镜方向反了或画面剪切</td><td>c2w/w2c、R 左右乘、像素中心、K 尺度、图像 resize 后 K</td><td>用单点和纯平移解析例；检查 RᵀR、det R、z&gt;0；不要先调 CFG</td></tr>
+    <tr><td>大面积黑洞/裂缝</td><td>z-buffer、有效 mask 与 inpaint mask 极性、splat 半径、空洞比</td><td>保存补洞前后三联图；分离“无点”与“黑色像素”；改善几何/补洞，而非提高 t₀ 遮羞</td></tr>
+    <tr><td>跨帧物体忽大忽小、漂移</td><td>重叠 M 是否为空、dᵢ 是否非正/异常、L1 是否降低</td><td>画 dᵢ 与 loss 曲线；检查共享点匹配；无重叠时跳过并标记，而非优化出假尺度</td></tr>
+    <tr><td>最终视频几乎静止或复制 V₀</td><td>t₀ 太小、信号过强、基座动态条件</td><td>固定 seed/轨迹增大 t₀，对照动态与 RPE；检查 motion bucket/fps 是否沿用基座</td></tr>
+    <tr><td>画面更自然但运镜消失</td><td>t₀ 太大、EDM/DDIM 起点不匹配</td><td>减小噪声级；记录真实 sigma；检查 sampler 是否再次乘最大起点尺度</td></tr>
+    <tr><td>大角度运动拖影</td><td>总帧数少、相邻视角变化大、点云缺损</td><td>减小运动尺度、换支持更多帧的基座、分段续写或插帧；论文实验保留 raw output</td></tr>
+    <tr><td>接入 SVD 后颜色/方差异常</td><td>VAE 0.18215、输入 [-1,1]、v-scaling、EDM sigma、cond_aug</td><td>先跑未修改基座 sanity，再只替换起点；打印编解码前后均值/方差和 shape</td></tr>
+  </tbody></table></div>
+  <p>附录 G 将运动模糊与“短视频长度＋大运动尺度”联系起来，例如 16 帧中 tilt 60° 以上。建议包括减小运动幅度、使用 CogVideoX 等更长基座、把上一段末帧作为下一段首帧、后处理插帧或提高显示 fps。要注意提高 fps 会缩短时长，只是减弱视觉暂留，不会增加几何信息；分段续写可能积累身份漂移；插帧不会恢复从未观测的背面。论文说所有实验取 raw output，因此不能把后处理改善倒算为主表结果。</p>
+  <p>还有一个原文附录 G 第 2 点值得谨慎核对：它写增大 motion inversion t₀ 可保证对输入内容/运动的 fidelity，这与第 3.2 节和图 7 的“小 t₀ 更忠实、大 t₀ 更多动态”方向相反。本文不擅自改原文，而将其标为<strong>内部表述不一致</strong>；复现实验应以固定设置双向扫描 t₀ 和轨迹指标来判断，而非选一句支持预期结论。源码未公开时更不能靠函数名消解这一矛盾。</p>
+  <p>推荐的定位顺序是：固定种子与单张简单纹理图，先验证单位投影→纯 truck→纯 pan→小轨迹点云；再检查补洞和 d；确认 V₀ 合理后才进入噪声；最后跑基座原始采样与布局起点两组对照。每一步保存可观察产物。如果 V₀ 已错，视频指标无意义；如果 V₀ 正确而输出错，才重点查 t₀、潜空间编码和采样器。</p>
+</section>
+
+<section class="doc-block" id="tests-and-sources">
+  <h2>15. 单元测试、复现验收与原始来源：把不可见假设变成可执行断言</h2>
+  <p>由于官方算法代码未公开，复现首先要建立不依赖模型权重的几何测试。下面给出教学 pytest，覆盖投影往返、平移视差、旋转合法性、mask、式 (4) 的均值方差与采样帧序。测试能证明实现满足定义，不能证明论文效果；本文没有运行它们，也没有声称生成质量通过测试。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：建议的几何与噪声不变量 pytest</span><pre><code>import math
+import torch
+
+def test_unproject_project_roundtrip():
+    K = torch.tensor([[100.,0.,50.],[0.,100.,40.],[0.,0.,1.]])
+    depth = torch.full((80,100), 2.)
+    rgb = torch.zeros(3,80,100)
+    cloud = unproject(rgb, depth, K)
+    out, mask, zbuf = render(cloud, torch.eye(3,4), K, 80, 100)
+    assert mask.all()
+    assert torch.allclose(zbuf, depth, atol=1e-5)
+    assert torch.allclose(out[2,40,50], torch.zeros(3))
+
+def test_translation_has_depth_dependent_parallax():
+    # 对同一 0.1 的相机平移，深度 1 的像素位移应大于深度 4。
+    def shifted_x(z):
+        K = torch.tensor([[100.,0.,0.],[0.,100.,0.],[0.,0.,1.]])
+        X = torch.tensor([[0.2,0.,z]]).T
+        return (K @ (X - torch.tensor([[0.1],[0.],[0.]])))[0,0] / z
+    assert abs(shifted_x(1.)) > abs(shifted_x(4.))
+
+def test_rotation_is_proper_orthogonal():
+    R = axis_angle_rotation((0,1,0), .37)
+    assert torch.allclose(R.T@R, torch.eye(3), atol=1e-6)
+    assert torch.allclose(R.det(), torch.tensor(1.), atol=1e-6)
+
+def test_motion_inversion_statistics_and_shape():
+    x = torch.randn(14,4,8,8)
+    g = torch.Generator().manual_seed(7)
+    y, eps = motion_inversion(x, .64, generator=g)
+    assert y.shape == x.shape == eps.shape
+    assert torch.allclose(y, .8*x + .6*eps)
+    mean, var = inversion_moments(x, .64, eps)
+    assert torch.allclose(mean, .8*x)
+    assert torch.allclose(var, torch.full_like(x, .36))
+
+def test_overlap_empty_must_fail_not_zero_scale():
+    empty_current = lambda d: d.expand(0, 3)
+    empty_target = torch.empty(0, 3)
+    with torch.testing.assert_raises(ValueError):
+        depth_scale_objective(torch.ones(1), 1., (empty_current, empty_target))
+# 另需集成测试：14 帧无丢帧、VAE 编解码形状、基座 cond/uc 不变、
+# sampler 从目标中间 sigma 出发且不重复最大 sigma 预乘。</code></pre></div>
+  <p>建议补充三个性质测试：第一，P=恒等、渲染无数值误差时，I 应回到原图有效区域，mask 不应无故空洞；第二，所有 Pᵢ 相同则 V₀ 各帧应一致，若随后输出差异只来自噪声/基座，不能把它归为相机移动；第三，置换帧顺序而不置换 P 应被接口拒绝，避免帧与位姿错配。深度对齐测试用已知全局尺度的合成 RGB-D，验证 d 能恢复该尺度，并专门覆盖 M 为空、只有一个对应点、离群点和负尺度。</p>
+  <p>完整复现验收应包含：冻结参数前后 state_dict 哈希不变；没有任何 camera-specific optimizer；记录预处理各 N−1 步耗时和显存而非只测采样；25 步设置下报告实际执行的调度；同首帧、同轨迹、同基座比较 prompt-only、V₀ 直接输出、CamTrol 与不同 t₀；运动指标统一 ParticleSFM、尺度对齐、fps 与参考集。只有这些通过，才可进一步讨论论文表格是否复现。</p>
+  <div class="doc-note"><p><strong>仍未公开、需要自行选择并披露的项目：</strong>渲染 splat/遮挡融合算法、内参数值、深度预处理、重叠对应与 d 优化超参、VAE 布局编码细节、各基座 t₀ 到实际调度的映射、随机数流、完整评价脚本。教学代码中的迭代次数和学习率都不是论文值。若未来作者发布算法仓库，应重新按固定提交核对，而不是把本文函数名当真实上游调用链。</p></div>
+  <h3>原始来源与基座接口</h3>
+  <ol class="doc-sources">
+    <li>Chen Hou, Zhibo Chen，<a href="https://arxiv.org/abs/2406.10126v4">Training-free Camera Control for Video Generation，arXiv:2406.10126v4</a>：方法式 (1)–(5)、表 1–4、附录算法 1、表 5、表示选择、绕转与运动模糊。</li>
+    <li><a href="https://lifedecoder.github.io/CamTrol/">CamTrol 作者项目页</a>及 <a href="https://github.com/Lifedecoder/CamTrol/tree/5c6ac2e908f6eeb06790d905f575541d8cf5a0a5">演示站固定文件树</a>：公开视频、论文链接、ICLR 2025 标识；无公开算法源码入口。</li>
+    <li><a href="https://arxiv.org/abs/2311.15127">Stable Video Diffusion 原论文</a>；<a href="https://github.com/Stability-AI/generative-models/blob/e8cd657656fa5d61688191730d0e03242bf4ed44/scripts/sampling/simple_video_sample.py">官方 simple_video_sample.py</a>、<a href="https://github.com/Stability-AI/generative-models/blob/e8cd657656fa5d61688191730d0e03242bf4ed44/scripts/sampling/configs/svd.yaml">svd.yaml</a>、<a href="https://github.com/Stability-AI/generative-models/blob/e8cd657656fa5d61688191730d0e03242bf4ed44/sgm/modules/diffusionmodules/sampling.py">sampling.py</a>、<a href="https://github.com/Stability-AI/generative-models/blob/e8cd657656fa5d61688191730d0e03242bf4ed44/sgm/models/diffusion.py">diffusion.py</a>：仅用于基座形状与接入点。</li>
+    <li><a href="https://github.com/isl-org/ZoeDepth">ZoeDepth</a>、<a href="https://huggingface.co/runwayml/stable-diffusion-inpainting">Runway SD Inpainting</a>、<a href="https://huggingface.co/stabilityai/stable-diffusion-2-1">SD 2.1</a>、<a href="https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0">SDXL</a>：论文明确使用的现成组件。</li>
+    <li><a href="https://arxiv.org/abs/2412.06029v1">Latent-Reframe</a> 与 <a href="https://arxiv.org/abs/2503.06508">LightMotion</a> 原文：只用于第 13 节方法边界，不用于替代 CamTrol 的机制或成本。</li>
+    <li><a href="https://arxiv.org/abs/2202.09791">ParticleSfM</a> 与 <a href="https://arxiv.org/abs/1805.09817">RealEstate10k 来源论文</a>：轨迹评价和参考数据的原始出处。所有数值为论文报告；本页未进行模型运行、训练或性能复测。</li>
+  </ol>
+</section>
+</main>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const nav = document.querySelector('.toc-rail');
+  const targets = [...document.querySelectorAll('section[id]')].filter(
+    section => !section.classList.contains('no-toc') && section.querySelector(':scope > h2')
+  );
+  const title = document.createElement('div');
+  title.className = 'toc-title';
+  title.textContent = document.body.dataset.toc || '本文目录';
+  const links = targets.map(target => {
+    const a = document.createElement('a');
+    a.href = '#' + target.id;
+    a.dataset.target = target.id;
+    a.textContent = target.querySelector(':scope > h2').textContent.trim();
+    a.title = a.textContent;
+    a.setAttribute('aria-label', a.textContent);
+    return a;
+  });
+  if (nav) nav.replaceChildren(title, ...links);
+  const setActive = id => links.forEach(a => a.classList.toggle('active', a.dataset.target === id));
+  if (targets[0]) setActive(targets[0].id);
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries.filter(e => e.isIntersecting).sort(
+        (a,b) => Math.abs(a.boundingClientRect.top)-Math.abs(b.boundingClientRect.top))[0];
+      if (visible) setActive(visible.target.id);
+    }, {rootMargin:'-12% 0px -68% 0px',threshold:.01});
+    targets.forEach(t => observer.observe(t));
+  }
+  const fallback = text => {
+    const area = document.createElement('textarea');
+    area.value = text; area.style.position='fixed'; area.style.opacity='0';
+    document.body.appendChild(area); area.select(); document.execCommand('copy'); area.remove();
+  };
+  document.querySelectorAll('.code-block').forEach(block => {
+    const code = block.querySelector('pre code'); if (!code) return;
+    const button = document.createElement('button');
+    button.type='button'; button.className='copy-code'; button.textContent='复制';
+    block.appendChild(button);
+    button.addEventListener('click', async () => {
+      try {
+        if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(code.innerText);
+        else fallback(code.innerText);
+        button.textContent='已复制';
+      } catch (_) {
+        try { fallback(code.innerText); button.textContent='已复制'; }
+        catch (_) { button.textContent='复制失败'; }
+      }
+      setTimeout(() => button.textContent='复制',1600);
+    });
+  });
+});
+</script>
+</body></html>
