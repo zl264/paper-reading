@@ -941,9 +941,13 @@ def frame_homographies(n, h, w, x=0.0, y=0.0, z=0.0,
   <p>这里采的是<strong>原 latent 的带噪特征</strong>，不是 RGB 背景，也不是先分割再调用图像补全网络。注意力反映的是文本与生成区域相关性，不是语义分割真值。主体词缺失、多个主体共用一个 token、注意力扩散到背景或 CFG 拼接顺序弄错，都可能让 mask 不可靠。</p>
   <p>论文没有公开 token 自动选择、跨去噪步聚合、阈值、形态学 refine 的完整参数。下代码选择“正条件聚合图 → 指定 token 集合 → 每帧相对阈值 → 最近邻 resize”，只是可复现教学方案。生产实现应在调试面板显示原 attention、阈值 mask 与实际取样点，而不是只保存最终视频。</p>
   <div class="code-block"><span class="code-label">教学实现 · 非官方源码：把已聚合的正条件 attention 变成前景/背景 mask</span><pre><code>def foreground_mask(attn, token_ids, hw, out_hw, relative_threshold=0.35):
-    # attn: [B,N,ha*wa,L]，须来自最后上采样块并已完成 head/step 聚合。
-    # 教学选择：仅使用正条件，token_ids 由分词器检查后人选或外部规则给出。
+    # attn: [2B,N,ha*wa,L]，按采样器 [negative, positive] 顺序显式取正条件。
+    # 调用者需已完成 head/step 聚合；token_ids 由分词器检查后人选或外部规则给出。
     B, N, P, L = attn.shape
+    if B % 2:
+        raise ValueError("ambiguous CFG batch parity; pass positive attention explicitly")
+    attn = attn[B//2:]  # 本文采样器的拼接顺序为 [negative, positive]
+    B = B // 2
     ha, wa = hw
     if P != ha*wa: raise ValueError("attention spatial shape mismatch")
     if not token_ids: raise ValueError("an explicit subject token is required")
@@ -1096,9 +1100,14 @@ def sample_lightmotion(unet, scheduler, vae_decode, prompt_embeds,
     H = frame_homographies(n, h, w, **motion_args).to(z.device)
     # B. 源->目标散点；holes 与 fg 显式传入，禁止从 RGB 深度/点云填充。
     warped = forward_scatter(z, H)
+    attn = attention_to_mask.get_last_upsampling_positive_attention()
     fg = foreground_mask(attn, attention_to_mask.subject_token_ids,
                          attention_to_mask.hw, (h,w))
-    z, resample_stats, source_trace = aligned_resample(z, warped, H, fg, seed=seed+1)
+    assert fg.shape == (b,n,h,w) and fg.device == z.device
+    fg = fg.to(device="cpu", dtype=torch.bool)  # 教学背景循环使用 CPU 坐标/RNG
+    H = H.to(device="cpu", dtype=torch.float64)
+    z, resample_stats, source_trace = aligned_resample(z.cpu(), warped, H, fg, seed=seed+1)
+    z = z.to(prompt_embeds)
     # C. Z′25 -> Z′1，先让基座稳定语义和运镜。
     z = denoise_between(z, T0, T1)
     # D. 近干净端一次性重加噪到 Z*35，消耗独立 correction noise。
@@ -1248,7 +1257,38 @@ def test_correction_conditional_mean_and_variance():
     assert torch.allclose(z.mean(0), math.sqrt(a_bar)*clean, atol=0.05)
     expected_var = (1-a_bar) * torch.ones_like(clean)
     assert torch.allclose(z.var(0), expected_var, atol=0.07)</code></pre></div>
-  <p>correction 测试固定同一个 clean 向量、采样 4096 个 ε<sub>c</sub>，直接检查条件均值和方差；重参数化则要求逐值恢复输入噪声，避免把有限样本随机波动误判为 bug。跨帧测试令两帧 H 相同、两帧 holes 布局相同：第二帧 reused 数必须等于空洞数、相应值逐项等于第一帧。调度测试用 mock U-Net/scheduler 记录 t，应验证序列恰为 50…26、25…2、35…2，重排在两个列表之间，renoise 仅调用一次且 correction 后无几何调用。</p>
+  <p>correction 测试固定同一个 clean 向量、采样 4096 个 ε<sub>c</sub>，直接检查条件均值和方差；重参数化则要求逐值恢复输入噪声，避免把有限样本随机波动误判为 bug。跨帧测试令两帧 H 相同、两帧 holes 布局相同：第二帧 reused 数必须等于空洞数、相应值逐项等于第一帧。</p>
+  <div class="code-block"><span class="code-label">教学单元测试 · 非官方源码：用 mock scheduler 验证 83 次前向和离散时间顺序</span><pre><code>class ToyScheduler:
+    def __init__(self): self.seen = []
+    def step(self, eps, t, state):
+        self.seen.append(t)
+        return types.SimpleNamespace(prev_sample=state - eps)  # 只追踪调用，不模拟画质
+
+class ToyUNet:
+    def __call__(self, z, t, context):
+        # [negative, positive] 两个分支均返回零，便于隔离调度副作用。
+        return torch.zeros_like(z)
+
+class ToyAttention:
+    hw = (1,1); subject_token_ids = [0]
+    def get_last_upsampling_positive_attention(self):
+        return torch.tensor([[[[0.1]]], [[[0.9]]]])  # [2B,N,1,L]，正条件更强
+
+def test_full_schedule_without_model_weights():
+    # H=I 且无空洞，让几何和 mask 不干扰调度断言；需 import types。
+    from unittest.mock import patch
+    with patch("__main__.frame_homographies",
+               return_value=torch.eye(3,dtype=torch.float64).unsqueeze(0)):
+        scheduler = ToyScheduler()
+        alpha = {t: (50-t)/49 for t in range(1,51)}
+        result = sample_lightmotion(ToyUNet(), scheduler, lambda z: z,
+            torch.zeros(1,1), torch.zeros(1,1), alpha,
+            {}, ToyAttention(), b=1,c=1,n=1,h=1,w=1,
+            guidance_scale=1.0)
+    assert scheduler.seen == list(range(50,25,-1)) + list(range(25,1,-1)) + list(range(35,1,-1))
+    assert len(scheduler.seen) == 83
+    assert result["correction_noise"].shape == (1,1,1,1,1)</code></pre></div>
+  <p>调度 mock 应验证序列恰为 50…26、25…2、35…2，重排在两个列表之间，renoise 仅调用一次且 correction 后无几何调用。若使用 pytest/monkeypatch，可给重排和重加噪函数各加调用计数，并把“先取 attention、再 forward_scatter”的日志一并断言。示例里的 <code>types</code> 需 <code>import types</code>；这些都是无权重教学测试，不代替论文模型实测。</p>
 </section>
 
 <section class="doc-block" id="reproduction-sources">
