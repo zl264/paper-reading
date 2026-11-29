@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LightMotion：免训练潜空间运镜与 SNR 校正｜深度精读</title><style>
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LightMotion：免训练潜空间运镜｜深度精读</title><style>
 :root {
   --page: #ffffff;
   --ink: #2f302d;
@@ -716,7 +716,7 @@ a:hover {
 .doc-page{max-width:1520px}.doc-block h3{margin:30px 0 10px;color:var(--ink);font-size:19px;line-height:1.45}.lead{font-size:17px;line-height:1.85}.reading-note{margin-top:20px;color:var(--muted);font-size:14px}.paper-nav,.paper-meta{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px;font-size:13px}.paper-nav a,.paper-meta a,.paper-meta span{padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:#526071}.paper-meta a{color:var(--accent)}.math-scroll{width:fit-content;max-width:100%;margin:15px 0 20px;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;border-radius:0 10px 10px 0}.math{width:max-content;padding:13px 16px;color:#27364a;font-family:"Cambria Math","STIX Two Math",Cambria,serif;font-size:17px;line-height:1.75;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0 24px;overflow:hidden;border:1px solid #242b38;border-radius:14px;background:#151922}.code-block pre{max-width:100%;max-height:680px;margin:0;padding:48px 20px 20px;overflow:auto;color:#e5e7eb;font-size:13px;line-height:1.65;tab-size:4}.code-block code{font-family:"Cascadia Code",Consolas,monospace}.code-label{position:absolute;top:12px;left:18px;max-width:calc(100% - 100px);overflow:hidden;color:#9aa4b2;font-size:12px;text-overflow:ellipsis;white-space:nowrap}.copy-code{position:absolute;top:8px;right:9px;padding:4px 9px;border:1px solid #3a4352;border-radius:7px;background:#202633;color:#cbd5e1;font:inherit;font-size:12px;cursor:pointer}.doc-warning{margin:22px 0;padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;color:#5b4b2f}.table-frame,.table-scroll{width:100%;max-width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:#fff}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.45}.doc-data-table th,.doc-data-table td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.doc-data-table th{background:var(--soft);color:#566173}.diagram-frame{padding:18px}.figure-svg{display:block;width:100%;height:auto;min-width:620px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}.svg-title{fill:#2f302d;font-size:16px;font-weight:600}.svg-small{fill:#5c6470;font-size:12px}.figure-caption{margin-top:9px;color:var(--muted);font-size:14px}.figure-caption strong,.figure-caption span{display:block}.file-ref{display:inline-block;margin:-8px 0 20px;color:#526d8c;font-size:13px;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0!important}.checklist li{position:relative;padding-left:25px;margin:8px 0}.checklist li::before{content:"✓";position:absolute;left:0;color:#0f766e}.doc-sources li{margin:10px 0;overflow-wrap:anywhere}.toc-rail{padding:28px 16px 36px;scrollbar-width:thin;scrollbar-color:#d5d9e1 transparent}.toc-title{padding:0 12px 16px;margin-bottom:8px;border-bottom:1px solid var(--line);font-size:14px;line-height:1.45}.toc-rail a{display:block;padding:8px 11px 8px 15px;border-left:2px solid transparent;border-radius:0 7px 7px 0;font-size:12.5px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:1180px){.doc-page{width:100%;margin-left:0;padding:40px 22px 60px}.toc-rail{display:none}}
 @media print{.toc-rail,.copy-code{display:none!important}.doc-page{width:100%;margin:0;padding:24px;max-width:none}.code-block,.table-frame,.diagram-frame{break-inside:avoid}}
-</style></head><body data-toc="LightMotion：免训练潜空间运镜与 SNR 校正"><nav class="toc-rail"></nav><main class="doc-page"><header class="doc-title" id="top">
+</style></head><body data-toc="LightMotion：免训练潜空间运镜"><nav class="toc-rail"></nav><main class="doc-page"><header class="doc-title" id="top">
   <h1>LightMotion：不重训视频模型，怎样在 latent 中“转镜头”并把信噪比救回来</h1>
   <p class="doc-subtitle">从逐帧单应性、前向散点空洞，到 cross-attention 背景感知重采样、跨帧共享采样缓存与近干净端重加噪；逐式核对 SNR shift、T₀/T₁/T₂、AnimateDiff 基座和可执行的 PyTorch 教学实现。</p>
   <p class="reading-note">精读对象：Quanjian Song、Zhihang Lin、Zhanpeng Zeng、Ziyue Zhang、Liujuan Cao、Rongrong Ji，<a href="https://arxiv.org/abs/2503.06508v2">arXiv:2503.06508v2</a>（2025-03-11）。论文给出的<a href="https://github.com/QuanjianSong/LightMotion">作者官方仓库</a>已只读固定到 <a href="https://github.com/QuanjianSong/LightMotion/tree/0367d53dd06af78b9fd163e2d5c7126edb36932d">0367d53dd06af78b9fd163e2d5c7126edb36932d</a>；ZIP 完整性检查通过，SHA-256 为 4e98948d99b85e2c27f103b94468186d2cebcea241b71441ca6a79b60fadae3b，但其中只有 README 与五张内容图片，没有 .py、配置、权重或环境文件。因此本文<strong>不存在可核验的官方源码调用链</strong>，全部 Python 均为“教学实现 · 非官方源码”。<strong>未加载模型权重，未运行 AnimateDiff 训练或视频生成，未复现论文指标与 RTX 3090 耗时</strong>；所有性能数字均是论文报告。</p>
@@ -914,14 +914,22 @@ def frame_homographies(n, h, w, x=0.0, y=0.0, z=0.0,
         dst = torch.zeros((N*h*w, C), dtype=z.dtype, device=device)
         src = z[b].permute(1, 0, 2, 3).reshape(N, C, -1).permute(0, 2, 1)
         f = flat[valid]
-        dst[f] = src[valid]  # 碰撞时不承诺作者未公开的覆盖优先级
+        src_valid = src[valid]
+        # 显式保留首个源，避免 CUDA 对重复 index 直接赋值的未定义覆盖顺序。
+        # 论文未公开碰撞解决规则；这是教学版的确定性选择。
+        order = torch.argsort(f, stable=True)
+        f_sorted, src_sorted = f[order], src_valid[order]
+        first = torch.ones_like(f_sorted, dtype=torch.bool)
+        if len(f_sorted) &gt; 1:
+            first[1:] = f_sorted[1:] != f_sorted[:-1]
+        dst[f_sorted[first]] = src_sorted[first]
         out[b] = dst.T.reshape(C, N, h, w)
         counts += torch.bincount(f, minlength=N*h*w).reshape(N, h, w)
     holes = counts.eq(0)
     collisions = counts.gt(1)
     return {"latent": out, "holes": holes, "collisions": collisions,
             "hit_count": counts, "homographies": H}</code></pre></div>
-  <p>这段代码揭示几个容易漏掉的不变量：N,h,w 不变；holes 与 collision 不可能同真；全零运动且 H 为单位阵时 counts 每格为 1，输出逐值等于输入；平移 w 格时全部源越界，holes 全真。重复索引赋值在并行设备上不应被当成稳定插值规则，所以复现作者画质仍需官方代码；这里宁可显式记录碰撞，也不静默宣称已解决遮挡。</p>
+  <p>这段代码揭示几个容易漏掉的不变量：N,h,w 不变；holes 与 collision 不可能同真；全零运动且 H 为单位阵时 counts 每格为 1，输出逐值等于输入；平移 w 格时全部源越界，holes 全真。重复索引的直接赋值在并行设备上可能没有稳定覆盖顺序，所以教学版稳定排序后显式保留首个有效源；这是本文的确定性碰撞选择，不是官方已核验规则。复现作者画质仍需官方代码，不能宣称已经解决遮挡。</p>
 </section>
 
 <section class="doc-block" id="background-attention-mask">
@@ -955,7 +963,9 @@ def frame_homographies(n, h, w, x=0.0, y=0.0, z=0.0,
   <p>论文没有给出 shared perspective 的精确索引算法。本文用已有的 H 做一种保守解释：当前目标空洞 q 先经 H<sub>i</sub><sup>−1</sup> 回到原坐标 p，再经 H<sub>i−1</sub> 映射到上一帧 q<sub>prev</sub>；只有 q<sub>prev</sub> 在界内且上一帧此处也是 holes，才复制上一帧已填值。若该位置是旧视角真实散点值，就不复制，以免抹掉应有的镜头变化。这一定义可实现、可测试，但不冒称作者源码。</p>
   <div class="code-block"><span class="code-label">教学实现 · 非官方源码：跨帧共享空洞缓存与背景行/列采样</span><pre><code>def sample_background(original, fg_mask, holes, generator):
     # original: [C,h,w]，同一帧重排前的 latent；fg_mask/holes: [h,w]
+    # 返回填值和实际来源；源位置可以是原图已有区域，不能误限为 holes。
     out = torch.empty_like(original)
+    sources = torch.full((h,w,2), -1, dtype=torch.long)
     C, h, w = original.shape
     unresolved = []
     for j, k in holes.nonzero().tolist():
@@ -965,17 +975,23 @@ def frame_homographies(n, h, w, x=0.0, y=0.0, z=0.0,
         if use_row and row.numel():
             pick = row[torch.randint(len(row), (1,), generator=generator)]
             out[:, j, k] = original[:, j, pick]
+            sources[j,k] = torch.tensor([j, int(pick)])
         elif col.numel():
             pick = col[torch.randint(len(col), (1,), generator=generator)]
             out[:, j, k] = original[:, pick, k]
+            sources[j,k] = torch.tensor([int(pick), k])
         elif row.numel():
             pick = row[torch.randint(len(row), (1,), generator=generator)]
             out[:, j, k] = original[:, j, pick]
+            sources[j,k] = torch.tensor([j, int(pick)])
         else:
             unresolved.append((j, k))
     if unresolved:
         raise RuntimeError(f"no background source for {len(unresolved)} holes")
-    return out
+    if holes.any():
+        selected = sources[holes]
+        assert not fg_mask[selected[:,0], selected[:,1]].any()
+    return out, sources
 
 def aligned_resample(z, warped, H, fg_mask, seed=0):
     # z/warped: [B,C,N,h,w]；holes/fg: [B,N,h,w]
@@ -983,6 +999,8 @@ def aligned_resample(z, warped, H, fg_mask, seed=0):
     holes = warped["holes"].unsqueeze(0).expand(B, -1, -1, -1)
     out = warped["latent"].clone()
     counts = {"reused": 0, "sampled": 0}
+    reused_sources = torch.full((B,N,h,w,2), -1, dtype=torch.long)
+    all_sources = torch.full_like(reused_sources, -1)
     for b in range(B):
         generator = torch.Generator(device="cpu").manual_seed(seed + b)
         for i in range(N):
@@ -1001,14 +1019,17 @@ def aligned_resample(z, warped, H, fg_mask, seed=0):
                     if 0 &lt;= px &lt; w and 0 &lt;= py &lt; h and holes[b, i-1, py, px]:
                         j, k = target
                         out[b, :, i, j, k] = out[b, :, i-1, py, px]
+                        reused_sources[b,i,j,k] = torch.tensor([py,px])
                         todo[j, k] = False
                         counts["reused"] += 1
             if todo.any():
-                fill = sample_background(z[b, :, i], fg_mask[b, i], todo, generator)
+                fill, src = sample_background(z[b, :, i], fg_mask[b, i], todo, generator)
                 out[b, :, i][todo] = fill[todo]
+                all_sources[b,i][todo] = src[todo]
                 counts["sampled"] += int(todo.sum())
     assert not torch.isnan(out).any()
-    return out, counts</code></pre></div>
+    return out, counts, {"sampled_from": all_sources,
+                         "reused_from": reused_sources}</code></pre></div>
   <p>注意 <code>original</code> 不是刚填了一半的输出，避免把独立采样递归成无约束扩散；<code>out[prev]</code> 则是已经完成的上一帧，允许复用其新视角值。教学版按 B、帧和空洞逐点循环，便于审计但不追求速度。官方“轻量”不等于此 Python 循环已优化，也没有实测吞吐。对于整行整列都是前景的情况，代码明确报错，而不是悄悄采主体。</p>
 </section>
 
@@ -1077,7 +1098,7 @@ def sample_lightmotion(unet, scheduler, vae_decode, prompt_embeds,
     warped = forward_scatter(z, H)
     fg = foreground_mask(attn, attention_to_mask.subject_token_ids,
                          attention_to_mask.hw, (h,w))
-    z, resample_stats = aligned_resample(z, warped, H, fg, seed=seed+1)
+    z, resample_stats, source_trace = aligned_resample(z, warped, H, fg, seed=seed+1)
     # C. Z′25 -> Z′1，先让基座稳定语义和运镜。
     z = denoise_between(z, T0, T1)
     # D. 近干净端一次性重加噪到 Z*35，消耗独立 correction noise。
@@ -1086,7 +1107,7 @@ def sample_lightmotion(unet, scheduler, vae_decode, prompt_embeds,
     z = denoise_between(z, T2, T1)
     video = vae_decode(z)                     # 由具体基座处理 VAE scaling
     return {"video": video, "latent": z, "homographies": H,
-            "resample_stats": resample_stats,
+            "resample_stats": resample_stats, "source_trace": source_trace,
             "correction_noise": correction_noise}</code></pre></div>
   <p>在此明确的整数端点约定下，A 段调用 25 次 U-Net（t=50…26），C 段 24 次（25…2），E 段 34 次（35…2），总计 83 次；普通 50→1 且不处理 t=1 是 49 次。因此第二轮引入 34 次额外前向，CFG 又使每次内部 batch 为 2B。这是<strong>由教学离散表推导的调用数</strong>，不是官方 benchmark，也不能据此宣称确切显存或分钟数；其他 scheduler 的 t=1、z₀ 端点约定会改变计数。</p>
   <p>随机数可复现性也需写清：初始 z、独立背景采样、correction noise 是三类不同消耗。示例在 CPU generator 生成初噪声后转设备，而 <code>randn_like</code> 的 correction noise 走设备默认 RNG；严格复现应统一显式 generator 或分别记录 seed。不要在每个空洞重新播种，否则图案会重复。attention hook 不保存计算图，采样在 no_grad 下执行，也不存在 mask/cache 的训练反传。</p>
@@ -1195,25 +1216,39 @@ def test_rotation_is_depth_independent():
     fg[2, 1:4] = True
     holes = torch.zeros(4, 5, dtype=torch.bool); holes[2, 4] = True
     g = torch.Generator().manual_seed(3)
-    fill = sample_background(z, fg, holes, g)
-    assert fill[0,2,4].item() in (10.0, 14.0)  # 同行背景；若选列则全零也合法
+    fill, sources = sample_background(z, fg, holes, g)
+    sy, sx = sources[2,4].tolist()
+    assert not fg[sy,sx] and (sy == 2 or sx == 4)
+    assert torch.equal(fill[:,2,4], z[:,sy,sx])
     assert fill[0,2,4].item() not in (11.0, 12.0, 13.0)
+
+def test_cross_frame_alignment_reuses_previous_hole():
+    z = torch.tensor([[[[[1.]], [[2.]]], [[[3.]], [[4.]]]]])
+    # 两帧的目标 (0,0) 都是空洞，H 相同；使用可逆纯旋转单应性而非全零矩阵。
+    K = torch.tensor([[2.,0.,0.],[0.,2.,0.],[0.,0.,1.]], dtype=torch.float64)
+    H = K.unsqueeze(0).expand(2,-1,-1).clone()
+    holes = torch.ones(2,1,1, dtype=torch.bool)
+    warped = {"latent": torch.zeros_like(z), "holes": holes}
+    fg = torch.zeros(1,2,1,1, dtype=torch.bool)
+    out, stats, trace = aligned_resample(z, warped, H, fg, seed=5)
+    assert stats == {"reused": 1, "sampled": 1}
+    assert torch.equal(out[0,:,1], out[0,:,0])
+    assert torch.equal(trace["reused_from"][0,1,0,0], torch.tensor([0,0]))
 
 def test_correction_conditional_mean_and_variance():
     torch.manual_seed(11)
-    clean = torch.randn(256, 3, 4, 4)
+    clean = torch.randn(3, 4, 4)
     a_bar = 0.2
-    # 多样本 Monte Carlo 检查式(12)，不是对单个视频要求每格方差恰等于 0.8。
-    noises = torch.randn(256, *clean.shape[1:])
-    out, _ = renoise_to(clean, a_bar, noise=noises)
-    # 固定 clean 的理论均值为 sqrt(.2)clean；单批均值只作容差测试。
-    empirical_mean = out.mean(dim=0, keepdim=True).expand_as(out)
-    # 独立 noise 的精确不变量可先验证重参数化恒等式。
-    reconstructed = (out - math.sqrt(a_bar)*clean) / math.sqrt(1-a_bar)
+    # 固定一个 clean，沿新增第0轴采样4096个独立 correction noise。
+    noises = torch.randn(4096, *clean.shape)
+    z, used = renoise_to(clean, a_bar, noise=noises)
+    # 重参数化是精确恒等式；条件均值/方差用大样本容差检查。
+    reconstructed = (z - math.sqrt(a_bar)*clean) / math.sqrt(1-a_bar)
     assert torch.allclose(reconstructed, noises, atol=1e-5)
-    assert noises.mean().abs() &lt; 0.02
-    assert abs(noises.var().item() - 1.0) &lt; 0.02</code></pre></div>
-  <p>更严格的 correction 测试应固定同一个 clean 向量、采样很多 ε<sub>c</sub>，直接估计条件均值和方差；上块主要验证重参数化与全局噪声矩，避免把有限样本随机波动误判为 bug。跨帧测试可令两帧 H 相同、两帧 holes 布局相同，并让第一帧已填不同随机值：第二帧 reused 数必须等于空洞数、第二帧相应值逐项等于第一帧。调度测试用 mock U-Net/scheduler 记录 t，应验证序列恰为 50…26、25…2、35…2，重排在两个列表之间，renoise 仅调用一次且 correction 后无几何调用。</p>
+    assert torch.allclose(z.mean(0), math.sqrt(a_bar)*clean, atol=0.05)
+    expected_var = (1-a_bar) * torch.ones_like(clean)
+    assert torch.allclose(z.var(0), expected_var, atol=0.07)</code></pre></div>
+  <p>correction 测试固定同一个 clean 向量、采样 4096 个 ε<sub>c</sub>，直接检查条件均值和方差；重参数化则要求逐值恢复输入噪声，避免把有限样本随机波动误判为 bug。跨帧测试令两帧 H 相同、两帧 holes 布局相同：第二帧 reused 数必须等于空洞数、相应值逐项等于第一帧。调度测试用 mock U-Net/scheduler 记录 t，应验证序列恰为 50…26、25…2、35…2，重排在两个列表之间，renoise 仅调用一次且 correction 后无几何调用。</p>
 </section>
 
 <section class="doc-block" id="reproduction-sources">
