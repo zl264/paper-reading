@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FreeLong：免训练长视频频谱融合｜论文深度精读</title><style>
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FreeLong：频谱融合的免训练长视频生成｜深度精读</title><style>
 :root {
   --page: #ffffff;
   --ink: #2f302d;
@@ -668,7 +668,7 @@ a:hover {
   }
 }
 
-  
+
 
     .doc-page { --code-bg: #151922; }
     .doc-block h3 { margin: 32px 0 10px; color: var(--ink); font-size: 19px; line-height: 1.45; }
@@ -712,25 +712,553 @@ a:hover {
       .code-block { break-inside: avoid; }
       .math-scroll { overflow: visible; }
     }
-   .doc-page{max-width:1520px}.doc-block h3{margin:28px 0 10px;font-size:19px}.reading-note{color:var(--muted);font-size:14px}.lead{font-size:17px}.paper-nav{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;font-size:13px}.math-scroll{width:fit-content;max-width:100%;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;margin:14px 0}.math{padding:13px 16px;width:max-content;font-family:"Cambria Math",Cambria,serif;font-size:17px;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0;background:#151922;border-radius:14px;overflow:hidden}.code-block pre{padding:47px 20px 20px;overflow:auto;max-width:100%;color:#e5e7eb;font-size:13px;line-height:1.65}.code-label{position:absolute;top:12px;left:18px;color:#9aa4b2;font-size:12px}.copy-code{position:absolute;right:9px;top:8px;background:#202633;color:#cbd5e1;border:1px solid #3a4352;border-radius:7px;padding:4px 9px;font-size:12px;cursor:pointer}.table-frame{width:100%;overflow:auto;border:1px solid var(--line);border-radius:14px}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px}.doc-data-table th,.doc-data-table td{padding:11px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}.doc-data-table th{background:var(--soft)}.doc-warning{padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;margin:20px 0}.diagram-frame{padding:18px;overflow:auto;border:1px solid var(--line);border-radius:14px}.figure-svg{width:100%;min-width:650px;height:auto}.svg-title{font-size:16px;font-weight:600;fill:#2f302d}.svg-small{font-size:12px;fill:#5c6470}.figure-caption{color:var(--muted);font-size:14px}.file-ref{font-size:13px;color:#526d8c;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0}.checklist li{padding-left:23px;position:relative;margin:8px 0}.checklist li:before{content:'✓';position:absolute;left:0;color:#0f766e}@media print{.toc-rail,.copy-code{display:none}.doc-page{margin:0;width:100%;max-width:none}}</style></head><body><nav class="toc-rail"></nav><main class="doc-page"><header class="doc-title" id="top"><h1>FreeLong：免训练长视频频谱融合</h1><p class="doc-subtitle">FreeLong 利用局部与全局时序注意力的频率特性，在预训练短视频模型上生成长视频。</p><p class="reading-note">依据 <a href="https://arxiv.org/abs/2407.19918">arXiv:2407.19918</a> 原文与公开资料阅读。本页代码为解释机制的教学实现/伪代码，未标为官方源码；未执行模型训练或推理。</p><div class="paper-nav"><a href="../index.html">论文精读首页</a><a href="../categories/video-generation.html">所属分类：视频生成与时空一致性</a></div></header>
-<section class="doc-block" id="problem"><h2>1. 任务与核心问题</h2><p>FreeLong 利用局部与全局时序注意力的频率特性，在预训练短视频模型上生成长视频。</p><p>局部窗口注意力、全局低频信息、SpectralBlend 与免训练扩展。。视频模型不仅需要图像质量，还要处理时序、内容和条件的同步；不能把单帧指标当成完整视频能力。</p><div class="doc-note"><p><strong>范围提醒：</strong>原论文与后续版本可能采用不同骨干、训练数据或推理配置。本页聚焦标题对应工作，不将后续功能混入原始方法。</p></div></section>
-<section class="doc-block" id="principle"><h2>2. 原理与条件建模</h2><p>FreeLong 利用局部与全局时序注意力的频率特性，在预训练短视频模型上生成长视频。 局部窗口注意力、全局低频信息、SpectralBlend 与免训练扩展。。可将条件视频生成概括为：</p><div class="math-scroll"><div class="math">x<sub>1:T</sub> ∼ p<sub>θ</sub>(x<sub>1:T</sub> | c<sub>content</sub>,c<sub>motion</sub>,h<sub>history</sub>)<span class="equation-number">(1)</span></div></div><p>其中 content、motion 与 history 的具体形式依方法不同。需要明确它是否逐帧自回归、是否同时生成整段、是否使用外部几何或历史，以及训练与推理时这些信息是否相同。</p></section>
-<section class="doc-block" id="architecture"><h2>3. 详细结构与数据流</h2><p>局部窗口注意力、全局低频信息、SpectralBlend 与免训练扩展。。实现时先把输入视频转换为 latent/token，再经过时间或跨视角交互，最后通过相应解码器输出帧。每一阶段的帧数、空间分辨率和条件来源必须一致。</p><div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>组件</th><th>输入</th><th>输出与检查点</th></tr></thead><tbody><tr><td>编码/压缩</td><td>RGB、文本、参考图或历史</td><td>视频 latent/token；空间和时间压缩率</td></tr><tr><td>时空/条件交互</td><td>noisy token、条件、mask/cache</td><td>交换时间与内容信息，避免未来泄漏</td></tr><tr><td>预测与解码</td><td>去噪状态或下一帧分布</td><td>噪声/速度/token，再经 VAE 或像素头</td></tr></tbody></table></div><div class="diagram-frame"><svg class="figure-svg" viewBox="0 0 1000 250" role="img" aria-label="FreeLong：免训练长视频频谱融合 的数据流"><rect x="20" y="70" width="225" height="85" rx="12" fill="#eef5ff" stroke="#257de0"/><text x="132" y="107" text-anchor="middle" class="svg-title">视频 / 文本 / 控制条件</text><text x="132" y="134" text-anchor="middle" class="svg-small">输入与历史状态</text><path d="M245 112 H375" stroke="#788493"/><rect x="380" y="70" width="250" height="85" rx="12" fill="#eefaf6" stroke="#00a887"/><text x="505" y="107" text-anchor="middle" class="svg-title">时空生成与条件融合</text><text x="505" y="134" text-anchor="middle" class="svg-small">FreeLong</text><path d="M630 112 H755" stroke="#788493"/><rect x="760" y="70" width="220" height="85" rx="12" fill="#fffaf0" stroke="#d28e05"/><text x="870" y="107" text-anchor="middle" class="svg-title">输出视频 / 评价</text><text x="870" y="134" text-anchor="middle" class="svg-small">质量、同步、时延</text></svg></div></section>
-<section class="doc-block" id="implementation"><h2>4. 具体实现：核心计算代码</h2><p>下面的代码突出论文机制的输入、状态和输出，不是完整官方训练框架。真实实现还需模型权重、VAE/tokenizer、条件预处理、分布式训练与评估。</p><div class="code-block"><span class="code-label">教学实现 / 伪代码 · 非官方源码</span><pre><code># 教学伪代码 · 非官方源码：局部/全局频率融合
-local = window_temporal_attention(noisy_video)
-global_ = full_temporal_attention(noisy_video)
-low_global = low_pass(global_,cutoff)
-high_local = high_pass(local,cutoff)
-output = high_local+low_global
-# 把全局运动交给低频，局部窗口保留高频细节；
-# 截断频率与窗口需通过消融而非任意设定。</code></pre></div></section>
-<section class="doc-block" id="training"><h2>5. 训练与推理算法</h2><ol><li>构造同步的视频、文本/运动/历史条件，先验证时间对齐。</li><li>根据方法训练扩散、token 或自回归目标；区分 teacher forcing 与模型自身历史。</li><li>推理按同一控制接口输入，逐段或整段采样；注意条件切换、随机种子和缓存更新。</li><li>输出前分别检查画面质量、时序一致性、条件遵循和实际延迟。</li></ol><div class="code-block"><span class="code-label">教学检查 · 非官方源码</span><pre><code># 最小训练/推理检查
-assert video.shape[time_dim] == condition.shape[time_dim]
-assert torch.isfinite(loss)
-loss.backward()
-assert any(p.grad is not None for p in trainable_modules)
-# 若使用因果 cache，检查当前 chunk 无法读取未来帧。
-# 若使用 CFG，明确负分支保留哪些条件。</code></pre></div></section>
-<section class="doc-block" id="comparison"><h2>6. 与相关方法的区别</h2><p>本工作的主要技术边界是：局部窗口注意力、全局低频信息、SpectralBlend 与免训练扩展。。它不应与只做文本到视频的模型、只控制相机的模型或纯逐场景 3D 重建混为一谈。比较时应固定骨干、帧数、分辨率和评价指标。</p></section>
-<section class="doc-block" id="limits"><h2>7. 局限、成本与复现检查</h2><ul class="checklist"><li>长时误差、动作幅度、身份保持和跨镜头/跨视角一致性需分别评价。</li><li>推理速度必须说明硬件、采样步数、视频长度、VAE 与缓存成本。</li><li>公开代码缺失时，不应声称已核验官方训练源码；教学实现只用于理解。</li><li>数据版权、人物肖像、驾驶/医疗数据的适用范围需要单独核对。</li></ul></section>
-<section class="doc-block doc-sources" id="sources"><h2>8. 原文与来源</h2><ul><li><a href="https://arxiv.org/abs/2407.19918">论文与版本记录</a></li><li><a href="https://arxiv.org/html/2407.19918">论文 HTML：结构、公式与实验</a></li></ul><p>本页为中文技术阅读笔记，不声称执行论文训练或性能复现。</p></section><section class="doc-block"><h2>返回分类</h2><div class="paper-nav"><a href="../index.html">论文精读首页</a><a href="../categories/video-generation.html">生成模型与基础架构</a></div></section></main><script>document.addEventListener('DOMContentLoaded',()=>{const nav=document.querySelector('.toc-rail'),ts=[...document.querySelectorAll('section[id]')].filter(x=>x.querySelector('h2'));if(nav){const title=document.createElement('div');title.className='toc-title';title.textContent='代表论文深度精读';const links=ts.map(t=>{let a=document.createElement('a');a.href='#'+t.id;a.textContent=t.querySelector('h2').textContent;a.dataset.target=t.id;return a});nav.replaceChildren(title,...links);const obs=new IntersectionObserver(es=>{let v=es.filter(e=>e.isIntersecting).sort((a,b)=>Math.abs(a.boundingClientRect.top)-Math.abs(b.boundingClientRect.top))[0];if(v)links.forEach(a=>a.classList.toggle('active',a.dataset.target===v.target.id))},{rootMargin:'-12% 0px -68% 0px'});ts.forEach(t=>obs.observe(t))}document.querySelectorAll('.code-block').forEach(b=>{let c=b.querySelector('code'),btn=document.createElement('button');btn.textContent='复制';btn.className='copy-code';b.appendChild(btn);btn.onclick=async()=>{try{await navigator.clipboard.writeText(c.innerText);btn.textContent='已复制'}catch(_){btn.textContent='请手动复制'}setTimeout(()=>btn.textContent='复制',1600);}});});</script></body></html>
+
+.doc-page{max-width:1520px}.doc-block h3{margin:30px 0 10px;color:var(--ink);font-size:19px;line-height:1.45}.lead{font-size:17px;line-height:1.85}.reading-note{margin-top:20px;color:var(--muted);font-size:14px}.paper-nav,.paper-meta{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px;font-size:13px}.paper-nav a,.paper-meta a,.paper-meta span{padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:#526071}.paper-meta a{color:var(--accent)}.math-scroll{width:fit-content;max-width:100%;margin:15px 0 20px;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;border-radius:0 10px 10px 0}.math{width:max-content;padding:13px 16px;color:#27364a;font-family:"Cambria Math","STIX Two Math",Cambria,serif;font-size:17px;line-height:1.75;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0 24px;overflow:hidden;border:1px solid #242b38;border-radius:14px;background:#151922}.code-block pre{max-width:100%;max-height:680px;margin:0;padding:48px 20px 20px;overflow:auto;color:#e5e7eb;font-size:13px;line-height:1.65;tab-size:4}.code-block code{font-family:"Cascadia Code",Consolas,monospace}.code-label{position:absolute;top:12px;left:18px;max-width:calc(100% - 100px);overflow:hidden;color:#9aa4b2;font-size:12px;text-overflow:ellipsis;white-space:nowrap}.copy-code{position:absolute;top:8px;right:9px;padding:4px 9px;border:1px solid #3a4352;border-radius:7px;background:#202633;color:#cbd5e1;font:inherit;font-size:12px;cursor:pointer}.doc-warning{margin:22px 0;padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;color:#5b4b2f}.table-frame,.table-scroll{width:100%;max-width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:#fff}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.45}.doc-data-table th,.doc-data-table td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.doc-data-table th{background:var(--soft);color:#566173}.diagram-frame{padding:18px}.figure-svg{display:block;width:100%;height:auto;min-width:620px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}.svg-title{fill:#2f302d;font-size:16px;font-weight:600}.svg-small{fill:#5c6470;font-size:12px}.figure-caption{margin-top:9px;color:var(--muted);font-size:14px}.figure-caption strong,.figure-caption span{display:block}.file-ref{display:inline-block;margin:-8px 0 20px;color:#526d8c;font-size:13px;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0!important}.checklist li{position:relative;padding-left:25px;margin:8px 0}.checklist li::before{content:"✓";position:absolute;left:0;color:#0f766e}.doc-sources li{margin:10px 0;overflow-wrap:anywhere}.toc-rail{padding:28px 16px 36px;scrollbar-width:thin;scrollbar-color:#d5d9e1 transparent}.toc-title{padding:0 12px 16px;margin-bottom:8px;border-bottom:1px solid var(--line);font-size:14px;line-height:1.45}.toc-rail a{display:block;padding:8px 11px 8px 15px;border-left:2px solid transparent;border-radius:0 7px 7px 0;font-size:12.5px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:1180px){.doc-page{width:100%;margin-left:0;padding:40px 22px 60px}.toc-rail{display:none}}
+@media print{.toc-rail,.copy-code{display:none!important}.doc-page{width:100%;margin:0;padding:24px;max-width:none}.code-block,.table-frame,.diagram-frame{break-inside:avoid}}
+</style></head><body data-toc="FreeLong：频谱融合的免训练长视频生成"><nav class="toc-rail"></nav><main class="doc-page"><header class="doc-title" id="top">
+  <h1>FreeLong：把长视频的全局骨架与局部细节，在频域中重新拼回去</h1>
+  <p class="doc-subtitle">从 short-term temporal attention 与 global long-range attention 的分工，到 SpectralBlend 的窗口 mask、三维 FFT、复数频谱和去噪调度；逐文件阅读官方 LaVie / VideoCrafter2 示例，并区分短视频 U-Net 基座、video DiT 迁移、窗口去噪与首尾帧条件。</p>
+  <p class="reading-note">论文证据为 Yu Lu、Yuanzhi Liang、Linchao Zhu、Yi Yang 的 <a href="https://arxiv.org/abs/2407.19918v1">arXiv:2407.19918v1</a>（2024-07-29）；作者<a href="https://yulu.net.cn/freelong/">官方项目页</a>标注 NeurIPS 2024，并直接链接 <a href="https://github.com/aniki-ly/FreeLong">aniki-ly/FreeLong</a>，因此本精读只把该仓库认定为作者官方实现，不把其他同名复现当官方。源码静态核验固定于 <a href="https://github.com/aniki-ly/FreeLong/commit/98cf95e9a7c213f0af87811caf958a4e53230b03">98cf95e9a7c213f0af87811caf958a4e53230b03</a>；ZIP 完整性检查通过，SHA-256 为 b5da0478d78ff252d7db30f5c4de7853b19e17979d0d4927d2da8ff2d0e094d7。<strong>未加载模型权重、未训练、未运行生成或性能测试</strong>；文中论文指标与耗时均为作者报告，不是本地实测。补全 τ 调度和通用形状的代码均明确标为教学实现。</p>
+  <div class="paper-nav"><a href="../index.html">← 论文精读首页</a><a href="../categories/video-generation.html">所属分类：视频生成与时空一致性</a></div>
+</header>
+
+<div class="table-scroll diagram-frame">
+  <svg class="figure-svg" viewBox="0 0 1200 930" role="img" aria-labelledby="freelong-main-title freelong-main-desc">
+    <title id="freelong-main-title">FreeLong 的局部全局时序注意力与三维频谱融合</title>
+    <desc id="freelong-main-desc">同一归一化时序 token 经共享 QKV 投影进入全局和局部注意力。全局频谱乘低通 P，局部频谱乘一减 P，相加后逆变换得到融合特征并加残差。图内标明张量轴、早期融合和后期局部的论文调度。</desc>
+    <defs>
+      <style>
+        .head{font:600 20px sans-serif;fill:#172033}.label{font:15px sans-serif;fill:#253247}.small{font:13px sans-serif;fill:#526174}.mono{font:13px monospace;fill:#475569}.wire{fill:none;stroke:#66788a;stroke-width:2}.blue{fill:none;stroke:#2775bd;stroke-width:2.2}.orange{fill:none;stroke:#ce722d;stroke-width:2.2}.green{fill:none;stroke:#19896e;stroke-width:2.2}
+      </style>
+    </defs>
+    <rect x="1" y="1" width="1198" height="928" rx="18" fill="#fbfcfe" stroke="#d8e0e9"/>
+    <text x="600" y="38" text-anchor="middle" class="head">SpectralBlend-TA：分开“能看见哪些帧”，再分配“谁贡献哪个频带”</text>
+    <text x="600" y="64" text-anchor="middle" class="small">所有框均表示推理计算；未新增可训练参数，未对最终 RGB 做一次离线滤波</text>
+
+    <rect x="40" y="97" width="225" height="82" rx="11" fill="#f1f5f9" stroke="#738397"/>
+    <text x="152" y="126" text-anchor="middle" class="label">空间/文本注意力后的 token</text>
+    <text x="152" y="151" text-anchor="middle" class="mono">[(B·H·W), F, C]</text>
+    <text x="152" y="171" text-anchor="middle" class="small">hidden_states · 同一归一化输入</text>
+
+    <rect x="340" y="97" width="220" height="82" rx="11" fill="#f6f2fd" stroke="#8067ac"/>
+    <text x="450" y="126" text-anchor="middle" class="label">共享已训练 Q / K / V 投影</text>
+    <text x="450" y="151" text-anchor="middle" class="small">缩放 1/√dₕ ＋ 原相对位置偏置</text>
+    <text x="450" y="171" text-anchor="middle" class="mono">[B, heads, F, dₕ]</text>
+    <path d="M265 138H340" class="wire"/><path d="M330 132l10 6-10 6" class="wire"/>
+
+    <rect x="659" y="88" width="465" height="177" rx="13" fill="#eef5ff" stroke="#2775bd"/>
+    <text x="891" y="116" text-anchor="middle" class="head">Global long-range attention</text>
+    <text x="891" y="141" text-anchor="middle" class="label">query i 读取所有 key j＝0…F−1</text>
+    <text x="891" y="166" text-anchor="middle" class="mono">A_global = softmax(S + r) · V</text>
+    <text x="891" y="191" text-anchor="middle" class="small">整段布局、主体与叙事的候选约束</text>
+    <text x="891" y="217" text-anchor="middle" class="label">Z_global → [B,C,F,H,W]</text>
+    <text x="891" y="244" text-anchor="middle" class="small">128 帧时：不是每段孤立 16 帧</text>
+
+    <rect x="659" y="305" width="465" height="177" rx="13" fill="#fff5eb" stroke="#ce722d"/>
+    <text x="891" y="333" text-anchor="middle" class="head">Short-term temporal attention</text>
+    <text x="891" y="358" text-anchor="middle" class="label">softmax 前：窗外 logits 加 −∞</text>
+    <text x="891" y="383" text-anchor="middle" class="mono">A_local = softmax(S + r + M) · V</text>
+    <text x="891" y="408" text-anchor="middle" class="small">LaVie 示例：边界 16 项、中间 17 项</text>
+    <text x="891" y="434" text-anchor="middle" class="label">Z_local → [B,C,F,H,W]</text>
+    <text x="891" y="461" text-anchor="middle" class="small">局部纹理与运动细节；不是独立片段 DDIM</text>
+    <path d="M560 138H612V176H659" class="blue"/><path d="M649 170l10 6-10 6" class="blue"/>
+    <path d="M560 138H610V393H659" class="orange"/><path d="M649 387l10 6-10 6" class="orange"/>
+    <rect x="326" y="262" width="273" height="71" rx="10" fill="#fff" stroke="#ce722d" stroke-dasharray="5 4"/>
+    <text x="462" y="288" text-anchor="middle" class="label">mask M：时序连接选择器</text>
+    <text x="462" y="314" text-anchor="middle" class="small">0＝可见；−∞＝禁止；逐行归一化</text>
+
+    <rect x="40" y="520" width="276" height="117" rx="12" fill="#eef5ff" stroke="#2775bd"/>
+    <text x="178" y="548" text-anchor="middle" class="head">G ＝ fftshift(FFTN(Z_global))</text>
+    <text x="178" y="575" text-anchor="middle" class="mono">dim=(-3,-2,-1) = F,H,W</text>
+    <text x="178" y="600" text-anchor="middle" class="label">乘实数低通权重 P</text>
+    <text x="178" y="624" text-anchor="middle" class="small">低频：中心权重大 · 保留全局贡献</text>
+    <rect x="878" y="520" width="276" height="117" rx="12" fill="#fff5eb" stroke="#ce722d"/>
+    <text x="1016" y="548" text-anchor="middle" class="head">L ＝ fftshift(FFTN(Z_local))</text>
+    <text x="1016" y="575" text-anchor="middle" class="mono">复数 a+ib · B,C 不是 FFT 轴</text>
+    <text x="1016" y="600" text-anchor="middle" class="label">乘实数高通权重 1−P</text>
+    <text x="1016" y="624" text-anchor="middle" class="small">高频：远离中心权重大 · 保留局部贡献</text>
+    <path d="M819 265V415H178V520" class="blue"/><path d="M172 510l6 10 6-10" class="blue"/>
+    <path d="M966 482V520" class="orange"/><path d="M960 510l6 10 6-10" class="orange"/>
+
+    <rect x="380" y="526" width="414" height="105" rx="12" fill="#f4f1fa" stroke="#8067ac"/>
+    <text x="587" y="553" text-anchor="middle" class="head">P 是频谱软权重，不是 attention mask</text>
+    <text x="587" y="579" text-anchor="middle" class="mono">P = exp(−D²/2)，P∈(0,1]</text>
+    <text x="587" y="603" text-anchor="middle" class="small">复数实部和虚部乘同一权重，保留其相位</text>
+    <text x="587" y="624" text-anchor="middle" class="small">融合后必须 ifftshift，才能对应 ifftn 轴序</text>
+
+    <rect x="326" y="690" width="548" height="85" rx="12" fill="#eefaf6" stroke="#19896e"/>
+    <text x="600" y="719" text-anchor="middle" class="head">Z′ ＝ IFFT(ifftshift(P·G ＋ (1−P)·L))</text>
+    <text x="600" y="747" text-anchor="middle" class="label">实对称频谱的微小虚部取实 → 回 token → ＋ 时序残差</text>
+    <text x="600" y="767" text-anchor="middle" class="small">随后仍是基座 FFN、后续 U-Net 块、ε 预测与 scheduler.step</text>
+    <path d="M178 637V670H500V690" class="blue"/><path d="M494 680l6 10 6-10" class="blue"/>
+    <path d="M1016 637V670H700V690" class="orange"/><path d="M694 680l6 10 6-10" class="orange"/>
+
+    <rect x="40" y="817" width="535" height="80" rx="11" fill="#fff" stroke="#7e8da0"/>
+    <text x="307" y="846" text-anchor="middle" class="head">论文算法：早期 τ 步 blend，后续 local</text>
+    <text x="307" y="874" text-anchor="middle" class="small">50 步示例：step_index 0…24 融合，25…49 仅局部</text>
+    <rect x="625" y="817" width="529" height="80" rx="11" fill="#fff8ed" stroke="#ce722d"/>
+    <text x="889" y="846" text-anchor="middle" class="head">公开示例：每次推理都进入双流函数</text>
+    <text x="889" y="874" text-anchor="middle" class="small">最大分辨率 d=2560 跳过 FFT；未见 τ 开关，不能混写</text>
+  </svg>
+</div>
+<p class="figure-caption"><strong>图 1：FreeLong 的双流时序注意力与频谱融合。</strong><span>本图依据论文式(1)–(5)和官方固定提交重绘。全局与局部共享 Q/K/V 参数但归一化集合不同；P 是逐频率实权重，M 是时序连接 additive mask。底部明确区分论文 τ 调度与当前公开示例。</span></p>
+
+<div class="table-scroll diagram-frame">
+  <svg class="figure-svg" viewBox="0 0 1200 700" role="img" aria-labelledby="freelong-window-title freelong-window-desc">
+    <title id="freelong-window-title">局部窗口位置、频率坐标和去噪调度的区分</title>
+    <desc id="freelong-window-desc">左侧展示第零帧、第六十帧和第127帧的十六帧局部注意力窗口；右侧展示中心化高斯低通权重与五十步去噪中的前二十五步融合、后二十五步局部调度。图形是教学示意而非实验数据。</desc>
+    <defs><style>.h{font:600 19px sans-serif;fill:#172033}.t{font:14px sans-serif;fill:#2c3b4d}.s{font:12.5px sans-serif;fill:#59697b}.m{font:12px monospace;fill:#526174}</style></defs>
+    <rect x="1" y="1" width="1198" height="698" rx="17" fill="#fcfdff" stroke="#d9e1eb"/>
+    <text x="600" y="38" text-anchor="middle" class="h">窗口位置、频带位置、去噪位置：三个“位置”不要用同一个 mask 解释</text>
+
+    <rect x="30" y="70" width="548" height="291" rx="13" fill="#fff8ef" stroke="#ce722d"/>
+    <text x="304" y="100" text-anchor="middle" class="h">A. 局部 attention mask：按 query 帧移动</text>
+    <text x="63" y="137" class="t">i=0</text><rect x="111" y="119" width="402" height="24" fill="#e8edf3"/>
+    <rect x="111" y="119" width="50.25" height="24" fill="#f2b17c"/><text x="525" y="137" class="m">[0,16)</text>
+    <text x="63" y="181" class="t">i=60</text><rect x="111" y="163" width="402" height="24" fill="#e8edf3"/>
+    <rect x="274.69" y="163" width="53.39" height="24" fill="#f2b17c"/><text x="525" y="181" class="m">[52,69)</text>
+    <text x="63" y="225" class="t">i=127</text><rect x="111" y="207" width="402" height="24" fill="#e8edf3"/>
+    <rect x="462.75" y="207" width="50.25" height="24" fill="#f2b17c"/><text x="525" y="225" class="m">[112,128)</text>
+    <text x="111" y="259" class="s">0</text><text x="488" y="259" class="s">127</text>
+    <text x="63" y="291" class="t">橙色＝允许 key；其余加 −∞。中间行 17 项，边界修正行 16 项。</text>
+    <text x="63" y="317" class="s">LaVie 右开 end=i+9 产生 17 项；VideoCrafter2 布尔版本边缘仅 9 项。</text>
+    <text x="63" y="342" class="s">不是先切成 8 段，也不是首尾帧条件，不保证窗口之间内容一致。</text>
+
+    <rect x="609" y="70" width="561" height="291" rx="13" fill="#f0f6fd" stroke="#2775bd"/>
+    <text x="889" y="100" text-anchor="middle" class="h">B. 频率 mask：按三维频谱坐标加权</text>
+    <rect x="652" y="134" width="142" height="142" fill="#eef3f9" stroke="#8ca6be"/>
+    <rect x="688" y="170" width="70" height="70" fill="#a8cbed"/>
+    <rect x="712" y="194" width="22" height="22" fill="#2775bd"/>
+    <text x="723" y="298" text-anchor="middle" class="m">中心化截面 (r_h,r_w)</text>
+    <text x="723" y="319" text-anchor="middle" class="s">中心：低 |r|；四角：高 |r|</text>
+    <text x="837" y="144" class="t">P(r)＝exp(−D²/2)</text>
+    <text x="837" y="172" class="m">D²＝(r_t/d_t)²</text>
+    <text x="837" y="194" class="m">　 ＋(r_h/d_s)²＋(r_w/d_s)²</text>
+    <text x="837" y="228" class="t">全局乘 P；局部乘 1−P</text>
+    <text x="837" y="254" class="s">软衰减，不是理想二值截止</text>
+    <text x="837" y="280" class="s">颜色只辅助，公式定义权重</text>
+    <text x="837" y="306" class="s">官方实际坐标实现见正文第7节</text>
+    <text x="837" y="332" class="s">此面板不冒充论文 SNR 曲线</text>
+
+    <rect x="30" y="397" width="1140" height="270" rx="13" fill="#f5fbf8" stroke="#19896e"/>
+    <text x="600" y="429" text-anchor="middle" class="h">C. 去噪调度：同一条 128 帧 latent，在时间步上改变时序支路</text>
+    <text x="74" y="472" class="t">高噪声 z_T</text><text x="1080" y="472" class="t">z_0 → VAE</text>
+    <path d="M164 466H1059" fill="none" stroke="#697d8d" stroke-width="2"/><path d="M1049 460l10 6-10 6" fill="none" stroke="#697d8d" stroke-width="2"/>
+    <rect x="184" y="497" width="438" height="52" rx="8" fill="#dbeeea" stroke="#19896e"/>
+    <text x="403" y="529" text-anchor="middle" class="t">step 0…24：全局低频 ＋ 局部高频</text>
+    <rect x="622" y="497" width="438" height="52" rx="8" fill="#fff0e3" stroke="#ce722d"/>
+    <text x="841" y="529" text-anchor="middle" class="t">step 25…49：局部特征</text>
+    <text x="74" y="585" class="t">每一步：</text><text x="154" y="585" class="m">UNet / SpectralBlend-TA → ε̂ → CFG → scheduler.step</text>
+    <text x="74" y="615" class="s">这里的 25 是已执行的推理步数，不是直接比较原始训练时刻 t；正负 CFG 必须采用同一模式。</text>
+    <text x="74" y="641" class="s">这是论文 τ=25 的教学示意。当前公开 LaVie / VideoCrafter2 时序路径未看到该切换，复现时必须记录版本。</text>
+  </svg>
+</div>
+<p class="figure-caption"><strong>图 2：三种位置约束的原创教学示意。</strong><span>窗口条、频谱方块与去噪条分别对应时间连接、频谱权重和采样调度，均非作者实验数据图。窗口行以官方 LaVie adjusted mask 的真实右开区间为例；频率块只说明软低通的位置语义。</span></p>
+
+
+<section class="doc-block" id="evidence-and-question">
+  <h2>1. 先回答什么：16 帧去噪器怎样一次处理 128 帧而不失去细节</h2>
+  <p>很多短视频扩散模型只在固定的 16 帧长度上训练，但推理时注意力层的 Q、K、V 投影并不天然限制帧数，于是可以直接输入 128 帧噪声。FreeLong 观察到，这种“能运行”不等于“仍符合训练分布”：短片注意图通常呈对角线结构，说明邻近帧关系强；扩展到长片后注意图失去清晰结构，模型难以把查询帧与真正相关的远处信息对应起来。结果是一种容易被误称为“只是更平滑”的复合失真：空间纹理变糊、局部运动细节下降，同时时间上又出现闪烁和突变。</p>
+  <p>作者的答案不是再训练一个长视频模型，而是把同一个已训练时序注意力用两次。一条路径保留<strong>全局长程注意力</strong>，让任一 query 帧读取所有 key 帧；另一条路径加上<strong>短时局部 mask</strong>，让每个 query 只读固定长度的邻近帧。前者提供整段叙事、布局和物体身份，后者把有效感受野拉回训练时的短片范围，保住纹理与运动细节。然后把全局特征的低频部分与局部特征的高频部分相加，再做逆傅里叶变换，交回后续网络块。</p>
+  <p>可以把它类比为剪辑师与摄影师合作：剪辑师掌握全片故事和角色是否一直是同一个，摄影师关注某几帧的毛发、衣褶和脚步。但“低频等于语义、高频等于纹理”不是普适自然定律：快速全局相机运动也可能包含高频，人物身份细节也可能不是低频。因此本文的稳定性解释是<strong>由论文观察支持的设计启发</strong>，不是对任意视频的严格频率语义分解。</p>
+  <div class="doc-note"><p><strong>证据边界：</strong>官方 README 记录 2024 年 10 月发布 LaVie 与 VideoCrafter2 实现；当前主分支还出现 FreeLong++ 标题，但本文只讨论原 FreeLong 的 SpectralBlend，不把后续 multi-band SpectralFusion 混入原论文。项目页与仓库归属已经交叉核对，代码仍只做静态阅读。</p></div>
+</section>
+
+<section class="doc-block" id="diffusion-base-and-sampling">
+  <h2>2. 扩散底座：FreeLong 改的是 ε 预测内部，不是重新发明采样器</h2>
+  <p>设整段 RGB 视频经潜空间编码器得到 z₀∈R<sup>B×C×F×H×W</sup>。前向扩散用 q(z<sub>t</sub>|z₀)=N(√ᾱ<sub>t</sub>z₀,(1−ᾱ<sub>t</sub>)I) 加噪，网络 ε<sub>θ</sub>(z<sub>t</sub>,t,c) 接收带噪 latent、扩散步 t 与文本条件 c。FreeLong 没有新的训练 loss；在已有基座上，它只把 U-Net 中 temporal attention 的函数换成 SpectralBlend-TA，因此可将一次预测写成：</p>
+  <div class="math-scroll"><div class="math">ε̂<sub>t</sub> = ε<sub>θ</sub>(z<sub>t</sub>,t,c; Attn<sub>temporal</sub> ← SpectralBlend-TA)<span class="equation-number">(1)</span></div></div>
+  <p>这里的箭头表示推理网络的算子替换，不是参数更新，也不是说 VAE、文本编码器、空间注意力都被替换。官方 LaVie 的 sample.py 加载 lavie_base.pt、Stable Diffusion 1.4 的 VAE / CLIP / scheduler，将 U-Net、VAE、文本编码器设为 eval，全局关闭梯度；示例配置采用 128 帧、320×512、50 步 DDIM、guidance_scale=7.5、FP16。频谱融合内部则显式升到 FP32。</p>
+  <p>若采用 epsilon 参数化和 DDIM，可把更新写为 x̂₀=(z<sub>t</sub>−√(1−ᾱ<sub>t</sub>)ε̂<sub>t</sub>)/√ᾱ<sub>t</sub>，再由 scheduler 结合 ᾱ<sub>s</sub>、η 和可选新噪声产生 z<sub>s</sub>。重要的是：FFT 发生在 U-Net <strong>每个适用块的中间特征</strong>上，不是每步对最终 RGB 做低通，也不是对 ε̂ 做一次离线滤波。后处理滤波无法替代它，因为融合结果还会经过后续残差、前馈层、更深 U-Net 块和下一个去噪步。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>对象</th><th>是否被 FreeLong 修改</th><th>在采样闭环中的职责</th></tr></thead><tbody>
+    <tr><td>初始 latent z<sub>T</sub></td><td>官方 LaVie 示例还使用 FreeNoise 重排</td><td>提供整段随机起点，不是首帧条件</td></tr>
+    <tr><td>文本编码与 cross-attention</td><td>保持预训练参数和接口</td><td>提供语义；多提示需另行组织分段条件</td></tr>
+    <tr><td>temporal attention</td><td>改成全局、局部双流及频谱融合</td><td>在相同 t 的一次 U-Net 前向内修正特征</td></tr>
+    <tr><td>DDIM 等 scheduler</td><td>不必更改公式</td><td>把噪声预测变成下一时刻 latent</td></tr>
+    <tr><td>VAE 解码</td><td>不更改</td><td>将最终 latent 逐帧解码为 RGB</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="doc-block" id="two-attention-paths">
+  <h2>3. Short-term 与 global long-range：同一组投影，两个不同的归一化域</h2>
+  <p>先固定一个空间位置和注意力头。输入 token 为 X∈R<sup>F×d</sup>，线性投影得到 Q=XW<sub>Q</sub>、K=XW<sub>K</sub>、V=XW<sub>V</sub>，三者分别为 F×d<sub>h</sub>。得分 S<sub>ij</sub>=Q<sub>i</sub>K<sub>j</sub><sup>T</sup>/√d<sub>h</sub>。全局注意力对所有 j 做 softmax：</p>
+  <div class="math-scroll"><div class="math">A<sub>global</sub>(i,j) = exp(S<sub>ij</sub>+r<sub>ij</sub>) / Σ<sub>j′=0…F−1</sub> exp(S<sub>ij′</sub>+r<sub>ij′</sub>)，　Z<sub>global</sub>=A<sub>global</sub>V<span class="equation-number">(2)</span></div></div>
+  <p>r<sub>ij</sub> 表示基座已有的相对时间位置偏置；它在官方 LaVie TemporalAttention 中加入 attention_scores，说明全局分支并非把位置编码删除。局部路径则定义允许集合 Ω(i)={j: j∈[a<sub>i</sub>,b<sub>i</sub>)}，把禁止连接的 logits 加 −∞，得到：</p>
+  <div class="math-scroll"><div class="math">A<sub>local</sub>(i,j) = 1[j∈Ω(i)] exp(S<sub>ij</sub>+r<sub>ij</sub>) / Σ<sub>j′∈Ω(i)</sub> exp(S<sub>ij′</sub>+r<sub>ij′</sub>)，　Z<sub>local</sub>=A<sub>local</sub>V<span class="equation-number">(3)</span></div></div>
+  <p>这澄清了论文式(1)省略排版的含义：mask 必须在<strong>行 softmax 之前</strong>施加，让分母只在 Ω(i) 内归一化；先对全序列 softmax 再把窗外概率置零会使每行和小于 1。局部与全局不是“同一条注意力取不同 V”，它们共享归一化输入和投影参数，但因可见 key 集合不同而产生两个不同的输出分布。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/aniki-ly/FreeLong/blob/98cf95e9a7c213f0af87811caf958a4e53230b03/examples/LaVie/freelong/models/attention.py#L590-L600">LaVie/freelong/models/attention.py:590–600</a> · BasicTransformerBlock.freelong_temp_attn</span><pre><code>def freelong_temp_attn(self, hidden_states, norm_temp, attn_temp, video_length=16):
+    norm_hidden_states = norm_temp(hidden_states)
+    # for global：不加 mask，所有帧参与 softmax。
+    global_hidden_states = attn_temp(norm_hidden_states)
+    # for local：同一 attn_temp，额外传局部 additive mask。
+    local_mask = self.local_mask.to(hidden_states.device)
+    local_hidden_states = attn_temp(norm_hidden_states, attention_mask=local_mask)
+    x = self.combine(global_hidden_states, local_hidden_states, video_length)
+    x = x + hidden_states       # 融合后还有一次时序残差
+    return x</code></pre></div>
+  <p>这段源码也否定了“只保留局部注意力再加一个全局平均向量”的简化：全局分支是真正的 F×F 时序注意力。频谱融合之后才与进入时序块前的 hidden_states 相加；所以 Z′ 是该注意力子层的残差分支，而非整个视频 latent 的全部。</p>
+</section>
+
+<section class="doc-block" id="local-window-mask">
+  <h2>4. 窗口到底落在哪里：论文半径 α 与官方 16 帧 mask 不是同一个细节</h2>
+  <p>论文用 |i−j|≤α 表达局部关系，并设 α=8；若逐字执行且两端包含，最多覆盖 2α+1=17 个 key。论文正文说窗口为 2α 帧，这里本身存在一个一的计数差。官方 LaVie 示例则调用 get_adjusted_local_mask(128)，默认名义 window_size=16：先取 start=max(0,i−8)、end=min(F,i+9)，靠近边界且长度不足 16 时才移动窗口。<strong>由于 end 是右开区间，中间行实际为 i−8…i+8 共 17 项</strong>；代码注释虽称恰好 window_size，但条件分支只在不足 16 项时执行。因此不能把论文符号直接翻译成“官方总是看前后各 8 帧、总计 16 帧”。</p>
+  <p>以 F=128、名义窗口 16 为例：i=0 经边界修正后 Ω(0)={0,…,15}，有 16 项；i=60 是 {52,…,68}，有 17 项；i=127 是 {112,…,127}，有 16 项。精确地说，i=0…7 与 i=120…127 是 16 项，i=8…119 是 17 项。每个 query 有自己的行，所以这是 128 个<strong>以 query 为中心、边界平移</strong>的注意力窗口，不是把视频硬切成 8 个互不相交的 16 帧片段。最后一帧能读第 112 帧，但局部路径不能直接读第 0 帧；长距离连接由全局路径承担。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/aniki-ly/FreeLong/blob/98cf95e9a7c213f0af87811caf958a4e53230b03/examples/LaVie/freelong/models/attention.py#L569-L588">LaVie attention.py:569–588</a> · 边界修正后的局部 mask</span><pre><code>def get_adjusted_local_mask(self, seq_length, window_size=16):
+    mask = torch.ones((seq_length, seq_length), dtype=torch.float)
+    for i in range(seq_length):
+        start = max(0, i - window_size // 2)
+        end = min(seq_length, i + window_size // 2 + 1)
+        if (end - start) &lt; window_size:
+            if start == 0:
+                end = min(seq_length, start + window_size)
+            else:
+                start = max(0, end - window_size)
+        mask[i, start:end] = 0.       # 允许位置：对 logits 加 0
+    mask = mask.masked_fill(mask == 1, float('-inf'))
+    return mask                       # 禁止位置：softmax 后概率为 0</code></pre></div>
+  <p>官方 VideoCrafter2 另有 get_local_mask(128,16) 的布尔版本，没有 LaVie 的边界修正，所以首行允许 0…8 共 9 项，末行允许 119…127 共 9 项。这一差别不影响“固定短感受野”的动机，却会影响逐行概率与边界画面。若只背下“FreeLong 窗口 16”而不记录基座和 mask 版本，就不能严谨复现。</p>
+  <div class="doc-warning"><strong>长度耦合：</strong>当前 LaVie 和 VideoCrafter2 示例都把 mask 和 filter 的时间长度预建为 128，README 也提醒修改 video_length 时同步修改 local_masks。把它们当作任意长度自动适配是错误的；下文的教学实现才把 N 改成运行时参数。</div>
+</section>
+
+<section class="doc-block" id="tensor-trace">
+  <h2>5. 从 [B,C,F,H,W] 到频谱，再回 token：逐轴跟踪一个真实示例</h2>
+  <p>官方 LaVie Transformer3DModel.forward 断言输入为五维 [B,C,F,H,W]，先用 “b c f h w → (b f) c h w” 把每帧当独立图像进入空间块，同时把文本 context 从 [B,L,D<sub>text</sub>] repeat 成 [(BF),L,D<sub>text</sub>]。经过 proj_in 后 hidden_states 为 [(BF),HW,D]。BasicTransformerBlock 先做空间自注意力与文本交叉注意力；到 temporal attention 才重排为 “(b f) d c → (b d) f c”。这里源码变量 d 实际是 HW，即空间位置数，而不是 channel；c 才是 token 通道。</p>
+  <p>以 B=1、F=128、320×512 RGB、VAE 空间下采样 8 为例，最细 latent 为 H=40、W=64，HW=2560，时序输入是 [2560,128,D]。到中间层若空间为 10×16，则 d=160，输入是 [160,128,D]。官方 combine 用 global_feat.shape[0]//2 推回这个空间 d，因为 CFG 把无条件和文本条件拼成 batch=2；<strong>这个 //2 不是通用数学常数</strong>，guidance_scale≤1 或不同 batch 都可能使它失效。VideoCrafter2 的 combine 直接取 global_feat.shape[0]，又说明两个基座包装并不完全一致。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>阶段</th><th>示例形状</th><th>轴的语义与不能混淆之处</th></tr></thead><tbody>
+    <tr><td>整段带噪 latent</td><td>[1,4,128,40,64]</td><td>C=4 是 VAE 通道，F=128 才是时间</td></tr>
+    <tr><td>空间 transformer 输入</td><td>[128,2560,D]</td><td>帧被并入 batch，HW 是空间 token</td></tr>
+    <tr><td>时序注意力输入</td><td>[2560,128,D]</td><td>每空间位置独立看 128 帧；多头在内部展开</td></tr>
+    <tr><td>恢复五维以做 FFT</td><td>[1,D,128,40,64]</td><td>通道不是 FFT 轴；T,H,W 才是</td></tr>
+    <tr><td>fftshift 后频谱与 P</td><td>[1,D,128,40,64]</td><td>频谱是复数，P 是实权重</td></tr>
+    <tr><td>返回时序 token</td><td>[2560,128,D]</td><td>加残差，再重排成 [(BF),HW,D]</td></tr>
+  </tbody></table></div>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/aniki-ly/FreeLong/blob/98cf95e9a7c213f0af87811caf958a4e53230b03/examples/LaVie/freelong/models/attention.py#L520-L549">LaVie attention.py:520–549</a> · reshape4combine / combine / reshape_back</span><pre><code>def reshape4combine(self, feature, video_length, h, w, d):
+    feature = rearrange(feature, "(b d) f c -> b f d c", f=video_length, d=d)
+    feature = rearrange(feature, "b f (h w) c -> b f h w c", h=h, w=w)
+    return feature.permute(0, 4, 1, 2, 3)  # [B,C,F,H,W]
+
+def combine(self, global_feat, local_feat, video_length):
+    d = global_feat.shape[0] // 2           # 官方 LaVie 假定 CFG 的双 batch
+    h, w = self.d2hw[d]
+    if d != 2560:                           # 最大空间分辨率直接返回 local
+        global_feat = self.reshape4combine(global_feat, video_length, h, w, d)
+        local_feat = self.reshape4combine(local_feat, video_length, h, w, d)
+        freq_filter = self.filters[d].to(global_feat.device)
+        T, C = global_feat.shape[0], global_feat.shape[1]
+        freq_filter = freq_filter.unsqueeze(0).unsqueeze(0).repeat(T, C, 1, 1, 1)
+        dtype = global_feat.dtype
+        hidden_states = freq_mix_3d(global_feat.float(), local_feat.float(), LPF=freq_filter)
+        hidden_states = self.reshape_back(hidden_states.to(dtype), video_length, h, w, d)
+    else:
+        hidden_states = local_feat
+    return hidden_states</code></pre></div>
+  <p>另一个源码细节是：freq_filter 初始化调用 gaussian_low_pass_filter([128,h,w]) 得到 [128,h,w]，combine 又 repeat 成 [B,C,128,h,w]；虽然“多通道重复”分支在该初始化路径并未触发，但最终广播语义是明确的。所有频率轴长度必须与输入 F,H,W 一致，不能拿 128 帧的 mask 去过滤 512 帧特征。</p>
+</section>
+
+<section class="doc-block" id="fft-derivation">
+  <h2>6. 为什么是三维 FFT：时间频率与空间频率要一起定义</h2>
+  <p>对实特征 z[t,y,x]，离散三维傅里叶变换和逆变换可写为：</p>
+  <div class="math-scroll"><div class="math">Z[u,v,w] = Σ<sub>t=0…F−1</sub>Σ<sub>y=0…H−1</sub>Σ<sub>x=0…W−1</sub> z[t,y,x] e<sup>−i2π(ut/F+vy/H+wx/W)</sup><span class="equation-number">(4)</span></div></div>
+  <div class="math-scroll"><div class="math">z[t,y,x] = (1/(FHW)) Σ<sub>u,v,w</sub> Z[u,v,w] e<sup>+i2π(ut/F+vy/H+wx/W)</sup><span class="equation-number">(5)</span></div></div>
+  <p>PyTorch fftn 默认归一化放在逆变换，式(4)、(5)与此约定一致。Z[u,v,w] 通常是复数 a+ib，幅度 |Z|=√(a²+b²) 表示该时空正弦模式的强弱，相位 arg(Z) 决定它在空间和时间上如何对齐。只保留幅度或把 FFT 输出当成两张普通实数图会丢失位置/时序信息。FreeLong 的做法是用实数权重 P 乘整个复数：P(a+ib)=Pa+iPb，所以幅值被缩放而相位保持不变。</p>
+  <p>对实输入有共轭对称 Z[k]=conj(Z[−k])。若 P 关于原点偶对称，则 G=P⊙Z<sub>global</sub>+(1−P)⊙Z<sub>local</sub> 也满足该对称性：在共轭频率处，G[−k]=P[k]conj(Z<sub>g</sub>[k])+(1−P[k])conj(Z<sub>l</sub>[k])=conj(G[k])。所以理论上 IFFT 的虚部应为零；官方最后取 .real 是丢弃有限精度产生的微小虚部，不应把任意非对称复频谱取实部当成无损操作。</p>
+  <p>未 shift 的 DFT 中零频在索引 (0,0,0)，高频分布在数组末端附近；官方先 fftshift 把零频移到中心，mask 因此可按“离中心多远”设计，融合后必须 ifftshift 再 ifftn。若漏掉任何一次 shift，直流项与高频位置都会错位，可能出现整体亮度、节奏和纹理异常。FFT 轴明确为 dim=(-3,-2,-1)，在 [B,C,F,H,W] 上正好是 F,H,W，而不是 B、C。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/aniki-ly/FreeLong/blob/98cf95e9a7c213f0af87811caf958a4e53230b03/examples/LaVie/freelong/models/freelong_utils.py#L82-L106">LaVie/freelong/models/freelong_utils.py:82–106</a> · freq_mix_3d</span><pre><code>x_freq = fft.fftn(x, dim=(-3, -2, -1))       # x 是 global
+x_freq = fft.fftshift(x_freq, dim=(-3, -2, -1))
+noise_freq = fft.fftn(noise, dim=(-3, -2, -1))  # 参数名叫 noise，此处实传 local
+noise_freq = fft.fftshift(noise_freq, dim=(-3, -2, -1))
+HPF = 1 - LPF
+x_freq_low = x_freq * LPF
+noise_freq_high = noise_freq * HPF
+x_freq_mixed = x_freq_low + noise_freq_high
+x_freq_mixed = fft.ifftshift(x_freq_mixed, dim=(-3, -2, -1))
+x_mixed = fft.ifftn(x_freq_mixed, dim=(-3, -2, -1)).real
+return x_mixed</code></pre></div>
+</section>
+
+<section class="doc-block" id="spectral-mask-and-weighting">
+  <h2>7. SpectralBlend 的 mask 与加权：是软门控，不是全局加局部求平均</h2>
+  <p>把 G=FFT(Z<sub>global</sub>)、L=FFT(Z<sub>local</sub>) 简写。论文式(3)–(5)合起来就是：</p>
+  <div class="math-scroll"><div class="math">Z′ = IFFT<sub>3D</sub>(P⊙G + (1−P)⊙L)<span class="equation-number">(6)</span></div></div>
+  <p>若 P=1，输出完全是全局；若 P=0，输出完全是局部；若 P=0.5，该频率的实部和虚部各由两者等权贡献。它不是把时域特征 global+local 相加，因为直接相加等价于频域使用 P=1 同时再加完整 L，会保留全局高频，而作者消融指出这会带回全局路径的失真。也不是在像素域乘 mask，P 乘的是每个频率 bin 的复系数。</p>
+  <p>官方采用高斯低通 P<sub>G</sub>=exp(−D²/2)，D²=(r<sub>t</sub>/d<sub>t</sub>)²+(r<sub>h</sub>/d<sub>s</sub>)²+(r<sub>w</sub>/d<sub>s</sub>)²，d<sub>s</sub>=d<sub>t</sub>=0.25。中心化后可用更清楚的有符号归一频率 r<sub>t</sub>=(u−F/2)/(F/2)、r<sub>h</sub>=(v−H/2)/(H/2)、r<sub>w</sub>=(w−W/2)/(W/2) 理解。中心 D=0 所以 P=1；D=1 时 P=e<sup>−1/2</sup>≈0.6065，仍有明显全局成分；D=2 时约 0.1353。所谓 stop frequency 不是二值截止，也不是“超过 0.25 就全为零”。</p>
+  <p>官方 frelong_utils.py 的实现以 r=2u/F−1 构造未居中坐标，再乘 LPF；由于从 u=0 开始，它在“fftshift 后的中心”处对应的并不是数学 D=0，而是 r=1。为忠实阅读，应保留这个事实，不能把代码悄悄改写成理想的中心化高斯再宣称官方如此。下文教学代码为了可直接验证实信号不变量，明确使用中心化坐标，并将偶数长度两端的 Nyquist 位置镜像等权，从而保证 P 的共轭对称；这是一处非官方修正，而非官方 mask 的伪复刻。论文的正确定义、作者公开实现和更直观的教学版本必须分别标注。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/aniki-ly/FreeLong/blob/98cf95e9a7c213f0af87811caf958a4e53230b03/examples/LaVie/freelong/models/freelong_utils.py#L45-L79">freelong_utils.py:45–79</a> · gaussian_low_pass_filter</span><pre><code>T, H, W = shape[-3], shape[-2], shape[-1]
+t = torch.arange(T).float() * 2 / T - 1
+h = torch.arange(H).float() * 2 / H - 1
+w = torch.arange(W).float() * 2 / W - 1
+grid_t, grid_h, grid_w = torch.meshgrid(t, h, w, indexing='ij')
+d_square = ((grid_t * (1 / d_t)).pow(2)
+          + (grid_h * (1 / d_s)).pow(2)
+          + (grid_w * (1 / d_s)).pow(2))
+mask = torch.exp(-0.5 * d_square)  # 实数权重；不是 bool attention mask
+return mask</code></pre></div>
+  <p>频率滤波还有周期边界假设：DFT 把整段特征视为周期延拓，首尾可能在频域耦合。Gaussian soft mask 通常比理想矩形截止少振铃，但并不能消除不连续边界、内容突变或坐标 bug。P 不需要梯度、不参加优化，是预先由形状和截止参数算出的实张量；在推理中它不是 attention probability，也不是对帧的线性融合权重。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：明确中心化坐标、复数与共轭对称的频谱融合</span><pre><code>def spectral_blend(global_z, local_z, d_s=0.25, d_t=0.25):
+    assert global_z.shape == local_z.shape and global_z.ndim == 5
+    F, H, W = global_z.shape[-3:]
+    axes = (-3, -2, -1)                 # B,C 保留为独立批次/通道
+    def centered_radius(n):
+        # 先在未移位 DFT 轴上定义共轭对：u 与 (-u) mod n 等权。
+        # 再随频谱一起 fftshift；奇偶长度均不需要手改中心/Nyquist。
+        u = torch.arange(n, device=global_z.device)
+        distance = torch.minimum(u, torch.remainder(-u, n))
+        return distance / (n / 2)
+        return distance / (n / 2)
+    rt = centered_radius(F)[:, None, None] / d_t
+    rh = centered_radius(H)[None, :, None] / d_s
+    rw = centered_radius(W)[None, None, :] / d_s
+    low = torch.exp(-0.5 * (rt.square() + rh.square() + rw.square()))
+    low = torch.fft.fftshift(low, dim=axes)  # 权重和复频谱采用同一移位约定
+    G = torch.fft.fftshift(torch.fft.fftn(global_z.float(), dim=axes), dim=axes)
+    L = torch.fft.fftshift(torch.fft.fftn(local_z.float(), dim=axes), dim=axes)
+    mixed = low * G + (1.0 - low) * L  # 同时缩放复数的实部与虚部
+    out = torch.fft.ifftn(torch.fft.ifftshift(mixed, dim=axes), dim=axes)
+    return out.real.to(global_z.dtype), out.imag.abs().max()</code></pre></div>
+</section>
+
+<section class="doc-block" id="frequency-observation">
+  <h2>8. 频带证据怎样支持设计，又不能推出什么</h2>
+  <p>论文图2以 16 帧短片为参照，报告长视频不同频带的信噪比相对变化：128 帧时低频总体约为 0.93，高频总体约为 0.73；空间高频约为 0.68，而时间高频约为 1.5。作者的解释是，空间细节衰减导致过平滑，时间高频异常增加导致闪烁。FreeLong 不是直接对这些 SNR 数字求最优滤波器，而是利用它们形成“全局低频稳定、局部高频可信”的归纳偏置。</p>
+  <p>论文脚注把高频定义为 φ≈0.25π–1.00π、低频为 φ≈0–0.25π。这与高斯 mask 的 d<sub>s</sub>=d<sub>t</sub>=0.25 相关，却不是同一个对象：前者是观测统计的分带区间，后者是推理时软权重的尺度。不能把图2中的 SNR 比值直接填进 P，也不能说论文训练了频率分类器。P 没有从数据拟合，而是人工指定的平滑低通。</p>
+  <div class="math-scroll"><div class="math">能量 E<sub>band</sub> = Σ<sub>k∈band</sub> |Z[k]|²；　空间/时间功率在 Parseval 意义下与变换能量成比例<span class="equation-number">(7)</span></div></div>
+  <p>Parseval 关系解释为什么频带能量可作为可审计的统计量，但不能证明“低频就是全局一致性”。注意力机制学到的身份、布局与运动是分布式特征，同一物体平移、遮挡变化、镜头缩放都可能显著改变频谱。实现复现 SNR 分析时还应说明噪声方差估计、频率轴向、实信号重复频谱如何去重、视频解码与采样协议；仅画一张功率谱不能复刻论文图2。</p>
+  <p>这一节也给调试提供可测量信号：若空间高频仍过低，应检查是否全局支路过强、融合在太多层生效或 mask 坐标有误；若时间高频仍闪烁，应检查局部窗口边界、后期局部调度以及首尾周期效应。但“高频能量越大越好”同样错误，噪声和闪烁也会增加高频，需要结合主体一致性、运动平滑和视觉观察。</p>
+</section>
+
+<section class="doc-block" id="denoise-schedule-and-windows">
+  <h2>9. τ=25、窗口去噪与官方实现的差异：三个调度不能混为一谈</h2>
+  <p>论文提出在<strong>早期 τ 个去噪步</strong>融合全局低频和局部高频，剩余步骤使用局部特征。动机是扩散早期先形成布局和物体形状，后期更偏细节；全局约束若一直保留，可能再次引入模糊。官方 sample_freelong.yaml 有 50 步，论文 τ=25 因而意味着前一半做融合、后一半局部。但当前官方 LaVie freelong_temp_attn 没有接收采样索引，VideoCrafter2 的 BasicTemporalTransformerBlock 也每次调用 local+global+combine，未在这两条路径中看到 τ 开关。因此应把“按 τ 切换”写成论文算法，把下面的调度代码标为补全论文语义的教学实现。</p>
+  <div class="code-block"><span class="code-label">教学伪代码 · 非官方源码：论文早期融合、后期局部的开关；不是当前官方 LaVie 的原样代码</span><pre><code>for step_index, t in enumerate(scheduler.timesteps):  # 从高噪声向低噪声
+    use_spectral_blend = step_index &lt; tau            # 论文示例 tau=25
+    # 注入到时序注意力；不要误用原始训练时间 t 与 25 比较。
+    set_temporal_mode(unet, "blend" if use_spectral_blend else "local")
+    latent_input = torch.cat([z, z]) if cfg_scale > 1.0 else z
+    eps = unet(latent_input, t, text_context).sample
+    if cfg_scale > 1.0:
+        eps_u, eps_c = eps.chunk(2)
+        eps = eps_u + cfg_scale * (eps_c - eps_u)
+    z = scheduler.step(eps, t, z).prev_sample</code></pre></div>
+  <p>还要区分<strong>窗口内注意力</strong>和<strong>窗口级共同去噪</strong>。FreeLong 核心是每个 query 帧的局部 temporal attention mask，但整条 128 帧 latent 仍进入同一个 U-Net；它不等于 Gen-L-Video 那种取重叠 16 帧片段分别前向、在重叠区融合预测的方案。官方 frelong_utils.py 虽保留 get_views(video_length,window_size=16,stride=4) 和三角权重 generate_weight_sequence，这只是公开文件存在的通用工具；LaVie 的主采样循环没有调用它们，不能据此描述官方 FreeLong 主链做了多次窗口去噪。</p>
+  <p>论文比较“sliding window”时指出后者容易失去全局长时一致性，且需多次时序注意力。FreeLong 的全局分支跨越整段，是弥补这一点的关键。局部窗口本身允许链式信息传递：第 0 帧的局部特征经一层可影响第 15 帧，下一层可继续传远；但这种间接传播不保证身份始终一致，所以才需要显式全局低频支路。</p>
+</section>
+
+<section class="doc-block" id="training-free-and-bases">
+  <h2>10. Training-free 的准确含义，以及 video DiT、首帧/首尾帧不是自动附带能力</h2>
+  <p><strong>Training-free</strong>指在已有短视频扩散权重上修改推理计算，不收集长视频、不新增可训练层、不构造新 loss、不运行 AdamW，也不微调 U-Net、VAE 或文本编码器。mask 和 FFT filter 是确定性的无参数计算；即使 .eval()、no_grad、float() 与设备搬移存在，也不是训练。官方 sample.py 明确 torch.set_grad_enabled(False)，并加载 lavie_base.pt 等预训练权重，符合这一定义。</p>
+  <p>这不等于“从零生成无需训练”：基座本身经历过昂贵的图像/视频预训练；也不等于“所有视频扩散模型一行接入”。论文实验对象是 LaVie 与 VideoCrafter，它们是带独立时序注意力的扩散 U-Net。当前官方公开示例依具体 U-Net 的 reshape、CFG batch 和 d2hw 分辨率映射写死，不能直接粘贴到一个把空间时间合成单序列的 video DiT。</p>
+  <p>若迁移到 video DiT，先问三个问题：是否真的有单独的 temporal attention，还是 full spacetime attention；token 是否有可恢复的 F,H,W 轴和 3D RoPE 相位；时序 VAE 是否已把 RGB 帧压缩成 latent 帧。若采用联合全时空注意力，简单按 |i−j| 对整段 token mask 会同时屏蔽空间 token，须先定义每空间位置的时间索引或重写块结构。若 F_latent≠F_RGB，filter 的 T 应取 latent 长度，不能按输出视频帧数硬设。上述是<strong>迁移推导</strong>，不是原论文已验证 video DiT 的事实。</p>
+  <p>同理，FreeLong 的“首尾”主要是注意力窗口边界与 FFT 周期边界，不是 first/last-frame conditioning。它没有自动提供用户上传首帧、尾帧并强制一致的接口。图像到视频或首尾帧控制需要基座额外条件通道、mask 或重绘调度，不能把长时一致性等同于首尾像素吻合。多提示生成也只是给不同视频段不同语义条件并借全局分支保持过渡，不是训练了故事规划器。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>概念</th><th>FreeLong 原论文/官方示例实际提供</th><th>不能据此声称</th></tr></thead><tbody>
+    <tr><td>无额外训练</td><td>冻结基座，推理时替换时序算子</td><td>不需要预训练模型或无需调参</td></tr>
+    <tr><td>长时一致</td><td>全局注意力低频约束整段布局与主体</td><td>任意长身份、物理或叙事严格不变</td></tr>
+    <tr><td>窗口机制</td><td>局部门控注意力，官方工具另有 views</td><td>必然逐片段多次 DDIM 去噪</td></tr>
+    <tr><td>video DiT 基座</td><td>原论文未做该验证，代码是 U-Net 示例</td><td>对任意 DiT 即插即用</td></tr>
+    <tr><td>首尾帧控制</td><td>没有专门条件接口</td><td>长视频方法自动等于首尾帧生成</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="doc-block" id="official-call-chain-and-inference">
+  <h2>11. 官方调用链与完整推理：从文本、重排噪声到 VAE 视频</h2>
+  <p>LaVie 的入口链是 sample.py:main → VideoGenPipeline.__call__ → UNet3DConditionModel.forward → Transformer3DModel.forward → BasicTransformerBlock.forward → freelong_temp_attn → TemporalAttention._attention（两条路径）→ combine → freq_mix_3d。去噪后回到 scheduler.step，再由 decode_latents 做 /0.18215、逐帧 VAE decode 与 uint8 转换。这条链比只引用 freq_mix_3d 更重要，因为它说明频谱融合嵌在哪个层、条件在哪里进入、何时才输出 RGB。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/aniki-ly/FreeLong/blob/98cf95e9a7c213f0af87811caf958a4e53230b03/examples/LaVie/freelong/pipelines/pipeline_videogen.py#L658-L690">LaVie pipeline_videogen.py:658–690</a> · CFG 与 DDIM 主循环</span><pre><code>for i, t in enumerate(timesteps):
+    latent_model_input = torch.cat([latents] * 2) if do_classifier_free_guidance else latents
+    latent_model_input = self.scheduler.scale_model_input(latent_model_input, t)
+    noise_pred = self.unet(latent_model_input, t,
+        encoder_hidden_states=prompt_embeds).sample
+    if do_classifier_free_guidance:
+        noise_pred_uncond, noise_pred_text = noise_pred.chunk(2)
+        noise_pred = noise_pred_uncond + guidance_scale * (noise_pred_text - noise_pred_uncond)
+    latents = self.scheduler.step(noise_pred, t, latents, **extra_step_kwargs).prev_sample
+video = self.decode_latents(latents)</code></pre></div>
+  <p>完整流程可审阅为：① 固定 seed，读配置并加载预训练 U-Net、VAE、CLIP、scheduler，确认 eval 和 no_grad；② tokenizer/CLIP 编码 prompt，CFG 时拼接负条件与正条件；③ scheduler 设置 50 个推理时刻；④ 生成 [B,4,128,40,64] 初始 latent；⑤ 官方示例 use_freenoise=True，以 window_size=16、stride=4 从先前区间随机重排复制噪声块；⑥ 每个 t 复制 latent 做 CFG，在 U-Net 各时序块算全局与局部并融合；⑦ scheduler 更新完整 128 帧 latent；⑧ 最终逐帧解码并写 fps=8 的 mp4。</p>
+  <p>第⑤步属于 FreeNoise 初始噪声策略，论文 §5.1 也明确单提示长视频使用 FreeNoise；它不是 SpectralBlend 的 FFT 融合。另一个值得审计的细节是：即使调用者传入 latents，官方 prepare_latents 仍先进入 use_freenoise 分支生成并重排一份，随后又用传入 latents 覆盖，所以外部预生成 latent 并没有经过这段重排。复现日志应记录实际进入 scheduler 的噪声，而非只看配置字段。</p>
+  <p>若按论文补齐 τ 调度，初始化、文本编码、CFG 与 VAE 都不改变，只把每个去噪步的模式传到时序块。前 25 步用 blend，后 25 步仅 local，并保证正负 CFG 两个分支采用同一模式。若只在正条件分支融合而负条件不融合，CFG 差值会混入“是否使用 FreeLong”的差，而不再主要是文本引导。</p>
+</section>
+
+<section class="doc-block" id="training-pipeline-and-gradient">
+  <h2>12. 训练全流程为何是“没有 FreeLong 训练”：参数、loss、条件与梯度审计</h2>
+  <p>对 FreeLong 而言，正确的训练流程不是写一个空 train loop 装样子，而是明确哪些阶段全部属于基座预训练。基座训练时采样短视频 z₀、文本 c、随机 t 与 ε，构造 z<sub>t</sub>，以 ε 预测均方误差等原目标更新 θ；这发生在应用 FreeLong 之前。到 FreeLong 阶段，加载 θ 并冻结，新增的只有局部 mask 与频率 P，二者没有 requires_grad 参数，也没有优化器状态、EMA 权重或长视频数据加载。</p>
+  <div class="code-block"><span class="code-label">教学伪代码 · 非官方源码：基座训练与 FreeLong 推理的严格边界</span><pre><code># A. 基座预训练：不是 FreeLong 新提出的训练步骤。
+# z0 = frozen_video_vae.encode(short_video)   # 例如 F=16
+# t, eps = sample_timestep(), randn_like(z0)
+# zt = sqrt_alpha_bar[t] * z0 + sqrt_one_minus_alpha_bar[t] * eps
+# base_loss = mse(base_unet(zt, t, text), eps)
+# optimizer.zero_grad(); base_loss.backward(); optimizer.step()
+
+# B. FreeLong 阶段：仅替换前向路径，无训练数据、无 loss.backward()。
+unet.load_state_dict(pretrained_short_video_weights)
+unet.eval().requires_grad_(False)
+for block in temporal_blocks(unet):
+    block.local_mask = make_window_mask(F=128, window=16)  # 常量
+    block.low_pass = make_gaussian_filter(F=128, h=h, w=w) # 常量
+with torch.inference_mode():
+    video = sample_full_sequence(unet, prompts, steps=50)
+assert all(p.grad is None for p in unet.parameters())</code></pre></div>
+  <p>若有人确实想微调带 SpectralBlend 的模型，线性注意力、残差和实对称频谱乘法在数学上可微，P 固定时全局支路梯度含 P、局部支路含 1−P，IFFT/FFT 是共轭转置伴随；但这已超出 training-free 论文设置，不能反过来说原方法依赖梯度传播。官方 LaVie BasicTransformerBlock.forward 的 self.training 分支甚至保留原始单路 attn_temp，而 eval 分支才调用 freelong_temp_attn，这直接显示公开示例把新方法定位为推理模式路径。</p>
+  <p>参数审计应包含：snapshot 前后 state_dict 的哈希一致；没有新增 trainable 参数；频率 filter 不进入 optimizer；整个采样关闭梯度；文本与 VAE 没有意外微调。若推理后显存随步数增长，优先检查是否误在普通 enable_grad 环境保存计算图，而不是先怀疑 FFT 本身。</p>
+</section>
+
+<section class="doc-block" id="cost-ablations-and-failures">
+  <h2>13. 成本、消融与失败调试：双流不是免费，低频也不是越多越稳越好</h2>
+  <p>对每层每头每空间位置，全局时序注意力的得分成本约 O(HW·F²·d<sub>h</sub>)，局部窗口若充分利用稀疏性可降为 O(HW·F·W<sub>local</sub>·d<sub>h</sub>)；但当前官方路径仍先构造稠密 QKᵀ 再加 mask，所以局部并没有把 F² 矩阵乘真正变成线性复杂度。两个分支还各自做 PV，显存中可能同时保留 global/local 特征、复频谱和权重。FFT 约 O(B·C·FHW·log(FHW))，但实际开销还受 FP32 转换、fftshift 拷贝和内存布局影响。</p>
+  <p>论文在 NVIDIA A100 的对比表中报告 direct sampling 1.8s、sliding window 2.6s、FreeNoise 2.6s、FreeLong 2.2s，称其为 single-pass temporal attention。这里应理解为完整视频一次前向、在层内算双流，并非“只计算一次注意力”。这些是作者硬件与协议下的报告，不是本地实测，也不能外推成任意 F、分辨率、CFG、DiT 都必然加速。官方代码最大分辨率 d=2560 直接返回 local，可省该层 FFT，却也意味着该层没有全局频谱注入。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>消融/症状</th><th>机制解释</th><th>优先定位与调整</th></tr></thead><tbody>
+    <tr><td>仅 global：一致但模糊</td><td>长序列注意力和高频失真仍保留</td><td>确认不是 P 恒为 1；恢复局部高频</td></tr>
+    <tr><td>仅 local：清晰但跨段漂移</td><td>没有显式全片低频约束</td><td>检查全局支路是否执行；不要只扩大窗口冒充全局</td></tr>
+    <tr><td>global+local 直接相加仍退化</td><td>全局高频没有被滤掉</td><td>检查公式必须是 P·G+(1−P)·L</td></tr>
+    <tr><td>全片闪烁或亮度异常</td><td>fftshift/ifftshift 漏配、mask 坐标错位、dtype/设备不一致</td><td>测试直流 bin 和正弦单频；查中心化坐标与实数权重</td></tr>
+    <tr><td>改 512 帧后 shape mismatch</td><td>local_mask/filter 固定为 128；d2hw 不匹配</td><td>运行时按 F,H,W 重建，并重新核对 CFG batch 映射</td></tr>
+    <tr><td>无 CFG 时 KeyError 或错误 reshape</td><td>LaVie combine 的 //2 假定双 batch</td><td>把空间位置数从元数据传入，不从 batch/2 猜</td></tr>
+    <tr><td>切 video DiT 后内容损坏</td><td>联合时空 token 被错误地按帧 mask；RoPE/时间压缩轴未处理</td><td>先验证原始 16 latent 帧等价，再引入局部与 FFT</td></tr>
+    <tr><td>OOM</td><td>稠密全局 F²、双分支、复数 FP32 与全层 filter 副本叠加</td><td>缓存 filter、减少重复 expand、分块/融合 kernel；记录峰值分配而非猜</td></tr>
+  </tbody></table></div>
+  <p>论文图6的消融逻辑很关键：全局特征和全局低频都能稳定内容但可能损 fidelity，局部及局部高频保细节却可能颜色漂移，直接相加也不能解决问题。由此应把“稳定全局”理解为<strong>约束布局、主体和低频变化</strong>，不是把快运动抹掉；局部高频负责保留细节与运动模式。如果 D₀ 过小，大量局部高频被压掉；若 D₀ 过大，全局高频重新混入，两条失败路径都要通过固定种子消融观察，不能只调 guidance_scale。</p>
+</section>
+
+<section class="doc-block" id="portable-teaching-implementation">
+  <h2>14. 可移植的教学模块：把 mask、形状、融合和 τ 做成显式接口</h2>
+  <p>下面实现不是官方源码，也不依赖某个 U-Net 的 d2hw 字典。输入 q,k,v 采用 [B,H<sub>head</sub>,F,D<sub>head</sub>]，局部 mask 先加入 logits，再对最后一维 softmax； spectral_blend 接收恢复好的 [B,C,F,H,W]。真实系统仍需将 token reshape、基座 RoPE/位置偏置、投影输出、残差和 scheduler 逐一对齐。为提供明确、可测试的窗口语义，教学函数直接选择不超过 window 的边界平移窗口，而不是复制上述 LaVie 中间行 17 项的右开区间细节；若逐行复刻官方，应改用官方函数并对 16/17 项分布做断言。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：局部与全局注意力使用同一 Q/K/V，局部在行归一化前屏蔽</span><pre><code>def adjusted_window_mask(F, window=16, device="cpu", dtype=torch.float32):
+    assert 1 &lt;= window &lt;= F
+    additive = torch.full((F, F), float("-inf"), device=device, dtype=dtype)
+    for i in range(F):
+        start = max(0, min(i - window // 2, F - window))
+        end = start + window
+        additive[i, start:end] = 0.0
+    return additive
+
+def two_stream_attention(q, k, v, additive_mask=None, rel_bias=None):
+    # q,k,v: [B,heads,F,Dh]；输出保留此布局。
+    scores = q @ k.transpose(-1, -2) * (q.shape[-1] ** -0.5)
+    if rel_bias is not None:
+        scores = scores + rel_bias
+    global_out = torch.softmax(scores, dim=-1) @ v
+    if additive_mask is None:
+        return global_out, global_out
+    local_scores = scores + additive_mask[None, None, :, :]
+    local_probs = torch.softmax(local_scores, dim=-1)
+    assert torch.allclose(local_probs.sum(-1), torch.ones_like(local_probs[..., 0]))
+    return global_out, local_probs @ v</code></pre></div>
+  <p>该教学函数刻意把 rel_bias 对两路都加上，避免迁移时“局部路径位置编码丢失”。mask 也不与布尔概率矩阵混用。若显存不足，生产实现应使用支持任意 bias 的 fused attention 或分块 kernel，但不能在没有验证数值等价时把 mask 改成窗口平均。</p>
+  <div class="code-block"><span class="code-label">教学伪代码 · 非官方源码：一个通用时序块的调度入口</span><pre><code>def temporal_block(tokens, step_index, tau, spatial_shape, mode="paper"):
+    # tokens: [(B·H·W), F, C]；还原频谱轴由调用者保证。
+    x = temporal_norm(tokens)
+    q, k, v = make_heads(q_proj(x), k_proj(x), v_proj(x))
+    if mode == "paper" and step_index >= tau:
+        _, local = two_stream_attention(q, k, v, local_mask, rel_bias)
+        chosen = local
+    else:
+        global_f, local_f = two_stream_attention(q, k, v, local_mask, rel_bias)
+        g5 = tokens_to_bcfhw(merge_heads(global_f), spatial_shape)
+        l5 = tokens_to_bcfhw(merge_heads(local_f), spatial_shape)
+        chosen5, imag_max = spectral_blend(g5, l5, d_s=0.25, d_t=0.25)
+        chosen = bcfhw_to_tokens(chosen5, spatial_shape)
+    return tokens + temporal_out_proj(chosen)  # 再进入基座后续 FFN</code></pre></div>
+  <p>迁移验收应先走 F=16、P 全开或仅局部的等价路径，检查原模型数值是否可恢复，再扩展 128。不要在同一天同时改窗口、RoPE、VAE、提示和采样器后凭一条视频判断成功。官方 LaVie 的最高分辨率跳过、当前示例没有 τ 分支，也应在对照实验配置里显式记录。</p>
+</section>
+
+<section class="doc-block" id="unit-tests-and-sources">
+  <h2>15. 单元测试、复现清单与来源：把频谱正确性变成可失败断言</h2>
+  <p>最小测试不需要模型权重，可用 CPU/FP32 的小张量验证数学不变量。它们证明的是教学代码的张量与变换逻辑，不是视频质量，更不是复现论文指标。尤其要防止“代码没报错但频率轴反了”的静默错误。</p>
+  <div class="code-block"><span class="code-label">教学单元测试 · 非官方源码：建议对前述教学函数执行，而非声称官方仓库测试已通过</span><pre><code>def test_mask_rows_and_boundaries():
+    m = adjusted_window_mask(128, 16)
+    assert m.shape == (128, 128)
+    assert torch.isfinite(m).sum(1).eq(16).all()
+    assert m[0, 0:16].eq(0).all() and torch.isneginf(m[0, 16])
+    assert m[60, 52:68].eq(0).all()
+    assert m[127, 112:128].eq(0).all() and torch.isneginf(m[127, 111])
+    # 对称 mask 要求同一 i 的允许集合闭包，不等于概率矩阵对称。
+
+def test_local_softmax_and_global_limit():
+    torch.manual_seed(0)
+    q, k, v = [torch.randn(1, 2, 16, 8, dtype=torch.float64) for _ in range(3)]
+    g, l = two_stream_attention(q, k, v, adjusted_window_mask(16).double())
+    assert g.shape == l.shape == v.shape
+    # window=F 时局部应等价全局；mask 加 0 且不改变归一化。
+    g2, l2 = two_stream_attention(q, k, v, torch.zeros(16, 16, dtype=torch.float64))
+    torch.testing.assert_close(g2, l2)
+
+def test_fft_dc_impulse_and_roundtrip():
+    g = torch.ones(1, 2, 16, 8, 8)
+    l = torch.zeros_like(g)
+    out, imag_max = spectral_blend(g, l)
+    # DC 只来自全局，零输入高频；中心化教学 mask 应输出常数 1。
+    torch.testing.assert_close(out, torch.ones_like(out), atol=2e-5, rtol=2e-5)
+    assert imag_max.item() &lt; 1e-5
+    x = torch.randn(1, 2, 16, 8, 8)
+    freq = torch.fft.fftn(x, dim=(-3, -2, -1))
+    torch.testing.assert_close(torch.fft.ifftn(freq, dim=(-3, -2, -1)).real, x)
+    # 再验证 P=0 返回 local、P=1 返回 global；可用单频正弦检查相位。
+
+def test_no_training_and_schedule():
+    assert ["blend"] * 25 + ["local"] * 25 == [
+        "blend" if i &lt; 25 else "local" for i in range(50)]
+    # 集成时 snapshot 所有参数；采样后逐键比较，不允许参数变化。</code></pre></div>
+  <p>复现检查清单还应包括：① 记录论文 v1 与官方 commit，区分原方法和 FreeLong++；② 保存基座 checkpoint、分辨率、latent F/H/W、局部窗口版本、P 的实际张量与融合层白名单；③ 固定初始噪声、FreeNoise 重排、CFG 和 scheduler；④ 明确是否实现论文 τ，不能用“配置 50 步”暗示切换已存在；⑤ 分别评估主体/背景一致性、运动平滑、temporal flickering 和 imaging quality，不用单帧指标代替长时一致；⑥ 对照 direct、local-only、global-only、直接相加与频谱融合，固定提示和随机种子。</p>
+  <p>论文从 VBench 选 200 prompts，主体一致性用 DINO 跨帧特征相似度，背景一致性用 CLIP，运动平滑用 AMT，temporal flickering 对静态帧计算平均绝对差，imaging quality 用基于 SPAQ 的 MUSIQ。表中 FreeLong 的作者报告值依次为 Sub 95.16、Back 96.80、Motion 96.85、Flicker 96.04、Imaging 67.55。不同基座、采样器、提示集或代码版本不应直接横比；这里引用仅为解释消融与评价协议，未在本地运行。</p>
+  <ul>
+    <li><a href="https://arxiv.org/abs/2407.19918v1">FreeLong arXiv:2407.19918v1</a>：问题观察、式(1)–(5)、τ 策略、实验与消融。</li>
+    <li><a href="https://yulu.net.cn/freelong/">作者项目页</a>：论文身份、NeurIPS 2024 与官方代码链接的归属证据。</li>
+    <li><a href="https://github.com/aniki-ly/FreeLong/tree/98cf95e9a7c213f0af87811caf958a4e53230b03">官方仓库固定提交</a>：LaVie、VideoCrafter2 示例、README、采样配置。</li>
+    <li><a href="https://github.com/aniki-ly/FreeLong/blob/98cf95e9a7c213f0af87811caf958a4e53230b03/examples/LaVie/freelong/models/attention.py">LaVie attention.py</a>：窗口 mask、双流时序注意力、reshape 与分辨率跳过。</li>
+    <li><a href="https://github.com/aniki-ly/FreeLong/blob/98cf95e9a7c213f0af87811caf958a4e53230b03/examples/LaVie/freelong/models/freelong_utils.py">freelong_utils.py</a>：高斯权重、三维 FFT/IFFT；<a href="https://github.com/aniki-ly/FreeLong/blob/98cf95e9a7c213f0af87811caf958a4e53230b03/examples/LaVie/freelong/pipelines/pipeline_videogen.py">pipeline_videogen.py</a>：FreeNoise 初始化、CFG、DDIM 与 VAE 解码。</li>
+  </ul>
+  <div class="doc-warning"><strong>最终边界：</strong>官方源码已公开且本文已静态核验，所以不能把全文说成“官方未公开、只能猜实现”；同时，本文新增的中心化 mask、通用形状与 τ 调度只是教学实现。公开示例的高斯坐标、固定 128 长度和未显式 τ 切换均已如实指出，论文效果与耗时没有被写成本地实测。</div>
+</section>
+</main>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const nav = document.querySelector('.toc-rail');
+  const targets = [...document.querySelectorAll('section[id]')].filter(
+    section => !section.classList.contains('no-toc') && section.querySelector(':scope > h2')
+  );
+  const title = document.createElement('div');
+  title.className = 'toc-title';
+  title.textContent = document.body.dataset.toc || '本文目录';
+  const links = targets.map(target => {
+    const a = document.createElement('a');
+    a.href = '#' + target.id;
+    a.dataset.target = target.id;
+    a.textContent = target.querySelector(':scope > h2').textContent.trim();
+    a.title = a.textContent;
+    a.setAttribute('aria-label', a.textContent);
+    return a;
+  });
+  if (nav) nav.replaceChildren(title, ...links);
+  const setActive = id => links.forEach(a => a.classList.toggle('active', a.dataset.target === id));
+  if (targets[0]) setActive(targets[0].id);
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries.filter(e => e.isIntersecting).sort(
+        (a,b) => Math.abs(a.boundingClientRect.top)-Math.abs(b.boundingClientRect.top))[0];
+      if (visible) setActive(visible.target.id);
+    }, {rootMargin:'-12% 0px -68% 0px',threshold:.01});
+    targets.forEach(t => observer.observe(t));
+  }
+  const fallback = text => {
+    const area = document.createElement('textarea');
+    area.value = text; area.style.position='fixed'; area.style.opacity='0';
+    document.body.appendChild(area); area.select(); document.execCommand('copy'); area.remove();
+  };
+  document.querySelectorAll('.code-block').forEach(block => {
+    const code = block.querySelector('pre code'); if (!code) return;
+    const button = document.createElement('button');
+    button.type='button'; button.className='copy-code'; button.textContent='复制';
+    block.appendChild(button);
+    button.addEventListener('click', async () => {
+      try {
+        if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(code.innerText);
+        else fallback(code.innerText);
+        button.textContent='已复制';
+      } catch (_) {
+        try { fallback(code.innerText); button.textContent='已复制'; }
+        catch (_) { button.textContent='复制失败'; }
+      }
+      setTimeout(() => button.textContent='复制',1600);
+    });
+  });
+});
+</script>
+</body></html>
