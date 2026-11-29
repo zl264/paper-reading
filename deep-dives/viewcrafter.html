@@ -1,0 +1,1205 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ViewCrafter：点云条件的新视角视频生成｜深度精读</title><style>
+:root {
+  --page: #ffffff;
+  --ink: #2f302d;
+  --muted: #6b7280;
+  --faint: #9aa1ad;
+  --line: #e6e8ec;
+  --line-strong: #d4d8df;
+  --soft: #f7f8fa;
+  --soft-2: #f1f4f7;
+  --accent: #2563eb;
+  --teal: #0f766e;
+  --rose: #b83f58;
+  --gold: #b7791f;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--page);
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.72;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+.doc-page {
+  width: calc(100% - 284px);
+  max-width: none;
+  margin: 0 0 0 284px;
+  padding: 56px 56px 80px;
+}
+
+.doc-title {
+  margin-bottom: 32px;
+}
+
+.doc-title h1 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 36px;
+  line-height: 1.18;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+
+.doc-subtitle {
+  margin: 18px 0 0;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1.7;
+}
+
+.doc-block {
+  margin: 36px 0;
+  scroll-margin-top: 28px;
+}
+
+.doc-block h2,
+.doc-chart h2,
+.doc-table h2,
+.doc-diagram h2 {
+  margin: 0 0 12px;
+  color: var(--ink);
+  font-size: 23px;
+  line-height: 1.35;
+  font-weight: 620;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+
+.doc-block p,
+.doc-chart p,
+.doc-table p,
+.doc-diagram p {
+  margin: 10px 0 16px;
+  color: #4b5059;
+  text-wrap: pretty;
+}
+
+.doc-block ul,
+.doc-block ol {
+  margin: 10px 0 0;
+  padding-left: 24px;
+}
+
+.doc-block li {
+  margin: 8px 0;
+}
+
+.doc-block strong,
+.doc-callout strong,
+.doc-note strong {
+  color: var(--ink);
+  font-weight: 620;
+}
+
+.doc-callout {
+  margin: 28px 0 34px;
+  padding: 16px 18px;
+  border: 1px solid #dfe5e2;
+  border-radius: 16px;
+  background: #f7faf8;
+}
+
+.doc-callout p {
+  margin: 6px 0 0;
+  color: #46534f;
+}
+
+.doc-note {
+  margin: 22px 0;
+  padding: 13px 15px;
+  border-left: 3px solid var(--line-strong);
+  border-radius: 0 16px 16px 0;
+  background: var(--soft);
+  color: #535a66;
+}
+
+.doc-note p {
+  margin: 0;
+}
+
+.doc-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 30px 0 42px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.doc-metric {
+  min-width: 0;
+  padding: 16px 17px;
+}
+
+.doc-metric + .doc-metric {
+  border-left: 1px solid var(--line);
+}
+
+.doc-metric span {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.doc-metric strong {
+  display: block;
+  margin: 6px 0 3px;
+  color: var(--ink);
+  font-size: 23px;
+  line-height: 1.18;
+  font-weight: 640;
+}
+
+.doc-metric small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.doc-chart,
+.doc-table,
+.doc-diagram {
+  margin: 46px 0;
+  scroll-margin-top: 28px;
+}
+
+.chart-frame,
+.table-frame,
+.diagram-frame {
+  position: relative;
+  margin-top: 18px;
+}
+
+.mermaid-frame {
+  width: fit-content;
+  max-width: 100%;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.mermaid {
+  margin: 0;
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+
+.mermaid svg {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+}
+
+.diagram-zoom-trigger {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 1px 2px rgba(32, 33, 36, 0.04);
+  opacity: 0;
+  transition: opacity 140ms ease, color 140ms ease, background 140ms ease;
+}
+
+.lucide-icon {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  pointer-events: none;
+}
+
+.mermaid-frame:hover .diagram-zoom-trigger,
+.mermaid-frame:focus-within .diagram-zoom-trigger {
+  opacity: 1;
+}
+
+.diagram-zoom-trigger:hover,
+.diagram-zoom-trigger:focus-visible {
+  background: #fff;
+  color: var(--ink);
+  outline: none;
+}
+
+.diagram-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: none;
+  padding: 34px;
+  background: rgba(25, 28, 34, 0.62);
+}
+
+.diagram-lightbox.open {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.diagram-lightbox-panel {
+  position: relative;
+  width: min(1120px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 22px 60px rgba(15, 23, 42, 0.28);
+  padding: 28px;
+}
+
+.diagram-lightbox-content {
+  min-width: 880px;
+  padding-top: 6px;
+}
+
+.diagram-lightbox-content svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.diagram-lightbox-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+}
+
+.diagram-lightbox-close:hover,
+.diagram-lightbox-close:focus-visible {
+  background: var(--soft);
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-menu {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.chart-frame:hover .chart-menu,
+.chart-frame:focus-within .chart-menu {
+  opacity: 1;
+}
+
+.chart-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 1px 2px rgba(32, 33, 36, 0.04);
+}
+
+.chart-menu-trigger span {
+  display: block;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.chart-menu-trigger:hover,
+.chart-menu-trigger:focus-visible {
+  background: #fff;
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-menu-popover {
+  display: none;
+  position: absolute;
+  right: 0;
+  top: 34px;
+  width: 156px;
+  padding: 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 8px 18px rgba(32, 33, 36, 0.12);
+}
+
+.chart-menu:hover .chart-menu-popover,
+.chart-menu:focus-within .chart-menu-popover {
+  display: block;
+}
+
+.chart-menu-popover button {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+
+.chart-menu-popover button.active,
+.chart-menu-popover button:hover,
+.chart-menu-popover button:focus-visible {
+  background: var(--soft-2);
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-canvas {
+  width: 100%;
+  height: 390px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.figure-caption {
+  margin-top: 9px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.48;
+}
+
+.figure-caption strong {
+  display: block;
+  color: #343941;
+  font-weight: 620;
+}
+
+.figure-caption span {
+  display: block;
+  margin-top: 2px;
+}
+
+.table-scroll {
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.doc-data-table {
+  width: auto;
+  min-width: 0;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.doc-data-table th,
+.doc-data-table td {
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.doc-data-table th {
+  background: var(--soft);
+  color: #566173;
+  font-weight: 620;
+}
+
+.doc-data-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.doc-data-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.diagram-flow {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto 1fr;
+  gap: 10px;
+  align-items: stretch;
+  min-width: 640px;
+}
+
+.diagram-node {
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.diagram-node strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--ink);
+  font-weight: 620;
+}
+
+.diagram-node span {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.diagram-arrow {
+  display: flex;
+  align-items: center;
+  color: var(--faint);
+  font-size: 22px;
+}
+
+.doc-sources {
+  margin-top: 48px;
+  padding-top: 4px;
+}
+
+.source-links {
+  margin: 16px 0 0;
+  padding-left: 22px;
+  color: #535a66;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.source-links li {
+  margin: 7px 0;
+}
+
+.toc-rail {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 10;
+  width: 284px;
+  padding: 28px 18px 40px;
+  overflow-y: auto;
+  border-right: 1px solid #e3e4ec;
+  background: #ffffff;
+}
+
+.toc-title {
+  padding: 0 10px 14px;
+  color: #4636c4;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: .5px;
+}
+
+.toc-rail a {
+  display: block;
+  margin: 1px 0;
+  padding: 5px 10px;
+  border-left: 3px solid transparent;
+  border-radius: 7px;
+  color: #5a6070;
+  font-size: 13.5px;
+  line-height: 1.45;
+  text-decoration: none;
+  transition: all .15s ease;
+}
+
+.toc-rail a:hover {
+  background: #eeecfc;
+  color: #5845e6;
+  text-decoration: none;
+}
+
+.toc-rail a.active {
+  border-left-color: #5845e6;
+  background: #eeecfc;
+  color: #4636c4;
+  font-weight: 600;
+}
+
+@media (max-width: 1180px) {
+  .toc-rail {
+    display: none;
+  }
+
+  .doc-page {
+    width: 100%;
+    margin-left: 0;
+    padding: 40px 22px 60px;
+  }
+}
+
+@media (max-width: 820px) {
+  .doc-page {
+    width: 100%;
+    padding-top: 44px;
+  }
+
+  .doc-title h1 {
+    font-size: 30px;
+  }
+
+  .doc-subtitle {
+    font-size: 16px;
+  }
+
+  .doc-metrics {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .doc-metric:nth-child(odd) {
+    border-left: 0;
+  }
+
+  .doc-metric:nth-child(n + 3) {
+    border-top: 1px solid var(--line);
+  }
+
+  .chart-canvas {
+    height: 360px;
+  }
+
+  .diagram-lightbox {
+    padding: 18px;
+  }
+
+  .diagram-lightbox-panel {
+    width: calc(100vw - 24px);
+    max-height: calc(100vh - 24px);
+    padding: 22px;
+  }
+
+  .diagram-lightbox-content {
+    min-width: 760px;
+  }
+}
+
+@media (max-width: 560px) {
+  .doc-page {
+    width: 100%;
+  }
+
+  .doc-title h1 {
+    font-size: 27px;
+  }
+
+  .doc-block h2,
+  .doc-chart h2,
+  .doc-table h2,
+  .doc-diagram h2 {
+    font-size: 21px;
+  }
+
+  .doc-metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .doc-metric,
+  .doc-metric + .doc-metric {
+    border-left: 0;
+  }
+
+  .doc-metric + .doc-metric {
+    border-top: 1px solid var(--line);
+  }
+
+  .chart-canvas {
+    height: 320px;
+  }
+}
+
+
+
+    .doc-page { --code-bg: #151922; }
+    .doc-block h3 { margin: 32px 0 10px; color: var(--ink); font-size: 19px; line-height: 1.45; }
+    .doc-block h4 { margin: 23px 0 8px; color: var(--ink); font-size: 16px; }
+    .doc-block li { color: #4b5059; }
+    .lead { font-size: 17px; line-height: 1.85; }
+    .reading-note { margin-top: 22px; color: var(--muted); font-size: 14px; }
+    .math-scroll { width: fit-content; max-width: 100%; margin: 15px 0 20px; overflow-x: auto; border-left: 3px solid #dce5f3; background: #f8fafc; border-radius: 0 10px 10px 0; }
+    .math { width: max-content; min-width: 0; padding: 13px 16px; color: #27364a; font-family: "Cambria Math", "STIX Two Math", Cambria, serif; font-size: 17px; line-height: 1.75; white-space: nowrap; }
+    .mi { font-family: "Cambria Math", "STIX Two Math", Cambria, serif; white-space: nowrap; }
+    .math small { color: var(--muted); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; white-space: normal; }
+    .code-block { position: relative; width: fit-content; max-width: 100%; margin: 18px 0 24px; overflow: hidden; border: 1px solid #242b38; border-radius: 14px; background: var(--code-bg); }
+    .code-block pre { max-width: 100%; margin: 0; padding: 48px 20px 20px; overflow: auto; color: #e5e7eb; font-size: 13px; line-height: 1.65; tab-size: 4; }
+    .code-block code { font-family: "Cascadia Code", "SFMono-Regular", Consolas, "Liberation Mono", monospace; }
+    .code-label { position: absolute; top: 12px; left: 18px; z-index: 1; max-width: calc(100% - 100px); overflow: hidden; color: #9aa4b2; font-size: 12px; letter-spacing: .025em; text-overflow: ellipsis; white-space: nowrap; }
+    .copy-code { position: absolute; top: 8px; right: 9px; z-index: 2; padding: 4px 9px; border: 1px solid #3a4352; border-radius: 7px; background: #202633; color: #cbd5e1; font: inherit; font-size: 12px; cursor: pointer; }
+    .copy-code:hover, .copy-code:focus-visible { background: #2a3343; color: #fff; outline: none; }
+    .algorithm { width: fit-content; max-width: 100%; margin: 18px 0; padding: 16px 18px; border: 1px solid var(--line); border-radius: 14px; background: #fbfcfd; }
+    .algorithm ol { margin: 8px 0 0; padding-left: 22px; }
+    .algorithm li { margin: 7px 0; color: #4b5059; }
+    .doc-data-table code, .doc-block p code, .doc-block li code, .doc-note code, .doc-callout code, .doc-sources code { padding: 2px 5px; border-radius: 5px; background: #f1f4f7; color: #334155; font-family: "Cascadia Code", Consolas, monospace; font-size: .88em; overflow-wrap: anywhere; }
+    .code-block code { padding: 0; background: transparent; color: inherit; }
+    .file-ref { display: inline-block; margin: -8px 0 20px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+    .file-ref a { color: #526d8c; }
+    .checklist { list-style: none; padding-left: 0 !important; }
+    .checklist li { position: relative; padding-left: 25px; }
+    .checklist li::before { content: "✓"; position: absolute; left: 0; color: var(--teal); font-weight: 700; }
+    .doc-sources li { margin: 10px 0; overflow-wrap: anywhere; }
+    .source-scope { color: var(--muted); font-size: 14px; }
+    .equation-number { float: right; color: var(--faint); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+    .no-toc { scroll-margin-top: 28px; }
+    .tree { white-space: pre; }
+    @media (max-width: 560px) {
+      .doc-block h3 { font-size: 17px; }
+      .math { font-size: 15px; padding: 12px 13px; }
+      .code-block pre { font-size: 12px; padding-left: 15px; padding-right: 15px; }
+      .lead { font-size: 16px; }
+    }
+    @media print {
+      .copy-code, .toc-rail { display: none !important; }
+      .code-block { break-inside: avoid; }
+      .math-scroll { overflow: visible; }
+    }
+
+.doc-page{max-width:1520px}.doc-block h3{margin:30px 0 10px;color:var(--ink);font-size:19px;line-height:1.45}.lead{font-size:17px;line-height:1.85}.reading-note{margin-top:20px;color:var(--muted);font-size:14px}.paper-nav,.paper-meta{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px;font-size:13px}.paper-nav a,.paper-meta a,.paper-meta span{padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:#526071}.paper-meta a{color:var(--accent)}.math-scroll{width:fit-content;max-width:100%;margin:15px 0 20px;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;border-radius:0 10px 10px 0}.math{width:max-content;padding:13px 16px;color:#27364a;font-family:"Cambria Math","STIX Two Math",Cambria,serif;font-size:17px;line-height:1.75;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0 24px;overflow:hidden;border:1px solid #242b38;border-radius:14px;background:#151922}.code-block pre{max-width:100%;max-height:680px;margin:0;padding:48px 20px 20px;overflow:auto;color:#e5e7eb;font-size:13px;line-height:1.65;tab-size:4}.code-block code{font-family:"Cascadia Code",Consolas,monospace}.code-label{position:absolute;top:12px;left:18px;max-width:calc(100% - 100px);overflow:hidden;color:#9aa4b2;font-size:12px;text-overflow:ellipsis;white-space:nowrap}.copy-code{position:absolute;top:8px;right:9px;padding:4px 9px;border:1px solid #3a4352;border-radius:7px;background:#202633;color:#cbd5e1;font:inherit;font-size:12px;cursor:pointer}.doc-warning{margin:22px 0;padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;color:#5b4b2f}.table-frame,.table-scroll{width:100%;max-width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:#fff}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.45}.doc-data-table th,.doc-data-table td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.doc-data-table th{background:var(--soft);color:#566173}.diagram-frame{padding:18px}.figure-svg{display:block;width:100%;height:auto;min-width:620px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}.svg-title{fill:#2f302d;font-size:16px;font-weight:600}.svg-small{fill:#5c6470;font-size:12px}.figure-caption{margin-top:9px;color:var(--muted);font-size:14px}.figure-caption strong,.figure-caption span{display:block}.file-ref{display:inline-block;margin:-8px 0 20px;color:#526d8c;font-size:13px;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0!important}.checklist li{position:relative;padding-left:25px;margin:8px 0}.checklist li::before{content:"✓";position:absolute;left:0;color:#0f766e}.doc-sources li{margin:10px 0;overflow-wrap:anywhere}.toc-rail{padding:28px 16px 36px;scrollbar-width:thin;scrollbar-color:#d5d9e1 transparent}.toc-title{padding:0 12px 16px;margin-bottom:8px;border-bottom:1px solid var(--line);font-size:14px;line-height:1.45}.toc-rail a{display:block;padding:8px 11px 8px 15px;border-left:2px solid transparent;border-radius:0 7px 7px 0;font-size:12.5px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:1180px){.doc-page{width:100%;margin-left:0;padding:40px 22px 60px}.toc-rail{display:none}}
+@media print{.toc-rail,.copy-code{display:none!important}.doc-page{width:100%;margin:0;padding:24px;max-width:none}.code-block,.table-frame,.diagram-frame{break-inside:avoid}}
+</style></head><body data-toc="ViewCrafter：点云条件的新视角视频生成"><nav class="toc-rail"></nav><main class="doc-page"><header class="doc-title" id="top">
+  <h1>ViewCrafter：让稀疏点云负责“从哪里看”，让视频扩散负责“看见什么”</h1>
+  <p class="doc-subtitle">从单图/稀疏视图的 DUSt3R 点云与焦距估计，到 PyTorch3D 显式渲染、点云潜变量与参考图双条件、v 参数化 DDIM、迭代 NBV 扩云及 3D-GS；逐函数审查官方实现，并补齐训练、调试和可测几何不变量。</p>
+  <p class="reading-note"><strong>版本、证据与未实测声明：</strong>本文精读 Wangbo Yu、Jinbo Xing、Li Yuan 等的 <em>ViewCrafter: Taming Video Diffusion Models for High-fidelity Novel View Synthesis</em>。本地原文和 arXiv API 均对应 <a href="https://arxiv.org/abs/2409.02048v1">arXiv:2409.02048v1</a>，提交时间 2024-09-03；截至本文核验，API 未给出更高 arXiv 版本。论文项目页链接的 <a href="https://github.com/Drexubery/ViewCrafter/tree/97cdb8634b28708cbd50912d57c52f23c5ffbf09">Drexubery/ViewCrafter</a> 固定提交为 <code>97cdb8634b28708cbd50912d57c52f23c5ffbf09</code>（2025-12-13，仓库 README 标 TPAMI 2025）。<strong>论文 v1 与这份较晚源码不能默认为同一训练快照。</strong>本文已静态读取真实 Python/YAML/入口脚本，区分“论文算法”“公开源码事实”“教学实现”。未安装依赖、未加载 DUSt3R/ViewCrafter 权重、未运行训练或推理，文中性能与耗时均是论文或 README 报告，不是本地实测；教学代码也不冒充已运行通过。</p>
+  <div class="paper-nav"><a href="../index.html">← 论文精读首页</a><a href="../categories/camera-pose.html">所属分类：相机位姿可控视频生成</a></div>
+</header>
+
+<section class="doc-block" id="task-evidence">
+  <h2>1. 问题重述：单张图不是三维，为什么还能指定相机去看？</h2>
+  <p>新视角合成要回答的是一个反事实问题：给定一张或少量 RGB 图像，如果相机沿指定的 6DoF 轨迹移动，画面应该是什么？输入是参考图 I<sup>ref</sup> 和相机序列 C={C<sup>0</sup>,…,C<sup>L−1</sup>}，输出是视频 x={x<sup>0</sup>,…,x<sup>L−1</sup>}。困难不仅是像素清晰，还包括近大远小、遮挡解除、物体侧面补全、相邻帧一致，以及生成视频的机位确实与 C 一致。把“向左旋转 30°”变成文本 embedding，只给了运动意图；把一张点云图逐帧渲染出来，则把视角关系、物体轮廓、颜色与缺失区域同时放到了网络眼前。</p>
+  <p>ViewCrafter 的分工可用“粗糙布景加连续镜头修复”来类比：DUSt3R 先搭一个位置大致正确、背面却空着的舞台；PyTorch3D 从每个新机位拍一张粗糙布景照；视频扩散模型像看过大量真实镜头的修复师，联合整段草图生成可信画面。这个类比在“几何先给布局、生成先验补内容”处成立，但不能推出几何真值：模型补出的背面可能合理而错误，也不存在逐像素重投影硬约束。点云是<strong>条件</strong>，不是最终答案。</p>
+  <p>它相对三类替代方案的取舍很明确。其一，纯回归式 NeRF/3D-GS 在稀疏观测下欠约束，未知区域没有监督；其二，ZeroNVS、MotionCtrl 等用数值位姿或高层 embedding，网络还要自行学习“数字到画面透视”的映射；其三，逐视图 depth warp + inpainting 可以补洞，却容易让每一帧独立发明内容。ViewCrafter 用点云显式承担相机几何，再用带 temporal attention 的视频模型共同去噪 L 帧，以更多点云估计、渲染与扩散计算换取更直接的控制和跨帧一致性。</p>
+  <div class="doc-warning"><strong>本文不会混淆“支持 6DoF”与“恢复完整 360° 场景”。</strong>几何接口可以表达旋转和平移，但论文结论部分明确承认：只有背面图却要求正面、点云严重错误、视角过大时仍会失败。生成先验在不确定区域做的是采样，不是找回被遮挡的真实像素。</div>
+</section>
+
+<section class="doc-block" id="pipeline">
+  <h2>2. 总图与调用链：一次生成和跨轮扩云是两个循环</h2>
+  <p>先把两个循环拆开。内层是扩散反向过程：固定点云 P 与参考图语义，从 z<sub>T</sub> 迭代 50 次到 z<sub>0</sub>。外层才是长轨迹策略：用当前点云选下一机位，生成一个固定长度窗口，再把生成帧交给 DUSt3R 更新全局几何。外层改变 P，内层不改变；训练 U-Net 与生成后的几何对齐也不是同一个优化器。混淆这两层，会误以为“DDIM 每一步都反投影新点云”。</p>
+  <div class="table-scroll diagram-frame">
+  <svg class="figure-svg" viewBox="0 0 1180 470" role="img" aria-label="ViewCrafter 原创结构图：参考图像和稀疏点云，经显式相机渲染、双条件潜扩散、DDIM 视频，再迭代更新点云">
+    <defs><style>.a{font:600 16px Arial,'Microsoft YaHei',sans-serif;fill:#26364c}.b{font:12px Arial,'Microsoft YaHei',sans-serif;fill:#566577}.l{fill:none;stroke:#6b7b8f;stroke-width:2}.d{fill:none;stroke:#a37037;stroke-width:2;stroke-dasharray:7 5}</style></defs>
+    <rect x="10" y="10" width="1160" height="450" rx="18" fill="#fff" stroke="#dce3ec"/>
+    <text x="28" y="42" class="a">显式几何条件 + 视频扩散先验：pθ(x | Iref, P)</text>
+    <rect x="28" y="73" width="204" height="128" rx="12" fill="#f3efff" stroke="#7964b4"/>
+    <text x="130" y="102" text-anchor="middle" class="a">单图 / 稀疏视图</text><text x="130" y="130" text-anchor="middle" class="b">单图复制 pair</text><text x="130" y="154" text-anchor="middle" class="b">DUSt3R + 全局对齐</text><text x="130" y="180" text-anchor="middle" class="b">XYZ、RGB、f、c2w</text>
+    <rect x="272" y="73" width="216" height="128" rx="12" fill="#eef5ff" stroke="#3276b1"/>
+    <text x="380" y="102" text-anchor="middle" class="a">点云与显式相机</text><text x="380" y="130" text-anchor="middle" class="b">中心深度确定球面半径</text><text x="380" y="154" text-anchor="middle" class="b">RDF→LUF，c2w→w2c</text><text x="380" y="180" text-anchor="middle" class="b">C0…C24，25 帧窗口</text>
+    <rect x="528" y="73" width="252" height="128" rx="12" fill="#fff4eb" stroke="#c76a2c"/>
+    <text x="654" y="102" text-anchor="middle" class="a">PyTorch3D 点渲染</text><text x="654" y="130" text-anchor="middle" class="b">P: [25,576,1024,3]</text><text x="654" y="154" text-anchor="middle" class="b">参考帧换回原 RGB</text><text x="654" y="180" text-anchor="middle" class="b">空洞不是 0 误差真值</text>
+    <rect x="820" y="73" width="330" height="128" rx="12" fill="#eefaf6" stroke="#18836c"/>
+    <text x="985" y="102" text-anchor="middle" class="a">冻结 VAE 编码点云</text><text x="985" y="130" text-anchor="middle" class="b">zcond: [1,4,25,72,128]</text><text x="985" y="154" text-anchor="middle" class="b">与 zt 在 channel 维拼成 8 通道</text><text x="985" y="180" text-anchor="middle" class="b">参考图 CLIP 走 cross-attention</text>
+    <path d="M232 137H272M488 137H528M780 137H820" class="l"/>
+    <rect x="28" y="254" width="350" height="108" rx="12" fill="#f8fafc" stroke="#73839a"/>
+    <text x="203" y="282" text-anchor="middle" class="a">空间层 + 时间 self-attention U-Net</text><text x="203" y="310" text-anchor="middle" class="b">(B·L,C,h,w) ↔ (B,C,L,h,w)</text><text x="203" y="336" text-anchor="middle" class="b">发布配置输出 vθ，不是直接 εθ</text>
+    <rect x="418" y="254" width="330" height="108" rx="12" fill="#eef5ff" stroke="#3276b1"/>
+    <text x="583" y="282" text-anchor="middle" class="a">50 步 DDIM + CFG</text><text x="583" y="310" text-anchor="middle" class="b">vθ → ε̂、ẑ0 → 前一时刻</text><text x="583" y="336" text-anchor="middle" class="b">VAE 解码 [1,3,25,576,1024]</text>
+    <rect x="788" y="254" width="362" height="108" rx="12" fill="#fff4eb" stroke="#c76a2c"/>
+    <text x="969" y="282" text-anchor="middle" class="a">外层：采样生成帧 → 重跑 DUSt3R</text><text x="969" y="310" text-anchor="middle" class="b">NBV / 插值 → 扩展点云 → 下一窗口</text><text x="969" y="336" text-anchor="middle" class="b">可再初始化和监督 3D-GS</text>
+    <path d="M985 201V229H203V254M378 308H418M748 308H788" class="l"/>
+    <path d="M969 254V225H654V201" class="d"/>
+    <text x="28" y="402" class="b">完整机制、张量形状与 NBV 方向审计见下文各节。</text>
+    <text x="28" y="430" class="b">实线是单次数据流，虚线是跨轮次反馈。原创重绘；不是 Python 自动调用图，也不表示本地运行结果。</text>
+  </svg>
+  </div>
+  <p class="figure-caption"><strong>图 1：从内层去噪到外层扩云。</strong><span>点云既提供控制，也带来误差；生成器联合 L 帧，但不是对三维一致性的硬保证。</span></p>
+  <p>公开入口的真实调用链是 <code>inference.py:__main__ → ViewCrafter.__init__ → setup_dust3r/setup_diffusion → load_initial_images/load_initial_dir → run_dust3r</code>；单视图再走 <code>nvs_single_view → generate_traj_* → run_render → render_pcd → run_diffusion</code>；扩散再走 <code>image_guided_synthesis → DDIMSampler.sample → ddim_sampling → p_sample_ddim → VIPLatentDiffusion.apply_model → DiffusionWrapper.forward → UNetModel.forward → decode_first_stage</code>。这个链条说明几何处理与扩散采样是先后串接，不是 hidden attention 中内嵌可微渲染。</p>
+</section>
+
+<section class="doc-block" id="dust3r-pointcloud">
+  <h2>3. 单图/稀疏视图点云：复制不是增加观测，全局对齐才是关键</h2>
+  <p>论文以 DUSt3R 为稠密 stereo 前端。两张输入 I<sup>0</sup>,I<sup>1</sup>∈R<sup>H×W×3</sup> 产生点图 O<sup>0,0</sup>,O<sup>1,0</sup>∈R<sup>H×W×3</sup> 和置信度 D<sup>0,0</sup>,D<sup>1,0</sup>∈R<sup>H×W</sup>；上标表示两个点图都表达在锚视图 I<sup>0</sup> 的坐标系。点图不是传统单目深度标量，而是每个像素直接对应 XYZ。点图乘上相应 RGB 后形成彩色点云。只有一张图时，代码复制同一张图并只改副本 <code>idx</code>，构造一对输入；这提供的是单目先验式点图，不是第二个真实视角，不能产生真实双目视差监督。</p>
+  <p>稀疏多图则不是只跑独立 pair 再拼接。<code>make_pairs(..., scene_graph='complete', symmetrize=True)</code> 先为每对无序图建两个方向的边，n 张图产生 n(n−1) 条有向 pair；<code>global_aligner(..., PointCloudOptimizer)</code> 和 <code>compute_global_alignment(init='mst')</code> 再优化相机、深度与尺度，使观测到同一坐标系。MST 是初始化，随后才是全局对齐。公开代码固定 <code>mode=PointCloudOptimizer</code>，旁边关于 PairViewer 的选择被注释掉，因此不要把单图也想成“只显示一对而不优化”。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · viewcrafter.py:47–59, 409–419 · 固定提交 97cdb863</span><pre><code>def run_dust3r(self, input_images, clean_pc=False):
+    pairs = make_pairs(input_images, scene_graph='complete',
+                       prefilter=None, symmetrize=True)
+    output = inference(pairs, self.dust3r, self.device,
+                       batch_size=self.opts.batch_size)
+    mode = GlobalAlignerMode.PointCloudOptimizer
+    scene = global_aligner(output, device=self.device, mode=mode)
+    loss = scene.compute_global_alignment(
+        init='mst', niter=self.opts.niter,
+        schedule=self.opts.schedule, lr=self.opts.lr)
+    self.scene = scene.clean_pointcloud() if clean_pc else scene
+
+# load_initial_images：单图的“第二视图”只是副本。
+images = load_images([image_dir], size=512, force_1024=True)
+if len(images) == 1:
+    images = [images[0], copy.deepcopy(images[0])]
+    images[1]['idx'] = 1</code></pre></div>
+  <a class="file-ref" href="https://github.com/Drexubery/ViewCrafter/blob/97cdb8634b28708cbd50912d57c52f23c5ffbf09/viewcrafter.py#L47-L59">固定源码：viewcrafter.py 第 47–59 行</a>
+  <p>这段代码把“训练视频扩散”和“测试时几何优化”分开：<code>compute_global_alignment</code> 的 loss 是点云/相机几何对齐，不是论文式 (3) 的视频噪声损失；其默认 niter=300、lr=0.01 属于公开 <code>infer_config.py</code>。单图复制还有一处实用陷阱：浅复制 list 不够，必须 <code>deepcopy</code> 图字典，否则改 idx 会同时改原字典。多张输入还要求至少两张，文件名按数值主干排序；非数字文件名会在排序转换时报错，这是接口约定，不应泛化成任意目录都能读。</p>
+</section>
+
+<section class="doc-block" id="intrinsics-depth">
+  <h2>4. 焦距、深度与坐标系：三个约定错一个，扩散也救不了机位</h2>
+  <p>论文假设主点在图像中心、像素为方形，于是内参只剩一个焦距 f。给定点图 O<sub>u,v</sub>=(X,Y,Z)，针孔投影应满足 u′≈fX/Z、v′≈fY/Z，其中 u′=u−W/2、v′=v−H/2。未知 f 可通过鲁棒加权优化求解：</p>
+  <div class="math-scroll"><div class="math">f* = argmin<sub>f</sub> Σ<sub>u,v</sub> D<sub>u,v</sub> ‖(u′,v′) − f·(O<sub>u,v,0</sub>, O<sub>u,v,1</sub>)/O<sub>u,v,2</sub>‖<span class="equation-number">(1)</span></div></div>
+  <p>D 是置信度权重，Z 是沿相机光轴的深度。直观地说，每个点给出“已见像素离中心多远”和“归一化平面位置应离中心多远”的比值；f 让二者总体最一致。Weiszfeld 迭代用距离倒数加权，降低离群点影响，而不是直接最小化 PSNR。公开 DUSt3R 子树中 <code>cloud_opt/init_im_poses.py:estimate_focal</code> 调用 <code>estimate_focal_knowing_depth(..., focal_mode='weiszfeld', min_focal=0.5, max_focal=3.5)</code>，且使用像素中心与图像尺寸约定；主点优化版还可能 <code>optimize_pp=True</code>，所以论文“中心主点”是方法说明，不能覆盖所有工程路径。</p>
+  <p>深度不是背景深度均值，而是 <code>depth[-1][H//2,W//2]</code> 或稀疏分支 <code>depth[0]</code> 的中心像素。轨迹半径 <code>radius=depth_center*center_scale</code> 决定绕转尺度。若中心恰好落在远处背景，相机会围绕错误尺度转动；若深度把近物推远，同一平移带来的视差会变小。DUSt3R 的坐标是 right-down-forward（RDF），PyTorch3D 这里要求 left-up-forward（LUF），代码通过旋转矩阵第 0、1 列取负完成转换，再求 c2w 的逆得到 w2c，并转置旋转以适配 PyTorch3D 行向量约定。只换轴、不求逆，或求逆后又用错行/列向量，都会导致轨迹反向。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>对象</th><th>公开接口</th><th>典型形状/单位</th><th>必须检查的不变量</th></tr></thead><tbody>
+    <tr><td>点图 / 点云</td><td><code>get_pts3d</code> / <code>render_pcd</code></td><td>每视图 [H,W,3] → [N,3]</td><td>点与颜色 mask 后数量一致；都在共同世界系</td></tr>
+    <tr><td>深度</td><td><code>get_depthmaps</code></td><td>[H,W]，光轴 z</td><td>正深度、中心像素有效；不是 RGB 归一化值</td></tr>
+    <tr><td>焦距/主点</td><td><code>get_focals/get_principal_points</code></td><td>标量 f 与 [2]，像素单位</td><td>f&gt;0，缩放图像时同步缩放 K</td></tr>
+    <tr><td>外参</td><td><code>get_im_poses</code></td><td>[n,4,4]，c2w</td><td>RᵀR=I、det R=1；w2c=c2w⁻¹</td></tr>
+    <tr><td>渲染条件</td><td><code>render_results</code></td><td>[L,H,W,3]，[0,1]</td><td>帧序与 C 一致；黑色有效像素不等于未知 mask</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="doc-block" id="explicit-render">
+  <h2>5. 显式渲染条件：点云的洞也是信息，但不能把黑像素当 mask</h2>
+  <p>设当前点云是 𝒫={(X<sub>n</sub>,r<sub>n</sub>)}，第 l 个相机的内参和外参为 K<sub>l</sub>,[R<sub>l</sub>|t<sub>l</sub>]。概念上的投影为 <code>q=K(RX+t)</code>，像素是 (q<sub>x</sub>/q<sub>z</sub>,q<sub>y</sub>/q<sub>z</sub>)。这解释了为什么 C 不需要变成高位姿 embedding：它已经在生成器外部变成图像变化。公开实现不是手写散点循环，而使用 <code>Pointclouds(points=[pts], features=[col]).extend(views)</code>，把同一组点扩展成 L 个视图后送入 <code>PointsRenderer</code>。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · viewcrafter.py:61–84；utils/pvd_utils.py:345–361 · 点云条件构造</span><pre><code>pts = torch.from_numpy(np.concatenate(
+    [p for p in to_numpy(pts3d)])).view(-1, 3).to(device)
+col = torch.from_numpy(np.concatenate(
+    [p for p in to_numpy(imgs)])).view(-1, 3).to(device)
+point_cloud = Pointclouds(points=[pts], features=[col]).extend(views)
+images = renderer(point_cloud)                 # [L,H,W,3]
+if nbv:
+    color_mask = torch.ones(col.shape).to(device)
+    point_cloud_mask = Pointclouds(points=[pts], features=[color_mask])
+    view_masks = renderer(point_cloud_mask.extend(views))
+
+raster_settings = PointsRasterizationSettings(
+    image_size=image_size, radius=0.01,
+    points_per_pixel=10, bin_size=0)
+renderer = PointsRenderer(
+    rasterizer=PointsRasterizer(cameras=cameras,
+                                raster_settings=raster_settings),
+    compositor=AlphaCompositor())</code></pre></div>
+  <a class="file-ref" href="https://github.com/Drexubery/ViewCrafter/blob/97cdb8634b28708cbd50912d57c52f23c5ffbf09/utils/pvd_utils.py#L345-L361">固定源码：setup_renderer 的真实参数</a>
+  <p>半径 0.01 和每像素 10 点是这份源码事实，不能套用任意别的点云渲染器。<code>AlphaCompositor</code> 叠加投影像素，空洞和几何畸变留在 RGB 条件里。论文推理时还把轨迹中参考视图的粗糙渲染替换为真实 I<sup>ref</sup>，把可靠细节直接钉在相应帧；公开单图代码固定 <code>render_results[0]=img_ori</code>，若文本轨迹最后回到零位姿，再替换末帧。训练时则随机选一个帧位 <code>frameid</code>，将 <code>video_cond[:,frameid]</code> 换成真实视频帧，使模型学会把参考细节传播到其他视图。</p>
+  <p>注意 <code>run_render(..., nbv=False)</code> 硬编码把 nbv 关闭，候选 mask 的一个调用实际上拿不到 mask；单图 NBV 初轮却立即对返回值 <code>viewmask.sum</code>，存在 <code>None</code> 风险。这不是通过理论能消除的细节，应作为入口审计项。另一个概念风险是从 render RGB 反推 mask：全黑区域可能既有真实黑色点也有无点背景。源码在 nbv=True 时另渲染全 1 特征正是为了独立得到覆盖信息。可复现系统应显式保存 <code>unknown_mask</code>、点数、最近深度与源视图索引。</p>
+  <h3>5.1 为什么不用 Plücker，为什么不只用 NeRF？</h3>
+  <p>Plücker 坐标给每像素一条射线 (o×d,d)，六通道可以描述机位，但同一条射线对任何场景都相同；网络仍需从参考图隐式推断三维并投射纹理。点云渲染则已把参考内容放到目标像素附近，因此控制更直接。论文的等结构消融中，Plücker 的 LPIPS/PSNR/SSIM 为 0.370/17.51/0.546，点云为 0.270/20.25/0.649，R<sub>dist</sub> 也从 2.688 降至 0.552；这些是论文报告，不是本文实测。纯 NeRF 虽能做连续辐射场，但极稀疏输入下没有未知区域监督，且通常需逐场景优化；ViewCrafter 让生成先验承担不可观测内容。代价是点云条件若严重错误，会强烈诱导错误的结构。</p>
+</section>
+
+<section class="doc-block" id="latent-conditioning">
+  <h2>6. 双条件注入：点云走 channel concat，参考图走 cross-attention</h2>
+  <p>像素视频 x∈R<sup>B×3×L×H×W</sup> 和条件 P 同形。冻结的 2D VAE 逐帧编码，空间边长缩为 1/8，通道为 4，再乘 scale_factor=0.18215，得到 z,ẑ∈R<sup>B×4×L×h×w</sup>。z 是要加噪的视频真值，ẑ 是不加噪、始终对齐各帧的点云条件。扩散输入是 <code>cat([z_t, ẑ], dim=1)</code>，故 in_channels=8、out_channels=4；输出只还原视频潜变量，不额外生成点云。</p>
+  <p>另一条路径负责语义。训练 <code>VIPLatentDiffusion.get_batch_input</code> 从 batch 的 <code>frameid</code> 取真实参考帧，经冻结的 FrozenOpenCLIPImageEmbedderV2 和可训练 Resampler，拼到文本 embedding 的序列维。公开推理 <code>image_guided_synthesis</code> 则固定 <code>condition_index=[0]</code>，从 videos 的第 0 帧取参考，text_input=False 时用空文本。Resampler 配置输入 embedding_dim=1280、输出 1024、depth=4、num_queries=16；其 <code>video_length=16</code> 会令 learnable queries 实际为 16×16=256 个。对单张图而言这里仍可产生固定长度 context，但不等于把 25 帧分别做图像语义条件。时间维条件对齐主要由 ẑ 完成。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · lvdm/models/ddpm3d.py:1251–1319, 1426–1443 · 条件来自哪里、拼在哪里</span><pre><code>x = super().get_input(batch, 'video')       # [B,3,L,H,W]
+z = self.encode_first_stage(x)               # [B,4,L,H/8,W/8]
+x_cond = super().get_input(batch, 'video_cond')
+z_cond = self.encode_first_stage(x_cond)     # 点云渲染，未加噪
+cond_frame_index = super().get_input(batch, 'frameid').tolist()
+img = torch.cat([x[i:i+1, :, int(idx), ...]
+                 for i, idx in enumerate(cond_frame_index)], dim=0)
+img_emb = self.image_proj_model(self.embedder(img))
+cond['c_concat'] = [z_cond]
+cond['c_crossattn'] = [torch.cat([prompt_imb, img_emb], dim=1)]
+
+# DiffusionWrapper.forward, hybrid 分支
+xc = torch.cat([x] + c_concat, dim=1)         # channel: 4+4=8
+cc = torch.cat(c_crossattn, 1)                # token sequence
+out = self.diffusion_model(xc, t, context=cc, **kwargs)</code></pre></div>
+  <a class="file-ref" href="https://github.com/Drexubery/ViewCrafter/blob/97cdb8634b28708cbd50912d57c52f23c5ffbf09/lvdm/models/ddpm3d.py#L1250-L1319">固定源码：VIPLatentDiffusion.get_batch_input</a>
+  <p>梯度路径需要分开读。VAE 编码有 <code>@torch.no_grad()</code>，OpenCLIP 图像/文本编码器设置 <code>requires_grad=False</code>；z、ẑ 与 CLIP 特征都不向这些冻结模块反传。噪声损失的梯度进入视频 U-Net 和可训练 image_proj_model，并可通过 image_proj_model 的计算图影响其参数，但到冻结 embedder 为止。公开 <code>configure_optimizers</code> 使用 AdamW，并把 U-Net 与 image projector 加入 params；README 只有推理命令，没有训练启动器，因此不能据此宣称已完整复现论文分布式训练。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>张量（B=1,L=25,H=576,W=1024）</th><th>形状</th><th>作用</th><th>是否加噪/主要梯度</th></tr></thead><tbody>
+    <tr><td>renderings → videos</td><td>[25,576,1024,3] → [1,3,25,576,1024]</td><td>点云条件</td><td>不加噪；推理无梯度</td></tr>
+    <tr><td>视频真值 x</td><td>[1,3,25,576,1024]</td><td>训练目标</td><td>先 VAE 编码，再加噪</td></tr>
+    <tr><td>z, ẑ, z<sub>t</sub></td><td>[1,4,25,72,128]</td><td>视频、点云条件、噪声状态</td><td>仅 z<sub>t</sub> 含 t 时刻噪声</td></tr>
+    <tr><td>U-Net 输入</td><td>[1,8,25,72,128]</td><td>几何条件与状态融合</td><td>梯度更新 U-Net</td></tr>
+    <tr><td>空间层视图</td><td>(B·L,C,h,w)=[25,C,72,128]</td><td>卷积与空间注意力</td><td>逐帧空间处理</td></tr>
+    <tr><td>时间层视图</td><td>[B,C,L,h,w]</td><td>跨 25 帧 self-attention</td><td>非因果、双向可见</td></tr>
+    <tr><td>网络/解码输出</td><td>[1,4,25,72,128] → [1,3,25,576,1024]</td><td>v 预测 → RGB 视频</td><td>训练输出监督；推理解码无梯度</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="doc-block" id="unet-temporal">
+  <h2>7. 视频 U-Net：空间细节和跨帧对应为何必须分开看</h2>
+  <p>配置中的 U-Net 是二维空间卷积加时间模块，而不是一次把 L×H×W 展平做全局注意力。<code>UNetModel.forward</code> 先记录 b 和视频帧数 t，把 timestep embedding、fps embedding 都 repeat_interleave t 次，再将输入从 [b,c,t,h,w] 变为 [(b·t),c,h,w]。空间 ResBlock/SpatialTransformer 在此视图下处理每一帧；遇到 TemporalTransformer 时，<code>TimestepEmbedSequential</code> 再恢复 [b,c,t,h,w]，时间注意力返回后折回 [(b·t),c,h,w]。这不是形状装饰：它让空间层共享 2D 权重，同时让同一空间位置可以读取所有帧。</p>
+  <p>公开配置 model_channels=320、channel_mult=(1,2,4,4)、num_res_blocks=2，attention_resolutions=(4,2,1)，num_head_channels=64。通道随下采样从 320 到 640、1280、1280，U-Net skip connection 在上采样前 concat 编码端特征。temporal_conv=True、temporal_attention=True、temporal_selfatt_only=True、use_causal_attention=False。非因果意味着当前帧能看过去和未来，这适合已知整条相机轨迹的离线新视角生成，但不是流式在线相机模型。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · lvdm/modules/networks/openaimodel3d.py:36–48, 548–602 · 时间轴真实重排</span><pre><code># TimestepEmbedSequential.forward
+elif isinstance(layer, TemporalTransformer):
+    x = rearrange(x, '(b f) c h w -> b c f h w', b=batch_size)
+    x = layer(x, context)
+    x = rearrange(x, 'b c f h w -> (b f) c h w')
+
+# UNetModel.forward
+b, _, t, _, _ = x.shape
+emb = self.time_embed(timestep_embedding(timesteps, self.model_channels))
+emb = emb.repeat_interleave(repeats=t, dim=0)
+context = context.repeat_interleave(repeats=t, dim=0)  # 单 context 分支
+x = rearrange(x, 'b c t h w -> (b t) c h w')
+for module in self.input_blocks:
+    h = module(h, emb, context=context, batch_size=b)
+    hs.append(h)
+h = self.middle_block(h, emb, context=context, batch_size=b)
+for module in self.output_blocks:
+    h = torch.cat([h, hs.pop()], dim=1)
+    h = module(h, emb, context=context, batch_size=b)
+y = rearrange(self.out(h), '(b t) c h w -> b c t h w', b=b)</code></pre></div>
+  <a class="file-ref" href="https://github.com/Drexubery/ViewCrafter/blob/97cdb8634b28708cbd50912d57c52f23c5ffbf09/lvdm/modules/networks/openaimodel3d.py#L548-L603">固定源码：UNetModel.forward</a>
+  <p>训练消融支持同时训练空间和时间层：只训练空间层时 LPIPS/PSNR/SSIM 为 0.301/18.82/0.595，完整策略为 0.280/19.52/0.615。合理解释是点云虽然给了逐帧对应，时间层仍需学习处理空洞被逐渐揭示、纹理跨帧迁移和错误点云的不一致。这个消融没有证明“任意时间注意力都足够”，也没有独立分离时间卷积与时间注意力的贡献。配置还有硬编码 context 长度 <code>77+t*16</code> 的特殊分支；自定义文本长度、帧数或 projector queries 时必须检查是否落入正确分支，而不能假定所有输入通用。</p>
+  <p>成本也来自这些形状。若直接在最高 latent 分辨率做全局空间注意力，每帧 token 为 72×128=9216，注意力矩阵每头已是 9216²；25 帧还会复制。实际 U-Net 在多个下采样分辨率安排注意力以控制开销，但高分辨率 25 帧仍很重。README 报告 ViewCrafter_25 在 40GB A100、50 DDIM steps、perframe_ae=True 时 23.5GB、120 秒，16 帧版为 18.3GB、75 秒；这是作者环境，不是普遍保证。</p>
+</section>
+
+<section class="doc-block" id="diffusion-objective">
+  <h2>8. 从论文 ε 目标到发布配置 v 目标：同一扩散，两种参数化</h2>
+  <p>论文先用 z<sub>t</sub>=α<sub>t</sub>z<sub>0</sub>+σ<sub>t</sub>ε，α²+σ²=1 描述前向加噪。训练从 t∼U(0,1) 与标准高斯 ε 采样，学习 ε<sub>θ</sub>(z<sub>t</sub>,t,ẑ,I<sup>ref</sup>) 逼近 ε。直观上，ẑ 告诉网络每一帧应该保留哪些布局，I<sup>ref</sup> 提供外观，z<sub>t</sub> 中受损的视频内容迫使网络学习“在点云不完全可靠时如何联合修复”。VAE 不参与扩散损失，最终 RGB 监督不是直接在像素空间计算。</p>
+  <div class="math-scroll"><div class="math">L<sub>ε</sub> = E<sub>t,ε</sub> ‖ε<sub>θ</sub>(z<sub>t</sub>,t,ẑ,I<sup>ref</sup>)−ε‖²<span class="equation-number">(2)</span></div></div>
+  <p>但固定提交的 YAML 明确是 <code>parameterization: "v"</code>，p_losses 对应 <code>target=get_v(x_start,noise,t)</code>。令 a=√ᾱ<sub>t</sub>=α<sub>t</sub>，s=√(1−ᾱ<sub>t</sub>)=σ<sub>t</sub>，则 z<sub>t</sub>=az<sub>0</sub>+sε，速度变量定义为 v=aε−sz<sub>0</sub>。由同一个 z<sub>t</sub> 和 v 可解回：</p>
+  <div class="math-scroll"><div class="math">v = aε−sz<sub>0</sub>； ε̂ = a·v<sub>θ</sub>+s·z<sub>t</sub>； ẑ<sub>0</sub> = a·z<sub>t</sub>−s·v<sub>θ</sub><span class="equation-number">(3)</span></div></div>
+  <p>验证第二式：az<sub>t</sub>−sv=a(az<sub>0</sub>+sε)−s(aε−sz<sub>0</sub>)=(a²+s²)z<sub>0</sub>=z<sub>0</sub>。所以 v 与 ε 在理想网络下可以互相转换，但张量监督数值不同；把 v 输出直接代入 <code>(z_t−s·output)/a</code> 就错用了 ε 公式。公开 DDIMSampler 在 parameterization=v 时分别调用 <code>predict_eps_from_z_and_v</code> 和 <code>predict_start_from_z_and_v</code>，正是避免这个错误。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · lvdm/models/ddpm3d.py:305–313, 740–781 · 当前训练目标</span><pre><code>def get_v(self, x, noise, t):
+    return (extract_into_tensor(self.sqrt_alphas_cumprod, t, x.shape) * noise
+            - extract_into_tensor(self.sqrt_one_minus_alphas_cumprod,
+                                  t, x.shape) * x)
+
+def p_losses(self, x_start, cond, t, noise=None, **kwargs):
+    noise = default(noise, lambda: torch.randn_like(x_start))
+    x_noisy = self.q_sample(x_start=x_start, t=t, noise=noise)
+    model_output = self.apply_model(x_noisy, t, cond, **kwargs)
+    if self.parameterization == 'eps':
+        target = noise
+    elif self.parameterization == 'v':
+        target = self.get_v(x_start, noise, t)
+    loss_simple = self.get_loss(model_output, target, mean=False).mean([1,2,3,4])
+    loss = self.l_simple_weight * loss_simple.mean()
+    return loss, loss_dict  # 省略日志/VLB 项</code></pre></div>
+  <a class="file-ref" href="https://github.com/Drexubery/ViewCrafter/blob/97cdb8634b28708cbd50912d57c52f23c5ffbf09/lvdm/models/ddpm3d.py#L740-L784">固定源码：p_losses 的 reduction 与 target</a>
+  <p>公开基类默认 loss_type=l2，逐样本先对 C,L,h,w 求均值，再对 batch 求均值，避免把高分辨率维度直接 sum 成尺度依赖。original_elbo_weight 默认 0，learn_logvar 默认 False，use_ema 在 YAML 中为 False。因此“EMA 平滑权重”“学习 logvar”不能写成 ViewCrafter 当前训练事实。配置还有 rescale_betas_zero_snr=True、1000 个训练时刻，以及 use_dynamic_rescale=True；这些比论文式 (1)–(3) 更接近发布模型，但训练启动、精度策略、完整超参数组合仍需以未公开的训练配置为准。</p>
+</section>
+
+<section class="doc-block" id="training-data">
+  <h2>9. 训练数据构造：632,152 对不是 632,152 段任意视频</h2>
+  <p>论文把 DL3DV 与 RealEstate10K 视频切成 25 帧 clip。对每段，先用 DUSt3R 估计相机轨迹和每帧全局对齐点云，随机选择由视频帧构造的点云，再沿估计轨迹用 PyTorch3D 渲染，得到与真实视频逐帧对应的 P/I 对，共 632,152 对。关键是 <strong>P 的相机轨迹与 I 相同</strong>：模型才有目标视角监督；同时 P 只来自随机参考观测，有自然空洞，不要求人工生成损坏 mask。每段至少有一个位置放真实参考帧，以训练跨视角细节搬运。</p>
+  <p>公开 <code>lvdm/data/DL3DV_dust3r.py</code> 实际读 metadata 中的 <code>oripath</code>（真值视频）和 <code>videopath</code>（条件视频），说明点云对被预先准备为另一组视频文件，而不是每次 __getitem__ 内运行 DUSt3R/PyTorch3D。两条 VideoReader 用相同 frame_indices，保证帧对齐；默认 start_idx=0、frame_stride=1，若视频短于 L 或读取失败就递增 index。输出 x,x_cond 都变为 [C,L,H,W]，从 uint8 映射到 [−1,1]，随后只将 x_cond 的 frameid 替换为 x 的同一帧。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · lvdm/data/DL3DV_dust3r.py:136–164 · 已预处理点云对与参考帧覆盖</span><pre><code>frame_indices = [start_idx + frame_stride*i
+                 for i in range(self.video_length)]
+frames = video_reader.get_batch(frame_indices)
+frames_cond = cond_video_reader.get_batch(frame_indices)
+frames = torch.tensor(frames.asnumpy()).permute(3,0,1,2).float()
+frames_cond = torch.tensor(frames_cond.asnumpy()).permute(3,0,1,2).float()
+frames = (frames / 255 - 0.5) * 2
+frames_cond = (frames_cond / 255 - 0.5) * 2
+frames_cond[:, frameid, :, :] = frames[:, frameid, :, :]
+return {'video': frames, 'caption': caption, 'path': video_path,
+        'fps': 10, 'frame_stride': frame_stride,
+        'video_cond': frames_cond, 'frameid': frameid}</code></pre></div>
+  <a class="file-ref" href="https://github.com/Drexubery/ViewCrafter/blob/97cdb8634b28708cbd50912d57c52f23c5ffbf09/lvdm/data/DL3DV_dust3r.py#L98-L164">固定源码：DL3DV_dust3r 数据读取</a>
+  <p>公开数据类有强烈的发布接口限制：<code>load_raw_resolution=False</code> 分支写了 <code>NotImplementedError("Must use load_raw_resolution=True")</code>；frame_stride 随后被强制为 1；异常捕获后不断换样本，数据全坏时可能长循环。它还继承名为 WebVid 的 Dataset，这个类名不代表论文只用了 WebVid。复现时不要按文件名猜数据来源，也不要声称仓库附带 632,152 对生成器或数据清单；源码树没有这一预处理脚本。</p>
+  <h3>9.1 两阶段优化与参数冻结</h3>
+  <p>论文第一阶段在 320×512、L=25 训练整个视频 U-Net 50,000 iter，lr=5×10⁻⁵、mini-batch 16；第二阶段在 576×1024 仅微调空间层（2D Conv 与 spatial attention）5,000 iter，lr=1×10⁻⁵、有效 mini-batch 16。VAE 始终冻结。公开配置还支持 <code>fix_temporal</code>：用正则选择 temporal 参数并设 requires_grad=False，再把其余参数交给 AdamW；image projector 可训练。可是 inference YAML 的 temporal_length 仍为 16，且 25 帧 checkpoint 的实际结构来自权重与共享实现，不应只凭 YAML 判断训练窗口为 16。</p>
+  <p>直接高分辨率训练的消融为 LPIPS/PSNR/SSIM=0.314/18.55/0.582，渐进策略为 0.280/19.52/0.615。设计理由是先在较低分辨率学几何条件与跨帧生成，再把容量集中在高分辨率空间细节，而不是一开始承担高分辨率时空联合优化。16 帧模型为 0.289/19.07/0.610，25 帧略好；相同视角范围内更多帧使单步视角变化更小，有利于一致性，但训练和采样成本上升。这里没有单独证明“渐进训练节省多少显存”，论文只报告质量比较。</p>
+</section>
+
+<section class="doc-block" id="training-algorithm">
+  <h2>10. 完整训练算法：从一对视频到反向梯度，逐步不走样</h2>
+  <p>下面把论文和真实模型类合成一个<strong>教学训练流程</strong>，它覆盖条件、mask/随机参考、loss 与冻结，但不是作者发布的训练启动脚本。假定 point-pair 预处理已经完成，且使用公开 VIPLatentDiffusion 的接口。注意公开 <code>get_batch_input</code> 受 <code>@torch.no_grad()</code> 装饰，编码与条件准备无梯度，但返回的 z 和 cond 后续进入 p_losses，U-Net/projector 的梯度是否正常经过 projector 取决于该 no_grad 的作用域：这里 projector 调用也在此装饰函数内，意味着即使其参数 requires_grad=True，本次前向不会建立 projector 的梯度图。这一细节非常重要，不能仅凭 configure_optimizers 把 projector 加进 optimizer 就说它一定被有效更新。需要真实训练日志或去掉/重定位装饰器的训练版本来确认。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方训练脚本：按公开张量接口重写，以便检查冻结和条件路径</span><pre><code># 仅解释论文训练步骤，不可据此宣称复现 checkpoint。
+for batch in train_loader:                    # x,x_cond: [B,3,25,H,W]
+    with torch.no_grad():
+        z = vae_encode(batch['video'])        # [B,4,25,H/8,W/8]
+        z_cond = vae_encode(batch['video_cond'])
+    t = torch.randint(0, 1000, (z.shape[0],), device=z.device)
+    eps = torch.randn_like(z)
+    z_t = sqrt_alpha_bar[t] * z + sqrt_one_minus_alpha_bar[t] * eps
+
+    # 教学上显式将 projector 前向移出 no_grad，确保它可学习。
+    # 官方 get_batch_input 的装饰器差异必须另行审计，不能静默忽略。
+    ref = gather_reference(batch['video'], batch['frameid'])
+    with torch.no_grad():
+        text_tokens = text_clip(batch['caption'])
+        image_features = image_clip(ref)
+    image_tokens = image_projector(image_features)
+    cond = {'c_concat': [z_cond],
+            'c_crossattn': [torch.cat([text_tokens, image_tokens], dim=1)]}
+    pred_v = unet_with_hybrid_wrapper(z_t, t, cond)
+    target_v = sqrt_alpha_bar[t] * eps - sqrt_one_minus_alpha_bar[t] * z
+    loss = (pred_v - target_v).square().mean()
+    optimizer.zero_grad(set_to_none=True)
+    loss.backward()
+    optimizer.step()                         # 训练 U-Net；VAE/CLIP 不在其中
+# 高分辨率第二阶段：冻结 temporal 参数，仅更新空间层（以及经确认的可训练条件投影）。
+# 生产实现还需 gradient accumulation、DDP、混合精度、日志、权重保存与校验。</code></pre></div>
+  <p>完整复现的次序应为：(1) 生成并检查 paired videos 与 frameid；(2) 实例化 VAE/CLIP/U-Net/Resampler，加载 DynamiCrafter 初始化；(3) 固定 VAE/CLIP，设置 320×512 全 U-Net 训练；(4) 随机采样 t 和 noise，构造 z<sub>t</sub>，以 p=uncond_prob 的随机数进行文本/图像条件 dropout；(5) 前向与 v/ε 目标 loss，反传并 AdamW step；(6) 转 576×1024，冻结 temporal 参数并微调空间层；(7) 保存权重、配置、代码提交和数据统计。这里所谓 condition dropout 在源码中不是一个简单 5%：LatentVisualDiffusion 用随机数区间分别做空文本、零图像、两者都丢，具体区间与 uncond_prob=0.05 配合，需逐行实现。</p>
+  <p>上述教学代码有意把 projector 从 no_grad 中移出，属于<strong>建议的可训练实现</strong>，不是宣称官方训练有误。可能的解释包括训练时使用了不同代码路径、装饰器继承变化或 projector 实际未学习；静态审查只能指出当前文件的风险。若该层随机初始化又被 <code>torch.no_grad</code> 包住，损失不会更新它。排查应在训练一个 step 前后比较 <code>image_proj_model</code> 权重，并打印 <code>named_parameters</code> 的 requires_grad 与实际 grad，而非只看 optimizer 参数数量。</p>
+</section>
+
+<section class="doc-block" id="inference-sampling">
+  <h2>11. 完整推理：从纯噪声到 25 帧，不是从点云潜变量开始去噪</h2>
+  <p>推理与训练最大的区别是没有真实视频 x。<code>run_diffusion</code> 将 renderings 从 [L,H,W,3] 变为 [1,3,L,H,W]，并映射到 [−1,1]；<code>image_guided_synthesis</code> 对全部条件帧 VAE 编码为 ẑ。参考图 img=videos[:,:,0] 经 CLIP+projector 得图像 context，文本默认是 "Rotating view of a scene"（参数 text_input 的默认值在 argparse 中是 True，README 脚本不显式关闭它）。<strong>初始扩散状态 z<sub>T</sub> 是标准高斯</strong>，不是 ẑ，也不是点云渲染的加噪反演；ẑ 每一步都作为 concat 条件输入。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · utils/diffusion_utils.py:117–200；viewcrafter.py:93–106 · 推理条件装配</span><pre><code>videos = (renderings * 2. - 1.).permute(3,0,1,2).unsqueeze(0)
+# image_guided_synthesis:
+img = videos[:, :, condition_index[0]]          # 公开推理参考帧固定为 0
+img_emb = model.image_proj_model(model.embedder(img))
+cond_emb = model.get_learned_conditioning(prompts)
+cond = {'c_crossattn': [torch.cat([cond_emb, img_emb], dim=1)]}
+z = get_latent_z(model, videos)                 # 全部 25 帧点云条件
+cond['c_concat'] = [z]
+# uncond 替换文本/图像语义，但 z_cond 仍保留。
+uc = {'c_crossattn': [torch.cat([uc_emb, uc_img_emb], dim=1)],
+      'c_concat': [z]}
+samples, _ = ddim_sampler.sample(S=ddim_steps, conditioning=cond,
+    shape=noise_shape[1:], unconditional_conditioning=uc,
+    unconditional_guidance_scale=unconditional_guidance_scale,
+    eta=ddim_eta, mask=None, x0=None, fs=fs,
+    timestep_spacing=timestep_spacing,
+    guidance_rescale=guidance_rescale)
+batch_images = model.decode_first_stage(samples)</code></pre></div>
+  <a class="file-ref" href="https://github.com/Drexubery/ViewCrafter/blob/97cdb8634b28708cbd50912d57c52f23c5ffbf09/utils/diffusion_utils.py#L117-L201">固定源码：image_guided_synthesis</a>
+  <p>每次 DDIM 前向分别计算条件与无条件 v 输出，默认 guidance scale=7.5：<code>v_guided=v_uncond+s(v_cond−v_uncond)</code>，再做 guidance_rescale。两条分支都保留 ẑ，因此它不是“无条件放弃几何”，而是主要对文本/参考图语义做 CFG。若要分别控制图像与文本，代码另有 multiple_cond_cfg sampler；默认关闭，不能把三分支 CFG 当默认路径。随后 v 转为 ε̂ 与 ẑ<sub>0</sub>，以 uniform_trailing 时间步、ddim_eta=1.0 默认进行 50 步采样，最后逐帧 VAE 解码。</p>
+  <div class="math-scroll"><div class="math">z<sub>prev</sub> = √ᾱ<sub>prev</sub> ẑ<sub>0</sub> + √(1−ᾱ<sub>prev</sub>−σ<sub>DDIM</sub>²) ε̂ + σ<sub>DDIM</sub> η<span class="equation-number">(4)</span></div></div>
+  <p>式 (4) 中 η 是新采样的噪声符号，不要与 DDIM 超参数 eta 混淆；eta=0 时方向确定且不再加随机项，eta=1 保留随机性。公开实现还对 pred_x0 乘 <code>prev_scale_t/scale_t</code> 做 dynamic rescale。完整顺序是：载入模型并 eval→固定 seed→DUSt3R→轨迹→渲染→替换参考 RGB→编码条件→采样 z<sub>T</sub>→逐时刻双前向 CFG→v 转换→DDIM→VAE decode→clamp 到 [−1,1]→存 mp4。<code>noise_shape=[bs,4,L,H/8,W/8]</code>，不是把 batch、time 顺序任意交换。</p>
+  <p><code>mask=None,x0=None</code> 表示默认没有 RePaint 式每步强制已知区域回写；参考图替换发生在渲染条件中，生成后的第 0 帧并不由 sampler 数学上强制等于输入。因此如果输出首帧漂移，先检查条件覆盖和 CFG，而不是寻找不存在的 latent known-region mask。公开 <code>setup_diffusion</code> 还强制 use_checkpoint=False，以规避 DeepSpeed 后端错误；推理虽在 no_grad 下，不应把训练配置 use_checkpoint=True 当成实际入口状态。</p>
+</section>
+
+<section class="doc-block" id="sparse-views">
+  <h2>12. 稀疏视图推理：多参考不是把全部 CLIP 向量简单平均</h2>
+  <p>公开 <code>sparse_view_interp</code> 先在所有参考图之间做全局 DUSt3R 对齐，再对相邻参考机位插值。两段时总帧数为 2×(25−1)+1=49，第 0 和 24 帧用真实参考覆盖；随后分别渲染/生成第 0:25 和第 24:49 两个 25 帧 clip。两段都独立从噪声采样，且当前 <code>run_diffusion</code> 的参考固定 condition_index=0，所以第二段的语义参考是该段首帧，即前一参考图，而不是同时注入两个参考图。最后代码直接 <code>torch.cat</code> 两段，得到 50 帧，共享边界重复一次；这不是无缝去重后的 49 帧。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · viewcrafter.py:236–279 · 稀疏视图分段与帧索引</span><pre><code>camera_traj, num_views = generate_traj_interp(
+    c2ws, H, W, focals, principal_points,
+    self.opts.video_length, self.device)
+render_results, _ = self.run_render(pcd, imgs, masks, H, W,
+                                    camera_traj, num_views)
+for i in range(len(self.img_ori)):
+    render_results[i * (self.opts.video_length - 1)] = self.img_ori[i]
+for i in range(len(self.img_ori) - 1):
+    start = i * (self.opts.video_length - 1)
+    clip = render_results[start : self.opts.video_length + start]
+    diffusion_results.append(self.run_diffusion(clip))
+diffusion_results = torch.cat(diffusion_results)  # 共享端点没有 pop</code></pre></div>
+  <a class="file-ref" href="https://github.com/Drexubery/ViewCrafter/blob/97cdb8634b28708cbd50912d57c52f23c5ffbf09/viewcrafter.py#L236-L279">固定源码：nvs_sparse_view_interp</a>
+  <p>当输入正好两张图时，代码不使用置信度/背景 mask；更多图则根据 min_conf_thr 和深度阈值筛点。<code>bgs_mask</code> 用 <code>dpt &gt; bg_trd*(max(dpt[40:-40,:])+min(...))</code> 与置信 mask 做布尔相加，背景阈值越高，保留越少、洞可能越多。论文稀疏视图模型强调随机参考位置带来的任意参考数适应性，但公开推理代码只显式消费一个 condition_index；点云分支当然融合所有输入，但语义 cross-attention 不是对所有参考的通用集合编码。这是“论文目标”和“公开推理实现”必须分开的地方。</p>
+  <p>评价时还有一个容易误解的路径：<code>nvs_single_view_eval</code> 先用整段测试帧估计目标相机轨迹，再<strong>只复制第一张</strong>重建点云，最后沿已估计轨迹生成。这意味着单图 NVS 评价允许用测试视频恢复相机，却不能用它们提供外观点云。它不是纯粹未知目标轨迹的任务设定；跨方法比较应确认各 baseline 是否获得同类轨迹信息，并遵循论文对生成图像做方形裁剪的协议。</p>
+</section>
+
+<section class="doc-block" id="nbv-iterative">
+  <h2>13. 遮挡、空洞与长轨迹：NBV 是“适度暴露未知”，不是洞越大越好</h2>
+  <p>固定窗口长度不能无限增加：时间注意力、U-Net 激活与多步采样都随 L 增长，稳定性也会下降。外层迭代因此从当前机位出发，在点云原点周围的前向四分之一球面上选下一最佳视图 NBV。半径取参考图中心像素深度，候选 C<sub>can</sub> 有 K 个。对每个候选先只渲染 mask M<sub>C</sub>，1 表示遮挡/缺失，0 表示有点；令 h=sum(M)/(WH)。论文效用函数：</p>
+  <div class="math-scroll"><div class="math">F(C)=h（h&lt;Θ）； F(C)=1−h（h&gt;Θ）； C<sub>nbv</sub>=argmax F(C)<span class="equation-number">(5)</span></div></div>
+  <p>它是一条以 Θ 为峰值的折线。h≈0 表示新机位几乎没揭示未知区，移动价值低；h 适中则既有已知内容可锚定，又有新洞可补；h 接近 1 则几乎整个视图都未知，视频模型缺少可靠条件。F 不是不确定性熵，也没有可学习参数，是对“可补全的新信息”的几何启发式。选完 C<sub>nbv</sub> 后，从 C<sub>curr</sub> 插值短轨迹，一次生成 L 帧，再用生成视图与当前点云对齐扩云，重复到 N 个预测机位。论文消融使用 N=3、K=5、Θ=0.6，左右搜索各一次；预定义圆周轨迹每次 20°，定性上不如 NBV 补洞。</p>
+  <div class="doc-warning"><strong>源码审计：公开 NBV 的排序方向与论文公式不一致。</strong><code>nvs_sparse_view</code> 的 nbv 分支构造全 1 特征渲染 mask，然后 <code>nbv_id=torch.argmin(viewmask.sum(...))</code>；如果有效像素保留为 1、无点为 0，则 sum 越小洞越多，argmin 倾向最大洞，而论文 M 的定义相反、目标又是 argmax F。初次单图分支还用 <code>run_render</code> 强制 nbv=False 后求 viewmask.sum。不能把这两处包装成公式 (5) 的忠实实现；复现前需保存数值 mask、确认 compositor 的背景值，并明确修复/报告方向。</div>
+  <div class="code-block"><span class="code-label">官方源码节选 · viewcrafter.py:207–234, 357–382 · 公开迭代逻辑（保留方向供审计）</span><pre><code>candidate_poses, thetas, phis = generate_candidate_poses(
+    c2ws[-1:], H, W, focals[-1:], principal_points[-1:],
+    self.opts.d_theta[0], self.opts.d_phi[0], num_candidates=3,
+    device=self.device)
+_, viewmask = self.run_render(pcd, imgs, masks, H, W,
+                              candidate_poses, 3, nbv=True)
+nbv_id = torch.argmin(viewmask.sum(dim=[1,2,3])).item()
+# 注意：这不是论文 F(C) 的 argmax，不能直接视为同一算法。
+for itr in range(max_itr):  # max_itr=3，sample_rate=6
+    if itr == 0:
+        diffusion_results_itr = self.nvs_single_view()
+    else:
+        for i in range(6, diffusion_results_itr.shape[0], 6):
+            self.images.append(get_input_dict(
+                diffusion_results_itr[i:i+1], idx))
+            idx += 1
+        self.run_dust3r(input_images=self.images, clean_pc=True)
+        diffusion_results_itr = self.nvs_sparse_view(itr)</code></pre></div>
+  <a class="file-ref" href="https://github.com/Drexubery/ViewCrafter/blob/97cdb8634b28708cbd50912d57c52f23c5ffbf09/viewcrafter.py#L357-L382">固定源码：nvs_single_view_nbv</a>
+  <p>公开扩云不是简单将生成像素和上一批点 concat：每轮从 25 帧中每隔 6 帧取生成帧，追加到原始/历史 images，再完整调用 DUSt3R 全局对齐，并 clean_pointcloud。这样可以重估生成帧相机与深度，降低尺度不一致；代价是每轮完整图对数随图片数二次增长，也会把生成幻觉当成观测。n 张输入在 complete+symmetrize 下是 n(n−1) 对，原始图加 4 张采样生成图后，就从 2 条复制单图 pair 增到 20 条；更多轮成本显著。长轨迹需要缓存共同世界坐标、记录每轮来源与置信度，并限制早期错误无限放大。</p>
+  <p>入口也不完整：<code>inference.py</code> 仅分发 single_view_target、single_view_txt、single_view_eval、sparse_view_interp；nvs_single_view_nbv、nvs_single_view_ref_iterative 等类方法没有对应 CLI 分支。复现 NBV 必须自行写受控调用器或修改入口，同时修复 mask 问题；不能声称执行 <code>sh run.sh</code> 就会运行论文算法 1。</p>
+</section>
+
+<section class="doc-block" id="teaching-tests">
+  <h2>14. 教学实现与单元测试：先测几何和状态，再评价“看起来不错”</h2>
+  <p>下面的教学 NBV 选择器把论文效用写成显式代码，并修正“没有候选”的边界。它不是官方代码，也未运行；其目的是提供可测试的数学定义。单元测试应用 numpy 或 torch 的微型张量，不需要下载任何模型。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：论文 NBV 效用与几何/扩散不变量测试</span><pre><code>import math
+import torch
+
+def paper_nbv(unknown_masks, theta=0.6):
+    # unknown_masks [K,H,W]；True=未知，与论文 M=1 一致。
+    assert unknown_masks.ndim == 3 and unknown_masks.shape[0] > 0
+    h = unknown_masks.float().mean(dim=(1,2))     # [K]
+    utility = torch.where(h < theta, h, 1-h)
+    return int(torch.argmax(utility)), h, utility
+
+def test_nbv_prefers_moderate_hole():
+    masks = torch.zeros(3, 4, 4, dtype=torch.bool)
+    masks[1, :2] = True       # h=0.5，Theta=0.6 时 F=0.5
+    masks[2] = True           # h=1，F=0
+    idx, h, utility = paper_nbv(masks)
+    assert idx == 1
+    assert torch.allclose(h, torch.tensor([0., .5, 1.]))
+    assert torch.allclose(utility, torch.tensor([0., .5, 0.]))
+
+def test_camera_and_v_identities():
+    pose = torch.eye(4)
+    pose[:3,3] = torch.tensor([1.,2.,3.])
+    assert torch.allclose(pose.inverse() @ pose, torch.eye(4), atol=1e-6)
+    z0, eps = torch.randn(1,4,2,4,4), torch.randn(1,4,2,4,4)
+    a, s = math.sqrt(.7), math.sqrt(.3)
+    zt, v = a*z0+s*eps, a*eps-s*z0
+    assert torch.allclose(a*v+s*zt, eps, atol=1e-5)
+    assert torch.allclose(a*zt-s*v, z0, atol=1e-5)
+
+def test_sparse_shared_endpoint_count():
+    refs, frames = 2, 25
+    rendered_count = refs*(frames-1)+1
+    public_concat_count = (refs-1)*frames
+    assert rendered_count == 49 and public_concat_count == 50
+# 实际接入再测：逐帧 z_cond 与相机顺序一致，VAE 下采样恰好 8 倍。</code></pre></div>
+  <p>几何测试还应包括：已知一个点在参考相机下投影到像素中心，零位姿轨迹应渲染回同一像素；纯绕相机光轴 roll 时中心像素不动、周边坐标旋转；c2w/w2c 往返恢复；RDF→LUF 后再投影，左右与上下方向符合一个手算例子；z≤0 的点不可见；近点遮挡远点；同一个黑点与无点背景的 unknown mask 不同。对点云融合，检查点与颜色数量、置信 mask 形状、生成帧索引不重复，并记录点数增长而不是默认越多越好。</p>
+  <p>扩散测试不仅测 shape：固定 z0、ε、a,s 时验证 q_sample 均值与 v 转换；同样的 ẑ 在 cond/uc 两分支中必须 bitwise 相同（在确定性运算环境）；η=0、固定 seed、相同 scheduler 下重复采样应一致；η=1 时不能要求逐像素一致。用 B=2、L=3、H=W=16 的小张量检查 repeat_interleave 后 batch 为 6，TemporalTransformer 前恢复 [2,C,3,h,w]，防止把 batch 与时间混合。训练 smoke test 要在 step 前后比较冻结 VAE/CLIP 不变、U-Net 改变，并单独检查 projector 的 grad 是否非 None。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>验收层</th><th>通过条件</th><th>失败时先查</th></tr></thead><tbody>
+    <tr><td>几何</td><td>零轨迹回投影、旋转正交、坐标往返</td><td>像素中心、深度 z、RDF/LUF、c2w 逆</td></tr>
+    <tr><td>条件</td><td>第 l 帧 ẑ 对应第 l 个 C</td><td>permute/rearrange、分段 start、参考替换</td></tr>
+    <tr><td>扩散</td><td>v/ε/z0 代数互逆，噪声形状正确</td><td>参数化、ᾱ 索引、eta 与 CFG 双分支</td></tr>
+    <tr><td>迭代</td><td>mask 含义与 F 排序经过数值用例</td><td>argmin/argmax、nbv 是否实际开启</td></tr>
+    <tr><td>训练</td><td>冻结权重不变，目标模块权重改变</td><td>no_grad 作用域、optimizer params、梯度累积</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="doc-block" id="debug-failures">
+  <h2>15. 失败调试：按“几何—条件—采样—迭代”定位，不盲目换 seed</h2>
+  <p><strong>症状一：相机方向反了或物体朝反方向移动。</strong>先保存 render0.mp4，不看 diffusion。如果粗渲染就反了，问题不在扩散；手算一个中心点投影，核对 c2w 与 w2c、RDF/LUF 两列取负、PyTorch3D 行向量 R 转置，以及 phi/theta 正负。若 render 正确而 diffusion 反向，再查帧序/条件 concat、文本 prompt 是否抵消几何，及 guidance scale 是否使语义先验压过点云。</p>
+  <p><strong>症状二：视角幅度不足、绕转中心漂移、近景比例异常。</strong>记录中心深度、f、center_scale 与 d_r。中心像素落在天空/背景、深度裁剪 dpt_trd 不当、elevaton 人工估计误差，都可能让球面轨迹偏。源代码 elevation 默认 5°，要用户粗估，不是 DUSt3R 自动测得精确俯仰。把 d_x/d_y 当像素也会错：单图 target 分支会乘 depth_avg/focal 转成场景尺度。</p>
+  <p><strong>症状三：空洞被涂成不合理纹理，闪烁或每轮越来越假。</strong>分别比较 render、diffusion、每轮 pcd。若初始 render 有大洞且 diffusion 尚可，说明生成先验在补全；若第二轮突然坏，可能是生成帧被重估到错误深度、DUSt3R 全局对齐漂移或错误几何被固化。减少每轮采样帧、保留高置信真实参考、限制相机步长、检查 clean_pointcloud 后冲突点，比直接增加 DDIM steps 更对症。若点云本身严重错误，论文也承认生成器无法稳定纠正。</p>
+  <p><strong>症状四：NBV 总跳到大洞或首论报 None.sum。</strong>这是公开代码的具体疑点，不是泛化猜测。打印每个候选 <code>viewmask.min/max/mean/sum</code> 和实际 RGB，渲染几张二值图；确认全 1 特征经过 compositor 后有效像素是什么值。论文算法应使用 unknown mask 并 argmax 折线 F，而公开代码是 argmin。初轮 <code>run_render</code> 将 nbv=False 硬编码，需要调用 <code>render_pcd(...,nbv=True)</code> 或修正参数传递。修复前保存原结果做回归，避免把 mask 反转两次。</p>
+  <p><strong>症状五：OOM 或特别慢。</strong>README 提醒高 PyTorch 版本可能 CUDA OOM，并指向 issue；固定提交 Dockerfile 采用 CUDA 11.7.1、Python 环境见 README 3.9.16、PyTorch3D 0.7.5。优先保持 bs=1、perframe_ae=True、25→16 帧或 576×1024→320×512，并核对权重型号与分辨率匹配。减少 DDIM steps 可加速，但会改变画质，不能当无损优化。外层 NBV 还要算 n(n−1) 个 pair 和每轮完整全局对齐，单看扩散 23.5GB/120 秒不是总管线成本。</p>
+  <p><strong>症状六：稀疏视频边界跳动或长度不符。</strong>检查 24/25 帧附近的共享参考、两段独立噪声、每段 condition_index=0 以及最终 cat 重复端点。多段视频不是一次长时域 attention；共享点云与边界参考只能减小差异，不能保证跨段一致。应显式决定是否去重端点，并避免把 50 帧误写成 49 帧。</p>
+</section>
+
+<section class="doc-block" id="evaluation-applications">
+  <h2>16. 实验、3D-GS 与方法边界：质量数字必须连同协议读</h2>
+  <p>论文零样本 NVS 在 Tanks-and-Temples、RealEstate10K、CO3D 上划分 easy/hard：小采样 stride 是慢运动/小视角，大 stride 是大运动/大遮挡。单图对比使用一条参考图；由于 ZeroNVS 和 LucidDreamer 只处理方形图，ViewCrafter/MotionCtrl 也裁剪后计算指标。除 LPIPS、PSNR、SSIM、FID 外，作者用 DUSt3R 而非 COLMAP 估计生成视频位姿，先把坐标转为相对首帧、用最远帧归一化平移，再累计旋转/平移距离。旋转角实际计算时应 clamp 余弦参数到 [−1,1]，否则浮点误差会让 arccos 出 NaN。</p>
+  <div class="math-scroll"><div class="math">R<sub>dist</sub>=Σ<sub>i</sub> arccos[(tr(R<sup>i</sup><sub>gen</sub>R<sup>iT</sup><sub>gt</sub>)−1)/2]； T<sub>dist</sub>=Σ<sub>i</sub>‖T<sup>i</sup><sub>gt</sub>−T<sup>i</sup><sub>gen</sub>‖₂<span class="equation-number">(6)</span></div></div>
+  <p>位姿指标不是真值几何重建误差：它依赖 DUSt3R 对生成帧的估计，幻觉与遮挡也可能影响估计。FID 在小场景集合上的统计可靠性也需留意。论文报告 Tanks-and-Temples hard 集 ViewCrafter 的 LPIPS/PSNR/SSIM=0.283/18.07/0.563，相比 MotionCtrl 的 0.473/13.29/0.384；这些支持方法有效性，但不能脱离相同输入、轨迹、裁剪和估计器横比别的论文。</p>
+  <p>3D-GS 应用先把外层迭代完成的点云作为 Gaussian center 初始化，再用生成的新视角监督 Gaussian 属性，省略 densification、splitting、opacity reset，将优化降为 2,000 iter。这样做把多步扩散的离线成本换成 3D-GS 的实时渲染，但“实时”只指优化完成后的渲染，不是 ViewCrafter 扩散本身实时。公开仓库没有 3D-GS 训练入口，这部分是论文方法，不应伪造对应 Python 文件。文本到 3D 则先由 T2I 生成参考图，再走同一管线，首图的艺术自由度也会成为后续三维先验的不确定性来源。</p>
+  <p>方法边界可归纳为四条：第一，未见区域是条件生成，不保证真实；第二，点云与焦距的显著误差会污染显式条件；第三，多次 DUSt3R 对齐与扩散导致总成本高，跨轮错误可能累积；第四，25 帧窗口与非因果 temporal attention 适合离线轨迹，不天然支持任意长度在线流。理解这些限制，比简单记“点云加视频扩散”更重要。</p>
+</section>
+
+<section class="doc-block" id="reproduction-sources">
+  <h2>17. 复现清单、源码差异与来源索引</h2>
+  <p>建议的复现顺序不是先跑最高分辨率，而是逐层验收。① 固定论文 v1 与代码 97cdb863，记录 DUSt3R 子树和 checkpoint 名称；② 不跑扩散，先对单图/双图保存点云、中心深度、K/c2w、render 与 unknown mask；③ 用第 14 节几何测试验证坐标；④ 检查 x/x_cond、frameid 和 VAE 形状，以 16 帧或 320×512 做 smoke test；⑤ 核对 YAML 的 v 参数化、CFG、uniform_trailing、eta 和 dynamic rescale；⑥ 再跑单图官方入口；⑦ 对稀疏视图检查 24/25 端点；⑧ 对 NBV 先解决 mask 方向与 CLI 缺口，最后再扩到长轨迹或 3D-GS。</p>
+  <ul class="checklist">
+    <li>论文 50k+5k 两阶段训练是论文事实；公开树没有 train.py/完整数据预处理启动器，不能声称一键复现训练。</li>
+    <li>发布 YAML 为 v-prediction、1000 时刻、zero-terminal-SNR 和 dynamic rescale；教学代码与论文 ε 公式不可直接混用。</li>
+    <li>单图复制不产生第二观测；多图 complete graph 与全局对齐带来二次 pair 成本。</li>
+    <li>条件 ẑ 固定不进噪声；初始 z<sub>T</sub> 为纯高斯；默认无 latent mask 回写。</li>
+    <li>公开 NBV argmin 与论文 F argmax、run_render 的 nbv 参数传递、CLI 未暴露迭代入口均需显式处理。</li>
+    <li>所有教学函数均未运行；真实模型指标、显存和时间没有本地验证，也没有 git 提交或发布。</li>
+  </ul>
+  <div class="doc-note"><p><strong>证据标记规则：</strong>“论文”指 arXiv v1 方法、算法和实验；“公开源码”指固定提交的静态文件与真实函数；“教学实现”是本文为解释张量/测试而写，不属于作者实现；“推断/建议”用于调试与复现，不是作者已验证结论。不同层级的数字和函数不能互相补空。</p></div>
+  <ol class="doc-sources">
+    <li><a href="https://arxiv.org/abs/2409.02048v1">论文原文：ViewCrafter，arXiv:2409.02048v1，2024-09-03</a>；本地对应 remaining_references/papers/viewcrafter-paper.txt/html。方法见 III-A–III-E，训练见 IV-A，消融见 IV-D，局限见 V。</li>
+    <li><a href="https://drexubery.github.io/ViewCrafter/">作者项目页</a>：用于核验论文与官方 GitHub 的归属链接；项目演示不构成复现实测。</li>
+    <li><a href="https://github.com/Drexubery/ViewCrafter/tree/97cdb8634b28708cbd50912d57c52f23c5ffbf09">官方源码固定提交 97cdb863</a>：本文审读的代码版本；<a href="https://github.com/Drexubery/ViewCrafter/commit/97cdb8634b28708cbd50912d57c52f23c5ffbf09">提交元数据</a>显示 2025-12-13。</li>
+    <li><a href="https://github.com/Drexubery/ViewCrafter/blob/97cdb8634b28708cbd50912d57c52f23c5ffbf09/README.md#L115-L163">官方 README：模型、环境、推理与作者耗时/显存报告</a>。25/16 帧和不同分辨率权重不能任意混用。</li>
+    <li><a href="https://github.com/Drexubery/ViewCrafter/blob/97cdb8634b28708cbd50912d57c52f23c5ffbf09/viewcrafter.py">viewcrafter.py</a>：run_dust3r、render_pcd、run_diffusion、nvs_single_view、nvs_sparse_view_interp、NBV/迭代及模型初始化。</li>
+    <li><a href="https://github.com/Drexubery/ViewCrafter/blob/97cdb8634b28708cbd50912d57c52f23c5ffbf09/utils/pvd_utils.py#L50-L361">utils/pvd_utils.py</a>：sphere2pose、candidate/trajectory、坐标变换与 PointsRenderer。</li>
+    <li><a href="https://github.com/Drexubery/ViewCrafter/blob/97cdb8634b28708cbd50912d57c52f23c5ffbf09/utils/diffusion_utils.py#L110-L201">utils/diffusion_utils.py</a>：get_latent_z、image_guided_synthesis、cond/uc 与 decode。</li>
+    <li><a href="https://github.com/Drexubery/ViewCrafter/blob/97cdb8634b28708cbd50912d57c52f23c5ffbf09/lvdm/models/ddpm3d.py#L1250-L1319">lvdm/models/ddpm3d.py</a>：VIPLatentDiffusion、LatentVisualDiffusion、p_losses、优化器、VAE 与 hybrid DiffusionWrapper。</li>
+    <li><a href="https://github.com/Drexubery/ViewCrafter/blob/97cdb8634b28708cbd50912d57c52f23c5ffbf09/lvdm/models/samplers/ddim.py#L136-L281">lvdm/models/samplers/ddim.py</a>：DDIM 初始化、时间反序、CFG、v→ε/z0 和 dynamic rescale。</li>
+    <li><a href="https://github.com/Drexubery/ViewCrafter/blob/97cdb8634b28708cbd50912d57c52f23c5ffbf09/lvdm/modules/networks/openaimodel3d.py#L36-L48">lvdm/modules/networks/openaimodel3d.py</a>：Spatial/TemporalTransformer 的轴重排与 UNetModel.forward。</li>
+    <li><a href="https://github.com/Drexubery/ViewCrafter/blob/97cdb8634b28708cbd50912d57c52f23c5ffbf09/configs/inference_pvd_1024.yaml">发布配置 inference_pvd_1024.yaml</a>：8→4 通道、VAE/CLIP/Resampler、v 参数化、dropout、fps、动态 rescale。</li>
+    <li><a href="https://github.com/Drexubery/ViewCrafter/blob/97cdb8634b28708cbd50912d57c52f23c5ffbf09/lvdm/data/DL3DV_dust3r.py#L98-L164">lvdm/data/DL3DV_dust3r.py</a>：配对视频读取与随机 frameid 的真实参考覆盖；不是点云预处理生成器。</li>
+  </ol>
+</section>
+</main>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const nav = document.querySelector('.toc-rail');
+  const targets = [...document.querySelectorAll('section[id]')].filter(
+    section => !section.classList.contains('no-toc') && section.querySelector(':scope > h2')
+  );
+  const title = document.createElement('div');
+  title.className = 'toc-title';
+  title.textContent = document.body.dataset.toc || '本文目录';
+  const links = targets.map(target => {
+    const a = document.createElement('a');
+    a.href = '#' + target.id;
+    a.dataset.target = target.id;
+    a.textContent = target.querySelector(':scope > h2').textContent.trim();
+    a.title = a.textContent;
+    a.setAttribute('aria-label', a.textContent);
+    return a;
+  });
+  if (nav) nav.replaceChildren(title, ...links);
+  const setActive = id => links.forEach(a => a.classList.toggle('active', a.dataset.target === id));
+  if (targets[0]) setActive(targets[0].id);
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries.filter(e => e.isIntersecting).sort(
+        (a,b) => Math.abs(a.boundingClientRect.top)-Math.abs(b.boundingClientRect.top))[0];
+      if (visible) setActive(visible.target.id);
+    }, {rootMargin:'-12% 0px -68% 0px',threshold:.01});
+    targets.forEach(t => observer.observe(t));
+  }
+  const fallback = text => {
+    const area = document.createElement('textarea');
+    area.value = text; area.style.position='fixed'; area.style.opacity='0';
+    document.body.appendChild(area); area.select(); document.execCommand('copy'); area.remove();
+  };
+  document.querySelectorAll('.code-block').forEach(block => {
+    const code = block.querySelector('pre code'); if (!code) return;
+    const button = document.createElement('button');
+    button.type='button'; button.className='copy-code'; button.textContent='复制';
+    block.appendChild(button);
+    button.addEventListener('click', async () => {
+      try {
+        if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(code.innerText);
+        else fallback(code.innerText);
+        button.textContent='已复制';
+      } catch (_) {
+        try { fallback(code.innerText); button.textContent='已复制'; }
+        catch (_) { button.textContent='复制失败'; }
+      }
+      setTimeout(() => button.textContent='复制',1600);
+    });
+  });
+});
+</script>
+</body></html>
