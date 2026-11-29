@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ControlNet：冻结主干的空间条件控制｜论文深度精读</title><style>
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ControlNet：零卷积与可控扩散生成｜深度精读</title><style>
 :root {
   --page: #ffffff;
   --ink: #2f302d;
@@ -668,7 +668,7 @@ a:hover {
   }
 }
 
-  
+
 
     .doc-page { --code-bg: #151922; }
     .doc-block h3 { margin: 32px 0 10px; color: var(--ink); font-size: 19px; line-height: 1.45; }
@@ -712,20 +712,484 @@ a:hover {
       .code-block { break-inside: avoid; }
       .math-scroll { overflow: visible; }
     }
-   .doc-page{max-width:1520px}.doc-block h3{margin:28px 0 10px;font-size:19px}.reading-note{color:var(--muted);font-size:14px}.lead{font-size:17px}.paper-nav{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;font-size:13px}.math-scroll{width:fit-content;max-width:100%;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;margin:14px 0}.math{padding:13px 16px;width:max-content;font-family:"Cambria Math",Cambria,serif;font-size:17px;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0;background:#151922;border-radius:14px;overflow:hidden}.code-block pre{padding:47px 20px 20px;overflow:auto;max-width:100%;color:#e5e7eb;font-size:13px;line-height:1.65}.code-label{position:absolute;top:12px;left:18px;color:#9aa4b2;font-size:12px}.copy-code{position:absolute;right:9px;top:8px;background:#202633;color:#cbd5e1;border:1px solid #3a4352;border-radius:7px;padding:4px 9px;font-size:12px;cursor:pointer}.table-frame{width:100%;overflow:auto;border:1px solid var(--line);border-radius:14px}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px}.doc-data-table th,.doc-data-table td{padding:11px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}.doc-data-table th{background:var(--soft)}.doc-warning{padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;margin:20px 0}.diagram-frame{padding:18px;overflow:auto;border:1px solid var(--line);border-radius:14px}.figure-svg{width:100%;min-width:650px;height:auto}.svg-title{font-size:16px;font-weight:600;fill:#2f302d}.svg-small{font-size:12px;fill:#5c6470}.figure-caption{color:var(--muted);font-size:14px}.file-ref{font-size:13px;color:#526d8c;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0}.checklist li{padding-left:23px;position:relative;margin:8px 0}.checklist li:before{content:'✓';position:absolute;left:0;color:#0f766e}@media print{.toc-rail,.copy-code{display:none}.doc-page{margin:0;width:100%;max-width:none}}</style></head><body><nav class="toc-rail"></nav><main class="doc-page"><header class="doc-title" id="top"><h1>ControlNet：冻结主干的空间条件控制</h1><p class="doc-subtitle">复制可训练分支、零卷积残差与条件图像编码，精确控制预训练扩散模型。</p><p class="reading-note">本页依据 <a href="https://arxiv.org/abs/2302.05543">arXiv:2302.05543</a> 原文与公开实现资料整理。代码块为解释论文机制的教学实现/伪代码，未标为作者官方源码；未执行模型训练或生成。</p><div class="paper-nav"><a href="../index.html">论文精读首页</a><a href="../categories/generative-foundations.html">所属分类</a></div></header><section class="doc-block" id="problem"><h2>1. 论文要解决的问题</h2><p>复制可训练分支、零卷积残差与条件图像编码，精确控制预训练扩散模型。</p><p>零卷积与冻结主干使原始生成能力在训练初期保留，控制分支学习空间残差。控制效果仍取决于条件数据、任务覆盖与注入层。</p><p>阅读这篇工作时，应先分清它改变的是表示、训练目标、网络结构还是推理算法；同一个名称常被用于不同实现，不能把后续模型的新增能力自动归入原论文。</p></section><section class="doc-block" id="principle"><h2>2. 核心原理与数学表达</h2><p>ControlNet 冻结原扩散 U-Net，同时复制可训练分支处理条件图；零卷积让初始残差为零，再逐层把空间控制注入主干。</p><div class="math-scroll"><div class="math">y = F(x) + Z(TrainableCopy(x,c))<span class="equation-number">(1)</span></div></div><p>公式中的每个量都应对应输入、网络状态或监督信号。实现时要额外核对时间索引、batch 维、损失 reduction 与条件 dropout，否则即使公式看起来一致，训练语义也可能不同。</p></section><section class="doc-block" id="structure"><h2>3. 网络结构与数据流</h2><p>零卷积与冻结主干使原始生成能力在训练初期保留，控制分支学习空间残差。控制效果仍取决于条件数据、任务覆盖与注入层。</p><div class="diagram-frame"><svg class="figure-svg" viewBox="0 0 1000 260" role="img" aria-label="ControlNet：冻结主干的空间条件控制 的输入、模型与输出数据流"><rect x="25" y="75" width="235" height="85" rx="12" fill="#eef5ff" stroke="#257de0"/><text x="142" y="111" text-anchor="middle" class="svg-title">输入 / 条件</text><text x="142" y="137" text-anchor="middle" class="svg-small">数据、状态或控制信号</text><path d="M260 117 H370" stroke="#788493" fill="none"/><rect x="375" y="75" width="260" height="85" rx="12" fill="#eefaf6" stroke="#00a887"/><text x="505" y="111" text-anchor="middle" class="svg-title">核心模型 / 条件融合</text><text x="505" y="137" text-anchor="middle" class="svg-small">ControlNet 的关键变换</text><path d="M635 117 H745" stroke="#788493" fill="none"/><rect x="750" y="75" width="225" height="85" rx="12" fill="#fffaf0" stroke="#d28e05"/><text x="862" y="111" text-anchor="middle" class="svg-title">训练目标 / 生成输出</text><text x="862" y="137" text-anchor="middle" class="svg-small">按论文定义验证</text></svg></div><p class="figure-caption">图 1：本工作的计算骨架。具体通道、patch、码本和采样循环需结合论文及代码实现。</p></section><section class="doc-block" id="code"><h2>4. 具体代码：核心模块与损失</h2><p>以下代码把论文的核心计算写成可读的 PyTorch 结构，重点是输入、输出、监督路径与梯度位置。它不是完整训练框架，也不冒充作者仓库实现。</p><div class="code-block"><span class="code-label">教学实现 / 伪代码 · 非官方源码</span><pre><code># 教学实现 · 非官方源码：零卷积残差
-condition_feature = condition_encoder(control_image)
-control_branch = trainable_copy(unet_encoder)
-control_states = control_branch(noisy_latent,t,context,condition_feature)
-for h,control in zip(main_states,control_states):
-    h = h + zero_conv(control)   # 初始 weight/bias=0
-output = frozen_decoder(main_states)
-# 只训练复制分支与零卷积，冻结原主干。</code></pre></div></section><section class="doc-block" id="training"><h2>5. 训练流程与推理步骤</h2><ol><li>准备与原任务一致的数据、条件和预处理，固定坐标/时间/帧序约定。</li><li>按论文选择训练阶段、损失、条件 dropout 与可训练参数。</li><li>用小 batch 验证前向 shape、loss 有限性和梯度是否进入新增模块。</li><li>推理从正确先验/初始状态开始，按对应采样器更新，不把训练捷径直接搬到推理。</li><li>分别评估质量、控制或效率指标，记录采样步数、上下文长度、batch 和硬件。</li></ol></section><div class="code-block"><span class="code-label">训练/推理诊断 · 教学检查代码（非官方源码）</span><pre><code># 每个实现都应先通过这类基础诊断，再讨论模型效果。
-with torch.autograd.set_detect_anomaly(True):
-    output = model(sample_input,condition)
-    loss = objective(output,target)
-    assert torch.isfinite(loss)
-    loss.backward()
-for name,param in model.named_parameters():
-    if param.requires_grad:
-        assert param.grad is not None, f&quot;no gradient: {name}&quot;
-# 采样时确认：time direction、guidance、mask、dtype、设备与 reduction。</code></pre></div></section><section class="doc-block" id="limitations"><h2>6. 局限与易混淆点</h2><p>本页的教学代码不能替代完整官方训练配置，尤其是数据治理、分布式训练、权重、EMA、数值稳定性和评估协议。论文声明的效果来自其特定数据与实验条件，不应当作本地实测。</p><p>如果原文没有公开完整实现，应该将“论文机制”与“可复现源码”分开描述；若有后续版本，也要核对原始论文与当前代码仓库是否仍相同。</p></section><section class="doc-block" id="reproduce"><h2>7. 实现与复现清单</h2><ul class="checklist"><li>写清输入输出、张量维度、概率分布/目标和时间索引。</li><li>对核心数学操作写独立单元测试，不依赖生成结果“看起来正常”。</li><li>检查冻结/训练参数列表、条件 dropout 与空条件语义。</li><li>分离质量、控制精度和推理成本指标。</li><li>保留原文、代码版本、数据预处理和训练超参数。</li></ul></section><section class="doc-block doc-sources" id="sources"><h2>8. 原文与核对范围</h2><ul><li><a href="https://arxiv.org/abs/2302.05543">论文原文与版本记录</a></li><li><a href="https://arxiv.org/html/2302.05543">论文 HTML 全文</a>：公式、结构与实验细节。</li></ul><p>本页为基于论文的阅读笔记，教学代码不隶属于论文作者。当前页面未声称核验完整官方训练源码，后续可继续扩展为逐文件源码导读。</p></section><section class="doc-block"><h2>返回分类</h2><div class="paper-nav"><a href="../index.html">论文精读首页</a><a href="../categories/generative-foundations.html">生成模型与基础架构</a></div></section></main><script>document.addEventListener('DOMContentLoaded',()=>{const nav=document.querySelector('.toc-rail'),ts=[...document.querySelectorAll('section[id]')].filter(x=>x.querySelector('h2'));if(nav){const title=document.createElement('div');title.className='toc-title';title.textContent='代表论文深度精读';const links=ts.map(t=>{let a=document.createElement('a');a.href='#'+t.id;a.textContent=t.querySelector('h2').textContent;a.dataset.target=t.id;return a});nav.replaceChildren(title,...links);const obs=new IntersectionObserver(es=>{let v=es.filter(e=>e.isIntersecting).sort((a,b)=>Math.abs(a.boundingClientRect.top)-Math.abs(b.boundingClientRect.top))[0];if(v)links.forEach(a=>a.classList.toggle('active',a.dataset.target===v.target.id))},{rootMargin:'-12% 0px -68% 0px'});ts.forEach(t=>obs.observe(t))}document.querySelectorAll('.code-block').forEach(b=>{let c=b.querySelector('code'),btn=document.createElement('button');btn.textContent='复制';btn.className='copy-code';b.appendChild(btn);btn.onclick=async()=>{try{await navigator.clipboard.writeText(c.innerText);btn.textContent='已复制'}catch(_){btn.textContent='请手动复制'}setTimeout(()=>btn.textContent='复制',1600);}});});</script></body></html>
+
+.doc-page{max-width:1520px}.doc-block h3{margin:30px 0 10px;color:var(--ink);font-size:19px;line-height:1.45}.lead{font-size:17px;line-height:1.85}.reading-note{margin-top:20px;color:var(--muted);font-size:14px}.paper-nav,.paper-meta{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px;font-size:13px}.paper-nav a,.paper-meta a,.paper-meta span{padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:#526071}.paper-meta a{color:var(--accent)}.math-scroll{width:fit-content;max-width:100%;margin:15px 0 20px;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;border-radius:0 10px 10px 0}.math{width:max-content;padding:13px 16px;color:#27364a;font-family:"Cambria Math","STIX Two Math",Cambria,serif;font-size:17px;line-height:1.75;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0 24px;overflow:hidden;border:1px solid #242b38;border-radius:14px;background:#151922}.code-block pre{max-width:100%;max-height:680px;margin:0;padding:48px 20px 20px;overflow:auto;color:#e5e7eb;font-size:13px;line-height:1.65;tab-size:4}.code-block code{font-family:"Cascadia Code",Consolas,monospace}.code-label{position:absolute;top:12px;left:18px;max-width:calc(100% - 100px);overflow:hidden;color:#9aa4b2;font-size:12px;text-overflow:ellipsis;white-space:nowrap}.copy-code{position:absolute;top:8px;right:9px;padding:4px 9px;border:1px solid #3a4352;border-radius:7px;background:#202633;color:#cbd5e1;font:inherit;font-size:12px;cursor:pointer}.doc-warning{margin:22px 0;padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;color:#5b4b2f}.table-frame,.table-scroll{width:100%;max-width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:#fff}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.45}.doc-data-table th,.doc-data-table td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.doc-data-table th{background:var(--soft);color:#566173}.diagram-frame{padding:18px}.figure-svg{display:block;width:100%;height:auto;min-width:620px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}.svg-title{fill:#2f302d;font-size:16px;font-weight:600}.svg-small{fill:#5c6470;font-size:12px}.figure-caption{margin-top:9px;color:var(--muted);font-size:14px}.figure-caption strong,.figure-caption span{display:block}.file-ref{display:inline-block;margin:-8px 0 20px;color:#526d8c;font-size:13px;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0!important}.checklist li{position:relative;padding-left:25px;margin:8px 0}.checklist li::before{content:"✓";position:absolute;left:0;color:#0f766e}.doc-sources li{margin:10px 0;overflow-wrap:anywhere}.toc-rail{padding:28px 16px 36px;scrollbar-width:thin;scrollbar-color:#d5d9e1 transparent}.toc-title{padding:0 12px 16px;margin-bottom:8px;border-bottom:1px solid var(--line);font-size:14px;line-height:1.45}.toc-rail a{display:block;padding:8px 11px 8px 15px;border-left:2px solid transparent;border-radius:0 7px 7px 0;font-size:12.5px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:1180px){.doc-page{width:100%;margin-left:0;padding:40px 22px 60px}.toc-rail{display:none}}
+@media print{.toc-rail,.copy-code{display:none!important}.doc-page{width:100%;margin:0;padding:24px;max-width:none}.code-block,.table-frame,.diagram-frame{break-inside:avoid}}
+</style></head><body data-toc="ControlNet：零卷积与可控扩散生成"><nav class="toc-rail"></nav><main class="doc-page"><header class="doc-title" id="top">
+  <h1>ControlNet：不改坏 Stable Diffusion，怎样把空间条件接进去</h1>
+  <p class="doc-subtitle">从 locked copy、trainable copy 与 zero convolution 的初始恒等性，到 SD1.5 的 13 路多尺度残差、hint 编码、训练冻结边界、CFG 与 Control Strength；逐函数阅读论文官方 ControlNet 1.0 实现。</p>
+  <p class="reading-note">本文实际阅读 Zhang、Rao、Agrawala 的 <a href="https://arxiv.org/abs/2302.05543">arXiv:2302.05543v3</a>（2023-11-26）及本地官方 <a href="https://github.com/lllyasviel/ControlNet">lllyasviel/ControlNet</a> 1.0 源码包，重点文件为 cldm/cldm.py、cldm/ddim_hacked.py、ldm/models/diffusion/ddpm.py、tutorial_train.py、tool_add_control.py。源码包无版本元数据，故不杜撰 commit；本次包 SHA-256 为 791fbff699cb5f5376f9924df88ae5b18a5ffbcf0ef06c5352c61e5270cf460d，ZIP 完整性检查通过。本文仅做静态源码核验与 HTML/教学测试逻辑检查，<strong>未加载权重、未训练、未运行模型推理</strong>；论文和官方文档中的速度、显存与效果不是本地实测。</p>
+  <div class="paper-nav"><a href="../index.html">← 论文精读首页</a><a href="../categories/generative-foundations.html">所属分类：生成模型与基础架构</a></div>
+</header>
+
+<div class="table-scroll diagram-frame">
+  <svg class="figure-svg" viewBox="0 0 1200 720" role="img" aria-labelledby="cn-svg-title cn-svg-desc">
+    <title id="cn-svg-title">ControlNet 官方 1.0 的三输入与十三路控制残差</title>
+    <desc id="cn-svg-desc">带噪 latent、文本与条件图分别进入冻结主干、文本编码器和条件支路；条件支路输出十二个跳跃连接残差及一个中间块残差，通过零卷积回注冻结的 Stable Diffusion U-Net。</desc>
+    <defs>
+      <style>
+        .box{stroke-width:1.8}.wire{fill:none;stroke:#637083;stroke-width:2}.dash{stroke-dasharray:6 5}.flow{fill:none;stroke:#257de0;stroke-width:2.2}.hintflow{fill:none;stroke:#d66a24;stroke-width:2.2}.resflow{fill:none;stroke:#008a6c;stroke-width:2.2}.note{font:14px sans-serif;fill:#4f5967}.label{font:15px sans-serif;fill:#182235}.shape{font:13px monospace;fill:#566174}.head{font:600 17px sans-serif;fill:#172033}
+      </style>
+    </defs>
+    <rect x="0" y="0" width="1200" height="720" rx="14" fill="#fbfcfe"/>
+    <text x="600" y="32" text-anchor="middle" class="head">ControlNet：复制编码能力，零初始化残差逐步打开控制</text>
+
+    <!-- Three distinct inputs -->
+    <rect class="box" x="24" y="68" width="202" height="82" rx="12" fill="#eef5ff" stroke="#257de0"/>
+    <text x="125" y="94" text-anchor="middle" class="head">带噪目标 latent z_t</text>
+    <text x="125" y="119" text-anchor="middle" class="label">[B,4,64,64] · 512 RGB 示例</text>
+    <text x="125" y="140" text-anchor="middle" class="shape">VAE(x) 加噪，不是 hint</text>
+    <rect class="box" x="24" y="184" width="202" height="72" rx="12" fill="#f3efff" stroke="#7863bd"/>
+    <text x="125" y="211" text-anchor="middle" class="head">冻结 CLIP 文本编码</text>
+    <text x="125" y="237" text-anchor="middle" class="shape">context [B,77,768]</text>
+    <rect class="box" x="24" y="294" width="202" height="78" rx="12" fill="#fff4eb" stroke="#d66a24"/>
+    <text x="125" y="322" text-anchor="middle" class="head">条件图 hint</text>
+    <text x="125" y="346" text-anchor="middle" class="label">Canny / Depth / Pose</text>
+    <text x="125" y="365" text-anchor="middle" class="shape">[B,3,512,512] · [0,1]</text>
+    <rect class="box" x="24" y="418" width="202" height="72" rx="12" fill="#fffaf0" stroke="#c59022"/>
+    <text x="125" y="445" text-anchor="middle" class="head">时间步 t</text>
+    <text x="125" y="472" text-anchor="middle" class="label">time embedding → 两条分支</text>
+
+    <!-- Trainable branch -->
+    <rect class="box" x="292" y="58" width="344" height="532" rx="16" fill="#fffaf5" stroke="#e0a275"/>
+    <text x="464" y="86" text-anchor="middle" class="head">trainable copy · ControlNet.forward</text>
+    <text x="464" y="108" text-anchor="middle" class="note">参数进入 AdamW；同时读 z_t、t、context</text>
+    <rect class="box" x="332" y="292" width="264" height="80" rx="10" fill="#fff1e6" stroke="#d66a24"/>
+    <text x="464" y="316" text-anchor="middle" class="label">input_hint_block</text>
+    <text x="464" y="339" text-anchor="middle" class="shape">3 次 stride-2 · SiLU</text>
+    <text x="464" y="360" text-anchor="middle" class="shape">末端 3×3 zero module → [B,320,64,64]</text>
+    <path d="M226 333 H332" class="hintflow"/>
+    <path d="M226 109 H266 V142 H332" class="flow"/>
+    <path d="M226 220 H270 V236 H332" fill="none" stroke="#7863bd" stroke-width="2"/>
+    <path d="M226 454 H270 V510 H332" fill="none" stroke="#c59022" stroke-width="2"/>
+    <rect class="box" x="332" y="126" width="264" height="124" rx="10" fill="#eef5ff" stroke="#257de0"/>
+    <text x="464" y="151" text-anchor="middle" class="head">首个 input block ＋ hint 一次相加</text>
+    <text x="464" y="175" text-anchor="middle" class="shape">320 · 64×64</text>
+    <text x="464" y="197" text-anchor="middle" class="label">后续复制 input_blocks / Downsample</text>
+    <text x="464" y="221" text-anchor="middle" class="shape">64 → 32 → 16 → 8</text>
+    <text x="464" y="242" text-anchor="middle" class="note">hint 不是逐层重复注入</text>
+    <path d="M464 292 V250" class="hintflow"/>
+    <rect class="box" x="332" y="400" width="264" height="80" rx="10" fill="#fff1e6" stroke="#d66a24"/>
+    <text x="464" y="427" text-anchor="middle" class="head">12 个 zero_convs</text>
+    <text x="464" y="450" text-anchor="middle" class="label">1×1，权重与偏置初始为 0</text>
+    <text x="464" y="471" text-anchor="middle" class="shape">与对应编码特征同形</text>
+    <path d="M596 440 H654" class="resflow"/>
+    <rect class="box" x="332" y="510" width="264" height="58" rx="10" fill="#fff1e6" stroke="#d66a24"/>
+    <text x="464" y="535" text-anchor="middle" class="head">middle_block_out · 第 13 项</text>
+    <text x="464" y="556" text-anchor="middle" class="shape">[B,1280,8,8]</text>
+    <path d="M596 539 H654" class="resflow"/>
+
+    <!-- Residual list -->
+    <rect class="box" x="654" y="120" width="204" height="446" rx="12" fill="#eefaf6" stroke="#008a6c"/>
+    <text x="756" y="147" text-anchor="middle" class="head">outs：13 个异构残差</text>
+    <text x="756" y="171" text-anchor="middle" class="shape">再乘 control_scales[i]</text>
+    <rect x="676" y="194" width="160" height="49" rx="7" fill="#fff" stroke="#7ab8a6"/>
+    <text x="756" y="215" text-anchor="middle" class="label">索引 0–2 · 64×64</text>
+    <text x="756" y="235" text-anchor="middle" class="shape">320 / 320 / 320</text>
+    <rect x="676" y="253" width="160" height="49" rx="7" fill="#fff" stroke="#7ab8a6"/>
+    <text x="756" y="274" text-anchor="middle" class="label">索引 3–5 · 32×32</text>
+    <text x="756" y="294" text-anchor="middle" class="shape">320 / 640 / 640</text>
+    <rect x="676" y="312" width="160" height="49" rx="7" fill="#fff" stroke="#7ab8a6"/>
+    <text x="756" y="333" text-anchor="middle" class="label">索引 6–8 · 16×16</text>
+    <text x="756" y="353" text-anchor="middle" class="shape">640 / 1280 / 1280</text>
+    <rect x="676" y="371" width="160" height="49" rx="7" fill="#fff" stroke="#7ab8a6"/>
+    <text x="756" y="392" text-anchor="middle" class="label">索引 9–11 · 8×8</text>
+    <text x="756" y="412" text-anchor="middle" class="shape">全部 1280 通道</text>
+    <rect x="676" y="443" width="160" height="67" rx="7" fill="#fff" stroke="#008a6c"/>
+    <text x="756" y="467" text-anchor="middle" class="label">索引 12 · middle</text>
+    <text x="756" y="489" text-anchor="middle" class="shape">1280 · 8×8</text>
+    <text x="756" y="536" text-anchor="middle" class="note">ControlledUnet 用 pop()</text>
+    <text x="756" y="556" text-anchor="middle" class="note">先 middle，再逆序接 skip</text>
+    <path d="M858 476 H920 V409" class="resflow"/>
+    <path d="M858 393 H920" class="resflow"/>
+    <path d="M858 278 H920" class="resflow"/>
+    <path d="M858 217 H920 V188" class="resflow"/>
+
+    <!-- Locked branch -->
+    <rect class="box" x="920" y="58" width="256" height="532" rx="16" fill="#f5f7fa" stroke="#7b8795"/>
+    <text x="1048" y="86" text-anchor="middle" class="head">locked copy · 原 SD U-Net</text>
+    <text x="1048" y="108" text-anchor="middle" class="note">input / middle 前向在 no_grad 内</text>
+    <rect class="box" x="948" y="126" width="200" height="90" rx="10" fill="#edf0f4" stroke="#7b8795"/>
+    <text x="1048" y="153" text-anchor="middle" class="head">12 个 input blocks</text>
+    <text x="1048" y="177" text-anchor="middle" class="shape">保存 hs，不加控制</text>
+    <text x="1048" y="200" text-anchor="middle" class="shape">64 → 32 → 16 → 8</text>
+    <rect class="box" x="948" y="369" width="200" height="80" rx="10" fill="#e6f6f0" stroke="#008a6c"/>
+    <text x="1048" y="395" text-anchor="middle" class="head">middle += outs[12]</text>
+    <text x="1048" y="420" text-anchor="middle" class="shape">[B,1280,8,8]</text>
+    <text x="1048" y="440" text-anchor="middle" class="note">第 1 个被 pop 的项</text>
+    <path d="M1048 216 V369" class="wire"/>
+    <rect class="box" x="948" y="479" width="200" height="82" rx="10" fill="#e6f6f0" stroke="#008a6c"/>
+    <text x="1048" y="505" text-anchor="middle" class="head">decoder skip</text>
+    <text x="1048" y="528" text-anchor="middle" class="shape">cat([h, hs.pop()+control.pop()])</text>
+    <text x="1048" y="550" text-anchor="middle" class="label">再进 output_blocks → ε̂</text>
+    <path d="M1048 449 V479" class="wire"/>
+    <text x="1048" y="254" text-anchor="middle" class="note">主干复制前已加载同一 SD 权重</text>
+    <text x="1048" y="274" text-anchor="middle" class="note">z_t、t、context 同样输入 locked</text>
+    <text x="1048" y="304" text-anchor="middle" class="shape">初始：所有 Z 输出 = 0</text>
+    <text x="1048" y="328" text-anchor="middle" class="shape">所以受控 ε̂ = 原模型 ε̂</text>
+
+    <!-- Bottom training/sampling distinction -->
+    <rect class="box" x="24" y="620" width="1152" height="76" rx="12" fill="#f8f6ff" stroke="#a39acb"/>
+    <text x="600" y="646" text-anchor="middle" class="head">训练：MSE(ε̂, ε)，默认只优化 control_model　｜　推理：每步 CFG 后 DDIM 更新，最后 VAE 解码</text>
+    <text x="600" y="674" text-anchor="middle" class="label">CFG scale 调文本差值；Control Strength 调这 13 个残差；不同条件任务使用分别训练的权重。</text>
+  </svg>
+</div>
+<p class="figure-caption"><strong>图 1：官方 ControlNet 1.0 的真实数据流。</strong><span>图中以 512×512 输入为例；12 个 input-block 残差加 1 个 middle 残差共 13 项。论文对 hint encoder 的四层概述与官方 1.0 三次 stride-2、SiLU、末端 zero module 的实现差异见正文第 5 节。</span></p>
+
+<section class="doc-block" id="problem-and-idea">
+  <h2>1. 问题不是“让模型再看一张图”，而是怎样增加控制而不毁掉生成先验</h2>
+  <p>文本提示可以说明“一个厨师在厨房”，却很难逐像素规定手在哪里、桌沿朝向何处、人物重心怎样落。边缘、深度、姿态和分割图把这类布局约束直接放在二维网格上；但特定条件的数据量往往远小于 Stable Diffusion 的预训练规模。论文以 LAION-5B 与常见约十万规模的专项数据作对照，指出直接全量微调可能过拟合、模式坍缩或灾难性遗忘。</p>
+  <p>ControlNet 的核心不是换一个扩散损失，也不是把条件图直接当作额外文本，而是保留一份原 U-Net，并复制其编码侧来读空间条件。可把 locked copy 想成已学会绘画的画家，trainable copy 是临摹其能力后学习看施工图的助手；zero convolution 则是初始关闭的调节阀门。助手一开始不改变画家的笔触，训练后再逐层学会在什么地方施加约束。</p>
+  <p>这一设计与两种替代方案不同。直接微调原 U-Net 会改动通用生成参数；只添加很浅的 adapter 虽省参数，却不一定足以从模糊的边缘或骨架恢复语义。ControlNet 选择“冻结原模型＋深复制＋零初始化残差”，用更多参数换取可训练性和初始稳定性。论文消融中，去掉深复制的 ControlNet-lite 在提示不足或无提示时明显较弱；把 zero conv 换成高斯初始化的普通卷积也会破坏可训练复制中的预训练主干。</p>
+  <div class="doc-note"><p><strong>结论边界：</strong>ControlNet 学的是特定条件分布下的噪声预测修正，不是像素级硬约束求解器。生成结果可以贴近边缘或姿态，也可能在纹理、遮挡、细手指和提示冲突处偏离。</p></div>
+</section>
+
+<section class="doc-block" id="latent-diffusion-objective">
+  <h2>2. 扩散底座：监督对象是 latent 中的噪声，不是最后 RGB 像素</h2>
+  <p>先固定记号。目标 RGB 图像经 VAE 编码得到 z₀；在 SD1.5 配置中，512×512×3 图像变为 64×64×4 latent。随机取 t 与 ε∼N(0,I)，以累计噪声日程 ᾱ_t 构造：</p>
+  <div class="math-scroll"><div class="math">z<sub>t</sub> = √ᾱ<sub>t</sub> z<sub>0</sub> + √(1−ᾱ<sub>t</sub>) ε，　t∈{0,…,999}<span class="equation-number">(1)</span></div></div>
+  <p>网络同时收到 z_t、时间 t、文本编码 c_t 和条件特征 c_f，输出与 z_t 同形的噪声预测 ε̂。论文训练目标为：</p>
+  <div class="math-scroll"><div class="math">L = E<sub>z₀,t,c_t,c_f,ε</sub> ‖ε−ε<sub>θ</sub>(z<sub>t</sub>,t,c<sub>t</sub>,c<sub>f</sub>)‖²<span class="equation-number">(2)</span></div></div>
+  <p>ControlNet 没有改变这个目标；它改变 ε_θ 内部条件如何进入 U-Net。官方配置 models/cldm_v15.yaml 使用 1000 个训练时刻、linear_start=0.00085、linear_end=0.0120、scale_factor=0.18215。VAE 编码后的 posterior sample 乘 0.18215，解码前再除以它。这个缩放属于 latent 数值范围管理，不是把 4 通道变成 3 通道的卷积。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/lllyasviel/ControlNet/blob/main/ldm/models/diffusion/ddpm.py#L839-L848">ldm/models/diffusion/ddpm.py</a>：随机时间与 ε 监督</span><pre><code>def forward(self, x, c, *args, **kwargs):
+    t = torch.randint(0, self.num_timesteps, (x.shape[0],), device=self.device).long()
+    if self.model.conditioning_key is not None:
+        assert c is not None
+        if self.cond_stage_trainable:
+            c = self.get_learned_conditioning(c)
+    return self.p_losses(x, c, t, *args, **kwargs)
+
+# p_losses 中：
+noise = default(noise, lambda: torch.randn_like(x_start))
+x_noisy = self.q_sample(x_start=x_start, t=t, noise=noise)
+model_output = self.apply_model(x_noisy, t, cond)
+target = noise                    # parameterization == "eps"
+loss_simple = self.get_loss(model_output, target, mean=False).mean([1, 2, 3])</code></pre></div>
+  <p>真实训练还有 simple loss 与 VLB 项的组合、日志和 Lightning 调度。不能把上面最后一行简化成“官方始终只有 MSE”：配置默认 original_elbo_weight 为 0 时主体就是 MSE，但源码仍计算并记录 loss_vlb。ControlNet 的专门创新在条件路径，而非新的 β 日程或变分下界。</p>
+</section>
+
+<section class="doc-block" id="copies-and-zero-conv">
+  <h2>3. locked copy、trainable copy 与 zero convolution：初始等价不等于永远不学习</h2>
+  <p>论文先把一般神经块写成 y=F(x;Θ)。锁定的原块继续使用 Θ，复制块参数记为 Θ_c；条件 c 通过入口零卷积 Z(·;Θ_z1)，复制块输出再通过 Z(·;Θ_z2) 加回原块：</p>
+  <div class="math-scroll"><div class="math">y<sub>c</sub> = F(x;Θ) + Z(F(x + Z(c;Θ<sub>z1</sub>);Θ<sub>c</sub>);Θ<sub>z2</sub>)<span class="equation-number">(3)</span></div></div>
+  <p>两个 Z 都是 1×1 卷积，权重与偏置为零。因此在第一次参数更新前，Z(c;Θ_z1)=0，复制块接收到的就是 x；外层 Z 无论收到什么特征都输出零，于是 y_c=y。这是严格的函数输出恒等，不只是“噪声比较小”。原模型解码行为在相同随机种子、相同精度与其他配置不变时应保持原样。</p>
+  <p>为什么全零层没有让学习死亡？对单通道简化形式 u=Wa+b，∂u/∂W=a，∂u/∂b=1；即使 W=0，只要输入 a 和上游损失梯度不全为零，W、b 就能更新。另一方面 ∂u/∂a=W 在初始化时确实为零。因此第一层更新主要打开出口 zero conv 的权重和偏置；复制块 Θ_c 的出口梯度还要乘 W_z2，最初为零。W_z2 变为非零后，梯度才逐步传进深复制和入口 zero conv。论文 FAQ 的 y=wx+b 正是在纠正“W=0 导致所有梯度为零”的误解。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/lllyasviel/ControlNet/blob/main/ldm/modules/diffusionmodules/util.py#L177-L183">ldm/modules/diffusionmodules/util.py</a> 与 <a class="file-ref" href="https://github.com/lllyasviel/ControlNet/blob/main/cldm/cldm.py#L281-L305">cldm/cldm.py</a></span><pre><code>def zero_module(module):
+    for p in module.parameters():
+        p.detach().zero_()          # 初始化，不是每次 forward 清零
+    return module
+
+class ControlNet(nn.Module):
+    def make_zero_conv(self, channels):
+        return TimestepEmbedSequential(
+            zero_module(conv_nd(self.dims, channels, channels, 1, padding=0)))
+    # forward 的每次输入块都产出一个 outs，最后追加 middle_block_out。</code></pre></div>
+  <p>“zero”描述初始化，不是永久置零的激活函数。它们都是可训练参数，且不在梯度下降后被重置。初始恒等还依赖复制块确实加载了原 SD 权重；随机初始化复制块虽然仍使总输出初始相同，却失去“复制预训练能力”的意义。</p>
+</section>
+
+<section class="doc-block" id="multiscale-injection">
+  <h2>4. 官方数据流：13 个控制残差怎样进入 locked U-Net</h2>
+  <p>models/cldm_v15.yaml 指定 model_channels=320、channel_mult=[1,2,4,4]、num_res_blocks=2、四个 latent 分辨率。ControlNet.input_blocks 包含第一个 320 通道卷积、每层两个主块、层间 Downsample：1＋4×2＋3=12 个；每个都有 zero_conv，再加 middle_block_out，恰好 13 个输出。论文图按 12 个编码块与 1 个中间块描述，源码的计数必须按 ModuleList 看，而不是数视觉框。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/lllyasviel/ControlNet/blob/main/cldm/cldm.py#L22-L45">cldm/cldm.py · ControlledUnetModel.forward</a></span><pre><code>with torch.no_grad():
+    h = x.type(self.dtype)
+    for module in self.input_blocks:
+        h = module(h, emb, context)
+        hs.append(h)
+    h = self.middle_block(h, emb, context)
+if control is not None:
+    h += control.pop()                # 第 13 项：8×8 middle
+for i, module in enumerate(self.output_blocks):
+    if only_mid_control or control is None:
+        h = torch.cat([h, hs.pop()], dim=1)
+    else:
+        h = torch.cat([h, hs.pop() + control.pop()], dim=1)
+    h = module(h, emb, context)
+return self.out(h)</code></pre></div>
+  <p>控制列表在 ControlNet.forward 中按编码器从浅到深追加；ControlledUnetModel 用 pop() 从末尾消费，所以最后一项先加到 middle，其余逆序加到对应 skip。条件是<strong>加在特征上再 concat</strong>，不是把 hint 与 z_t 做通道 concat，也不是用 cross-attention 读条件图。torch.no_grad() 包住 locked input/middle，省掉这些路径的反向激活；输出块和 out 默认也不更新，但此处没有像输入块一样被这段 no_grad 包裹。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>控制输出</th><th>批量为 B 时的形状（512 输入）</th><th>在主干中的去向</th></tr></thead><tbody>
+    <tr><td>input 0 与 input 1、2</td><td>[B,320,64,64]</td><td>三个 64×64 skip</td></tr>
+    <tr><td>Downsample 后 input 3；input 4、5</td><td>[B,320,32,32] / [B,640,32,32]</td><td>三个 32×32 skip</td></tr>
+    <tr><td>Downsample 后 input 6；input 7、8</td><td>[B,640,16,16] / [B,1280,16,16]</td><td>三个 16×16 skip</td></tr>
+    <tr><td>Downsample 后 input 9；input 10、11</td><td>[B,1280,8,8]</td><td>三个 8×8 skip</td></tr>
+    <tr><td>middle_block_out</td><td>[B,1280,8,8]</td><td>直接加到 middle 输出</td></tr>
+  </tbody></table></div>
+  <p>例如 B=1 时，第一个残差是 1×320×64×64，中间残差是 1×1280×8×8。每一对 h 与 residual 必须逐元素同形；否则加法会直接报 shape mismatch。only_mid_control=True 时源码仍默认执行前面的 h += control.pop()，但 skip 不再消费其余控制项；它不是释放 ControlNet 前向计算的智能缓存，只切换注入位置。</p>
+</section>
+
+<section class="doc-block" id="vae-text-hint">
+  <h2>5. 三种表示分开走：目标 VAE latent、文本 token 与条件 hint</h2>
+  <p>ControlLDM.get_input 调用 LatentDiffusion.get_input 处理目标图：jpg 从 [B,H,W,3] 转为 [B,3,H,W]，经冻结 AutoencoderKL 得到 z₀；txt 经 FrozenCLIPEmbedder 变成 [B,77,768] 的 cross-attention context。control_key="hint" 的源图则转为连续内存格式的 float [B,3,H,W]，保留 [0,1] 数值范围，返回为 cond["c_concat"]。这里的 c_concat 是历史命名，ControlNet 并没有把它直接沿通道拼到 4 通道 z_t 上。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/lllyasviel/ControlNet/blob/main/cldm/cldm.py#L317-L341">cldm/cldm.py · ControlLDM.get_input / apply_model</a></span><pre><code>x, c = super().get_input(batch, self.first_stage_key, *args, **kwargs)
+control = batch[self.control_key].to(self.device)
+control = einops.rearrange(control, 'b h w c -> b c h w')
+control = control.to(memory_format=torch.contiguous_format).float()
+return x, dict(c_crossattn=[c], c_concat=[control])
+
+# apply_model:
+cond_txt = torch.cat(cond['c_crossattn'], 1)
+control = self.control_model(x=x_noisy,
+    hint=torch.cat(cond['c_concat'], 1), timesteps=t, context=cond_txt)
+control = [c * scale for c, scale in zip(control, self.control_scales)]
+eps = diffusion_model(x=x_noisy, timesteps=t, context=cond_txt,
+    control=control, only_mid_control=self.only_mid_control)</code></pre></div>
+  <p>hint 的编码器 input_hint_block 从 3 通道依次变为 16、16、32、32、96、96、256、320 通道；stride=2 出现在 16→32、32→96、96→256 三个卷积。因此 512×512 hint 依次变 256、128、64，最后 zero_module 的 3×3 卷积把 256 映射到 320。它的输出 guided_hint 与 z_t 经第一个 input block 后的特征同形，再相加一次。</p>
+  <div class="doc-warning"><strong>论文与源码的细节差异：</strong>论文 §3.2 概述为四个 4×4、stride=2 卷积，通道 16/32/64/128，配 ReLU；官方 1.0 的 cldm.py 实际是八次卷积（含最后 zero module）、三次下采样、3×3 核与 SiLU。精读和复现应以具体版本源码为准，不能把两种描述拼成一个虚假的“官方结构”。</div>
+  <p>这个差异也说明两个“64×64”不是同一个对象：z₀ 是 VAE 的 4 通道潜变量；guided_hint 是专门为控制任务学习出的 320 通道特征。条件图没有经过目标 VAE，也不是先量化到离散码本。文本则通过 SpatialTransformer 的 cross-attention 同时影响 locked 和 trainable 分支；时间 embedding 也进入两边，使条件修正能随噪声尺度变化。</p>
+</section>
+
+<section class="doc-block" id="initialization-and-freezing">
+  <h2>6. 初始化与冻结：不是 requires_grad 一行就解释完了</h2>
+  <p>tool_add_control.py 先实例化 ControlLDM，再遍历其 state_dict。键名以 control_ 开头时，把它改写为 model.diffusion_ 加剩余路径，从原始 SD checkpoint 复制同名参数；找不到对应预训练参数时保留新建模块的初始化，例如 zero conv 与 hint encoder。这样 control_model.input_blocks 和 middle_block 才真正继承 SD 编码器。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/lllyasviel/ControlNet/blob/main/tool_add_control.py#L33-L49">tool_add_control.py</a>：按参数名建立 trainable copy</span><pre><code>for k in scratch_dict.keys():
+    is_control, name = get_node_name(k, 'control_')
+    if is_control:
+        copy_k = 'model.diffusion_' + name
+    else:
+        copy_k = k
+    if copy_k in pretrained_weights:
+        target_dict[k] = pretrained_weights[copy_k].clone()
+    else:
+        target_dict[k] = scratch_dict[k].clone()
+        print(f'These weights are newly added: {k}')
+model.load_state_dict(target_dict, strict=True)</code></pre></div>
+  <p>默认 tutorial_train.py 设置 sd_locked=True、only_mid_control=False、learning_rate=1e-5、batch_size=4、precision=32。configure_optimizers 只把 list(self.control_model.parameters()) 交给 AdamW；若 sd_locked=False，才额外加入 locked U-Net 的 output_blocks 和 out。注意“locked”在这个训练脚本中主要由优化器参数集合实现，并非给所有 SD 参数逐个设置 requires_grad=False。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>模块</th><th>默认是否更新</th><th>源码依据/理由</th></tr></thead><tbody>
+    <tr><td>ControlNet 深复制、hint encoder、13 个 zero conv</td><td>是</td><td>全部属于 control_model，传给 AdamW</td></tr>
+    <tr><td>原 U-Net input_blocks、middle_block</td><td>否</td><td>不在优化器中，前向还在 no_grad 内</td></tr>
+    <tr><td>原 U-Net output_blocks、out</td><td>默认否</td><td>仅 sd_locked=False 时加入优化器</td></tr>
+    <tr><td>AutoencoderKL 与 Frozen CLIP</td><td>否</td><td>eval，禁用 train，并设置 requires_grad=False</td></tr>
+  </tbody></table></div>
+  <p>这也解释了论文报告的相对成本：A100 PCIE 40GB 上相对原 SD 微调约多 23% 显存、34% 单步时间是论文测量，不是“ControlNet 只占很少参数”的普遍定律。复制分支本身是大型网络，只是 locked 编码路径不需保存反向图。</p>
+</section>
+
+<section class="doc-block" id="training-data-and-loop">
+  <h2>7. 数据与训练：三元组、50% 空提示，以及教程脚本没替你做的事</h2>
+  <p>训练样本不是单独一张控制图，而是 (target RGB, prompt, hint) 三元组。官方 tutorial_dataset.py 读取 Fill50K 的 prompt.json：source 经 BGR→RGB 后除以 255，target 同样转 RGB 但归一化到 [−1,1]，返回 jpg/txt/hint。二者归一化不同是有意的：hint 走 [0,1] 条件支路，jpg 走 SD VAE。预处理 detector 必须与目标任务一致：Canny 模型用边缘，OpenPose 模型用骨架，深度模型用 MiDaS 输出；颜色通道、阈值和标注协议都属于训练分布。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/lllyasviel/ControlNet/blob/main/tutorial_dataset.py#L18-L38">tutorial_dataset.py</a> 与 <a class="file-ref" href="https://github.com/lllyasviel/ControlNet/blob/main/tutorial_train.py#L10-L35">tutorial_train.py</a></span><pre><code>source = cv2.cvtColor(source, cv2.COLOR_BGR2RGB)
+target = cv2.cvtColor(target, cv2.COLOR_BGR2RGB)
+source = source.astype(np.float32) / 255.0
+target = (target.astype(np.float32) / 127.5) - 1.0
+return dict(jpg=target, txt=prompt, hint=source)
+
+# tutorial_train.py
+batch_size = 4
+learning_rate = 1e-5
+sd_locked = True
+only_mid_control = False
+model = create_model('./models/cldm_v15.yaml').cpu()
+model.load_state_dict(load_state_dict(resume_path, location='cpu'))
+trainer = pl.Trainer(gpus=1, precision=32, callbacks=[logger])
+trainer.fit(model, dataloader)</code></pre></div>
+  <p>论文 §3.3 明确写随机把 50% 文本替换为空串，使模型不能只靠 prompt 猜图，而要从控制图读语义。然而 DDPM.training_step 只有遍历 self.ucg_training 时才按概率替换，models/cldm_v15.yaml 没有 ucg_training 项，DDPM 构造器令它为空 dict。因此不能把“论文采用 50%”写成“这份 tutorial_train.py 默认自动执行 50%”；若复现论文行为，需要明确配置如 txt: {p: 0.5, val: ""}，并核对数据键。</p>
+  <p>完整一次更新依次是：取三元组并校验对齐；冻结 VAE 编码 z₀；冻结 CLIP 编码文本；采 t 和 ε 得 z_t；ControlNet 从 z_t、hint、t、context 生成 13 项残差；locked U-Net 计算 ε̂；根据 parameterization 选 ε 为目标，聚合空间均方误差和配置中的 VLB 权重；反向传播并只更新优化器包含的参数。推理没有反传，也不需 target jpg。</p>
+  <p>论文报告训练常在不足 10K 步时“突然”开始跟随条件，并称 sudden convergence；这不是每个数据集的收敛保证。数据规模实验中 1K 样本没有崩溃，深度对比实验使用 200K 样本、单张 RTX 3090Ti、5 天；Fill50K 文档另给 batch=4、lr=1e-5、4000 步约 50 分钟的作者机器记录。这些对应不同任务和硬件，不能混合成一份通用训练配方。</p>
+</section>
+
+<section class="doc-block" id="official-inference-chain">
+  <h2>8. 官方推理调用链：从 Canny 图片到 DDIM，再解码 RGB</h2>
+  <p>官方 gradio_canny2image.py 是可直接追踪的入口。process 先以 resize_image 将短边调到 image_resolution，再把 H、W 四舍五入到 64 的倍数；CannyDetector 输出边缘图，HWC3 补成三通道，/255 后得到 [N,3,H,W]。cond 使用 prompt 加 a_prompt，un_cond 使用 negative prompt；shape=(4,H//8,W//8) 只描述采样 latent。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/lllyasviel/ControlNet/blob/main/gradio_canny2image.py#L26-L65">gradio_canny2image.py · process</a></span><pre><code>detected_map = HWC3(apply_canny(img, low_threshold, high_threshold))
+control = torch.from_numpy(detected_map.copy()).float().cuda() / 255.0
+control = torch.stack([control for _ in range(num_samples)], dim=0)
+control = einops.rearrange(control, 'b h w c -> b c h w').clone()
+cond = {"c_concat": [control], "c_crossattn": [
+    model.get_learned_conditioning([prompt + ', ' + a_prompt] * num_samples)]}
+un_cond = {"c_concat": None if guess_mode else [control], "c_crossattn": [
+    model.get_learned_conditioning([n_prompt] * num_samples)]}
+shape = (4, H // 8, W // 8)
+samples, intermediates = ddim_sampler.sample(ddim_steps, num_samples,
+    shape, cond, verbose=False, eta=eta,
+    unconditional_guidance_scale=scale, unconditional_conditioning=un_cond)
+x_samples = model.decode_first_stage(samples)</code></pre></div>
+  <p>函数链为：Gradio process → DDIMSampler.sample → ddim_sampling → p_sample_ddim → ControlLDM.apply_model → ControlNet.forward 与 ControlledUnetModel.forward → ε 合成与 DDIM 更新 → decode_first_stage。model 创建则走 create_model → OmegaConf.load → instantiate_from_config，加载 control_sd15_canny.pth，而不是初始化文件 control_sd15_ini.ckpt。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/lllyasviel/ControlNet/blob/main/cldm/ddim_hacked.py#L180-L231">cldm/ddim_hacked.py · p_sample_ddim</a></span><pre><code>model_t = self.model.apply_model(x, t, c)
+model_uncond = self.model.apply_model(x, t, unconditional_conditioning)
+model_output = model_uncond + unconditional_guidance_scale * (model_t - model_uncond)
+e_t = model_output                       # eps 参数化
+pred_x0 = (x - sqrt_one_minus_at * e_t) / a_t.sqrt()
+dir_xt = (1. - a_prev - sigma_t**2).sqrt() * e_t
+noise = sigma_t * noise_like(x.shape, device, repeat_noise) * temperature
+x_prev = a_prev.sqrt() * pred_x0 + dir_xt + noise</code></pre></div>
+  <p>初始 img 是形状 [N,4,H/8,W/8] 的高斯噪声，时间从选定的 DDIM 子序列倒序走。η=0 时 sigma_t=0，额外噪声项为零；但初始随机种子仍决定样本。Canny UI 默认 steps=20、CFG scale=9、Control Strength=1、η=0，且 slider 允许 256–768 分辨率。最后 x_samples 经 [B,4,h,w]→[B,H,W,3]、×127.5＋127.5 和截断转为 uint8；条件图返回时还显示 255-detected_map。</p>
+</section>
+
+<section class="doc-block" id="cfg-scales-and-tasks">
+  <h2>9. CFG scale 与 ControlNet scale 是两只不同的手；不同任务也不共享一套控制权重</h2>
+  <p>CFG 公式 ε_prd=ε_uc+β_cfg(ε_c−ε_uc) 中，β_cfg 调的是文本条件预测与无条件预测的差。Control Strength 则在 ControlLDM.apply_model 中逐层乘 control[i]，调的是注入 U-Net 的空间残差。前者增大不必然等价于后者增大；把 Guidance Scale 当“边缘贴合强度”会误判实验。</p>
+  <p>默认 guess_mode=False 时，cond 和 un_cond 都携带同一 hint，control_scales=[strength]*13。因此两个分支都受结构控制，CFG 差值主要围绕文本展开。guess_mode=True 时，un_cond 的 c_concat=None，只有正条件分支走 ControlNet；并使用 strength×0.825^(12−i)，i=0…12。按源码列表方向，浅层 i=0 的倍率约 0.0996，middle 前最后一项 i=12 的倍率为 strength。这是官方脚本注释中的 magic number，不应宣称为通用理论最优值。</p>
+  <p>论文 §3.4 的 CFG-RW 另写 w_i=64/h_i，并建议按 8、16…64 的分辨率降低 CFG 引导强度。它与上述 0.825 指数衰减不是同一个公式；本文不把 Guess Mode 代码等同于论文 CFG-RW。若做复现，应分别记录“hint 是否进入 uncond”“每层 scale 列表”“β_cfg”三个变量，而不是只写 guess_mode 开关。</p>
+  <p><strong>Canny、Depth、OpenPose、Segmentation 是分别训练的 ControlNet。</strong>例如 Canny 应用加载 control_sd15_canny.pth，深度应用加载自己的 depth 权重；它们结构相同、可以共享相同 SD 底座，却不因结构相同而共享控制参数。把边缘权重喂深度图不是调用同一模型的不同模式，而是条件分布错配。</p>
+  <p>论文的多 ControlNet 组合是把对应控制输出直接加到同一个 SD 上，无需额外线性插值。但官方 README 当时把多模型组合标为实验功能，并指向 WebUI 插件；这份 cldm.py 的 control_model 单数和 control_scales 长度 13 并不是一个已实现的多模型调度器。不要从论文支持组合推导出演示脚本自动支持任意多条件。冲突的姿态与深度仍可能相互拉扯，也不存在权重恒等于 1 就永远最优的保证。</p>
+</section>
+
+<section class="doc-block" id="ablations-and-boundaries">
+  <h2>10. 消融与边界：深复制和零初始化分别解决什么</h2>
+  <p>把 trainable copy 换成单层卷积的 ControlNet-lite 测试的是“容量与预训练层次是否必要”；把 zero conv 换成高斯卷积测试的是“初始扰动是否伤害复制主干”。这两个变量不能混为参数多少的问题。论文在无提示、提示不足、提示冲突、提示充分四种设置下比较：完整 ControlNet 更稳，lite 在前两种尤其弱；高斯初始化版本的表现下降到接近 lite，作者据此认为复制主干受到破坏。</p>
+  <p>与 LoRA 相比，ControlNet 不是把任务增量限制在原参数的低秩子空间，而是显式增加一个深编码网络和零初始化接口；与 T2I-Adapter 等轻量条件适配器相比，它用更大的分支换取从条件图恢复语义的能力。选择哪种方案取决于目标：若只需轻微风格偏移，完整深复制可能过度；若需要无文本时从线稿中识别物体，浅 adapter 的容量更可能不足。</p>
+  <p>论文用用户排序、条件保真度、ADE20K 重建 IoU、FID 与 CLIP 指标评价，不是只看“图更好看”。深度对照中用户分辨 SDv2-D2I 与 ControlNet 的平均精度为 0.52±0.17，作者解释为几乎不可区分；这既不是所有任务的质量等价，也不是本文复测。社区模型迁移利用拓扑不变和参数偏移，tool_transfer_control.py 计算 p + input_weight − sd15_weight；但若新底座张量形状、文本编码器或 U-Net 结构不兼容，直接迁移没有数学保证。</p>
+  <p>输出还会受 VAE 压缩、扩散随机性和文本先验影响。即使结构图完全准确，细节也不一定逐像素重现；条件保真和图像质量是两个维度。控制图含糊而 prompt 又为空时，分支必须“猜”内容，多样性是生成模型的表现，不应一律当成 bug。</p>
+</section>
+
+<section class="doc-block" id="algorithms-and-shape-check">
+  <h2>11. 把论文与代码合成完整算法：以一张 512×512 Canny 为例</h2>
+  <p><strong>训练算法</strong>可以按下面顺序实现和审计。这里的步骤是依据官方源码重述的教学伪代码，不是一个省略数据与模型后就能生成图像的独立脚本。</p>
+  <div class="code-block"><span class="code-label">教学伪代码 · 非官方源码：对应 ControlLDM 的一次训练与 DDIM 推理</span><pre><code># 训练：原 checkpoint 已用 tool_add_control.py 建立复制分支。
+jpg, hint, prompt = aligned_batch()       # [B,512,512,3], 同尺寸 [0,1], 文本
+z0 = 0.18215 * frozen_vae_encode(jpg)     # [B,4,64,64]
+context = frozen_clip(prompt)             # [B,77,768]
+t = randint(0, 1000, (B,)); eps = randn_like(z0)
+zt = sqrt_abar[t] * z0 + sqrt_1m_abar[t] * eps
+residuals = control_net(zt, hint, t, context)
+residuals = [r * s for r, s in zip(residuals, control_scales)]
+eps_hat = controlled_unet(zt, t, context, residuals)
+loss = mse(eps_hat, eps)
+adamw_step_only(control_net.parameters())
+
+# 推理：没有 jpg、z0、noise target，也不反传。
+z = randn(B, 4, 64, 64)
+for t in reversed(ddim_timesteps):
+    eps_c = apply_model(z, t, text_cond_with_hint)
+    eps_u = apply_model(z, t, negative_cond_with_or_without_hint)
+    eps_guided = eps_u + cfg * (eps_c - eps_u)
+    z = ddim_update(z, eps_guided, t, eta)
+rgb = frozen_vae_decode(z / 0.18215)</code></pre></div>
+  <p>逐形状追踪：B=4 时，jpg 与 hint 都是 [4,512,512,3]，进入网络前分别为 [4,3,512,512]；z0/zt 为 [4,4,64,64]；CLIP context 为 [4,77,768]；hint encoder 输出 [4,320,64,64]；control_net 输出长度 13 的异构列表，而不是一个可随意 stack 的单张量；UNet 输出 eps_hat 为 [4,4,64,64]。DDIM 结束后 VAE decoder 回到 [4,3,512,512]，应用再转 HWC uint8。</p>
+  <p>训练与推理的差别还包括：训练从数据 z0 直接加噪到随机 t，通常每步只预测一个 t；推理从纯噪声开始，依次访问 20 个或其他数量的 t，并且 CFG>1 时每步调用 apply_model 两次。不能拿训练一个 batch 的耗时直接除以 20 来估完整生成时间。</p>
+  <p>审计时至少打印 len(residuals)、各层 shape、控制列表在 pop 前后的顺序、两次 apply_model 的 hint 是否为 None，以及 control_scales 的真实列表。这样能提前发现“13 项顺序反了”“64 与 8 分辨率配错”“把 hint 也除以 127.5 再减一”等隐蔽错误。</p>
+</section>
+
+<section class="doc-block" id="debugging">
+  <h2>12. 失败调试：先判定是数据、注入、CFG 还是版本问题</h2>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>症状</th><th>优先怀疑</th><th>定位动作</th></tr></thead><tbody>
+    <tr><td>输出像原 SD，完全不听控制</td><td>加载了 ini 而非任务权重；zero conv 始终为零；scale=0；条件没传入</td><td>查 checkpoint 文件名、13 项幅值、control_scales 和 c_concat；单步前后比较参数</td></tr>
+    <tr><td>形状或颜色明显异常</td><td>BGR/RGB 混用；hint 错用 [−1,1]；高宽没按 64 对齐</td><td>打印源图 min/max、HWC/BCHW；对照 tutorial_dataset 与 resize_image</td></tr>
+    <tr><td>CFG 增大后构图过强或提示失效</td><td>把 CFG 和 Control Strength 混调；Guess Mode 只给正支路 hint</td><td>固定种子，一次只改 β_cfg 或 strength；记录两次 apply_model 的条件</td></tr>
+    <tr><td>训练很久仍是随机条件响应</td><td>source/target 没对齐；复制权重未加载；论文 50% 空提示未配置或被误改</td><td>可视化三元组；核对 control_ 键映射；检查 ucg_training，而非假定默认启用</td></tr>
+    <tr><td>shape mismatch 或加法设备错误</td><td>输入分辨率被 8 除后截断；控制列表顺序或通道不对；CPU/GPU 混放</td><td>从 64×64 到 8×8 逐项断言，检查 H、W 为 64 倍数与 .device</td></tr>
+    <tr><td>OOM</td><td>误认为冻结等于零显存；大 batch、长文本、 attention 激活</td><td>减小 batch、梯度累积；查 use_checkpoint、low_vram_shift 与 sliced attention</td></tr>
+  </tbody></table></div>
+  <p>一个高效排查顺序是“先零控制、再单控制、再 CFG”。strength=0 时控制残差全零，固定权重、种子与数值精度后应回到不带控制的路径；随后用非零已训练权重和简单条件检查 13 路注入；最后才调 CFG 和 Guess Mode。若一开始就同时改种子、采样步数、提示、模型和尺度，就无法定位因果。</p>
+  <p>论文描述的“训练初期仍生成高质量图”也不等于本地 loss 必须单调或控制一定在 10K 内出现。MSE 降低可能主要反映通用去噪改善，条件保真需要独立评价，例如对生成分割再跑分割器计算 IoU，或检查边缘/关键点重检测的一致性。</p>
+  <p>版本排错同样重要：这份官方仓库是 ControlNet 1.0，并在 README 指向 1.1 nightly；后来的 diffusers、WebUI、ControlNetUnion 或 SDXL 版本可能有不同包装、调度器和条件组合。只有当前文件确实存在的行为才可归给本源码，不能用生态系统的功能反推 1.0 代码。</p>
+</section>
+
+<section class="doc-block" id="unit-tests">
+  <h2>13. 可执行的单元测试：把“应该等价”变成数值断言</h2>
+  <p>以下均为<strong>教学实现，非官方测试文件</strong>；本文没有运行它们，因为本地核验不加载完整权重或执行仓库代码。它们展示应该在复现工程中落地的测试，而不是伪造通过记录。第一项用小型冻结块和真实 zero_module 思路验证初始函数恒等与出口梯度。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：初始恒等、冻结与 zero conv 梯度</span><pre><code>import torch
+from torch import nn
+
+torch.manual_seed(7)
+locked = nn.Conv2d(4, 4, 3, padding=1).eval()
+copy = nn.Conv2d(4, 4, 3, padding=1)
+copy.load_state_dict(locked.state_dict())
+for p in locked.parameters():
+    p.requires_grad_(False)
+z_in = nn.Conv2d(3, 4, 1)
+z_out = nn.Conv2d(4, 4, 1)
+for layer in (z_in, z_out):
+    nn.init.zeros_(layer.weight); nn.init.zeros_(layer.bias)
+x = torch.randn(2, 4, 8, 8); hint = torch.randn(2, 3, 16, 16)
+hint_feat = nn.functional.interpolate(hint, size=x.shape[-2:])
+y0 = locked(x)
+yc = locked(x) + z_out(copy(x + z_in(hint_feat)))
+assert torch.equal(y0, yc)                 # 同一 dtype、确定性前向
+yc.square().mean().backward()
+assert all(p.grad is None for p in locked.parameters())
+assert z_out.weight.grad is not None
+assert torch.count_nonzero(z_out.weight.grad) > 0
+assert copy.weight.grad is None or torch.count_nonzero(copy.weight.grad) == 0</code></pre></div>
+  <p>这里最后一条断言体现第一层梯度的关键：外层 W_z2=0 阻断 copy 的梯度，而 z_out 自身仍能学习。若误写为“所有可训练参数第一步都有非零梯度”，测试会暴露概念错误。z_in 的梯度同样初始被阻断；第二步之后是否非零应通过实际更新后再前向来验证，不能只看初始化。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：hint 下采样、13 路逆序消费与 scale</span><pre><code># 用三次 stride-2 的轻量模块检查空间不变量，不假装重建完整 SD。
+enc = nn.Sequential(
+    nn.Conv2d(3, 16, 3, stride=2, padding=1),
+    nn.Conv2d(16, 32, 3, stride=2, padding=1),
+    nn.Conv2d(32, 320, 3, stride=2, padding=1))
+hint = torch.rand(2, 3, 512, 512)
+assert enc(hint).shape == (2, 320, 64, 64)
+
+residuals = [torch.full((1, 1, 1, 1), float(i)) for i in range(13)]
+scales = [0.825 ** (12 - i) for i in range(13)]
+scaled = [r * s for r, s in zip(residuals, scales)]
+assert len(scaled) == 13
+assert torch.isclose(scaled[0], residuals[0] * scales[0])
+assert torch.isclose(scaled[-1], residuals[-1])  # 末项 scale = 1
+assert scaled[-1].item() == 12.0                 # pop 后对应 middle
+mid = scaled.pop()
+assert mid.item() == 12.0 and len(scaled) == 12
+assert scaled.pop().item() &lt; 11.0               # 前一个 skip 带衰减
+
+# 真实 ControlledUnetModel 应进一步逐项 assert h.shape == residual.shape，
+# 并对 only_mid_control=True/False 比较 skip 是否收到残差。</code></pre></div>
+  <p>还应加入三类集成测试：数据测试断言 jpg 范围 [−1,1]、hint 范围 [0,1] 且 source/target 同名配对；参数测试比较优化器 id 集合，确保 sd_locked=True 不包含原 U-Net、VAE、CLIP；采样测试在固定日程与 eta=0 下用恒等 fake model 验证 DDIM 形状和两次 CFG 调用。对真实初始化 checkpoint，则可比较 control_model.input_blocks.* 与 model.diffusion_model.input_blocks.* 的权重，不只比较模块名字。</p>
+</section>
+
+<section class="doc-block" id="summary-and-sources">
+  <h2>14. 最重要的核验结论与来源索引</h2>
+  <p>ControlNet 的本质可压缩成一句话：在不改变原扩散训练目标的前提下，复制 SD 编码器学习条件残差，以 13 个零初始化接口把残差注入原 U-Net。初始等价来自所有出口零卷积的输出为零，不来自停止 trainable copy 前向；后续可学习来自 zero conv 对权重和偏置的梯度，不来自违反链式法则。</p>
+  <p>源码级复现还要同时抓住四件事：hint 与目标 VAE latent 是两条不同编码路径；locked/trainable 都读取 z_t、time 和 CLIP context；任务权重按 Canny、Depth、Pose 等分别训练；CFG 强度、13 层 Control Strength 和条件是否进入 uncond 是三个独立变量。教程默认没有 ucg_training 配置、官方 1.0 hint encoder 与论文四层描述不同，都是不能抹平的版本事实。</p>
+  <ol>
+    <li><a href="https://arxiv.org/abs/2302.05543">论文：Adding Conditional Control to Text-to-Image Diffusion Models</a>，重点为 §3.1–3.4、§4.2–4.5。</li>
+    <li><a href="https://github.com/lllyasviel/ControlNet/blob/main/cldm/cldm.py">官方 cldm/cldm.py</a>：ControlNet.forward、ControlledUnetModel.forward、ControlLDM.apply_model/configure_optimizers。</li>
+    <li><a href="https://github.com/lllyasviel/ControlNet/blob/main/models/cldm_v15.yaml">官方 models/cldm_v15.yaml</a> 与 <a href="https://github.com/lllyasviel/ControlNet/blob/main/tutorial_train.py">tutorial_train.py</a>：通道、噪声日程、batch、学习率与默认锁定选项。</li>
+    <li><a href="https://github.com/lllyasviel/ControlNet/blob/main/cldm/ddim_hacked.py">官方 cldm/ddim_hacked.py</a> 与 <a href="https://github.com/lllyasviel/ControlNet/blob/main/gradio_canny2image.py">gradio_canny2image.py</a>：CFG、DDIM 更新和完整推理入口。</li>
+    <li><a href="https://github.com/lllyasviel/ControlNet/blob/main/docs/train.md">官方训练文档</a>、<a href="https://github.com/lllyasviel/ControlNet/blob/main/docs/faq.md">zero conv FAQ</a>、<a href="https://github.com/lllyasviel/ControlNet/blob/main/tool_add_control.py">初始化工具</a>：区分作者报告、配置与参数复制机制。</li>
+  </ol>
+  <p>本文不把尚未执行的模型训练、采样、视觉比较或单元测试写成完成项。下一次真实复现应从 Fill50K 小实验开始，保存固定 commit、配置、权重哈希、依赖版本、随机种子、13 层形状日志和未挑图样本，再谈与论文数字的可比性。</p>
+</section>
+</main>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const nav = document.querySelector('.toc-rail');
+  const targets = [...document.querySelectorAll('section[id]')].filter(
+    section => !section.classList.contains('no-toc') && section.querySelector(':scope > h2')
+  );
+  const title = document.createElement('div');
+  title.className = 'toc-title';
+  title.textContent = document.body.dataset.toc || '本文目录';
+  const links = targets.map(target => {
+    const a = document.createElement('a');
+    a.href = '#' + target.id;
+    a.dataset.target = target.id;
+    a.textContent = target.querySelector(':scope > h2').textContent.trim();
+    a.title = a.textContent;
+    a.setAttribute('aria-label', a.textContent);
+    return a;
+  });
+  if (nav) nav.replaceChildren(title, ...links);
+  const setActive = id => links.forEach(a => a.classList.toggle('active', a.dataset.target === id));
+  if (targets[0]) setActive(targets[0].id);
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries.filter(e => e.isIntersecting).sort(
+        (a,b) => Math.abs(a.boundingClientRect.top)-Math.abs(b.boundingClientRect.top))[0];
+      if (visible) setActive(visible.target.id);
+    }, {rootMargin:'-12% 0px -68% 0px',threshold:.01});
+    targets.forEach(t => observer.observe(t));
+  }
+  const fallback = text => {
+    const area = document.createElement('textarea');
+    area.value = text; area.style.position='fixed'; area.style.opacity='0';
+    document.body.appendChild(area); area.select(); document.execCommand('copy'); area.remove();
+  };
+  document.querySelectorAll('.code-block').forEach(block => {
+    const code = block.querySelector('pre code'); if (!code) return;
+    const button = document.createElement('button');
+    button.type='button'; button.className='copy-code'; button.textContent='复制';
+    block.appendChild(button);
+    button.addEventListener('click', async () => {
+      try {
+        if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(code.innerText);
+        else fallback(code.innerText);
+        button.textContent='已复制';
+      } catch (_) {
+        try { fallback(code.innerText); button.textContent='已复制'; }
+        catch (_) { button.textContent='复制失败'; }
+      }
+      setTimeout(() => button.textContent='复制',1600);
+    });
+  });
+});
+</script>
+</body></html>
