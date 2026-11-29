@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LongLive：实时交互的长视频生成｜论文深度精读</title><style>
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LongLive：流式交互长视频生成｜深度精读</title><style>
 :root {
   --page: #ffffff;
   --ink: #2f302d;
@@ -668,7 +668,7 @@ a:hover {
   }
 }
 
-  
+
 
     .doc-page { --code-bg: #151922; }
     .doc-block h3 { margin: 32px 0 10px; color: var(--ink); font-size: 19px; line-height: 1.45; }
@@ -712,29 +712,495 @@ a:hover {
       .code-block { break-inside: avoid; }
       .math-scroll { overflow: visible; }
     }
-   .doc-page{max-width:1520px}.doc-block h3{margin:28px 0 10px;font-size:19px}.reading-note{color:var(--muted);font-size:14px}.lead{font-size:17px}.paper-nav{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;font-size:13px}.math-scroll{width:fit-content;max-width:100%;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;margin:14px 0}.math{padding:13px 16px;width:max-content;font-family:"Cambria Math",Cambria,serif;font-size:17px;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0;background:#151922;border-radius:14px;overflow:hidden}.code-block pre{padding:47px 20px 20px;overflow:auto;max-width:100%;color:#e5e7eb;font-size:13px;line-height:1.65}.code-label{position:absolute;top:12px;left:18px;color:#9aa4b2;font-size:12px}.copy-code{position:absolute;right:9px;top:8px;background:#202633;color:#cbd5e1;border:1px solid #3a4352;border-radius:7px;padding:4px 9px;font-size:12px;cursor:pointer}.table-frame{width:100%;overflow:auto;border:1px solid var(--line);border-radius:14px}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px}.doc-data-table th,.doc-data-table td{padding:11px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}.doc-data-table th{background:var(--soft)}.doc-warning{padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;margin:20px 0}.diagram-frame{padding:18px;overflow:auto;border:1px solid var(--line);border-radius:14px}.figure-svg{width:100%;min-width:650px;height:auto}.svg-title{font-size:16px;font-weight:600;fill:#2f302d}.svg-small{font-size:12px;fill:#5c6470}.figure-caption{color:var(--muted);font-size:14px}.file-ref{font-size:13px;color:#526d8c;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0}.checklist li{padding-left:23px;position:relative;margin:8px 0}.checklist li:before{content:'✓';position:absolute;left:0;color:#0f766e}@media print{.toc-rail,.copy-code{display:none}.doc-page{margin:0;width:100%;max-width:none}}</style></head><body><nav class="toc-rail"></nav><main class="doc-page"><header class="doc-title" id="top"><h1>LongLive：实时交互的长视频生成</h1><p class="doc-subtitle">LongLive 面向连续提示与实时输出，将长视频生成转为自回归交互过程。</p><p class="reading-note">依据 <a href="https://arxiv.org/abs/2509.22622">arXiv:2509.22622</a> 原文与公开资料阅读。本页代码为解释机制的教学实现/伪代码，未标为官方源码；未执行模型训练或推理。</p><div class="paper-nav"><a href="../index.html">论文精读首页</a><a href="../categories/video-generation.html">所属分类：视频生成与时空一致性</a></div></header>
-<section class="doc-block" id="problem"><h2>1. 任务与核心问题</h2><p>LongLive 面向连续提示与实时输出，将长视频生成转为自回归交互过程。</p><p>KV cache、少步采样、流式提示切换、长时一致性与帧率。。视频模型不仅需要图像质量，还要处理时序、内容和条件的同步；不能把单帧指标当成完整视频能力。</p><div class="doc-note"><p><strong>范围提醒：</strong>原论文与后续版本可能采用不同骨干、训练数据或推理配置。本页聚焦标题对应工作，不将后续功能混入原始方法。</p></div></section>
-<section class="doc-block" id="principle"><h2>2. 原理与条件建模</h2><p>LongLive 面向连续提示与实时输出，将长视频生成转为自回归交互过程。 KV cache、少步采样、流式提示切换、长时一致性与帧率。。可将条件视频生成概括为：</p><div class="math-scroll"><div class="math">x<sub>1:T</sub> ∼ p<sub>θ</sub>(x<sub>1:T</sub> | c<sub>content</sub>,c<sub>motion</sub>,h<sub>history</sub>)<span class="equation-number">(1)</span></div></div><p>其中 content、motion 与 history 的具体形式依方法不同。需要明确它是否逐帧自回归、是否同时生成整段、是否使用外部几何或历史，以及训练与推理时这些信息是否相同。</p></section>
-<section class="doc-block" id="architecture"><h2>3. 详细结构与数据流</h2><p>KV cache、少步采样、流式提示切换、长时一致性与帧率。。实现时先把输入视频转换为 latent/token，再经过时间或跨视角交互，最后通过相应解码器输出帧。每一阶段的帧数、空间分辨率和条件来源必须一致。</p><div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>组件</th><th>输入</th><th>输出与检查点</th></tr></thead><tbody><tr><td>编码/压缩</td><td>RGB、文本、参考图或历史</td><td>视频 latent/token；空间和时间压缩率</td></tr><tr><td>时空/条件交互</td><td>noisy token、条件、mask/cache</td><td>交换时间与内容信息，避免未来泄漏</td></tr><tr><td>预测与解码</td><td>去噪状态或下一帧分布</td><td>噪声/速度/token，再经 VAE 或像素头</td></tr></tbody></table></div><div class="diagram-frame"><svg class="figure-svg" viewBox="0 0 1000 250" role="img" aria-label="LongLive：实时交互的长视频生成 的数据流"><rect x="20" y="70" width="225" height="85" rx="12" fill="#eef5ff" stroke="#257de0"/><text x="132" y="107" text-anchor="middle" class="svg-title">视频 / 文本 / 控制条件</text><text x="132" y="134" text-anchor="middle" class="svg-small">输入与历史状态</text><path d="M245 112 H375" stroke="#788493"/><rect x="380" y="70" width="250" height="85" rx="12" fill="#eefaf6" stroke="#00a887"/><text x="505" y="107" text-anchor="middle" class="svg-title">时空生成与条件融合</text><text x="505" y="134" text-anchor="middle" class="svg-small">LongLive</text><path d="M630 112 H755" stroke="#788493"/><rect x="760" y="70" width="220" height="85" rx="12" fill="#fffaf0" stroke="#d28e05"/><text x="870" y="107" text-anchor="middle" class="svg-title">输出视频 / 评价</text><text x="870" y="134" text-anchor="middle" class="svg-small">质量、同步、时延</text></svg></div></section>
-<section class="doc-block" id="implementation"><h2>4. 具体实现：核心计算代码</h2><p>下面的代码突出论文机制的输入、状态和输出，不是完整官方训练框架。真实实现还需模型权重、VAE/tokenizer、条件预处理、分布式训练与评估。</p><div class="code-block"><span class="code-label">教学实现 / 伪代码 · 非官方源码</span><pre><code># 教学伪代码 · 非官方源码：流式自回归片段
-cache = init_kv_cache()
-for prompt in prompt_stream:
-    while need_next_chunk():
-        noisy = next_noise_chunk()
-        for t in few_steps:
-            pred = model(noisy,t,prompt,kv_cache=cache)
-            noisy = sampler_step(pred,t,noisy)
-        frames = vae_stream_decode(noisy)
-        cache = update_cache(cache,frames)
-        emit(frames)
-# 提示切换时还需处理语义过渡，不能只换文字。</code></pre></div></section>
-<section class="doc-block" id="training"><h2>5. 训练与推理算法</h2><ol><li>构造同步的视频、文本/运动/历史条件，先验证时间对齐。</li><li>根据方法训练扩散、token 或自回归目标；区分 teacher forcing 与模型自身历史。</li><li>推理按同一控制接口输入，逐段或整段采样；注意条件切换、随机种子和缓存更新。</li><li>输出前分别检查画面质量、时序一致性、条件遵循和实际延迟。</li></ol><div class="code-block"><span class="code-label">教学检查 · 非官方源码</span><pre><code># 最小训练/推理检查
-assert video.shape[time_dim] == condition.shape[time_dim]
-assert torch.isfinite(loss)
-loss.backward()
-assert any(p.grad is not None for p in trainable_modules)
-# 若使用因果 cache，检查当前 chunk 无法读取未来帧。
-# 若使用 CFG，明确负分支保留哪些条件。</code></pre></div></section>
-<section class="doc-block" id="comparison"><h2>6. 与相关方法的区别</h2><p>本工作的主要技术边界是：KV cache、少步采样、流式提示切换、长时一致性与帧率。。它不应与只做文本到视频的模型、只控制相机的模型或纯逐场景 3D 重建混为一谈。比较时应固定骨干、帧数、分辨率和评价指标。</p></section>
-<section class="doc-block" id="limits"><h2>7. 局限、成本与复现检查</h2><ul class="checklist"><li>长时误差、动作幅度、身份保持和跨镜头/跨视角一致性需分别评价。</li><li>推理速度必须说明硬件、采样步数、视频长度、VAE 与缓存成本。</li><li>公开代码缺失时，不应声称已核验官方训练源码；教学实现只用于理解。</li><li>数据版权、人物肖像、驾驶/医疗数据的适用范围需要单独核对。</li></ul></section>
-<section class="doc-block doc-sources" id="sources"><h2>8. 原文与来源</h2><ul><li><a href="https://arxiv.org/abs/2509.22622">论文与版本记录</a></li><li><a href="https://arxiv.org/html/2509.22622">论文 HTML：结构、公式与实验</a></li></ul><p>本页为中文技术阅读笔记，不声称执行论文训练或性能复现。</p></section><section class="doc-block"><h2>返回分类</h2><div class="paper-nav"><a href="../index.html">论文精读首页</a><a href="../categories/video-generation.html">生成模型与基础架构</a></div></section></main><script>document.addEventListener('DOMContentLoaded',()=>{const nav=document.querySelector('.toc-rail'),ts=[...document.querySelectorAll('section[id]')].filter(x=>x.querySelector('h2'));if(nav){const title=document.createElement('div');title.className='toc-title';title.textContent='代表论文深度精读';const links=ts.map(t=>{let a=document.createElement('a');a.href='#'+t.id;a.textContent=t.querySelector('h2').textContent;a.dataset.target=t.id;return a});nav.replaceChildren(title,...links);const obs=new IntersectionObserver(es=>{let v=es.filter(e=>e.isIntersecting).sort((a,b)=>Math.abs(a.boundingClientRect.top)-Math.abs(b.boundingClientRect.top))[0];if(v)links.forEach(a=>a.classList.toggle('active',a.dataset.target===v.target.id))},{rootMargin:'-12% 0px -68% 0px'});ts.forEach(t=>obs.observe(t))}document.querySelectorAll('.code-block').forEach(b=>{let c=b.querySelector('code'),btn=document.createElement('button');btn.textContent='复制';btn.className='copy-code';b.appendChild(btn);btn.onclick=async()=>{try{await navigator.clipboard.writeText(c.innerText);btn.textContent='已复制'}catch(_){btn.textContent='请手动复制'}setTimeout(()=>btn.textContent='复制',1600);}});});</script></body></html>
+
+.doc-page{max-width:1520px}.doc-block h3{margin:30px 0 10px;color:var(--ink);font-size:19px;line-height:1.45}.lead{font-size:17px;line-height:1.85}.reading-note{margin-top:20px;color:var(--muted);font-size:14px}.paper-nav,.paper-meta{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px;font-size:13px}.paper-nav a,.paper-meta a,.paper-meta span{padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:#526071}.paper-meta a{color:var(--accent)}.math-scroll{width:fit-content;max-width:100%;margin:15px 0 20px;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;border-radius:0 10px 10px 0}.math{width:max-content;padding:13px 16px;color:#27364a;font-family:"Cambria Math","STIX Two Math",Cambria,serif;font-size:17px;line-height:1.75;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0 24px;overflow:hidden;border:1px solid #242b38;border-radius:14px;background:#151922}.code-block pre{max-width:100%;max-height:680px;margin:0;padding:48px 20px 20px;overflow:auto;color:#e5e7eb;font-size:13px;line-height:1.65;tab-size:4}.code-block code{font-family:"Cascadia Code",Consolas,monospace}.code-label{position:absolute;top:12px;left:18px;max-width:calc(100% - 100px);overflow:hidden;color:#9aa4b2;font-size:12px;text-overflow:ellipsis;white-space:nowrap}.copy-code{position:absolute;top:8px;right:9px;padding:4px 9px;border:1px solid #3a4352;border-radius:7px;background:#202633;color:#cbd5e1;font:inherit;font-size:12px;cursor:pointer}.doc-warning{margin:22px 0;padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;color:#5b4b2f}.table-frame,.table-scroll{width:100%;max-width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:#fff}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.45}.doc-data-table th,.doc-data-table td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.doc-data-table th{background:var(--soft);color:#566173}.diagram-frame{padding:18px}.figure-svg{display:block;width:100%;height:auto;min-width:620px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}.svg-title{fill:#2f302d;font-size:16px;font-weight:600}.svg-small{fill:#5c6470;font-size:12px}.figure-caption{margin-top:9px;color:var(--muted);font-size:14px}.figure-caption strong,.figure-caption span{display:block}.file-ref{display:inline-block;margin:-8px 0 20px;color:#526d8c;font-size:13px;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0!important}.checklist li{position:relative;padding-left:25px;margin:8px 0}.checklist li::before{content:"✓";position:absolute;left:0;color:#0f766e}.doc-sources li{margin:10px 0;overflow-wrap:anywhere}.toc-rail{padding:28px 16px 36px;scrollbar-width:thin;scrollbar-color:#d5d9e1 transparent}.toc-title{padding:0 12px 16px;margin-bottom:8px;border-bottom:1px solid var(--line);font-size:14px;line-height:1.45}.toc-rail a{display:block;padding:8px 11px 8px 15px;border-left:2px solid transparent;border-radius:0 7px 7px 0;font-size:12.5px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:1180px){.doc-page{width:100%;margin-left:0;padding:40px 22px 60px}.toc-rail{display:none}}
+@media print{.toc-rail,.copy-code{display:none!important}.doc-page{width:100%;margin:0;padding:24px;max-width:none}.code-block,.table-frame,.diagram-frame{break-inside:avoid}}
+</style></head><body data-toc="LongLive：流式交互长视频生成"><nav class="toc-rail"></nav><main class="doc-page"><header class="doc-title" id="top">
+  <h1>LongLive：把提示切换、长时训练与有限 KV 缓存放进同一条流式因果链</h1>
+  <p class="doc-subtitle">源码级精读 KV-recache、streaming long tuning、3-latent-frame 因果块、9-local + 3-sink 短窗注意力，以及 DMD 少步蒸馏的真实张量、梯度与调用路径。</p>
+  <p class="reading-note"><strong>证据与执行边界：</strong>依据 Shuai Yang、Wei Huang 等的 <a href="https://arxiv.org/abs/2509.22622">arXiv:2509.22622v2</a>（2025-10-13）正文、附录算法与配置，以及作者 <a href="https://github.com/NVlabs/LongLive">NVlabs/LongLive</a> 官方源码包中的 <code>LongLive1.0/</code>。源码 ZIP 已通过完整性检查；因现有展开目录未含 1.0，本文通过只读 ZIP 接口核对其文本，未强解 Windows 长路径。快照没有可核验的 Git 提交号，故不虚构 commit。仓库后续 Agentic-LongLive、LongLive2.0 与 Long-WAM 不属于本论文范围。<strong>未安装依赖，未运行模型训练、推理或性能测试</strong>；速度、质量和显存数字均为论文报告。文中“教学实现”仅用于解释可测试不变量。</p>
+  <div class="paper-nav"><a href="../index.html">← 论文精读首页</a><a href="../categories/video-generation.html">所属分类：视频生成与时空一致性</a></div>
+</header>
+
+<div class="table-scroll diagram-frame">
+<svg class="figure-svg" viewBox="0 0 1180 1110" role="img" aria-label="LongLive 原创机制图：流式长调优、提示切换 KV recache、九帧局部窗口加三帧 frame sink，以及四步因果块推理">
+  <title>LongLive：流式长视频生成与缓存机制</title>
+  <desc>图 A 展示跨训练迭代的流式长调优与 DMD 局部监督；图 B 展示新提示到达时以最近视觉 latent 重建缓存；图 C 展示三帧 sink 与九帧局部窗口的定长布局；图 D 展示三 latent 帧块的四步去噪及干净上下文写回。</desc>
+  <style>
+    .bg { fill:#fbfcfe; }
+    .panel { fill:#ffffff; stroke:#d8e0ea; stroke-width:1.5; }
+    .panel-title { font:700 21px 'Microsoft YaHei','PingFang SC',sans-serif; fill:#172033; }
+    .title { font:700 16px 'Microsoft YaHei','PingFang SC',sans-serif; fill:#172033; }
+    .small { font:400 13px 'Microsoft YaHei','PingFang SC',sans-serif; fill:#46536a; }
+    .tiny { font:400 12px 'Microsoft YaHei','PingFang SC',sans-serif; fill:#536075; }
+    .code { font:600 13px Consolas,monospace; fill:#24334a; }
+    .arrow { fill:none; stroke:#66778c; stroke-width:2; }
+    .dash { fill:none; stroke:#66778c; stroke-width:1.7; stroke-dasharray:6 5; }
+    .head { fill:#24334a; }
+    .blue { fill:#edf5ff; stroke:#377ac2; stroke-width:1.5; }
+    .green { fill:#ecf8f3; stroke:#238a68; stroke-width:1.5; }
+    .orange { fill:#fff4e8; stroke:#d77b24; stroke-width:1.5; }
+    .purple { fill:#f5f0ff; stroke:#8761bc; stroke-width:1.5; }
+    .red { fill:#fff0ed; stroke:#c66052; stroke-width:1.5; }
+    .sink { fill:#fff4d7; stroke:#b27a0b; stroke-width:1.5; }
+    .local { fill:#eaf4ff; stroke:#377ac2; stroke-width:1.5; }
+    .evicted { fill:#f0f2f5; stroke:#9aa5b4; stroke-width:1.2; stroke-dasharray:4 3; }
+    .note { fill:#f6f8fb; stroke:#d9e0e8; }
+  </style>
+  <rect class="bg" x="0" y="0" width="1180" height="1110"/>
+  <text class="panel-title" x="36" y="40">LongLive：有界记忆上的因果续写</text>
+  <text class="small" x="36" y="66">依据 arXiv:2509.22622v2 与官方 LongLive1.0；原创结构图，非论文原图复刻</text>
+
+  <!-- Panel A -->
+  <rect class="panel" x="24" y="86" width="1132" height="272" rx="15"/>
+  <text class="panel-title" x="44" y="119">A　Streaming long tuning：视频跨 step 变长，监督与梯度保持局部</text>
+  <rect class="blue" x="44" y="143" width="196" height="90" rx="10"/>
+  <text class="title" x="142" y="170" text-anchor="middle">优化 step k</text>
+  <text class="small" x="142" y="195" text-anchor="middle">从噪声生成 21 latent</text>
+  <text class="tiny" x="142" y="217" text-anchor="middle">约 5 秒 · 建立初始 KV</text>
+  <path class="arrow" d="M240 188 H270"/>
+  <path class="head" d="M270 188 l-8 -5 v10 z"/>
+  <rect class="orange" x="272" y="143" width="220" height="90" rx="10"/>
+  <text class="title" x="382" y="170" text-anchor="middle">优化 step k+1</text>
+  <text class="small" x="382" y="195" text-anchor="middle">复用历史 KV / 帧</text>
+  <text class="tiny" x="382" y="217" text-anchor="middle">生成下一组新 latent</text>
+  <path class="arrow" d="M492 188 H522"/>
+  <path class="head" d="M522 188 l-8 -5 v10 z"/>
+  <rect class="orange" x="524" y="143" width="220" height="90" rx="10"/>
+  <text class="title" x="634" y="170" text-anchor="middle">继续到目标长度</text>
+  <text class="small" x="634" y="195" text-anchor="middle">切换处先 KV-recache</text>
+  <text class="tiny" x="634" y="217" text-anchor="middle">结束后 reset / 新提示对</text>
+  <path class="dash" d="M744 188 H774"/>
+  <path class="head" d="M774 188 l-8 -5 v10 z"/>
+  <rect class="green" x="776" y="143" width="358" height="90" rx="10"/>
+  <text class="title" x="955" y="169" text-anchor="middle">当前短 clip 的 DMD 监督</text>
+  <text class="small" x="955" y="194" text-anchor="middle">real_score 14B + fake_score 1.3B</text>
+  <text class="tiny" x="955" y="217" text-anchor="middle">gradient_mask 只覆盖新帧</text>
+  <path class="arrow" d="M382 233 V251 H955 V233"/>
+  <path class="head" d="M955 233 l-5 8 h10 z"/>
+  <rect class="note" x="44" y="268" width="1090" height="66" rx="8"/>
+  <text class="small" x="64" y="294">历史：detach + no_grad cache 回写　｜　新帧：保留生成图，代理损失 ½‖x−stopgrad(x−g)‖²</text>
+  <text class="tiny" x="64" y="318">“长”指 rollout 状态跨迭代延续；不是把 60/240 秒完整计算图一次反传。</text>
+
+  <!-- Panel B -->
+  <rect class="panel" x="24" y="378" width="1132" height="276" rx="15"/>
+  <text class="panel-title" x="44" y="411">B　提示切换：不是清空画面，也不是原样保留旧提示下的 K/V</text>
+  <rect class="blue" x="44" y="439" width="232" height="104" rx="10"/>
+  <text class="title" x="160" y="466" text-anchor="middle">已生成视觉前缀 V&lt;s</text>
+  <text class="small" x="160" y="491" text-anchor="middle">人物 / 背景 / 运动状态</text>
+  <text class="tiny" x="160" y="518" text-anchor="middle">推理默认取最近 ≤12 latent</text>
+  <rect class="purple" x="44" y="559" width="232" height="65" rx="10"/>
+  <text class="title" x="160" y="585" text-anchor="middle">新提示 p_new</text>
+  <text class="tiny" x="160" y="608" text-anchor="middle">新 cross-attention 条件</text>
+  <path class="arrow" d="M276 491 H319 V522 H350"/>
+  <path class="head" d="M350 522 l-8 -5 v10 z"/>
+  <path class="arrow" d="M276 591 H319 V544 H350"/>
+  <path class="head" d="M350 544 l-8 -5 v10 z"/>
+  <rect class="orange" x="352" y="467" width="262" height="112" rx="10"/>
+  <text class="title" x="483" y="495" text-anchor="middle">no_grad 重新 prefill</text>
+  <text class="small" x="483" y="522" text-anchor="middle">Gθ(V_recent, t=0, p_new)</text>
+  <text class="tiny" x="483" y="547" text-anchor="middle">保留原 RoPE 视频位置</text>
+  <text class="tiny" x="483" y="566" text-anchor="middle">重建 30 层自注意力 K/V</text>
+  <path class="arrow" d="M614 523 H652"/>
+  <path class="head" d="M652 523 l-8 -5 v10 z"/>
+  <rect class="green" x="654" y="467" width="222" height="112" rx="10"/>
+  <text class="title" x="765" y="495" text-anchor="middle">C′：新语义缓存</text>
+  <text class="small" x="765" y="522" text-anchor="middle">视觉连续 + 提示依从</text>
+  <text class="tiny" x="765" y="547" text-anchor="middle">cross-attn 旧 K/V 清零</text>
+  <text class="tiny" x="765" y="566" text-anchor="middle">recache 只发生在边界</text>
+  <path class="arrow" d="M876 523 H914"/>
+  <path class="head" d="M914 523 l-8 -5 v10 z"/>
+  <rect class="blue" x="916" y="467" width="218" height="112" rx="10"/>
+  <text class="title" x="1025" y="495" text-anchor="middle">继续下一块</text>
+  <text class="small" x="1025" y="522" text-anchor="middle">从新的高斯噪声</text>
+  <text class="tiny" x="1025" y="547" text-anchor="middle">少步去噪 → latent</text>
+  <text class="tiny" x="1025" y="566" text-anchor="middle">不是重生成整段历史</text>
+
+  <!-- Panel C -->
+  <rect class="panel" x="24" y="674" width="1132" height="230" rx="15"/>
+  <text class="panel-title" x="44" y="707">C　每层 KV 物理预算：12 latent 帧 = 3 sink + 最近 9 local</text>
+  <text class="small" x="44" y="735">每帧 1560 token；K、V 各为 [B, 18720, 12 heads, 128]　｜　正常滚动只淘汰 sink 后的局部项</text>
+  <text class="title" x="44" y="779">永久 anchor</text>
+  <rect class="sink" x="165" y="750" width="93" height="58" rx="7"/>
+  <rect class="sink" x="260" y="750" width="93" height="58" rx="7"/>
+  <rect class="sink" x="355" y="750" width="93" height="58" rx="7"/>
+  <text class="small" x="211" y="785" text-anchor="middle">开场 0</text>
+  <text class="small" x="306" y="785" text-anchor="middle">开场 1</text>
+  <text class="small" x="401" y="785" text-anchor="middle">开场 2</text>
+  <text class="title" x="494" y="779">最近局部窗口</text>
+  <rect class="local" x="631" y="750" width="426" height="58" rx="7"/>
+  <text class="small" x="844" y="784" text-anchor="middle">最近 9 latent 帧 · 左移淘汰最早局部项</text>
+  <path class="arrow" d="M1057 779 H1120"/>
+  <path class="head" d="M1120 779 l-8 -5 v10 z"/>
+  <text class="tiny" x="1084" y="755" text-anchor="middle">append 3</text>
+  <path class="dash" d="M400 810 V836 H844 V810"/>
+  <text class="small" x="622" y="861" text-anchor="middle">本次 query 同时读取 K_sink ⊕ K_local，而不是 12 local + 3 sink</text>
+  <text class="tiny" x="44" y="884">正常滚动保留 sink；提示切换 recache 在特定 global_sink=False 路径允许重写 sink，勿把“永久”绝对化。</text>
+
+  <!-- Panel D -->
+  <rect class="panel" x="24" y="924" width="1132" height="164" rx="15"/>
+  <text class="panel-title" x="44" y="957">D　一个 3-latent-frame 块的少步推理</text>
+  <rect class="blue" x="44" y="981" width="160" height="65" rx="9"/>
+  <text class="title" x="124" y="1007" text-anchor="middle">高斯噪声块</text>
+  <text class="tiny" x="124" y="1029" text-anchor="middle">Q: 4680 token</text>
+  <path class="arrow" d="M204 1013 H230"/><path class="head" d="M230 1013 l-8 -5 v10 z"/>
+  <rect class="orange" x="232" y="981" width="244" height="65" rx="9"/>
+  <text class="title" x="354" y="1007" text-anchor="middle">1000 → 750 → 500 → 250</text>
+  <text class="tiny" x="354" y="1029" text-anchor="middle">4 次预测 x̂₀ + 中间加噪</text>
+  <path class="arrow" d="M476 1013 H502"/><path class="head" d="M502 1013 l-8 -5 v10 z"/>
+  <rect class="green" x="504" y="981" width="185" height="65" rx="9"/>
+  <text class="title" x="596" y="1007" text-anchor="middle">写入 denoised_pred</text>
+  <text class="tiny" x="596" y="1029" text-anchor="middle">当前块输出完成</text>
+  <path class="arrow" d="M689 1013 H715"/><path class="head" d="M715 1013 l-8 -5 v10 z"/>
+  <rect class="purple" x="717" y="981" width="212" height="65" rx="9"/>
+  <text class="title" x="823" y="1007" text-anchor="middle">t=0 再前向一次</text>
+  <text class="tiny" x="823" y="1029" text-anchor="middle">以干净上下文更新 KV</text>
+  <path class="arrow" d="M929 1013 H955"/><path class="head" d="M955 1013 l-8 -5 v10 z"/>
+  <rect class="blue" x="957" y="981" width="177" height="65" rx="9"/>
+  <text class="title" x="1045" y="1007" text-anchor="middle">推进到下一块</text>
+  <text class="tiny" x="1045" y="1029" text-anchor="middle">末段后统一 VAE 解码</text>
+  <text class="tiny" x="44" y="1070">块内 token 联合去噪、块间因果串行；没有未来块并行或投机解码。</text>
+</svg>
+</div>
+<p class="figure-caption"><strong>原创图：LongLive 的四层数据流。</strong><span>A 对应 Algorithm 1 与 streaming_training.py；B 对应 Algorithm 2 与 interactive_causal_inference.py；C 对应 causal_model.py 的 sink/local 拼接；D 对应官方 1000/750/500/250 四步配置与干净上下文回写。所有张量数字均来自静态源码核对，未运行模型。</span></p>
+
+<section class="doc-block" id="why-longlive">
+  <h2>1. 为什么“能续写”不等于“能实时交互地续写”</h2>
+  <p>普通文生视频拿到一句提示，去噪若干步，输出几秒视频。LongLive 面对的是另一种循环：用户先要求“一个人走进森林”，几十秒后又说“他捡起地上的灯”，生成器不能从头重画，也不能继续顽固地讲旧故事。系统必须在正在生长的视频末尾追加内容，同时保持人物、背景和运动的可辨识连续性。这里有两个相互拉扯的目标：<strong>提示依从</strong>要求尽快改变语义，<strong>视觉连续</strong>要求不要轻易忘记过去。</p>
+  <p>长视频还暴露第二类矛盾。双向扩散注意力可以整段交换信息，却不适合把已算过的 K/V 留给下一帧；因果注意力能复用缓存，但若只在真实或干净的 5 秒短片上训练，测试时不断读取自己生成且逐渐带误差的历史，分布就偏离训练。论文把后者概括为 train-short–test-long。单纯扩大注意力窗口会让序列成本与显存重新增长；单纯缩短窗口则丢掉远处的身份和场景线索。</p>
+  <p>可以把 KV cache 想成摄影师手边的“镜头笔记”：切换提示时，整本撕掉会丢失上一镜的动作，原封不动又可能保留旧剧本的偏见；LongLive 的 recache 是拿最近画面和新剧本重新整理笔记。短窗是只翻最近几页，frame sink 是永远钉住开场那几页。这个类比只帮助理解，严格来说缓存不是 RGB 帧或文字摘要，而是各 Transformer 层经线性投影与 RoPE 后的 K/V 张量；它也不能保证实体永远不会遗忘。</p>
+  <div class="doc-note"><p><strong>四个机制各管一件事：</strong>DMD 负责把多步教师压成少步生成器；streaming long tuning 负责让训练见过自生长历史；KV-recache 负责提示边界；short-window + frame sink 负责把常驻历史限制在有界预算内。它们不是“四种注意力”，也不能相互替代。</p></div>
+</section>
+
+<section class="doc-block" id="task-formulation">
+  <h2>2. 形式化：视频时间、去噪时间与提示时间是三条不同轴</h2>
+  <p>设第 i 个生成块的干净 latent 估计为 x̂<sub>0</sub><sup>i</sup>，它的带噪状态是 x<sub>t</sub><sup>i</sup>，活动提示为 p<sub>i</sub>，此前缓存为 C<sub>&lt;i</sub>。论文的交互推理算法把一次预测写成 G<sub>θ</sub>(x<sub>t<sub>j</sub></sub><sup>i</sup>; t<sub>j</sub>, C, p<sub>active</sub>)。这里 j 从 T 到 1 是<strong>当前块内部的去噪时间</strong>，i 从 1 到 N 是<strong>整段视频的块时间</strong>。不是每去噪一步就前进一帧视频，也不是整条 240 秒视频在同一个去噪循环里并行去噪。</p>
+  <div class="math-scroll"><div class="math">x̂<sub>0</sub><sup>i</sup> = G<sub>θ</sub>(x<sub>t<sub>j</sub></sub><sup>i</sup>; t<sub>j</sub>, C<sub>&lt;i</sub>, p<sub>i</sub>)，　C<sub>i</sub> ← G<sub>θ</sub><sup>KV</sup>(x̂<sub>0</sub><sup>i</sup>; 0, C<sub>&lt;i</sub>, p<sub>i</sub>)<span class="equation-number">(1)</span></div></div>
+  <p>式 (1) 的第二个箭头是“用已生成的干净上下文重建/更新缓存”，对应源码最后 timestep=<code>context_noise=0</code> 的额外前向。切换时 p<sub>i</sub> 改变，但 C<sub>&lt;i</sub> 不是直接保留：先令 C′<sub>&lt;i</sub>=Recache(G<sub>θ</sub>, 已生成前缀, p<sub>i</sub>)，再进入新块。论文一般写第一个“后切换帧”，官方 1.0 实现则在 3 latent 帧块的边界检查切换，所以精确工程单位是 block。</p>
+  <p>论文说 frame-level AR，同时实现章节又称 chunk-wise AR。源码给出了消歧：每个 3 latent 帧块内部的 token 可通过块因果 mask 看见本块此前 token，块间不能读未来；外层每次推进 3 帧。因而把它描述成“每个 RGB 帧只跑一次网络”或“一次只预测一个视频 token”都不准确。</p>
+  <div class="math-scroll"><div class="math">F<sub>rgb</sub> = 4(F<sub>latent</sub>−1)+1；　5 秒示例：F<sub>latent</sub>=21 ⇒ F<sub>rgb</sub>=81<span class="equation-number">(2)</span></div></div>
+  <p>Wan 的时间 VAE 带来式 (2) 的帧数换算。论文基座输出 16 FPS、832×480 的 5 秒短片；官方形状写 21 latent 帧而非 80。21 latent 对应 81 个 RGB 帧，在严格秒数上约 5.06 秒。这个细节直接影响窗口消融：9、12、21、24 指 latent 帧，不是秒，也不是 RGB 帧。</p>
+</section>
+
+<section class="doc-block" id="shapes-and-dataflow">
+  <h2>3. 一次 5 秒生成的张量路线：21×16×60×104 如何成为 32760 token</h2>
+  <p>官方配置与源码共同给出一个可逐步追踪的例子。令 B=1，一段短 clip 有 F=21 个 latent 帧，latent 形状为 [B,F,C,H,W]=[1,21,16,60,104]。Wan DiT 使用空间 patch 后，每个 latent 帧的 token 数为 (60/2)×(104/2)=30×52=1560，正好等于 <code>frame_seq_length=1560</code>。patch 后序列是 [B,21×1560,1536]=[1,32760,1536]；1536 等于 12 个注意力头×每头 128 维。推理每块只含 3 latent 帧，所以单块 query 为 [1,4680,12,128]，不是 32760 个 query 每次都从头重算。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>对象</th><th>本例形状</th><th>含义与去向</th></tr></thead><tbody>
+    <tr><td>噪声/干净 latent</td><td>[1,F,16,60,104]</td><td>VAE 潜空间；生成循环的操作对象</td></tr>
+    <tr><td>单块 query Q</td><td>[1,4680,12,128]</td><td>3×1560 token；与缓存 K/V 注意力</td></tr>
+    <tr><td>每层常驻 K、V</td><td>各 [1,12×1560,12,128]</td><td>12 latent 帧预算，含 3 帧 sink</td></tr>
+    <tr><td>每层交叉注意力 K、V</td><td>各 [1,512,12,128]</td><td>文本 token 预分配上限；有效长度另有 mask</td></tr>
+    <tr><td>条件/无条件文本</td><td>conditional_dict / unconditional_dict</td><td>送入 cross-attention；切换后必须刷新</td></tr>
+    <tr><td>解码输出</td><td>RGB 视频</td><td>所有 latent 块完成后统一 VAE decode</td></tr>
+  </tbody></table></div>
+  <p>自注意力的 Q 来自视频 token，K/V 来自同一视频历史；交叉注意力则 Q 仍来自视频，K/V 来自文本。DiT schedule/时间嵌入 t 调制每个块，文本条件通过 cross-attention 注入。这个顺序解释了“旧提示会写进自注意力缓存”：文本不只停留在编码器里，它已经改变视频隐状态，后续 K/V 投影携带了这种影响。KV-recache 因此不能只替换一个 <code>cond_in_use</code> 变量。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · LongLive1.0/pipeline/streaming_training.py · _initialize_kv_cache / _initialize_crossattn_cache</span><pre><code>for _ in range(self.num_transformer_blocks):  # 30 层
+    kv_cache1.append({
+        "k": torch.zeros([batch_size, self.kv_cache_size, 12, 128],
+                         dtype=dtype, device=device),
+        "v": torch.zeros([batch_size, self.kv_cache_size, 12, 128],
+                         dtype=dtype, device=device),
+        "global_end_index": torch.tensor([0], dtype=torch.long, device=device),
+        "local_end_index": torch.tensor([0], dtype=torch.long, device=device)})
+
+# 每层交叉注意力另有预分配文本缓存：
+# k/v: [B, 512, 12, 128], is_init: False</code></pre></div>
+  <p>两个 end index 是缓存正确性的关键：<code>global_end_index</code> 表示全序列进度，<code>local_end_index</code> 表示定长物理缓冲区内的末端。重算历史时不能推进全局指针；正常追加则要同时更新。只把 K/V 当成可拼接 Python list 会漏掉 RoPE 的绝对视频位置、定长覆盖和层间更新语义。</p>
+</section>
+
+<section class="doc-block" id="causal-block-attention">
+  <h2>4. 块因果 mask：训练怎样限制“只能看过去”</h2>
+  <p>设第 q 个 query 所属块的右端 token 位置为 e(q)。无局部窗口时，合法键满足 k&lt;e(q)；加局部窗口 W 后，还需 k≥e(q)−W·1560。同一 3 帧块内的 token 共享 e(q)，所以本块内部是双向的，未来块则不可见。额外 <code>q_idx == kv_idx</code> 保留自连接，主要也照顾 padding/边界。这里的 mask 是 FlexAttention 的 BlockMask，而不是给全历史手动乘一个巨大布尔矩阵。</p>
+  <div class="math-scroll"><div class="math">M(q,k)=1 ⇔ [k &lt; e(q) ∧ k ≥ e(q)−W·1560] ∨ (q=k)<span class="equation-number">(3)</span></div></div>
+  <p>推理 cache 路径采用 RoPE 起点 <code>current_start_frame=current_start//1560</code>，让重算的最近历史仍携带它原来的时间位置，而不是错误地全部当作第 0 帧。普通训练无 cache 时用训练 mask；只要传入 <code>kv_cache</code>，<code>CausalWanModel.forward</code> 就分派到 <code>_forward_inference</code>。这个分派比“模型名里有 causal”更能说明实际计算图。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · LongLive1.0/wan/modules/causal_model.py · _prepare_blockwise_causal_attn_mask</span><pre><code>frame_indices = torch.arange(
+    start=0, end=total_length,
+    step=frame_seqlen * num_frame_per_block, device=device)
+for tmp in frame_indices:
+    ends[tmp:tmp + frame_seqlen * num_frame_per_block] = (
+        tmp + frame_seqlen * num_frame_per_block)
+
+def attention_mask(b, h, q_idx, kv_idx):
+    if local_attn_size == -1:
+        return (kv_idx &lt; ends[q_idx]) | (q_idx == kv_idx)
+    return ((kv_idx &lt; ends[q_idx]) &amp;
+            (kv_idx &gt;= ends[q_idx] - local_attn_size * frame_seqlen)) \
+            | (q_idx == kv_idx)</code></pre></div>
+  <p>与两个替代设计比较：整段双向注意力的全局交流最充分，但 cache 无直接意义且长序列代价高；严格逐 token 因果最保守，却失去一个短视频块内联合去噪的能力。LongLive 取块内双向、块间因果的折中，再用少步采样降低每块的串行去噪次数。所谓“并行”在这里是块内 token 的联合计算，不是未来视频块并行生成，也不是论文主张多 GPU 推测解码。</p>
+</section>
+
+<section class="doc-block" id="frame-sink-cache">
+  <h2>5. 短窗 + frame sink：不是截断列表，而是两段式缓存布局</h2>
+  <p>令 sink 为 S 个 latent 帧，局部预算为 L，则每层物理 cache 能容纳 L+S 帧。官方默认 <code>local_attn_size=12</code>、<code>sink_size=3</code>，实际拼接为前 3 帧 K/V 加最近 9 帧 K/V，共 12 帧。论文的文字把“local window W”与“9+3 effective 12”混用于不同语境，读配置时最稳妥的锚点就是 <code>max_attention_size=local_attn_size×1560</code> 再减去 <code>sink_tokens=3×1560</code>。因此不能看到 12 就说“12 个最近帧再加 3 个 sink”，那会变成 15 帧，和源码不符。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · LongLive1.0/wan/modules/causal_model.py · CausalWanSelfAttention.forward</span><pre><code>sink_tokens = self.sink_size * frame_seqlen
+local_budget = self.max_attention_size - sink_tokens
+k_sink = temp_k[:, :sink_tokens]
+v_sink = temp_v[:, :sink_tokens]
+local_start_for_window = max(
+    sink_tokens, local_end_index - local_budget)
+k_local = temp_k[:, local_start_for_window:local_end_index]
+v_local = temp_v[:, local_start_for_window:local_end_index]
+k_cat = torch.cat([k_sink, k_local], dim=1)
+v_cat = torch.cat([v_sink, v_local], dim=1)
+x = attention(roped_query, k_cat, v_cat)</code></pre></div>
+  <p>缓冲区满时，新块大小是 3×1560；代码计算需要逐出的旧 token 数，把 sink 之后的局部区域向左搬移，再写入新 K/V。它先在 <code>temp_k/temp_v</code> 上构造本次 attention 视图，各层收集 <code>cache_update_info</code>，最后由 <code>_apply_cache_updates</code> 统一提交。这样可避免同一轮中不同层看到不一致的写状态，也为梯度检查点重算提供缓存更新信息。</p>
+  <div class="math-scroll"><div class="math">M<sub>KV</sub> ≈ 30 × 2 × B × (L+S)×1560 × 12 × 128 × bytes<span class="equation-number">(4)</span></div></div>
+  <p>式 (4) 是源码形状导出的 BF16 粗略张量容量估算，不含激活、模型参数、VAE、文本编码器、对齐开销或双模型训练。B=1、L+S=12、30 层时约 2.09 GiB；若按同一格式把 240 latent 帧全部驻留，容量约 41.9 GiB。它解释了固定窗口为何重要，但不能拿来替代论文的端到端峰值显存 17% 降幅。frame sink 保留的是开场 anchor，不是可更新的全局语义数据库；镜头完全变化后它也可能成为不适合的新场景先验。</p>
+</section>
+
+<section class="doc-block" id="kv-recache">
+  <h2>6. KV-recache：保留画面前缀，重新写入“新提示条件下的历史”</h2>
+  <p>切换有三种自然选择。清空 cache 时，新提示容易生效，但后续生成失去此前动作与外观；原样保留时，新 cross-attention 虽然读取新文本，self-attention 仍读取旧提示反复写入的视觉 K/V，容易出现提示惯性；recache 则把已生成 latent 前缀与新提示一起重新通过生成器，获得 C′=Recache(V<sub>&lt;s</sub>,p<sub>new</sub>)。它不是把旧文本 embedding 从 K 里做减法，也不是在缓存上拼接新 prompt token，而是一次 <strong>no_grad 的上下文重编码</strong>。</p>
+  <div class="math-scroll"><div class="math">C′<sub>&lt;s</sub> = {K<sup>(ℓ)</sup>,V<sup>(ℓ)</sup>}<sub>ℓ=1…30</sub> ← G<sub>θ</sub>(V<sub>s−W:s</sub>, t=0, p<sub>new</sub>)<span class="equation-number">(5)</span></div></div>
+  <p>官方交互实现选择 <code>num_recache_frames=min(local_attn_size,current_start_frame)</code>，即默认最多最近 12 latent 帧。它先清 cross-attention cache，在 <code>global_sink=False</code> 时清自注意力 K/V；重算时通过 <code>sink_recache_after_switch</code> 允许覆盖 sink 区域。这意味着 “sink 永不改写”需要限定为正常滚动过程：提示切换的语义重建可以重写它。训练 switch pipeline 的具体重算窗口则固定取最多 21 帧，并把局部 mask 设为 21，和交互推理默认 12 不完全相同，不能抹平这一版本/路径差异。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · LongLive1.0/pipeline/interactive_causal_inference.py · _recache_after_switch</span><pre><code>num_recache_frames = (current_start_frame if self.local_attn_size == -1
+    else min(self.local_attn_size, current_start_frame))
+recache_start_frame = current_start_frame - num_recache_frames
+frames_to_recache = output[:, recache_start_frame:current_start_frame]
+context_timestep = torch.ones(
+    [batch_size, num_recache_frames], device=device, dtype=torch.int64
+) * self.args.context_noise
+with torch.no_grad():
+    self.generator(
+        noisy_image_or_video=frames_to_recache,
+        conditional_dict=new_conditional_dict,
+        timestep=context_timestep,
+        kv_cache=self.kv_cache1,
+        crossattn_cache=self.crossattn_cache,
+        current_start=recache_start_frame * self.frame_seq_length,
+        sink_recache_after_switch=not self.global_sink)</code></pre></div>
+  <p>为什么重算能兼顾二者？视觉输入 V 提供空间、角色、运动状态，新 p 在 cross-attention 中提供活动语义；二者重新经 self-attention 融合后写回每层 K/V。与“缓存全删”相比，它显式保留局部视觉条件；与“缓存全留”相比，旧提示条件下的投影不会原样残留。代价是每个切换边界多一轮局部 prefill，因此 recache 不是免费操作，论文训练中单次切换约增加 6% 时间。</p>
+</section>
+
+<section class="doc-block" id="interactive-inference">
+  <h2>7. 交互推理完整循环：四步去噪之外还有一次缓存写回</h2>
+  <p>入口链是 <code>interactive_inference.py → InteractiveCausalInferencePipeline.inference → _recache_after_switch / generator → vae.decode_to_pixel</code>。程序先把所有分段提示编码，读取 <code>switch_frame_indices</code>，按每块 3 latent 帧依次生成。默认示例总长 240 latent、切换位置为 40/80/120/160/200；由于每个 10 秒视觉段对应约 40 latent，它不是 240 RGB 帧或 240 秒的配置。</p>
+  <ol><li>从高斯噪声切出当前 3 latent 帧，设当前活动提示。</li><li>若块起点达到切换位置，先对已有输出与新提示 recache。</li><li>按 [1000,750,500,250] 四次预测 x̂₀；非末步用 scheduler 加新噪声到下一时刻。</li><li>把最后一次 denoised_pred 写入输出。</li><li>以 t=context_noise=0 对干净预测再前向一次，更新自注意力与交叉注意力 cache。</li><li>推进块指针，全部结束后 VAE 一次性解码并归一化到 [0,1]。</li></ol>
+  <div class="code-block"><span class="code-label">官方源码节选 · LongLive1.0/pipeline/interactive_causal_inference.py · inference 的去噪与干净上下文回写（省略重复分支）</span><pre><code>for index, current_timestep in enumerate(self.denoising_step_list):
+    timestep = torch.ones([batch_size, current_num_frames],
+        device=noise.device, dtype=torch.int64) * current_timestep
+    _, denoised_pred = self.generator(
+        noisy_image_or_video=noisy_input,
+        conditional_dict=cond_in_use, timestep=timestep,
+        kv_cache=self.kv_cache1, crossattn_cache=self.crossattn_cache,
+        current_start=current_start_frame * self.frame_seq_length)
+    if index &lt; len(self.denoising_step_list) - 1:
+        noisy_input = self.scheduler.add_noise(
+            denoised_pred.flatten(0, 1),
+            torch.randn_like(denoised_pred.flatten(0, 1)),
+            self.denoising_step_list[index + 1] * torch.ones(
+                [batch_size * current_num_frames], device=noise.device,
+                dtype=torch.long)).unflatten(0, denoised_pred.shape[:2])
+
+context_timestep = torch.ones_like(timestep) * self.args.context_noise
+self.generator(noisy_image_or_video=denoised_pred,
+    conditional_dict=cond_in_use, timestep=context_timestep,
+    kv_cache=self.kv_cache1, crossattn_cache=self.crossattn_cache,
+    current_start=current_start_frame * self.frame_seq_length)</code></pre></div>
+  <p>这段源码还澄清“实时”的边界：20.7 FPS 是论文在单 H100 上的报告吞吐，不代表此 Python 管线每个 latent 块都立即显示 RGB。实际 <code>decode_to_pixel</code> 位于所有块之后，应用层若要边生成边播，还需额外的分块 VAE 解码/显示服务，不能把“因果 rollout”自动等同于完整低延迟播放器。没有异步 agent、多模型并行或投机采样也不是缺陷，因为原论文关键路径并未使用这些后续技术。</p>
+</section>
+
+<section class="doc-block" id="dmd-gradient">
+  <h2>8. DMD 少步蒸馏：真正回传的不是一对 RGB 视频的 MSE</h2>
+  <p>LongLive 基于 Self-Forcing 的 DMD 管线，把 Wan2.1-T2V-1.3B 改成少步因果学生。教师 real_score 为 Wan2.1-T2V-14B，fake_score 是可学习的学生分布评分/评论器。对学生生成的干净 latent x，随机取扩散时间 t 和噪声 ε，构造 x<sub>t</sub>；两个评分网络都预测干净 x̂。源码中 real 分支同时使用条件与无条件预测做 CFG，fake 默认 guidance 为 0。其核心差分方向是：</p>
+  <div class="math-scroll"><div class="math">g = x̂<sub>fake</sub> − x̂<sub>real</sub>，　g ← g / mean<sub>F,C,H,W</sub>|x − x̂<sub>real</sub>|<span class="equation-number">(6)</span></div></div>
+  <p>随后不是直接最小化 ||g||²（那会训练评分网络而非给生成器提供所需方向），而是构造代理损失 L=½||x−stopgrad(x−g)||²。对 x 求导并考虑 reduction 的尺度后，有效更新方向来自 stopgrad 的 g。代码用 double 计算代理 MSE，并可只在 gradient_mask=True 的新帧位置求均值。torch.nan_to_num 防止归一化产生 NaN 扩散，但也意味着复现时不应忽略异常日志。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · LongLive1.0/model/dmd.py · _compute_kl_grad / compute_distribution_matching_loss</span><pre><code>grad = pred_fake_image - pred_real_image
+if normalization:
+    p_real = estimated_clean_image_or_video - pred_real_image
+    normalizer = torch.abs(p_real).mean(
+        dim=[1, 2, 3, 4], keepdim=True)
+    grad = grad / normalizer
+grad = torch.nan_to_num(grad)
+
+# x 保留学生计算图，目标 x-grad 被 detach。
+dmd_loss = 0.5 * F.mse_loss(
+    original_latent.double()[gradient_mask],
+    (original_latent.double() - grad.double()).detach()[gradient_mask],
+    reduction="mean")</code></pre></div>
+  <p>critic_loss 另走一条训练路径：先 no_grad rollout 学生，再加随机噪声，让 fake_score 学习回到生成样本的去噪目标。配置选 <code>denoising_loss_type=flow</code>，把 x₀ 预测转换到 flow prediction 后计算去噪损失。real_score 被 FSDP 包装但没有对应的训练 optimizer；generator 与 fake_score 各有 AdamW。<code>dfake_gen_update_ratio=5</code> 表示每 5 步才更新一次生成器，而 critic 每步更新。这就是“分布匹配”而非用真实长视频逐帧回归的具体含义。</p>
+</section>
+
+<section class="doc-block" id="streaming-long-tuning">
+  <h2>9. Streaming long tuning：跨优化迭代续写，但不让计算图无限变长</h2>
+  <p>流式长调优的关键不是把 60 秒视频一次性装进 batch，而是让同一个序列状态跨多个训练迭代存活。开始时清空 cache、编码 p 与 p<sub>next</sub>、采样切换位置；第一次从噪声生成约 5 秒 clip。下一次 optimizer step 继续同一 <code>StreamingTrainingModel</code>，用已有 KV 与 <code>previous_frames</code> 生成下一段；只对当前新帧做 DMD，更新参数，再接着走。到 <code>streaming_max_length</code> 后才取新 prompt batch 并 reset。</p>
+  <p>官方默认 chunk_size=21 latent，但后续每步不一定新造 21 帧。代码从 18 开始、步长 3 随机选择新帧数，不足 21 的部分用已保存帧作 overlap；例如当前已有 21 帧，选择 18 个新帧，则 loss 输入拼成 3 个旧帧+18 个新帧。旧帧经 detach/clone 保存，mask 只覆盖新帧。这既保持教师熟悉的 21 帧短片监督长度，又避免对历史反复回传。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · LongLive1.0/model/streaming_training.py · generate_next_chunk 的 overlap 与监督 mask</span><pre><code>full_chunk = torch.cat([previous_frames, generated_new_frames], dim=1)
+frames_to_save = full_chunk.detach().clone()[:, -self.chunk_size:, ...]
+full_chunk = self._process_first_frame_encoding(full_chunk)
+gradient_mask = torch.zeros_like(full_chunk, dtype=torch.bool)
+gradient_mask[:,
+    overlap_frames_to_use:overlap_frames_to_use + new_frames_to_generate,
+    ...] = True
+self.state["current_length"] += new_frames_to_generate
+self.state["previous_frames"] = frames_to_save
+
+# 调 DMD 时 gradient_mask 一并传入，仅新帧计入监督。</code></pre></div>
+  <p>梯度边界有两层：生成管线中间去噪步使用 no_grad，随机选中的退出步才对当前生成部分 enable_grad；历史 cache 的干净上下文回写也用 no_grad。训练器还在 critic 前调用 <code>_clear_cache_gradients</code>，把 K/V 中可能的图引用 detach。论文理想化地写 O(W+T+S)：W 是无梯度历史，T 是当前监督短片，S 是 sink。官方 StreamingTrainingPipeline 预分配 <code>(local_attn_size+slice_last_frames)×1560</code>，默认 12+21=33 latent 帧；这与“推理时 cache 12 帧”是不同预算，不能把式子当成固定 12。</p>
+  <p>相比 naive long tuning，流式方案不让教师一次性负责 60/240 秒，也不保留全链反传；相比只用 5 秒独立短 clip 的 Self-Forcing，它把自生成历史的退化、位置增长、窗口淘汰和 sink 都带进训练。训练长序列的意义因此超过“看得更久”：论文发现短窗与 sink 要以长 rollout 稳定为前提，否则 attention sink 单独使用不足以防止长程崩塌。</p>
+</section>
+
+<section class="doc-block" id="switch-training">
+  <h2>10. 把 recache 放进训练：同一 rollout 只切一次，测试却能切多次</h2>
+  <p>训练提示对来自 VidProM 原提示与 Qwen2-72B-Instruct 合成的后续提示。附录模板要求后续提示保持场景、主体、风格、镜头尺度和运动，只新增一个动作或物体，这使模型主要学习“连续镜头中的语义转向”，不是无条件镜头跳切。每条长序列采样一个 switch index，默认 choices 为 21、39、57、…、201 latent，位置随长度选择而受限；论文把训练描述为 5–55 秒之间均匀采样。</p>
+  <p>调用链为 <code>train.py → ScoreDistillationTrainer.train → start_new_sequence → StreamingTrainingModel.generate_next_chunk → StreamingSwitchTrainingPipeline.generate_chunk_with_cache → _recache_after_switch → DMDSwitch/DMD loss</code>。若切换落在当前 chunk 内，管线用相对块索引定位，到达对应 3 帧块时清缓存、结合 <code>switch_recache_frames</code> 与当前输出重算，再让 <code>cond_in_use</code> 变为新提示。训练状态设 <code>has_switched=True</code>，保证每条样本一次；推理没有这个“一次”限制，而是在每个边界各 recache 一次。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · LongLive1.0/pipeline/streaming_switch_training.py · 切换触发与无梯度重编码</span><pre><code>if (not using_second) and (local_start_frame &gt;= switch_frame_index):
+    self._recache_after_switch(
+        output[:, :local_start_frame, ...],
+        current_start_frame + local_start_frame,
+        switch_conditional_dict, local_start_frame,
+        switch_recache_frames)
+    cond_in_use = switch_conditional_dict
+    using_second = True
+
+# _recache_after_switch 内部：
+with torch.no_grad():
+    self.generator(noisy_image_or_video=frames_to_recache,
+        conditional_dict=new_conditional_dict,
+        timestep=context_timestep,
+        kv_cache=self.kv_cache1, crossattn_cache=self.crossattn_cache,
+        current_start=(current_start_frame-num_recache_frames)
+                      * self.frame_seq_length)</code></pre></div>
+  <p>“训练中只切一次却能多次切换”是论文的经验性泛化结论，不是组合数学保证。可能的直觉是每次 recache 都把局部历史重新对齐到当前提示，操作本身不依赖“这是第几次切换”；但多次切换可能带来场景差异更大、sink 冲突或误差累积，不能从一次切换的实验直接推出任意长度都稳定。</p>
+</section>
+
+<section class="doc-block" id="optimization-lora">
+  <h2>11. 优化、冻结与 LoRA：27% 可训练参数不是“小 rank 插件”</h2>
+  <p>训练配置给 actor/generator 的学习率为 1e−5，critic 为 2e−6，二者 AdamW 的 β₁=0、β₂=0.999；全局 batch=64，梯度累积 1，gradient checkpointing 开启。actor 梯度裁剪与 critic 默认上限均为 10。论文写 actor 从第 200 步以 0.99 EMA；但当前官方源码在 LoRA 模式明确禁用 EMA，而默认长训练配置启用 LoRA rank=256。所以不能把“论文 F.1 的 EMA”与“这份 LoRA 配置实际训练状态”写成同一时刻都生效。</p>
+  <p>LoRA 被加到 generator 的 <code>CausalWanAttentionBlock</code> 内所有 Linear，以及 fake_score 的 <code>WanAttentionBlock</code> 内 Linear。PEFT 冻结基座相应参数，仅适配器进入 optimizer。rank=256 对应论文报告 350M 可训练参数，约占 1.3B 的 27%，参数/优化器状态较全量约省 73%。这不是省 73% 总显存：教师、学生、激活、cache、文本编码器和 VAE 仍存在。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · LongLive1.0/trainer/distillation.py · LoRA 目标与两个 optimizer</span><pre><code>adapter_target_modules = (['CausalWanAttentionBlock']
+    if model_name == 'generator' else ['WanAttentionBlock'])
+# 收集这些 block 内全部 torch.nn.Linear 后：
+peft_config = peft.LoraConfig(
+    r=self.lora_config.get('rank', 16),
+    lora_alpha=self.lora_config.get('alpha', None)
+               or self.lora_config.get('rank', 16),
+    lora_dropout=self.lora_config.get('dropout', 0.0),
+    target_modules=target_linear_modules)
+
+self.generator_optimizer = torch.optim.AdamW(
+    [p for p in self.model.generator.parameters() if p.requires_grad],
+    lr=config.lr, betas=(config.beta1, config.beta2))
+self.critic_optimizer = torch.optim.AdamW(
+    [p for p in self.model.fake_score.parameters() if p.requires_grad],
+    lr=config.lr_critic, betas=(config.beta1_critic, config.beta2_critic))</code></pre></div>
+  <p>论文 LoRA 消融显示 rank 从 32 到 256 时 30 秒 VBench-Long 总分从 81.08 升至 83.12，512 为 83.04，全量为 83.52。它支持“较长上下文适配需要较大 adapter 容量且逐渐饱和”，不支持“rank 越大必然越好”。初始化阶段则先用 ODE initialization，再进行 700 iteration 的 DMD 初始化，之后才做 3000 iteration 的长调优；不要把 3000 误当作整个 1.3B 基座从零预训练。</p>
+</section>
+
+<section class="doc-block" id="schedule-and-cost">
+  <h2>12. 训练/推理对齐究竟对齐了什么，又没有对齐什么</h2>
+  <p>对齐至少包含四层。第一，条件来源对齐：训练读取自己此前生成而非永远真实的前缀。第二，缓存语义对齐：训练在提示切换时 recache，教师监督也使用活动提示。第三，注意力对齐：训练开启同样的短窗、sink 与 RoPE 位置规则。第四，时长对齐：最大训练长度设为目标推理 horizon，论文称 60 与 240 秒均可工作。</p>
+  <p>但并非逐字节相同。训练只含一次切换，推理可多次；训练监督当前短片且随机提前退出某些去噪步，推理每块固定走四次；switch 训练重算最多 21 latent，而交互推理默认最多 12；训练需要 fake/real score、梯度和更大 cache，推理只需生成器及可选 LoRA。README 后续还记录相对 RoPE 改造使 infinite long 成为可能，这一后续更新不能倒写成 v2 原论文的 240 秒结论。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>设计选择</th><th>解决什么</th><th>放弃/引入什么</th></tr></thead><tbody>
+    <tr><td>整段长反传</td><td>端到端理论一致</td><td>激活/图随长度增长，教师不擅长整段长视频</td></tr>
+    <tr><td>独立 5 秒短片</td><td>显存小、教师可靠</td><td>没见过自生长历史，train-short–test-long</td></tr>
+    <tr><td>流式长调优</td><td>历史与窗口对齐，局部反传</td><td>跨迭代状态复杂，仍需多步 rollout</td></tr>
+    <tr><td>完整 cache</td><td>上下文最多</td><td>显存和注意力随总长增加，提示惯性</td></tr>
+    <tr><td>9 local + 3 sink</td><td>固定预算兼顾近处与开场 anchor</td><td>不能恢复任意中间历史，recache 有边界成本</td></tr>
+  </tbody></table></div>
+  <p>调度上没有论文级“并行生成未来块”：视频块严格串行，文本可在开始时全部编码；FSDP 是模型分片训练基础设施，dist.broadcast 用于各 rank 同步随机去噪退出步和长度选择。它们不应被包装成降低单条视频自回归依赖的并行解码算法。</p>
+</section>
+
+<section class="doc-block" id="experiments">
+  <h2>13. 实验怎样读：把消融当作机制证据，而非只看排行榜</h2>
+  <p>论文报告单 H100 20.7 FPS、240 秒支持，以及 1.3B 模型长视频适配 32 GPU-days。主体实现部分另写 64 H100 上约 12 小时，即约 32 GPU-days，二者是同一量纲而不是两次独立速度实测。短视频 VBench 总分 84.87、30 秒 VBench-Long 总分 83.52。与不同参数、分辨率、提示集的模型比较时，应遵守各自评测协议，不能把这些数字当作本机结果。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>切换消融</th><th>背景一致性</th><th>主体一致性</th><th>CLIP 新提示语义</th><th>解释</th></tr></thead><tbody>
+    <tr><td>No KV cache</td><td>92.75</td><td>89.59</td><td>28.95</td><td>语义高但视觉断裂</td></tr>
+    <tr><td>原样 KV cache</td><td>94.77</td><td>93.69</td><td>25.92</td><td>连续但有旧提示惯性</td></tr>
+    <tr><td>KV-recache</td><td>94.81</td><td>94.04</td><td>27.87</td><td>折中恢复一致性并提升语义</td></tr>
+  </tbody></table></div>
+  <p>最重要的细节是 recache 的 CLIP 27.87 并没有超过完全清缓存的 28.95；它的贡献是同时把一致性提高到 94.81/94.04，而不是所有指标都最大。窗口消融中 9 local+3 sink 的有效长度 12，一致性接近 21 帧窗口，并报告端到端计算时间减少 28%、峰值显存减少 17%。这说明 sink 的价值主要在长调优稳定之后恢复远处 anchor，而不是“任何视频模型加 sink 都不崩”。</p>
+  <p>交互评测由作者制作 160 条 60 秒视频，每条六个连续 10 秒提示；整体质量在整段上评估，CLIP 在相应语义片段上算。这个协议比只测单提示长视频更接近交互任务，但它是自定义集合。INT8 表格在 RTX 5090 上报告 16.4 FPS、1.4GB，对比 BF16 12.6 FPS、2.7GB；而 20.7 FPS 是 H100，硬件不同，不可相减得“量化反而变慢”。</p>
+</section>
+
+<section class="doc-block" id="failure-and-tests">
+  <h2>14. 失败定位与可写单元测试：先验证 cache，再怀疑模型能力</h2>
+  <p><strong>症状一：提示切换后仍演旧内容。</strong>先检查 cross-attention 的 <code>is_init</code> 是否重置、K/V 是否清零，活动 conditional_dict 是否已切换，再检查 recache 是否真的以新提示执行。只改 prompt 字符串却复用旧 cross-attn K/V，会恰好产生提示惯性。再检查 sink 策略：<code>global_sink=True/False</code> 走不同重置路径，不能只凭开关名猜行为。</p>
+  <p><strong>症状二：切换时视觉跳变。</strong>确认 recache 的输入是切换前的 latent 输出而不是刚采的新噪声，<code>recache_start_frame×1560</code> 是否保留原位置，以及是否在未重填视觉上下文时直接开始新块。若清空所有 cache 后没执行 prefill，它就退化成 No KV cache 基线。</p>
+  <p><strong>症状三：长 rollout 崩坏或显存意外增长。</strong>记录每层 global/local end index、sink_tokens、逐出 token 数与 K/V 物理形状；确认历史 previous_frames 已 detach，当前 mask 只覆盖新帧，critic 前清了 cache 图引用。若单步张量尺寸正确但显存随 step 增长，应优先找计算图引用，而不是归因于“视频长所以必然如此”。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：9-local + 3-sink 的纯 Python 不变量测试</span><pre><code>def reference_layout(history, new_block, local=9, sink=3, block=3):
+    """元素代表 latent 帧；仅演示布局，不执行注意力或模型。"""
+    assert len(new_block) == block
+    kept = list(history[:sink]) + list(history[sink:])[-local:]
+    kept += list(new_block)
+    if len(kept) &gt; sink + local:
+        # 只淘汰 sink 后面的最早局部帧。
+        overflow = len(kept) - sink - local
+        kept = kept[:sink] + kept[sink + overflow:]
+    return kept
+
+history = list(range(12))
+new = [12, 13, 14]
+out = reference_layout(history, new)
+assert out == [0, 1, 2, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+assert len(out) == 12 and out[:3] == [0, 1, 2]
+assert out[-3:] == new
+
+# 真正的官方实现还应以逐 token 测试验证：1560 token/帧、
+# RoPE 原位置、重算不推进 global_end_index、K 与 V 淘汰完全同步。</code></pre></div>
+  <p>还可做四个数值测试：用相同输入先完整 causal prefill，再分块 cache prefill，比较最终输出；recache 两次且中间无新生成，检查 global_end_index 不前进；把窗口从 9 改成 12 且 sink=3，检查物理预算是否随之变化；给 gradient_mask 全 False 的新旧混合 clip，确认 DMD 不通过空 reduction 产生 NaN。上述测试建议未在本地对官方模型执行。</p>
+</section>
+
+<section class="doc-block" id="reproduction-sources">
+  <h2>15. 复现清单、证据边界与原始来源</h2>
+  <p>静态复现阅读顺序建议是：先读 <code>configs/longlive_train_init.yaml</code> 与 <code>longlive_train_long.yaml</code> 区分两阶段，再沿 <code>trainer/distillation.py</code> 看 actor/critic 更新，沿 <code>model/streaming_training.py</code> 看跨 step 状态，沿 <code>pipeline/streaming_switch_training.py</code> 看 recache，最后进入 <code>wan/modules/causal_model.py</code> 验证 mask、RoPE、淘汰和提交。推理从 <code>interactive_inference.py</code> 进入，不要把后续 LongLive2.0 的 5B/50-step 配置混入 1.0 的 1.3B/4-step 管线。</p>
+  <ul><li>确认权重是 LongLive-1.3B 对应基座与 rank=256 LoRA，不将教师 14B 当部署生成器。</li><li>统一 latent 帧、RGB 帧、秒与 block 的单位，切换索引必须落在可处理的块边界。</li><li>分别记录论文声明、官方配置和本地测试；本地没有 GPU 实测就不能写“复现 20.7 FPS”。</li><li>比较 recache 时至少同时报告背景/主体一致性与切换后 CLIP，而非只挑一个最优指标。</li><li>记录官方快照版本。README 明示 2025-12 修过 global_sink=False bug、2026-01 改相对 RoPE；研究历史复现需固定提交，不能用最新 main 代替初版。</li></ul>
+  <div class="doc-warning"><strong>能力上限。</strong>论文附录承认该方法受预训练基座和自监督教师限制，不额外使用精选真实视频来纠正系统性偏差；提升主要在长时适配、稳定与提示依从，不意味着任意 10 秒短片都超过基座。240 秒是论文展示的能力，不是无限记忆保证。</div>
+  <p><strong>主要来源：</strong><a href="https://arxiv.org/abs/2509.22622">LongLive 论文 v2</a>；<a href="https://github.com/NVlabs/LongLive/tree/main/LongLive1.0">官方 LongLive1.0 源码</a>；<a href="https://github.com/NVlabs/LongLive/blob/main/LongLive1.0/README.md">官方 README</a>；<a href="https://huggingface.co/Efficient-Large-Model/LongLive-1.3B">作者链接的模型页</a>。代码块除第 14 节明确标注的教学实现外均为官方源码的节选/等价省略，省略分支不改变所解释的机制。本文没有发布、提交 Git，也没有执行不可信安装或训练。</p>
+</section>
+</main>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const nav = document.querySelector('.toc-rail');
+  const targets = [...document.querySelectorAll('section[id]')].filter(
+    section => !section.classList.contains('no-toc') && section.querySelector(':scope > h2')
+  );
+  const title = document.createElement('div');
+  title.className = 'toc-title';
+  title.textContent = document.body.dataset.toc || '本文目录';
+  const links = targets.map(target => {
+    const a = document.createElement('a');
+    a.href = '#' + target.id;
+    a.dataset.target = target.id;
+    a.textContent = target.querySelector(':scope > h2').textContent.trim();
+    a.title = a.textContent;
+    a.setAttribute('aria-label', a.textContent);
+    return a;
+  });
+  if (nav) nav.replaceChildren(title, ...links);
+  const setActive = id => links.forEach(a => a.classList.toggle('active', a.dataset.target === id));
+  if (targets[0]) setActive(targets[0].id);
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries.filter(e => e.isIntersecting).sort(
+        (a,b) => Math.abs(a.boundingClientRect.top)-Math.abs(b.boundingClientRect.top))[0];
+      if (visible) setActive(visible.target.id);
+    }, {rootMargin:'-12% 0px -68% 0px',threshold:.01});
+    targets.forEach(t => observer.observe(t));
+  }
+  const fallback = text => {
+    const area = document.createElement('textarea');
+    area.value = text; area.style.position='fixed'; area.style.opacity='0';
+    document.body.appendChild(area); area.select(); document.execCommand('copy'); area.remove();
+  };
+  document.querySelectorAll('.code-block').forEach(block => {
+    const code = block.querySelector('pre code'); if (!code) return;
+    const button = document.createElement('button');
+    button.type='button'; button.className='copy-code'; button.textContent='复制';
+    block.appendChild(button);
+    button.addEventListener('click', async () => {
+      try {
+        if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(code.innerText);
+        else fallback(code.innerText);
+        button.textContent='已复制';
+      } catch (_) {
+        try { fallback(code.innerText); button.textContent='已复制'; }
+        catch (_) { button.textContent='复制失败'; }
+      }
+      setTimeout(() => button.textContent='复制',1600);
+    });
+  });
+});
+</script>
+</body></html>

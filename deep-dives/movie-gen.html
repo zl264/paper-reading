@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Movie Gen：视频、音频与个性化影视生成｜论文深度精读</title><style>
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Movie Gen：视频、编辑与音频基础模型｜深度精读</title><style>
 :root {
   --page: #ffffff;
   --ink: #2f302d;
@@ -668,7 +668,7 @@ a:hover {
   }
 }
 
-  
+
 
     .doc-page { --code-bg: #151922; }
     .doc-block h3 { margin: 32px 0 10px; color: var(--ink); font-size: 19px; line-height: 1.45; }
@@ -712,27 +712,537 @@ a:hover {
       .code-block { break-inside: avoid; }
       .math-scroll { overflow: visible; }
     }
-   .doc-page{max-width:1520px}.doc-block h3{margin:28px 0 10px;font-size:19px}.reading-note{color:var(--muted);font-size:14px}.lead{font-size:17px}.paper-nav{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;font-size:13px}.math-scroll{width:fit-content;max-width:100%;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;margin:14px 0}.math{padding:13px 16px;width:max-content;font-family:"Cambria Math",Cambria,serif;font-size:17px;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0;background:#151922;border-radius:14px;overflow:hidden}.code-block pre{padding:47px 20px 20px;overflow:auto;max-width:100%;color:#e5e7eb;font-size:13px;line-height:1.65}.code-label{position:absolute;top:12px;left:18px;color:#9aa4b2;font-size:12px}.copy-code{position:absolute;right:9px;top:8px;background:#202633;color:#cbd5e1;border:1px solid #3a4352;border-radius:7px;padding:4px 9px;font-size:12px;cursor:pointer}.table-frame{width:100%;overflow:auto;border:1px solid var(--line);border-radius:14px}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px}.doc-data-table th,.doc-data-table td{padding:11px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}.doc-data-table th{background:var(--soft)}.doc-warning{padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;margin:20px 0}.diagram-frame{padding:18px;overflow:auto;border:1px solid var(--line);border-radius:14px}.figure-svg{width:100%;min-width:650px;height:auto}.svg-title{font-size:16px;font-weight:600;fill:#2f302d}.svg-small{font-size:12px;fill:#5c6470}.figure-caption{color:var(--muted);font-size:14px}.file-ref{font-size:13px;color:#526d8c;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0}.checklist li{padding-left:23px;position:relative;margin:8px 0}.checklist li:before{content:'✓';position:absolute;left:0;color:#0f766e}@media print{.toc-rail,.copy-code{display:none}.doc-page{margin:0;width:100%;max-width:none}}</style></head><body><nav class="toc-rail"></nav><main class="doc-page"><header class="doc-title" id="top"><h1>Movie Gen：视频、音频与个性化影视生成</h1><p class="doc-subtitle">Movie Gen 是包含视频、音频、编辑和个性化能力的完整生成系统。</p><p class="reading-note">依据 <a href="https://arxiv.org/abs/2410.13720">arXiv:2410.13720</a> 原文与公开资料阅读。本页代码为解释机制的教学实现/伪代码，未标为官方源码；未执行模型训练或推理。</p><div class="paper-nav"><a href="../index.html">论文精读首页</a><a href="../categories/video-generation.html">所属分类：视频生成与时空一致性</a></div></header>
-<section class="doc-block" id="problem"><h2>1. 任务与核心问题</h2><p>Movie Gen 是包含视频、音频、编辑和个性化能力的完整生成系统。</p><p>视频 DiT、文本条件、音频生成、角色参考与影视编辑。。视频模型不仅需要图像质量，还要处理时序、内容和条件的同步；不能把单帧指标当成完整视频能力。</p><div class="doc-note"><p><strong>范围提醒：</strong>原论文与后续版本可能采用不同骨干、训练数据或推理配置。本页聚焦标题对应工作，不将后续功能混入原始方法。</p></div></section>
-<section class="doc-block" id="principle"><h2>2. 原理与条件建模</h2><p>Movie Gen 是包含视频、音频、编辑和个性化能力的完整生成系统。 视频 DiT、文本条件、音频生成、角色参考与影视编辑。。可将条件视频生成概括为：</p><div class="math-scroll"><div class="math">x<sub>1:T</sub> ∼ p<sub>θ</sub>(x<sub>1:T</sub> | c<sub>content</sub>,c<sub>motion</sub>,h<sub>history</sub>)<span class="equation-number">(1)</span></div></div><p>其中 content、motion 与 history 的具体形式依方法不同。需要明确它是否逐帧自回归、是否同时生成整段、是否使用外部几何或历史，以及训练与推理时这些信息是否相同。</p></section>
-<section class="doc-block" id="architecture"><h2>3. 详细结构与数据流</h2><p>视频 DiT、文本条件、音频生成、角色参考与影视编辑。。实现时先把输入视频转换为 latent/token，再经过时间或跨视角交互，最后通过相应解码器输出帧。每一阶段的帧数、空间分辨率和条件来源必须一致。</p><div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>组件</th><th>输入</th><th>输出与检查点</th></tr></thead><tbody><tr><td>编码/压缩</td><td>RGB、文本、参考图或历史</td><td>视频 latent/token；空间和时间压缩率</td></tr><tr><td>时空/条件交互</td><td>noisy token、条件、mask/cache</td><td>交换时间与内容信息，避免未来泄漏</td></tr><tr><td>预测与解码</td><td>去噪状态或下一帧分布</td><td>噪声/速度/token，再经 VAE 或像素头</td></tr></tbody></table></div><div class="diagram-frame"><svg class="figure-svg" viewBox="0 0 1000 250" role="img" aria-label="Movie Gen：视频、音频与个性化影视生成 的数据流"><rect x="20" y="70" width="225" height="85" rx="12" fill="#eef5ff" stroke="#257de0"/><text x="132" y="107" text-anchor="middle" class="svg-title">视频 / 文本 / 控制条件</text><text x="132" y="134" text-anchor="middle" class="svg-small">输入与历史状态</text><path d="M245 112 H375" stroke="#788493"/><rect x="380" y="70" width="250" height="85" rx="12" fill="#eefaf6" stroke="#00a887"/><text x="505" y="107" text-anchor="middle" class="svg-title">时空生成与条件融合</text><text x="505" y="134" text-anchor="middle" class="svg-small">Movie Gen</text><path d="M630 112 H755" stroke="#788493"/><rect x="760" y="70" width="220" height="85" rx="12" fill="#fffaf0" stroke="#d28e05"/><text x="870" y="107" text-anchor="middle" class="svg-title">输出视频 / 评价</text><text x="870" y="134" text-anchor="middle" class="svg-small">质量、同步、时延</text></svg></div></section>
-<section class="doc-block" id="implementation"><h2>4. 具体实现：核心计算代码</h2><p>下面的代码突出论文机制的输入、状态和输出，不是完整官方训练框架。真实实现还需模型权重、VAE/tokenizer、条件预处理、分布式训练与评估。</p><div class="code-block"><span class="code-label">教学实现 / 伪代码 · 非官方源码</span><pre><code># 教学伪代码 · 非官方源码：多模态任务接口
-if task == &quot;text_to_video&quot;:
-    video = video_transformer(text_embedding,noise)
-elif task == &quot;personalized_video&quot;:
-    video = video_transformer(text_embedding,noise,
-                             identity_reference=face_image)
-elif task == &quot;video_edit&quot;:
-    video = edit_transformer(source_video,edit_instruction)
-# 音频模型独立生成声音，需另做同步与混音；
-# 原论文系统不能由一个教学 forward 复现。</code></pre></div></section>
-<section class="doc-block" id="training"><h2>5. 训练与推理算法</h2><ol><li>构造同步的视频、文本/运动/历史条件，先验证时间对齐。</li><li>根据方法训练扩散、token 或自回归目标；区分 teacher forcing 与模型自身历史。</li><li>推理按同一控制接口输入，逐段或整段采样；注意条件切换、随机种子和缓存更新。</li><li>输出前分别检查画面质量、时序一致性、条件遵循和实际延迟。</li></ol><div class="code-block"><span class="code-label">教学检查 · 非官方源码</span><pre><code># 最小训练/推理检查
-assert video.shape[time_dim] == condition.shape[time_dim]
-assert torch.isfinite(loss)
-loss.backward()
-assert any(p.grad is not None for p in trainable_modules)
-# 若使用因果 cache，检查当前 chunk 无法读取未来帧。
-# 若使用 CFG，明确负分支保留哪些条件。</code></pre></div></section>
-<section class="doc-block" id="comparison"><h2>6. 与相关方法的区别</h2><p>本工作的主要技术边界是：视频 DiT、文本条件、音频生成、角色参考与影视编辑。。它不应与只做文本到视频的模型、只控制相机的模型或纯逐场景 3D 重建混为一谈。比较时应固定骨干、帧数、分辨率和评价指标。</p></section>
-<section class="doc-block" id="limits"><h2>7. 局限、成本与复现检查</h2><ul class="checklist"><li>长时误差、动作幅度、身份保持和跨镜头/跨视角一致性需分别评价。</li><li>推理速度必须说明硬件、采样步数、视频长度、VAE 与缓存成本。</li><li>公开代码缺失时，不应声称已核验官方训练源码；教学实现只用于理解。</li><li>数据版权、人物肖像、驾驶/医疗数据的适用范围需要单独核对。</li></ul></section>
-<section class="doc-block doc-sources" id="sources"><h2>8. 原文与来源</h2><ul><li><a href="https://arxiv.org/abs/2410.13720">论文与版本记录</a></li><li><a href="https://arxiv.org/html/2410.13720">论文 HTML：结构、公式与实验</a></li></ul><p>本页为中文技术阅读笔记，不声称执行论文训练或性能复现。</p></section><section class="doc-block"><h2>返回分类</h2><div class="paper-nav"><a href="../index.html">论文精读首页</a><a href="../categories/video-generation.html">生成模型与基础架构</a></div></section></main><script>document.addEventListener('DOMContentLoaded',()=>{const nav=document.querySelector('.toc-rail'),ts=[...document.querySelectorAll('section[id]')].filter(x=>x.querySelector('h2'));if(nav){const title=document.createElement('div');title.className='toc-title';title.textContent='代表论文深度精读';const links=ts.map(t=>{let a=document.createElement('a');a.href='#'+t.id;a.textContent=t.querySelector('h2').textContent;a.dataset.target=t.id;return a});nav.replaceChildren(title,...links);const obs=new IntersectionObserver(es=>{let v=es.filter(e=>e.isIntersecting).sort((a,b)=>Math.abs(a.boundingClientRect.top)-Math.abs(b.boundingClientRect.top))[0];if(v)links.forEach(a=>a.classList.toggle('active',a.dataset.target===v.target.id))},{rootMargin:'-12% 0px -68% 0px'});ts.forEach(t=>obs.observe(t))}document.querySelectorAll('.code-block').forEach(b=>{let c=b.querySelector('code'),btn=document.createElement('button');btn.textContent='复制';btn.className='copy-code';b.appendChild(btn);btn.onclick=async()=>{try{await navigator.clipboard.writeText(c.innerText);btn.textContent='已复制'}catch(_){btn.textContent='请手动复制'}setTimeout(()=>btn.textContent='复制',1600);}});});</script></body></html>
+
+.doc-page{max-width:1520px}.doc-block h3{margin:30px 0 10px;color:var(--ink);font-size:19px;line-height:1.45}.lead{font-size:17px;line-height:1.85}.reading-note{margin-top:20px;color:var(--muted);font-size:14px}.paper-nav,.paper-meta{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px;font-size:13px}.paper-nav a,.paper-meta a,.paper-meta span{padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:#526071}.paper-meta a{color:var(--accent)}.math-scroll{width:fit-content;max-width:100%;margin:15px 0 20px;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;border-radius:0 10px 10px 0}.math{width:max-content;padding:13px 16px;color:#27364a;font-family:"Cambria Math","STIX Two Math",Cambria,serif;font-size:17px;line-height:1.75;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0 24px;overflow:hidden;border:1px solid #242b38;border-radius:14px;background:#151922}.code-block pre{max-width:100%;max-height:680px;margin:0;padding:48px 20px 20px;overflow:auto;color:#e5e7eb;font-size:13px;line-height:1.65;tab-size:4}.code-block code{font-family:"Cascadia Code",Consolas,monospace}.code-label{position:absolute;top:12px;left:18px;max-width:calc(100% - 100px);overflow:hidden;color:#9aa4b2;font-size:12px;text-overflow:ellipsis;white-space:nowrap}.copy-code{position:absolute;top:8px;right:9px;padding:4px 9px;border:1px solid #3a4352;border-radius:7px;background:#202633;color:#cbd5e1;font:inherit;font-size:12px;cursor:pointer}.doc-warning{margin:22px 0;padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;color:#5b4b2f}.table-frame,.table-scroll{width:100%;max-width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:#fff}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.45}.doc-data-table th,.doc-data-table td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.doc-data-table th{background:var(--soft);color:#566173}.diagram-frame{padding:18px}.figure-svg{display:block;width:100%;height:auto;min-width:620px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}.svg-title{fill:#2f302d;font-size:16px;font-weight:600}.svg-small{fill:#5c6470;font-size:12px}.figure-caption{margin-top:9px;color:var(--muted);font-size:14px}.figure-caption strong,.figure-caption span{display:block}.file-ref{display:inline-block;margin:-8px 0 20px;color:#526d8c;font-size:13px;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0!important}.checklist li{position:relative;padding-left:25px;margin:8px 0}.checklist li::before{content:"✓";position:absolute;left:0;color:#0f766e}.doc-sources li{margin:10px 0;overflow-wrap:anywhere}.toc-rail{padding:28px 16px 36px;scrollbar-width:thin;scrollbar-color:#d5d9e1 transparent}.toc-title{padding:0 12px 16px;margin-bottom:8px;border-bottom:1px solid var(--line);font-size:14px;line-height:1.45}.toc-rail a{display:block;padding:8px 11px 8px 15px;border-left:2px solid transparent;border-radius:0 7px 7px 0;font-size:12.5px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:1180px){.doc-page{width:100%;margin-left:0;padding:40px 22px 60px}.toc-rail{display:none}}
+@media print{.toc-rail,.copy-code{display:none!important}.doc-page{width:100%;margin:0;padding:24px;max-width:none}.code-block,.table-frame,.diagram-frame{break-inside:avoid}}
+</style></head><body data-toc="Movie Gen：视频、编辑与音频基础模型"><nav class="toc-rail"></nav><main class="doc-page"><header class="doc-title" id="top">
+  <h1>Movie Gen：从时空潜变量到可编辑、可配音的媒体基础模型</h1>
+  <p class="doc-subtitle">沿着 Movie Gen Video 的 TAE、Flow Matching、30B Transformer 与三条件文本编码，一直读到空间超分、人物个性化、三阶段视频编辑和 Movie Gen Audio 的同步与长音频扩展。</p>
+  <p class="reading-note">依据 The Movie Gen team @ Meta，<a href="https://arxiv.org/abs/2410.13720">arXiv:2410.13720v2</a>（页面标注 2025-02-26；原始论文日期 2024-10-04）逐节精读。论文公开了基准与非挑选样本；本文写作所依据的论文材料及明示的 MovieGenBench 链接不包含完整官方训练源码，故不提供虚构的官方调用链。以下代码全部是<strong>标注教学实现，非官方源码</strong>，未执行 Movie Gen 训练或推理；所有论文指标均非本地实测。</p>
+  <div class="paper-nav"><a href="../index.html">← 论文精读首页</a><a href="../categories/video-generation.html">所属分类：视频生成与时空一致性</a></div>
+</header>
+
+<section class="doc-block" id="cast-and-scope">
+  <h2>1. 先辨明对象：Movie Gen 是一支模型“剧组”，不是单个网络</h2>
+  <p>把文本变成一段有运动、有人物、有环境声与配乐的短片，难点不只是把一帧画清楚。视频需要在数百帧中保持物体身份、几何与物理状态；声音还要在动作发生的瞬间出现，并让音乐服务叙事。Movie Gen 将这些问题拆为可分别扩展的模块，而不是声称一个前向函数联合完成所有能力。理解这一分工，是读懂全篇的第一把钥匙。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>成员</th><th>输入 → 输出</th><th>论文披露的规模与角色</th></tr></thead><tbody>
+    <tr><td>Movie Gen Video</td><td>文本、采样帧率、噪声 → 图像或视频</td><td>30B 参数 Transformer，不计文本编码器与 TAE；原生 768 px，4–16 秒，最大 256 帧、16 FPS 时 16 秒</td></tr>
+    <tr><td>Spatial Upsampler</td><td>低分辨率视频 → 高清视频</td><td>7B 条件视频到视频模型；把 768 px 输出提升至 1080p，并非靠双线性插值“创造”细节</td></tr>
+    <tr><td>Personalized Movie Gen Video</td><td>人物参考图＋文本 → 个性化视频</td><td>从 30B 视频模型初始化，在文本条件序列上拼接掩膜人脸的视觉 token</td></tr>
+    <tr><td>Movie Gen Edit</td><td>输入视频＋编辑指令＋任务 ID → 编辑视频</td><td>把源视频潜变量拼入生成输入，经三阶段训练获得精确编辑，不用现成监督视频编辑三元组作为起点</td></tr>
+    <tr><td>Movie Gen Audio</td><td>视频＋可选文本＋可选音频上下文 → 音频</td><td>13B DiT，生成 48 kHz 环境声、音效和无歌词器乐；单次至多 30 秒，扩展支持分钟级视频</td></tr>
+  </tbody></table></div>
+  <p>类比来说，TAE 像压缩摄影素材的编码师，Transformer 像负责镜头内容的生成导演，超分模型像高清修复师，音频模型像同时懂画面与拟音的声音部门。但这个类比有边界：压缩会损失信息，速度网络并没有显式世界规则，声音正确性也不等于物理因果被严格证明。</p>
+  <div class="doc-warning"><strong>最重要的事实边界：</strong>视频和音频是分别训练的模型；系统级同步来自视频条件、帧级对齐和后续音视频封装，不应写成“共享主干端到端联合去噪”。论文结尾也把联合生成两模态列为未来研究方向。音频明确不支持语音或带人声的音乐。</div>
+</section>
+
+<section class="doc-block" id="video-pipeline">
+  <h2>2. 一条具体样本：256 帧、768×768 如何变成 73K token</h2>
+  <p>设一个 batch 的输入视频按论文记号为 V∈ℝ<sup>T′×3×H′×W′</sup>，取 T′=256、H′=W′=768。TAE 在时间、高、宽各压缩 8 倍并保留 16 个通道，得到 X∈ℝ<sup>32×16×96×96</sup>。这里的 T′ 是 RGB 帧数，T 是潜变量时间步；若 FPS=16，则 256 个原始帧恰好是 16 秒，而不是“256 帧等于任意固定时长”。</p>
+  <p>随后使用 k<sub>t</sub>=1、k<sub>h</sub>=k<sub>w</sub>=2 的无重叠 3D 卷积 patchify，每个 patch 变成 D=6144 的向量：N=T·(H/2)·(W/2)=32×48×48=73,728。30B 主干对这条序列做全双向自注意力；图像只是 T′=1 的特例。此例解释了最大约 73K 上下文从何而来，也解释为何简单把分辨率或时长翻倍代价很高：N 近似随面积线性增长，而自注意力还含 N² 项。</p>
+  <div class="diagram-frame table-scroll">
+    <svg class="figure-svg" viewBox="0 0 1160 520" role="img" aria-label="Movie Gen 视频生成和音频生成的完整数据流">
+      <rect x="24" y="28" width="210" height="90" rx="12" fill="#eef5ff" stroke="#2671b8"/>
+      <text x="129" y="60" text-anchor="middle" class="svg-title">RGB 视频 V</text><text x="129" y="87" text-anchor="middle" class="svg-small">[256,3,768,768]</text>
+      <rect x="292" y="28" width="228" height="90" rx="12" fill="#fff4eb" stroke="#cc6c2d"/>
+      <text x="406" y="60" text-anchor="middle" class="svg-title">冻结的 TAE 编码器</text><text x="406" y="87" text-anchor="middle" class="svg-small">8×时间＋8×8空间压缩</text>
+      <rect x="578" y="28" width="234" height="90" rx="12" fill="#eefaf6" stroke="#16866d"/>
+      <text x="695" y="60" text-anchor="middle" class="svg-title">视频潜变量 X₁</text><text x="695" y="87" text-anchor="middle" class="svg-small">[32,16,96,96]</text>
+      <path d="M234 73H292 M520 73H578" fill="none" stroke="#64748b" stroke-width="2"/>
+      <rect x="32" y="198" width="240" height="104" rx="12" fill="#f3efff" stroke="#7964b4"/>
+      <text x="152" y="231" text-anchor="middle" class="svg-title">三种文本编码器</text><text x="152" y="258" text-anchor="middle" class="svg-small">UL2 / ByT5 / MetaCLIP</text><text x="152" y="282" text-anchor="middle" class="svg-small">投影到 D=6144 后拼接</text>
+      <rect x="360" y="174" width="432" height="152" rx="14" fill="#eef5ff" stroke="#2671b8" stroke-width="2"/>
+      <text x="576" y="207" text-anchor="middle" class="svg-title">48 层全双向 Transformer</text><text x="576" y="235" text-anchor="middle" class="svg-small">73,728 × 6144；每层加 t/h/w 位置嵌入</text><text x="576" y="263" text-anchor="middle" class="svg-small">自注意力 → 文本交叉注意力 → SwiGLU</text><text x="576" y="292" text-anchor="middle" class="svg-small">预测与 X_t 同形的速度 u</text>
+      <rect x="868" y="182" width="250" height="130" rx="12" fill="#fff4eb" stroke="#cc6c2d"/>
+      <text x="993" y="216" text-anchor="middle" class="svg-title">TAE 解码＋空间超分</text><text x="993" y="244" text-anchor="middle" class="svg-small">32 帧/块，解码重叠 16 帧</text><text x="993" y="272" text-anchor="middle" class="svg-small">768 px → 7B 超分 → 1080p</text><text x="993" y="296" text-anchor="middle" class="svg-small">输出 256 个 RGB 帧</text>
+      <path d="M272 250H360 M792 250H868 M695 118V150H576V174" fill="none" stroke="#64748b" stroke-width="2"/>
+      <rect x="32" y="390" width="244" height="92" rx="12" fill="#f3efff" stroke="#7964b4"/>
+      <text x="154" y="423" text-anchor="middle" class="svg-title">生成视频＋音频文本</text><text x="154" y="451" text-anchor="middle" class="svg-small">逐帧 MetaCLIP＋T5-base</text>
+      <rect x="374" y="390" width="358" height="92" rx="12" fill="#eefaf6" stroke="#16866d"/>
+      <text x="553" y="423" text-anchor="middle" class="svg-title">独立 13B Movie Gen Audio</text><text x="553" y="451" text-anchor="middle" class="svg-small">25 Hz×128 音频 latent，64 步 midpoint</text>
+      <rect x="842" y="390" width="276" height="92" rx="12" fill="#fffaf0" stroke="#b47a12"/>
+      <text x="980" y="423" text-anchor="middle" class="svg-title">48 kHz 声轨</text><text x="980" y="451" text-anchor="middle" class="svg-small">与视频按时轴封装；非联合训练</text>
+      <path d="M276 436H374 M732 436H842" fill="none" stroke="#64748b" stroke-width="2"/>
+    </svg>
+  </div>
+  <p class="figure-caption"><strong>图 1：两个基础模型与后处理的真实分工。</strong><span>上行是视频潜空间中的速度学习/生成；下行以已生成或输入视频作为音频条件。图中 batch 维省略，张量顺序沿用论文。</span></p>
+  <p>与“直接在像素空间生成”相比，TAE 使计算集中在更小潜空间；与“先生成低帧率再插帧”相比，时间压缩加解码可在原生帧率生成，省去额外帧插值模型。代价是 TAE 本身可能成为质量瓶颈，尤其快速运动和高频纹理会被平滑。</p>
+</section>
+
+<section class="doc-block" id="tae">
+  <h2>3. Temporal Autoencoder：2.5D 压缩、异常点惩罚与时间分块</h2>
+  <h3>3.1 为什么叫 2.5D，而不是完整 3D 网络</h3>
+  <p>TAE 基于变分自编码器（VAE），空间部分沿用图像自编码器，再“膨胀”出时间参数：每个二维空间卷积后加一维时间卷积，每个空间注意力后加一维时间注意力。时间卷积使用对称 replicate padding；下采样是 stride=2 的卷积，上采样是最近邻插值后接卷积。空间参数由预训练图像自编码器初始化，再以图像批次∶视频批次=1∶3 联合训练。</p>
+  <p>全 3D 卷积/注意力允许空间与时间位置直接联合计算，却更耗显存和算力。论文消融中 3D 重建略优，但作者选择 2.5D，是显式的效果—成本折中。另一个设计对照是逐帧图像 VAE：它没有时间压缩，处理长视频时 token 更多；TAE 用 16 通道潜变量补偿表达能力，既编码图像也编码视频。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>对象/步骤</th><th>输入</th><th>输出或约束</th></tr></thead><tbody>
+    <tr><td>TAE 编码</td><td>[T′,3,H′,W′]</td><td>[⌈T′/8⌉,16,H′/8,W′/8]；可变长输入</td></tr>
+    <tr><td>TAE 解码</td><td>[T,16,H,W]</td><td>先产生 8T 帧，再裁掉 8T−T′ 个伪造尾帧</td></tr>
+    <tr><td>时间卷积</td><td>每个空间位置的时间序列</td><td>对称复制边界；单帧图像也可处理</td></tr>
+    <tr><td>训练损失</td><td>重建、判别器、感知、VAE 正则、OPL</td><td>OPL 权重 10⁵，阈值系数 r=3</td></tr>
+    <tr><td>推理分块</td><td>最长 256 帧、约 1024×1024 输入</td><td>编码块 32 原始帧/4 潜帧、无重叠；解码同块大小、重叠 16 原始帧/2 潜帧</td></tr>
+  </tbody></table></div>
+  <h3>3.2  latent dots 如何变成画面斑点：OPL 的逐步含义</h3>
+  <p>普通重建目标可能让模型把全局信息“偷存”到少量范数极大的潜变量位置，即 latent dots；解码后形成 spot artifacts。作者不增加全局算子，而是对远离整体均值超过若干标准差的位置加铰链惩罚。论文给出的空间平均形式为：</p>
+  <div class="math-scroll"><div class="math">L<sub>OPL</sub>(X,r)=(1/HW)Σ<sub>i,j</sub> max(‖X<sub>i,j</sub>−Mean(X)‖−r‖Std(X)‖,0)<span class="equation-number">(1)</span></div></div>
+  <p>这里 i、j 枚举潜空间坐标，r=3 是允许偏离的尺度；小于阈值的部分梯度为零，只有异常大值受惩罚。视频会把 T 并入 batch 维再使用此式。它加入了典型 VAE 的重建、判别器和感知损失，而非替代它们。论文公式未完全展开 Mean/Std 的归约轴、通道范数和数据布局；下面按 [B,C,T,H,W] 且在每个 [B,T] 的 H/W/C 上聚合是<strong>教学约定，非官方实现事实</strong>。大权重并非可随意照搬的通用超参数：教学实现中返回未加权 OPL，训练者仍须验证数值尺度。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码 · TAE 变长帧数与 OPL（论文 3.1.1）</span><pre><code>import math
+import torch
+import torch.nn.functional as F
+
+def tae_shape_and_trim(raw_frames, encoded_frames):
+    # 模拟接口，不冒充论文未公开的 stride/padding 组合。
+    latent_frames = math.ceil(raw_frames / 8)
+    decoded_frames = 8 * encoded_frames
+    assert encoded_frames == latent_frames
+    return decoded_frames - raw_frames  # 要裁掉的尾部帧数
+
+def outlier_penalty(latent, r=3.0):
+    # latent: [B,C,T,H,W]，图片可用 T=1；每个 [B,T] 单独统计。
+    x = latent.movedim(1, -1)          # [B,T,H,W,C]
+    mean = x.mean(dim=(-3, -2, -1), keepdim=True)
+    std = x.std(dim=(-3, -2, -1), keepdim=True, unbiased=False)
+    distance = torch.linalg.vector_norm(x - mean, dim=-1)
+    margin = r * torch.linalg.vector_norm(std, dim=-1)
+    return F.relu(distance - margin).mean()
+
+x = torch.randn(2, 16, 4, 8, 8)
+assert tae_shape_and_trim(17, math.ceil(17 / 8)) == 7
+assert outlier_penalty(x).ndim == 0
+# 实际还需重建、感知、对抗和 KL 项及冻结后的 latent 缓存。</code></pre></div>
+  <p>长时间推理不是把全部视频一次性解码。编码器用无重叠块，解码器使用重叠块并对重叠帧做线性加权，换取边界连续性。权重方向必须固定：接近上一块时相信上一块，接近下一块时相信下一块；最后仍按原始 T′ 裁尾。若把分块当独立视频直接相接，光照或纹理会在边界跳变。</p>
+</section>
+
+<section class="doc-block" id="flow-matching">
+  <h2>4. Flow Matching：从一条插值路径推出速度与生成 ODE</h2>
+  <p>Flow Matching（流匹配）要学习的不是“某个像素的类别”，而是一个随时间推进的连续向量场。Movie Gen 将 <strong>t=0 定义为高斯噪声端，t=1 定义为真实潜变量端</strong>。训练时 X₁ 来自 TAE，X₀∼𝒩(0,I)，使用带极小末端噪声的线性最优传输路径：</p>
+  <div class="math-scroll"><div class="math">X<sub>t</sub>=tX<sub>1</sub>+[1−(1−σ<sub>min</sub>)t]X<sub>0</sub>， σ<sub>min</sub>=10<sup>−5</sup><span class="equation-number">(2)</span></div></div>
+  <div class="math-scroll"><div class="math">V<sub>t</sub>=dX<sub>t</sub>/dt=X<sub>1</sub>−(1−σ<sub>min</sub>)X<sub>0</sub><span class="equation-number">(3)</span></div></div>
+  <p>把 X₁ 视为不随 t 改变的常数，tX₁ 的导数是 X₁；X₀ 的乘子对 t 求导是 −(1−σmin)，所以得到式 (3)，而不是漏掉 σmin 的普通差值。网络 u<sub>θ</sub>(Xₜ,P,t) 输入当前潜状态、文本嵌入 P 和时间，输出与 Xₜ 完全同形的速度。最小化 E‖uθ−Vₜ‖² 时，给定 Xₜ=x、P、t 的均方误差最优解是条件期望 E[Vₜ|Xₜ=x,P,t]。因此多条样本路径经过同一状态时，网络学习的是加权平均速度，不是把某条随机配对永久记住。</p>
+  <p>t 从标准正态经 logit-normal 变换采样：先 z∼𝒩(0,1)，再 t=sigmoid(z)，使训练更多关注中间区域，同时覆盖两端。t=0 时信号系数恰为 0，达到零信噪比；这让推理的纯噪声起点与训练一致。与 v-pred 扩散目标相比，Movie Gen 的消融显示 Flow Matching 在受控小模型设置下更优，且对噪声调度更稳健；这不是“任何任务、任何调度都必然更好”的普遍定理。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码 · 速度构造与 MSE（论文 3.1.2）</span><pre><code>def flow_training_values(x1, condition, model, generator=None):
+    # x1: [B,T,C,H,W] 数据 latent；condition 由具体任务定义。
+    sigma_min = 1e-5
+    x0 = torch.randn(x1.shape, device=x1.device,
+                     dtype=x1.dtype, generator=generator)
+    z = torch.randn(x1.shape[0], device=x1.device,
+                    dtype=torch.float32, generator=generator)
+    t = z.sigmoid().to(x1.dtype)
+    shape = (x1.shape[0],) + (1,) * (x1.ndim - 1)
+    tb = t.reshape(shape)
+    xt = tb*x1 + (1.0 - (1.0-sigma_min)*tb)*x0
+    target = x1 - (1.0-sigma_min)*x0
+    prediction = model(xt, condition, t)
+    assert prediction.shape == x1.shape
+    return F.mse_loss(prediction.float(), target.float())
+
+# 端点解析检查：x(t=0)=x0，x(t=1)=x1+sigma_min*x0。
+# model 为待实现的视频/音频速度网络；训练 x1 时必须停止 TAE 梯度。</code></pre></div>
+  <p>推理从 X₀ 开始求 dX/dt=uθ(X,P,t)，一阶 Euler 为 X<sub>t+Δt</sub>=X<sub>t</sub>+Δt·uθ。Δt&gt;0，因为由噪声向数据前进。若直接一步把 X₀ 加上 uθ，等于假设整段轨迹速度恒定；复杂视频通常不满足，因此作者为视频使用专门时间网格。</p>
+</section>
+
+<section class="doc-block" id="video-backbone">
+  <h2>5. 30B 视频 Transformer：每层位置嵌入、交叉文本与双向注意力</h2>
+  <p>30B 主干有 48 层、模型维 6144、FFN 维 16384、48 个注意力头，使用 RMSNorm 和 SwiGLU；这些参数不含文本模型、TAE。每层顺序可概括为自注意力、文本交叉注意力、前馈网络，时间步通过 adaptive layer norm 注入。与语言模型不同，视频 token 采用全双向注意力：当前帧可以关注“未来”帧，因为整个片段是一起生成的，不存在自回归预测的未来泄漏。</p>
+  <p>位置信息分成 φ<sub>h</sub>(h)、φ<sub>w</sub>(w)、φ<sub>t</sub>(t) 三个可学习表，加在同一 patch 的 token 上。更重要的是它们<strong>加到所有 Transformer 层的输入</strong>，而非只加首层；论文报告这种设计减少变形与时序 morphing。它允许按坐标组合不同宽高和时长，但训练范围外的空间尺寸仍不自动保证可靠。</p>
+  <div class="math-scroll"><div class="math">e<sub>t,h,w</sub>=PatchEmbed(X<sub>t</sub>)<sub>t,h,w</sub>+φ<sub>t</sub>(t)+φ<sub>h</sub>(h)+φ<sub>w</sub>(w)<span class="equation-number">(4)</span></div></div>
+  <p>一个实际数据流是：Xt=[B,32,16,96,96] → 3D patch 卷积 [B,32,48,48,6144] → 展平 [B,73728,6144]；每层加入对应坐标位置，Q/K/V 在视频 token 内双向计算，交叉注意力的 Q 来自视频，K/V 来自拼接后的文本序列，速度输出再经反 patch 化回到 [B,32,16,96,96]。梯度的主路径是速度 MSE→主干参数；预训练文本编码器与 TAE 参数冻结，故条件投影与主干可训练，但冻结编码器本体不被速度损失更新。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码 · 分解位置与条件接口（论文 3.1.3）</span><pre><code>from torch import nn
+
+class FactorizedVideoEmbedding(nn.Module):
+    def __init__(self, channels=16, dim=6144,
+                 max_t=32, max_h=48, max_w=48):
+        super().__init__()
+        # 等价信息量的显式教学版本；实际无重叠 3D 卷积核为 1x2x2。
+        self.patch = nn.Conv3d(channels, dim, (1,2,2), stride=(1,2,2))
+        self.pt = nn.Parameter(torch.zeros(1, max_t, 1, 1, dim))
+        self.ph = nn.Parameter(torch.zeros(1, 1, max_h, 1, dim))
+        self.pw = nn.Parameter(torch.zeros(1, 1, 1, max_w, dim))
+    def forward(self, x):
+        # x: [B,C,T,H,W]（PyTorch 通道优先），内部转换不改变语义。
+        y = self.patch(x).permute(0,2,3,4,1)  # [B,T,H/2,W/2,D]
+        b,t,h,w,d = y.shape
+        assert t &lt;= self.pt.shape[1] and h &lt;= self.ph.shape[2] and w &lt;= self.pw.shape[3]
+        return (y + self.pt[:,:t] + self.ph[:,:,:h]
+                + self.pw[:,:,:,:w]).reshape(b,t*h*w,d)
+
+# 每层应再次加对应位置，而不是只在输入调用本模块一次。
+# block: self-attn(video) -&gt; cross-attn(video queries, text K/V) -&gt; SwiGLU FFN。
+# 这里未声称实现官方 AdaLN、反 patch 化、TP/SP/CP 或 30B 参数布局。</code></pre></div>
+  <div class="doc-note"><p>代码中的大张量默认参数只是论文形状的阅读标尺，不要在个人电脑上照抄实例化 30B 模型。实现时可先把 dim、帧数和分辨率缩小，但形状不变量与位置下标应保持相同。</p></div>
+</section>
+
+<section class="doc-block" id="text-fps-upsample">
+  <h2>6. 文本不是一根向量：语义、字形、长提示与 FPS 分别进入</h2>
+  <p>文本条件 P 由 UL2、ByT5 与 Long-prompt MetaCLIP 三路组成。UL2 从大规模纯文本学习语义和推理特征；Long-prompt MetaCLIP 提供与视觉对齐的表示，把 MetaCLIP 文本长度由 77 扩至 256 token；ByT5 是字节/字符级编码器，只编码提示中要求画面呈现的字符串，例如引号内招牌文字。三路分别通过独立线性投影和 LayerNorm 到 6144 维，再沿序列维拼接，不能把不同来源 token 先求平均。</p>
+  <p>长文本编码器的适配也有细节：直接全量微调会因合成长描述风格单一而过拟合，作者冻结图像和文本编码器主体，只训练文本位置嵌入及所有 bias，混用长合成、短合成与人工描述。视频预训练文本平均约 100 词，而用户通常少于 10 词，故推理用 LLaMa3 重写为结构统一且细节充足的描述。教师为 70B，经人工筛选 rewrite pair 后蒸馏/微调出 8B 模型；运动描述不是越长越好，过度复杂会引入伪影。</p>
+  <p>FPS 控制通过把“FPS-16”之类值前置于训练文本完成，不是另设一个网络回归帧率。预训练采样原始 FPS 且最低 16，微调集中 16/24 FPS；时长桶用相同潜帧数便于批处理，例如 256 帧在 24 FPS 为 10.67 秒、在 16 FPS 为 16 秒。其他桶覆盖 4–16 秒及 16–32 FPS；SFT 后最佳支持约 10 秒与 16 秒。由此可知“1080p、16 秒、16 FPS”与“更高 FPS、更长时长”不是同一个无条件能力声明。</p>
+  <h3>6.1 空间超分为何采用条件生成</h3>
+  <p>基础模型先生成 768 px，再由独立 7B 模型执行 2 倍空间超分到 1080p。输入先双线性放大，再用<strong>逐帧 VAE</strong>编码以提高像素锐度；低清潜变量沿通道与待生成高清热噪声拼接，输入新增权重零初始化。它由 1024 px 文生图模型初始化，在约 40 万高清视频上训练，每段 14 帧、24 FPS；二阶退化模拟真实降质，并随机换成 TAE 伪影以缩小训练—测试差异。强低清条件让 20 步采样已能得到较好结果。</p>
+  <p>推理窗口为 14 潜帧、重叠 4 帧，且在每个去噪步对重叠预测加权平均（MultiDiffusion），不是最后才拼接 RGB。相比直接增加基础模型分辨率，这节约主干的平方注意力开销；相比纯插值，它能生成高频细节，但“细节更锐利”不保证是真实原始内容。相比固定分块解码，逐步重叠融合更贵，却减轻时域边界不一致。</p>
+</section>
+
+<section class="doc-block" id="video-training">
+  <h2>7. 视频训练全景：从图像热身到 SFT、缓存与模型平均</h2>
+  <p>Movie Gen Video 的数据与训练不是一次性“互联网视频全部丢进去”。预训练规模约 1 亿视频—文本对与 10 亿图像—文本对，原视频 4 秒至 2 分钟，过滤后成为 4–16 秒、单镜头且有非平凡运动的片段。视觉过滤要求最低尺寸、控制横竖屏比例、去除过多 OCR 文字、边框和特效；运动过滤移除静止、过慢/异常和抖动；内容过滤做感知去重、语义聚类，并按簇大小的平方根倒数重采样，以免高频概念淹没长尾。</p>
+  <p>LLaMa3-Video 的 8B 和 70B 版本分别生成 70% 与 30% 描述。相机运动分类器把高置信预测前置于文本，可控制 zoom、pan、tracking 等 16 类运动，SFT 又加入 close-up、aerial 等 6 类相机位置/景别。高分辨率最严筛选的附录示例最终接受率不足 1%，这说明数据管道本身是模型能力的一部分，也提示“预训练数据规模”不能被理解为未经挑选的原始视频量。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>阶段</th><th>训练内容与冻结关系</th><th>论文关键配置</th></tr></thead><tbody>
+    <tr><td>256 px T2I 热身</td><td>先学图像与文本，避免联合训练从头收敛慢</td><td>210k 步，全局 batch 9216，学习率 1e−4，1,536 GPU</td></tr>
+    <tr><td>256 px T2I/V</td><td>扩空间位置表，新增时间位置表；图/视频联合</td><td>共 185k 步，见约 394.8M 视频样本；学习率 6e−5，逐步扩至 6,144 GPU</td></tr>
+    <tr><td>768 px T2I/V</td><td>空间位置表再扩 3 倍，主要 FLOPs 用于长上下文</td><td>共 74.5k 步，约 73.8M 视频样本；学习率从 6e−5 分段降至 1e−5</td></tr>
+    <tr><td>视频 SFT</td><td>从预训练检查点微调同构主干，人工严选与修订描述</td><td>512 H100，小 batch，cosine 学习率；16 秒用 16 FPS，其余 10.6–16 秒用 24 FPS</td></tr>
+    <tr><td>模型平均</td><td>平均不同 SFT 数据、超参数、预训练起点的模型</td><td>融合运动、一致性、相机控制等优势，不是推理时多个模型投票</td></tr>
+  </tbody></table></div>
+  <p>联合训练中图像数据与视频数据的比例按迭代计为 1∶10。位置表从 T2I 到 T2I/V 先扩 2 倍、再为高分辨率扩 3 倍，属于继续训练而非重新随机初始化全部模型。TAE 与文本编码器冻结，附录明确高分辨率 TAE latent 会预计算缓存；ByT5、Long-prompt MetaCLIP 在 GPU 上复制，UL2 用 FSDP 分片。因而最小概念训练循环应清楚区分可训练主干、冻结条件与缓存，不应暗示官方优化器/EMA 细节在视频部分完整公开。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码 · 预训练/SFT 的完整一步（论文 3.2–3.3）</span><pre><code>def video_train_step(batch, backbone, text_encoder, tae,
+                     optimizer):
+    # batch: RGB [B,T',3,H',W'] 与文本；以 batch-first 作教学约定。
+    text_encoder.eval(); tae.eval()
+    for p in text_encoder.parameters(): p.requires_grad_(False)
+    for p in tae.parameters(): p.requires_grad_(False)
+    with torch.no_grad():
+        # 真实系统可缓存三路文本特征和 TAE latent；当前张量需转通道优先。
+        condition = text_encoder(batch[&quot;text&quot;], batch[&quot;fps&quot;])
+        x1 = tae.encode(batch[&quot;rgb&quot;].permute(0,2,1,3,4)).sample()
+    optimizer.zero_grad(set_to_none=True)
+    loss = flow_training_values(x1, condition, backbone)
+    assert torch.isfinite(loss)
+    loss.backward()                 # 梯度进入 backbone，不进入两个冻结编码器
+    torch.nn.utils.clip_grad_norm_(backbone.parameters(), 1.0) # 教学安全项，非论文指定值
+    optimizer.step()
+    return loss.detach(), x1.shape
+
+# SFT 换用人工精选/修订数据、较小 batch 和 cosine 调度；架构不变。
+# 模型平均须保证各 checkpoint 同名参数与形状一致。
+# 未覆盖：官方分布式执行、精确采样器、优化器配置及高质量数据获取。</code></pre></div>
+  <p>分布式上，训练最多使用 6,144 张 80GB H100；TP 切线性层权重，SP 切逐 token 层的序列，CP 在自注意力中切 query 并通信 K/V，FSDP 切模型、梯度和优化器状态。自注意力而非 FFN 需要 CP，原因就在全局 token 依赖。官方自定义 PyTorch/CUDAGraphs 执行器并未随论文完整给出，本文不会把通用 PyTorch 代码冒充其并行实现。</p>
+</section>
+
+<section class="doc-block" id="video-inference">
+  <h2>8. 视频推理闭环：重写、CFG、50 步时间网格、解码与超分</h2>
+  <p>论文比较配置为文本 classifier-free guidance scale 7.5、50 步 linear-quadratic Euler（模拟 250 个线性步）和推理提示重写。完整顺序是：①用户提示由 8B 重写模型补足结构并加采样 FPS；②三个冻结编码器得到 P；③按宽高比、潜帧数采样 X₀；④条件/无条件两路速度组合；⑤按时间网格 Euler 积分到 t=1；⑥反 patch 化语义已经由网络输出速度完成，此处得到的是视频潜变量 X₁；⑦TAE 分块解码并裁尾；⑧需要 1080p 时运行 20 步条件空间超分，重叠窗口逐步融合；⑨如需声音，将视频交给独立音频模型。</p>
+  <div class="math-scroll"><div class="math">u<sub>CFG</sub>=u<sub>uncond</sub>+s(u<sub>cond</sub>−u<sub>uncond</sub>)，s=7.5<span class="equation-number">(5)</span></div></div>
+  <p>这里采用常见 CFG 写法，s=7.5 来自论文；负分支具体空提示模板和批拼接布局未完整披露，教学代码将它们保留为调用者输入。50 步不是均匀撒点：先复制 N=250 线性网格前 25 个小 t 步，因为早期决定场景与运动，之后用 25 个二次间隔逼近其余 225 步。作者实验中，250/500/1000 线性步仍会产生明显组成与运动差异，而前密后疏可用约 20 倍加速接近 N 步效果；这是该模型上的调度消融，不可推广为所有模型的固定“50=250”。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码 · 视频采样与 Euler 积分（论文 3.4）</span><pre><code>def linear_quadratic_steps(n=250, first=25, last=25):
+    # 接口草图：前 first 个 Euler 区间精确复用线性网格。
+    # 原论文给出文字/图示，未给独立可执行公式；此函数不是官方调度器。
+    linear = torch.linspace(0., 1., n+1)
+    start = linear[first].item()
+    q = torch.linspace(0., 1., last+1)[1:] ** 2
+    # 以二次间隔压缩余下时间；间隔随 q 差分而非误用 q 本身更新。
+    tail = start + (1.-start)*q
+    return torch.cat([linear[:first+1], tail])  # 51 个端点 = 50 个积分区间
+
+@torch.no_grad()
+def sample_video_latent(shape, velocity, positive, negative,
+                        steps=50, cfg_scale=7.5, device=&quot;cpu&quot;):
+    x = torch.randn(shape, device=device)
+    # 50 个区间需要 51 个端点；下列线性网格是显式可运行基线。
+    # 实际论文比较配置须替换为其实现核实的 linear-quadratic 网格。
+    grid = torch.linspace(0., 1., steps+1, device=device)
+    for i in range(steps):
+        t = grid[i].expand(shape[0])
+        vc = velocity(x, positive, t)
+        vu = velocity(x, negative, t)
+        u = vu + cfg_scale*(vc-vu)
+        x = x + (grid[i+1]-grid[i]) * u
+    return x  # 形状始终 [B,T,C,H,W]；随后 TAE.decode，再可选超分。
+</code></pre></div>
+  <p>上面特意把“可运行 Euler 基线”与“未获官方代码核实的调度细节”分开，避免看似完整实则虚构。若要忠实实现 linear-quadratic，最稳妥是逐点对照论文图 10 和原始实现，而不是凭一句“二次”猜公式。作者还发现 Euler 比 midpoint、Dopri5 更合适；音频部分却使用 midpoint，说明求解器选择依模型与任务而定。</p>
+</section>
+
+<section class="doc-block" id="personalization">
+  <h2>9. 视频个性化：身份注入不难，摆脱“复制脸”才是关键</h2>
+  <p>Personalized Text-to-Video（PT2V）接受掩膜人脸参考图和文本。可训练 Long-prompt MetaCLIP 视觉编码器提取身份特征，经投影对齐文本维，视觉 token 与文本条件序列拼接后进入交叉注意力。视频主干从 Movie Gen Video 初始化，不是把人脸与噪声 RGB 直接通道拼接，也不是为每个人单独训练一个模型。</p>
+  <p>训练数据首先选单人物且全片身份一致的视频：每秒抽帧，人脸检测要求单脸，相邻帧 ArcFace 余弦相似度大于 0.5，得到约百万 4–16 秒文本视频对。<strong>paired</strong> 的参考脸来自目标同一片段，每片均匀取 5 帧并分割面部，约千万样本；<strong>cross-paired</strong> 来自同身份但不同视频，包含约万级真实跨配对和约百万合成跨配对，合成图要求 ArcFace≥0.7。后者刻意打断参考图与目标姿态/表情的直接对应。</p>
+  <ol>
+    <li><strong>阶段 I，身份注入：</strong>潜序列截为 8 帧，即 64 RGB 帧；冻结视觉编码器，只训练 Transformer，18k 步、全局 batch 512、学习率 2e−5。短序列降低近似平方的 token 成本，也让脸—视频对应更强。</li>
+    <li><strong>阶段 II，恢复长视频：</strong>恢复 128/192/256 RGB 帧桶，8k 步，继续同一大局 batch 与学习率，着重背景与运动的长时一致性。</li>
+    <li><strong>阶段 III，自然性：</strong>加入真实/合成跨配对，4k 步；视觉编码器也解冻，其学习率 1e−7，而 Transformer 为 2e−5。最终再以约千级高质视频微调，paired 与真实 cross-paired 为 1∶1。</li>
+  </ol>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码 · paired/cross-paired 条件与冻结（论文 4.1–4.3）</span><pre><code>def personalization_condition(face_pixels, text_features,
+                              vision_encoder, vision_projection,
+                              train_vision=False, mask=None):
+    # text_features: [B,N_text,6144]（真实每路投影后再拼接）。
+    # face_pixels: [B,3,Hf,Wf]，裁脸并分割，避免背景成为身份捷径。
+    if not train_vision:
+        vision_encoder.eval()
+        for p in vision_encoder.parameters(): p.requires_grad_(False)
+    context = torch.enable_grad() if train_vision else torch.no_grad()
+    with context:
+        visual = vision_encoder(face_pixels)      # [B,N_face,Dv]
+        visual = vision_projection(visual)        # [B,N_face,6144]
+    if mask is not None:
+        visual = visual * mask.unsqueeze(-1).to(visual.dtype)
+    return torch.cat([text_features, visual], dim=1)
+
+def pt2v_stage(model, batch, train_vision):
+    # paired 阶段可能出现姿态/表情复制；阶段 III 必须换 cross-paired。
+    assert batch[&quot;is_cross_paired&quot;] or not train_vision
+    return personalization_condition(batch[&quot;face&quot;], batch[&quot;text&quot;],
+        model.vision_encoder, model.vision_projection, train_vision)
+# 64 原始帧 -&gt; 8 潜帧只对应阶段 I；长视频阶段恢复原始时长桶。</code></pre></div>
+  <p>论文表 15 的消融很有信息量：可训练视觉编码器的最好/最差帧身份偏好为 90.10%/87.22%，冻结版本为 73.93%/66.67%；但 cross-paired 会降低身份相似度，同时改善文本对齐、总体质量与运动自然性。身份指标与动作自然性存在实际折中，不能只拿最佳脸帧宣传“人物始终一致”。评测用 50 个训练中未见身份、330 个图像—提示对，并分别检查最好帧、最差帧与跨帧脸部一致性。</p>
+</section>
+
+<section class="doc-block" id="editing">
+  <h2>10. Movie Gen Edit：三次缩小训练—测试差距，而非把 SDEdit 换名字</h2>
+  <p>编辑模型的条件为 c=(TAE(c<sub>vid</sub>),c<sub>instruct</sub>,j)。源视频潜变量与带噪输出潜变量在通道维拼接，故 patch embedder 必须增加输入通道；任务 ID j 的一支线性映射产生 4 个嵌入拼到文本隐藏表示，另一支加到时间嵌入。新增权重零初始化，其余从 T2V 模型加载，使初始行为尽量不改变已有生成能力。训练仍以编辑后视频 X₁ 的速度 MSE 为目标，条件路径携带源视频、指令和任务。</p>
+  <p><strong>Stage I（30k 步）</strong>把图像编辑当单帧视频编辑，同时保留文本生成视频。图像编辑批次与视频生成批次交替，比例 5∶1，不在同一 batch 硬凑不同序列长；普通 T2V 用黑视频作源条件、把输出描述改写为指令。单帧图像编辑还随机选时间位置嵌入，若总用第 0 帧位置，真正视频编辑会严重扭曲。Stage I 的视频编辑仍模糊，因为训练条件没有多帧输入。</p>
+  <p><strong>Stage II（1k 步）</strong>混合两种合成任务与 T2V，比例 3∶1∶1。Animated Frame Editing 从真实视频选帧，用 Stage I 编辑，再对输入和编辑帧施加<strong>相同随机仿射变换序列</strong>；这样输入输出真实对应，但运动不自然。Generative Instruction-Guided Video Segmentation 用 DINO 与 SAM 2 提取对象 mask，要求模型把对象标成指定颜色，提供真实视频运动与逐帧定位。前者学局部语义修改，后者补自然运动，二者不是等价数据增强。此阶段模糊减少，但新增内容仍可能少动、过饱和。</p>
+  <p><strong>Stage III，回译（backtranslation）</strong>换了一个方向：原始真实视频 x 经 Stage II 与正向指令生成可能有伪影的编辑视频 x̂，再让 LLaMa3 生成反向指令，训练对变成 (x̂, 反向指令, x)。网络以有噪生成视频为条件，却以<strong>真实、干净的原始视频</strong>为输出监督，于是不会单纯模仿自己的过饱和/低运动输出。这与标准自生成微调的方向相反，是第三阶段最值得读懂的设计。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码 · 编辑条件与回译三元组（论文 5.1）</span><pre><code>def edit_flow_input(output_latent_t, source_video, tae):
+    # 两者均为 [B,C,T,H,W]；源视频编码无梯度，沿通道而非时间拼接。
+    with torch.no_grad():
+        source_latent = tae.encode(source_video).sample()
+    assert source_latent.shape == output_latent_t.shape
+    return torch.cat([output_latent_t, source_latent], dim=1)
+
+def backtranslation_pair(real_video, forward_instruction,
+                         stage2_sampler, llm, captions):
+    # stage2_sampler 和 llm 是显式依赖接口，不伪造 Meta 内部调用。
+    generated_edit = stage2_sampler(real_video, forward_instruction)
+    backward_instruction = llm.make_backward_instruction(
+        source_caption=captions[&quot;input&quot;],
+        edited_caption=captions[&quot;output&quot;],
+        forward_instruction=forward_instruction)
+    # 条件是不完美的生成视频，目标始终是原始真实视频。
+    return {&quot;source&quot;: generated_edit.detach(),
+            &quot;instruction&quot;: backward_instruction,
+            &quot;target&quot;: real_video}
+
+def same_affine_pair(input_frame, edited_frame, affine, steps):
+    source, target = [input_frame], [edited_frame]
+    for _ in range(steps):
+        params = affine.sample()
+        source.append(affine.apply(source[-1], params))
+        target.append(affine.apply(target[-1], params))
+    return source, target
+</code></pre></div>
+  <p>与 SDEdit 相比，Movie Gen Edit 显式训练完整源视频条件，而非只对加噪视频去噪，因而目标是保留不应改变的细节；与冻结主干加 ControlNet adapter 相比，全模型多任务训练避免双文本与双份主干，论文图像编辑消融更好，但代价是可能遗忘原能力，所以每阶段保留 T2V 批次。回译也非绝对优胜：论文消融中文本忠实度略降，而结构、质量和综合偏好上升。</p>
+</section>
+
+<section class="doc-block" id="audio-model">
+  <h2>11. Movie Gen Audio：128 维连续声纹、帧级视觉和六路时间调制</h2>
+  <p>Movie Gen Audio 用另一套潜空间：48 kHz 波形经独立 DAC-VAE 变为 25 Hz、每帧 128 维的连续特征。DAC 的多尺度 STFT 判别器减少周期伪影，Snake 激活提供周期归纳偏置；作者去掉 RVQ 离散量化器，以 VAE/KL 目标训练。与 24 kHz、75 Hz、128 维 Encodec 特征相比，它同时提高波形采样率、降低 latent 帧率；选择连续特征也让双向补全和 ODE 采样自然可行。</p>
+  <p>对 N<sub>aud</sub> 个音频潜帧，Xₜ∈ℝ<sup>Naud×128</sup>。视觉分支用 Long-prompt MetaCLIP 为每个视频帧提取 1024 维，再为每个音频帧取最近视频帧，得到 c<sub>vid</sub>∈ℝ<sup>Naud×1024</sup>，经 gated linear projection 后与音频 token <strong>逐帧相加</strong>。文本分支用 T5-base 编码至多 512 token 的音频描述为 [N<sub>txt</sub>,768]，在每个 DiT 块 self-attention 后、FFN 前通过交叉注意力注入。音频上下文 c<sub>ctx</sub>∈ℝ<sup>Naud×128</sup> 是被 mask 的 DAC-VAE 特征，mask 处置零，与 Xₜ 沿通道拼接。</p>
+  <p>13B DiT 共 36 层，attention/FFN 维为 4608/18432。每个块用时间嵌入 MLP 产生六个调制量：归一化后的两组 scale/bias，加上 self-attention 与 FFN 输出各一组 scale。与原始 DiT 每层独立时间 MLP 不同，这里的 MLP 跨层共享，仅加层相关 bias，节省参数。与视频 LLaMa3 主干不同，音频保留 DiT 调制设计，不能将两者混写成同一结构。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>音频对象（省略 batch）</th><th>具体形状</th><th>注入位置与原因</th></tr></thead><tbody>
+    <tr><td>带噪音频 Xₜ</td><td>[Naud,128]，30 秒时 Naud=750</td><td>主序列；输出速度同形</td></tr>
+    <tr><td>视频 c_vid</td><td>[Naud,1024] → [Naud,4608]</td><td>最近帧重采样、逐帧相加；提供直接时间对应监督</td></tr>
+    <tr><td>音频上下文 c_ctx</td><td>[Naud,128]</td><td>与 Xₜ 通道拼接；mask 为零，可前/后扩展或中间补全</td></tr>
+    <tr><td>文本 c_txt</td><td>[Ntxt,768]，Ntxt≤512</td><td>每块交叉注意力；控制音质、声事件、音乐风格</td></tr>
+    <tr><td>波形输出</td><td>48 kHz，30 秒即 1,440,000 个采样/通道</td><td>ODE 得 [750,128]，再 DAC-VAE 解码；不是 25 Hz 波形</td></tr>
+  </tbody></table></div>
+  <p>逐帧视觉相加与视频 token 时间拼接看似等价，实则归纳偏置不同：前者强制同一音频位置读取对应视觉语义，论文消融对齐更好；后者需要注意力自己寻找时间关系。作者也试过视频自编码器的重建型特征，细节更多却训练更慢、效果显著更差，说明高维低层细节不必然帮助同步。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码 · 音频条件、dropout 与形状（论文 6.1.3–6.1.6）</span><pre><code>def audio_condition_inputs(audio_latent_t, video_features, context,
+                           text_features, video_projection, training=False):
+    # 所有函数保留 batch 维；25 Hz 下 30 秒 = 750 latent 帧。
+    b, n, c = audio_latent_t.shape
+    assert (b,n,c) == (b,n,128)
+    assert video_features.shape[:2] == (b,n) and video_features.shape[-1] == 1024
+    assert context.shape == audio_latent_t.shape
+    assert text_features.shape[0] == b and text_features.shape[-1] == 768
+    visual = video_projection(video_features)  # 教学线性投影；官方为 gated projection
+    if training:
+        # 论文实际概率见正文；此处展示接口而非宣称复刻联合 drop 实现。
+        context = context * torch.rand(b,1,1,device=context.device).gt(.5)
+    x = torch.cat([audio_latent_t, context], dim=-1)  # [B,N,256]
+    return x, visual, text_features
+
+def nearest_video_indices(audio_times, video_times):
+    # 两边必须秒单位、升序；返回每个音频时刻最近的视觉帧号。
+    distances = (audio_times[:,None]-video_times[None,:]).abs()
+    return distances.argmin(dim=1)
+# 模型主序列 = patch/linear(x) + projected_visual；文本走 cross-attention。
+# mask 处 context=0；无上下文的普通生成就是整段 context=0。</code></pre></div>
+</section>
+
+<section class="doc-block" id="audio-training-sync">
+  <h2>12. 音频训练、同步与长时扩展：条件 dropout 加逐窗口 ODE 融合</h2>
+  <h3>12.1 一套模型支持四种任务</h3>
+  <p>训练时 video、text、audio context 可独立丢弃，于是推理只改条件即可支持 V2A（只视频）、TV2A（视频＋文本）、带视频补全/扩展、带文本指令的补全/扩展。具体配置是三类条件整体丢弃概率 0.2；音频 mask 以 0.5 概率完全 mask，否则 mask 75%–100%；文本和视频各自再按 0.1 独立丢弃。不能把“dropout=0.2”误写成三层概率简单相加，也不要把 mask=0 当已知声音。</p>
+  <p>预训练每段至多 30 秒/750 latent token，全局 batch 1536，500k 更新，384 GPU 约 14 天，学习率常数 1e−4 且前 5k 线性预热。微调全局 batch 256，50k 更新，64 GPU 约 1 天，5k 预热至 1e−4 后线性降到 1e−8，使用 decay=0.999 的 EMA 检查点。两阶段均 AdamW、weight decay 0.1、bf16。预训练音频约百万小时；微调把专业影视视频与纯高质量音乐/音效按 10∶1 批次混合，目标从“自然录音”转向专业混音与声音设计。</p>
+  <p>音频文本由四部分组成：1–10 音质分数、语音/音乐存在性、自由声事件描述、音乐情绪与风格描述。音乐存在概率要与音乐描述同时用，因为音乐描述模型即使无音乐也可能幻觉出风格。10 秒与 30 秒片段以 5∶1 批次采样；论文推理为 64 步 midpoint、CFG 权重 3、每样本 8 候选重排序，纯音效音质提示 7.0，音效＋音乐为 8.0。</p>
+  <h3>12.2 同步不是后处理拉齐，而是三级约束</h3>
+  <p>第一级是 DAC-VAE 的 25 Hz 时间网格与视频最近帧重采样；第二级是逐帧视觉相加，使当前音频 token 直接接收动作发生时刻的视觉特征；第三级是视频—声音对和文本事件监督，让网络学习物体、动作与声音的对应。最终把解码后的 48 kHz 声轨与视频按时间轴封装即可，不需要为每段人为估计整体偏移。但这种方法仍会在密集踢踏、细小/遮挡脚步、吉他和弦识别上失步，因为视觉特征未显式提供精确接触时刻或乐谱。</p>
+  <p>超过 30 秒时有两种方案。段级自回归把上一段末端 n<sub>ctx</sub> 个潜帧作为下段 context，并在重叠区逐步混合轨迹；可顺序传播，但误差也会累积。默认 MultiDiffusion 则所有窗口在每个 ODE 步并行计算，再按归一化 soft mask 合并，之后进入下一步。默认 n<sub>win</sub>=40、n<sub>hop</sub>=30、n<sub>ctx</sub>=10（音频潜帧），三角窗让边缘权重渐变；均匀窗在由独占区进入 50/50 重叠区时可能突变。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码 · 64 步音频 ODE 与归一化窗口融合（论文 6.1.4–6.1.6）</span><pre><code>@torch.no_grad()
+def midpoint_audio_step(x, t, dt, velocity, condition):
+    k1 = velocity(x, condition, t)
+    k2 = velocity(x + 0.5*dt*k1, condition, t + 0.5*dt)
+    return x + dt*k2  # 每步两次速度网络，不是一次 Euler
+
+def merge_window_predictions(predictions, starts, total, window=40):
+    # predictions[j]: [B,L_j,128]，在同一 ODE 步计算。
+    assert predictions and len(predictions) == len(starts)
+    batch, _, channels = predictions[0].shape
+    device, dtype = predictions[0].device, predictions[0].dtype
+    numerator = torch.zeros(batch, total, channels, device=device, dtype=dtype)
+    denominator = torch.zeros(total, device=device, dtype=dtype)
+    for pred, start in zip(predictions, starts):
+        length = pred.shape[1]
+        assert pred.shape == (batch,length,channels) and 0 &lt; length &lt;= window
+        # Bartlett 两端为 0；clamp 是教学实现防止视频最外缘 0/0 的显式处理。
+        w = torch.bartlett_window(window, periodic=False,
+                                  device=device, dtype=dtype)[:length].clamp_min(1e-4)
+        numerator[:,start:start+length] += pred*w[None,:,None]
+        denominator[start:start+length] += w
+    assert torch.all(denominator &gt; 0), &quot;窗口必须无缝覆盖所有帧&quot;
+    return numerator / denominator[None,:,None]
+# 每个 t_i：切窗 -&gt; 各窗 midpoint -&gt; 上述合并 -&gt; 下一 t_i；最后 DAC-VAE 解码。</code></pre></div>
+</section>
+
+<section class="doc-block" id="evaluation">
+  <h2>13. 评价与消融：净胜率不是胜率，单一自动分数不足以证明能力</h2>
+  <p>视频主评测用 Movie Gen Video Bench 的 1003 条提示，涵盖人类活动、动物、自然、物理、异常主体/活动，并标高/中/低运动。专家 A/B 评价分文本对齐、视觉质量、真实感与美学；视觉质量又分帧一致性、运动完整性、运动自然性和总体质量。运动完整性只衡量运动是否足够，<strong>即使运动扭曲也可得优势</strong>，因此不能用“运动更多”替代“运动更好”。</p>
+  <p>净胜率 NWR=win%−loss%，范围 [−100%,100%]，不是范围 [0,100%] 的普通胜率；平局不计入正负两端。论文表 6 中 Movie Gen Video 对 Runway Gen3 的总体质量净胜率 35.02，对 Sora 为 8.23，对 Kling1.5 为 3.87；后者落在标注方差内而被解释为持平，而非无条件胜出。Sora 比较使用公开示例且 Movie Gen 每条从 5 个生成中挑 1 个，和完全非挑选的 API 对比协议不同，读数字必须连协议一起读。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>消融/指标（均为论文报告）</th><th>数值</th><th>正确解读</th></tr></thead><tbody>
+    <tr><td>Flow Matching 相对扩散，质量/文本净胜率</td><td>16.53 / 7.08</td><td>5B、352×192、4–8 秒等较小受控设置，不是 30B 主结果的绝对提升</td></tr>
+    <tr><td>LLaMa3-like 相对 DiT，质量/文本净胜率</td><td>18.63 / 12.60</td><td>归一化、激活、FC bias 等多项一起变，不能归功于某一个 RMSNorm</td></tr>
+    <tr><td>视频描述相对帧描述重写，文本净胜率</td><td>10.80</td><td>运动对齐贡献显著，说明描述器是训练信号的一部分</td></tr>
+    <tr><td>视频 SFT 相对预训练，总体质量净胜率</td><td>34.65</td><td>24 FPS、10.6 秒协议；不是任意长度上的固定提升</td></tr>
+    <tr><td>TAE 相对逐帧 AE，512px 视频 PSNR/SSIM</td><td>32.25/0.9093 vs 34.11/0.9348</td><td>TAE 重建 PSNR/SSIM 较低但多 8 倍时间压缩；应与 FID、数据拆分和视觉质量一起权衡</td></tr>
+    <tr><td>Movie Gen Edit 对 EVE 的 TGVE+ 综合偏好</td><td>74.38% 胜率</td><td>编辑表 18 用 0–100、50 为平局的胜率口径，不应和净胜率直接相减比较</td></tr>
+  </tbody></table></div>
+  <p>音频评价分音质、视频对齐、文本对齐。视频对齐又分音效类型正确性、动作同步，以及非叙事音乐的情绪/动作配合；ImageBind 适合叙事声，却会因加入背景音乐而下降。AQual 倾向给含音乐样本高分，不能比较有无音乐；CLAP 不区分多出声音和漏掉声音；没有真实对应声轨的视频也不适用 FAD/KLD。音频主观净胜率逐项由 3 名标注者取平均，再对条目 bootstrap 1000 次求 95% 区间。</p>
+  <p>Movie Gen Audio Bench 含 527 个单镜头生成视频、36 类下 434 个声音概念，另以真实 VGGSound、Sora、Runway Gen3 和多镜头短片测试泛化。VGGSound 子集还去重、去静态和叙事语音，仅 51 条。生成视频基准能扩大动作声音覆盖，但也可能与视频模型的伪影分布耦合，不等于专业电影数据上的全面验证。</p>
+</section>
+
+<section class="doc-block" id="debug-tests">
+  <h2>14. 失败调试与单元测试：先验证不变量，再调 30B 参数</h2>
+  <p>论文未公开完整官方训练代码，意味着复现失败时不能靠搜索“官方 train.py”定位。应按表示、条件、目标、采样、数据五层缩小范围，先在小模型和固定随机种子下运行解析测试。以下测试直接对应本文代码与公式，而不是仅检查程序没有抛异常。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码 · pytest 不变量与故障定位</span><pre><code>import pytest
+
+def test_flow_endpoints_and_velocity():
+    x0 = torch.tensor([2., -4.]); x1 = torch.tensor([6., 8.])
+    sigma = 1e-5
+    def path(t): return t*x1 + (1-(1-sigma)*t)*x0
+    assert torch.allclose(path(0.), x0)
+    assert torch.allclose(path(1.), x1+sigma*x0)
+    target = x1-(1-sigma)*x0
+    assert torch.allclose((path(.7)-path(.6))/.1, target, atol=1e-5)
+
+def test_tae_non_multiple_of_eight():
+    for frames in [1, 8, 9, 17, 255, 256]:
+        t = math.ceil(frames/8)
+        assert 8*t-frames == tae_shape_and_trim(frames,t)
+        assert 0 &lt;= 8*t-frames &lt; 8
+
+def test_opl_zero_inside_threshold_and_positive_outlier():
+    inside = torch.zeros(1,4,1,4,4)
+    assert outlier_penalty(inside).item() == 0
+    outside = inside.clone(); outside[0,0,0,0,0] = 100
+    assert outlier_penalty(outside).item() &gt; 0
+
+def test_audio_alignment_and_window_partition():
+    idx = nearest_video_indices(torch.tensor([0.,.04,.08]),
+                                torch.tensor([0.,.0625]))
+    assert idx.tolist() == [0,1,1]
+    predictions = [torch.ones(1,40,128), 2*torch.ones(1,40,128)]
+    merged = merge_window_predictions(predictions,[0,30],70)
+    # 两端只被一个窗覆盖，权重归一后不能意外变成半幅。
+    assert torch.allclose(merged[:,0],torch.ones(1,128),atol=1e-5)
+    assert torch.allclose(merged[:,-1],2*torch.ones(1,128),atol=1e-5)
+
+def test_frozen_condition_has_no_gradient():
+    linear = nn.Linear(3,2); linear.weight.requires_grad_(False)
+    linear(torch.ones(1,3)).sum().backward()
+    assert linear.weight.grad is None
+    assert linear.bias.grad is not None
+</code></pre></div>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>症状</th><th>优先检查</th><th>定位/修正实验</th></tr></thead><tbody>
+    <tr><td>重建画面有固定斑点</td><td>latent channel 的高范数位置、OPL 的 r/权重、全局统计维</td><td>可视化 ‖X−Mean‖；比较 OPL 开关，勿先加采样步数</td></tr>
+    <tr><td>TAE 分块边缘闪烁</td><td>是否只在 RGB 末端拼接、解码重叠是否 16 帧、blend 方向</td><td>固定潜变量只改编码/解码分块；检查边界权重和恒等重建</td></tr>
+    <tr><td>loss 下降但采样乱码</td><td>t 方向、目标是否 X₁−(1−σmin)X₀、是否误当 ε、CFG 两路</td><td>用常数速度场验证 Euler；比较 t=0 与 t=1 端点；关掉 CFG 做基线</td></tr>
+    <tr><td>视频变形或时序 morphing</td><td>位置表是否只加首层、t/h/w 下标是否错位、时长桶是否混用</td><td>单 patch 读出坐标；对比逐层位置注入；单独验证 32 潜帧</td></tr>
+    <tr><td>个性化总复制参考姿态</td><td>是否全 paired、视觉编码器是否永冻结、脸部 mask 是否含背景</td><td>阶段 III 加 cross-paired；以 ArcFace 与动作自然性一起评估</td></tr>
+    <tr><td>编辑后模糊/新增物体不动</td><td>Stage I 是否直接跳到测试、时间位置是否固定第 0 帧、回译目标是否用 x̂</td><td>逐阶段评测；检查相同仿射参数；回译 target 必须是真实 x</td></tr>
+    <tr><td>声音对但不同步</td><td>秒与帧索引混淆、最近视频帧、逐帧相加是否误改序列拼接</td><td>构造已知接触时刻的音频/视频测试；扫时间偏移看 Sync 是否敏感</td></tr>
+    <tr><td>长音频边界突变</td><td>窗口未覆盖、分母未归一、均匀窗硬切、各窗是否同一 ODE 时间</td><td>检查权重逐位置和为 1；换三角窗；比较段级自回归与 MultiDiffusion</td></tr>
+  </tbody></table></div>
+  <p>显存问题也应先测量再处理：73,728 token 的全注意力无法靠“batch 改成 1”解决参数与激活总量。可以离线缓存 TAE/文本特征、缩短训练段、分块 TAE、使用 activation checkpointing 和合适的 FSDP/TP/SP/CP，但这些手段分别节省不同资源。CP 不会减少文本 cross-attention 的全部成本，超分窗口重叠还会增加模型调用数。</p>
+</section>
+
+<section class="doc-block" id="limits-sources">
+  <h2>15. 局限、数据与安全边界、复现清单与来源</h2>
+  <h3>15.1 论文自己承认和由结构可见的局限</h3>
+  <p>论文明确报告复杂几何、物体操作、物理与状态转换仍有伪影；音频在密集动作、细小/遮挡动作和细粒度乐器理解时可能失步；不支持语音。研究只考察英文文本，中文提示不能直接假设具有同样重写和对齐表现。基础视频与音频分开训练，所以跨模态同步不等同共享生成状态，也无法通过音频反过来约束视频动作。</p>
+  <p>计算方面，30B 参数、73K 全双向 token、最大 6,144 H100 和音频 14 天预训练都表明这不是普通单卡可复现项目。1080p 依赖额外超分，长音频依赖窗口融合，均非零成本。数据方面，公开的是总体数量级与过滤准则，不足以还原原始数据清单、授权链条、标注者构成和数据删除流程。合成描述、ArcFace 筛选、审美分数、CAVTP 分类与人工 SFT 都可能把偏差再注入模型。</p>
+  <p>安全上，论文称模型为研究用途、部署前仍需多项改进，计划加入拒绝违规输入或输出的安全模型；这不是论文已经交付完整安全栈的证明。人物参考图涉及肖像同意、身份冒用和跨境/未成年数据风险，视频与音频训练数据还涉及版权和表演者权益。实际应用需增加授权与撤回机制、输入/输出审核、人物与色情/暴力滥用控制、生成来源标识、日志与申诉，而不能把“ArcFace 相似”当身份认证或授权凭证。</p>
+  <div class="doc-warning"><strong>源码与复现声明：</strong>本文没有官方 Movie Gen 完整训练源码可读，故没有文件→函数→训练入口的官方调用链。所有 Python 都是解释论文数学和接口的教学片段，个别函数有意保留速度网络、编码器、LLM 等依赖，不能拼起来就称为 Movie Gen。本文没有运行 Movie Gen 模型、论文训练或性能复现。</div>
+  <h3>15.2 实际实现的最小检查清单</h3>
+  <ul class="checklist">
+    <li>固定张量约定：原始 [T′,3,H′,W′]、视频 latent [T,16,H,W]、PyTorch 通道优先版本与音频 [Naud,128]，每次转换写断言。</li>
+    <li>验证 256/16 FPS/768² → [32,16,96,96] → 73,728 token；非 8 倍数输入正确裁尾，图像 T′=1 不崩溃。</li>
+    <li>用解析路径检查 Flow Matching 的端点、速度、logit-normal 时间与正向 Euler；记录实际网络调用数，而非只记录 solver 名称。</li>
+    <li>逐层加分解位置；文本编码器与 TAE 预训练冻结；文本三路分别投影归一化后按序列拼接，FPS 前缀与训练一致。</li>
+    <li>个性化区分 paired/cross-paired 和三个冻结阶段；编辑检查零初始化、黑视频 T2V 条件、5∶1 与 3∶1∶1 批次、回译方向。</li>
+    <li>音频检查 25 Hz/48 kHz 差别、最近帧对齐、mask 置零、条件 drop、EMA、三角窗逐位置权重和为 1。</li>
+    <li>评价同时报告分辨率、FPS、时长、提示来源、是否挑选、CFG、采样步数、候选重排和置信区间；禁止把本文论文数字标为本地实测。</li>
+  </ul>
+  <h3>15.3 原始来源与延伸阅读</h3>
+  <ul>
+    <li><a href="https://arxiv.org/abs/2410.13720">Movie Gen: A Cast of Media Foundation Models，arXiv 摘要与版本记录</a>：本文的首要事实来源，重点为 §2–6、§8、附录 A/B/C。</li>
+    <li><a href="https://arxiv.org/html/2410.13720v2">论文 v2 HTML</a>：TAE 图 4–6、主干图 8、时间调度图 10、个性化图 20–21、编辑图 24–26、音频图 27–29及对应表格。</li>
+    <li><a href="https://github.com/facebookresearch/MovieGenBench">facebookresearch/MovieGenBench</a>：论文明确给出的 Movie Gen Video/Audio Bench 链接；基准仓库不应被误称为完整模型训练实现。</li>
+    <li><a href="https://ai.meta.com/blog/movie-gen-media-foundation-models-generative-ai-video/">Meta 官方 Movie Gen 博客</a>与<a href="https://go.fb.me/MovieGenResearchVideos">论文视频集合</a>：用于了解展示样本；展示不能替代受控评价。</li>
+    <li><a href="https://arxiv.org/abs/2303.03202">Flow Matching for Generative Modeling</a>、<a href="https://arxiv.org/abs/2212.09748">DiT</a>、<a href="https://arxiv.org/abs/2112.10752">Latent Diffusion Models</a>：分别补充目标、调制 Transformer 和潜空间生成的基础。</li>
+  </ul>
+  <p>总结来说，Movie Gen 的贡献不是一条神奇公式，而是多层工程与训练选择的闭环：8 倍时空压缩控制 token，线性流匹配提供简单速度监督，LLaMa3 式全双向主干利用语言模型扩展经验，严选数据和 SFT 塑造电影感，跨配对与回译针对具体失败模式补数据，音频以逐帧视觉条件及窗口级 ODE 融合实现同步和长时一致性。只有把这些路径及各自边界一起复现，才算真正读懂这篇论文。</p>
+</section>
+</main>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const nav = document.querySelector('.toc-rail');
+  const targets = [...document.querySelectorAll('section[id]')].filter(
+    section => !section.classList.contains('no-toc') && section.querySelector(':scope > h2')
+  );
+  const title = document.createElement('div');
+  title.className = 'toc-title';
+  title.textContent = document.body.dataset.toc || '本文目录';
+  const links = targets.map(target => {
+    const a = document.createElement('a');
+    a.href = '#' + target.id;
+    a.dataset.target = target.id;
+    a.textContent = target.querySelector(':scope > h2').textContent.trim();
+    a.title = a.textContent;
+    a.setAttribute('aria-label', a.textContent);
+    return a;
+  });
+  if (nav) nav.replaceChildren(title, ...links);
+  const setActive = id => links.forEach(a => a.classList.toggle('active', a.dataset.target === id));
+  if (targets[0]) setActive(targets[0].id);
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries.filter(e => e.isIntersecting).sort(
+        (a,b) => Math.abs(a.boundingClientRect.top)-Math.abs(b.boundingClientRect.top))[0];
+      if (visible) setActive(visible.target.id);
+    }, {rootMargin:'-12% 0px -68% 0px',threshold:.01});
+    targets.forEach(t => observer.observe(t));
+  }
+  const fallback = text => {
+    const area = document.createElement('textarea');
+    area.value = text; area.style.position='fixed'; area.style.opacity='0';
+    document.body.appendChild(area); area.select(); document.execCommand('copy'); area.remove();
+  };
+  document.querySelectorAll('.code-block').forEach(block => {
+    const code = block.querySelector('pre code'); if (!code) return;
+    const button = document.createElement('button');
+    button.type='button'; button.className='copy-code'; button.textContent='复制';
+    block.appendChild(button);
+    button.addEventListener('click', async () => {
+      try {
+        if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(code.innerText);
+        else fallback(code.innerText);
+        button.textContent='已复制';
+      } catch (_) {
+        try { fallback(code.innerText); button.textContent='已复制'; }
+        catch (_) { button.textContent='复制失败'; }
+      }
+      setTimeout(() => button.textContent='复制',1600);
+    });
+  });
+});
+</script>
+</body></html>
