@@ -1,0 +1,1195 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>4D Gaussian Splatting：时空形变场与动态渲染｜深度精读</title><style>
+:root {
+  --page: #ffffff;
+  --ink: #2f302d;
+  --muted: #6b7280;
+  --faint: #9aa1ad;
+  --line: #e6e8ec;
+  --line-strong: #d4d8df;
+  --soft: #f7f8fa;
+  --soft-2: #f1f4f7;
+  --accent: #2563eb;
+  --teal: #0f766e;
+  --rose: #b83f58;
+  --gold: #b7791f;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--page);
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.72;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+.doc-page {
+  width: calc(100% - 284px);
+  max-width: none;
+  margin: 0 0 0 284px;
+  padding: 56px 56px 80px;
+}
+
+.doc-title {
+  margin-bottom: 32px;
+}
+
+.doc-title h1 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 36px;
+  line-height: 1.18;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+
+.doc-subtitle {
+  margin: 18px 0 0;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1.7;
+}
+
+.doc-block {
+  margin: 36px 0;
+  scroll-margin-top: 28px;
+}
+
+.doc-block h2,
+.doc-chart h2,
+.doc-table h2,
+.doc-diagram h2 {
+  margin: 0 0 12px;
+  color: var(--ink);
+  font-size: 23px;
+  line-height: 1.35;
+  font-weight: 620;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+
+.doc-block p,
+.doc-chart p,
+.doc-table p,
+.doc-diagram p {
+  margin: 10px 0 16px;
+  color: #4b5059;
+  text-wrap: pretty;
+}
+
+.doc-block ul,
+.doc-block ol {
+  margin: 10px 0 0;
+  padding-left: 24px;
+}
+
+.doc-block li {
+  margin: 8px 0;
+}
+
+.doc-block strong,
+.doc-callout strong,
+.doc-note strong {
+  color: var(--ink);
+  font-weight: 620;
+}
+
+.doc-callout {
+  margin: 28px 0 34px;
+  padding: 16px 18px;
+  border: 1px solid #dfe5e2;
+  border-radius: 16px;
+  background: #f7faf8;
+}
+
+.doc-callout p {
+  margin: 6px 0 0;
+  color: #46534f;
+}
+
+.doc-note {
+  margin: 22px 0;
+  padding: 13px 15px;
+  border-left: 3px solid var(--line-strong);
+  border-radius: 0 16px 16px 0;
+  background: var(--soft);
+  color: #535a66;
+}
+
+.doc-note p {
+  margin: 0;
+}
+
+.doc-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 30px 0 42px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.doc-metric {
+  min-width: 0;
+  padding: 16px 17px;
+}
+
+.doc-metric + .doc-metric {
+  border-left: 1px solid var(--line);
+}
+
+.doc-metric span {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.doc-metric strong {
+  display: block;
+  margin: 6px 0 3px;
+  color: var(--ink);
+  font-size: 23px;
+  line-height: 1.18;
+  font-weight: 640;
+}
+
+.doc-metric small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.doc-chart,
+.doc-table,
+.doc-diagram {
+  margin: 46px 0;
+  scroll-margin-top: 28px;
+}
+
+.chart-frame,
+.table-frame,
+.diagram-frame {
+  position: relative;
+  margin-top: 18px;
+}
+
+.mermaid-frame {
+  width: fit-content;
+  max-width: 100%;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.mermaid {
+  margin: 0;
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+
+.mermaid svg {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+}
+
+.diagram-zoom-trigger {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 1px 2px rgba(32, 33, 36, 0.04);
+  opacity: 0;
+  transition: opacity 140ms ease, color 140ms ease, background 140ms ease;
+}
+
+.lucide-icon {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  pointer-events: none;
+}
+
+.mermaid-frame:hover .diagram-zoom-trigger,
+.mermaid-frame:focus-within .diagram-zoom-trigger {
+  opacity: 1;
+}
+
+.diagram-zoom-trigger:hover,
+.diagram-zoom-trigger:focus-visible {
+  background: #fff;
+  color: var(--ink);
+  outline: none;
+}
+
+.diagram-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: none;
+  padding: 34px;
+  background: rgba(25, 28, 34, 0.62);
+}
+
+.diagram-lightbox.open {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.diagram-lightbox-panel {
+  position: relative;
+  width: min(1120px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 22px 60px rgba(15, 23, 42, 0.28);
+  padding: 28px;
+}
+
+.diagram-lightbox-content {
+  min-width: 880px;
+  padding-top: 6px;
+}
+
+.diagram-lightbox-content svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.diagram-lightbox-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+}
+
+.diagram-lightbox-close:hover,
+.diagram-lightbox-close:focus-visible {
+  background: var(--soft);
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-menu {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.chart-frame:hover .chart-menu,
+.chart-frame:focus-within .chart-menu {
+  opacity: 1;
+}
+
+.chart-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 1px 2px rgba(32, 33, 36, 0.04);
+}
+
+.chart-menu-trigger span {
+  display: block;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.chart-menu-trigger:hover,
+.chart-menu-trigger:focus-visible {
+  background: #fff;
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-menu-popover {
+  display: none;
+  position: absolute;
+  right: 0;
+  top: 34px;
+  width: 156px;
+  padding: 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 8px 18px rgba(32, 33, 36, 0.12);
+}
+
+.chart-menu:hover .chart-menu-popover,
+.chart-menu:focus-within .chart-menu-popover {
+  display: block;
+}
+
+.chart-menu-popover button {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+
+.chart-menu-popover button.active,
+.chart-menu-popover button:hover,
+.chart-menu-popover button:focus-visible {
+  background: var(--soft-2);
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-canvas {
+  width: 100%;
+  height: 390px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.figure-caption {
+  margin-top: 9px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.48;
+}
+
+.figure-caption strong {
+  display: block;
+  color: #343941;
+  font-weight: 620;
+}
+
+.figure-caption span {
+  display: block;
+  margin-top: 2px;
+}
+
+.table-scroll {
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.doc-data-table {
+  width: auto;
+  min-width: 0;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.doc-data-table th,
+.doc-data-table td {
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.doc-data-table th {
+  background: var(--soft);
+  color: #566173;
+  font-weight: 620;
+}
+
+.doc-data-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.doc-data-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.diagram-flow {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto 1fr;
+  gap: 10px;
+  align-items: stretch;
+  min-width: 640px;
+}
+
+.diagram-node {
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.diagram-node strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--ink);
+  font-weight: 620;
+}
+
+.diagram-node span {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.diagram-arrow {
+  display: flex;
+  align-items: center;
+  color: var(--faint);
+  font-size: 22px;
+}
+
+.doc-sources {
+  margin-top: 48px;
+  padding-top: 4px;
+}
+
+.source-links {
+  margin: 16px 0 0;
+  padding-left: 22px;
+  color: #535a66;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.source-links li {
+  margin: 7px 0;
+}
+
+.toc-rail {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 10;
+  width: 284px;
+  padding: 28px 18px 40px;
+  overflow-y: auto;
+  border-right: 1px solid #e3e4ec;
+  background: #ffffff;
+}
+
+.toc-title {
+  padding: 0 10px 14px;
+  color: #4636c4;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: .5px;
+}
+
+.toc-rail a {
+  display: block;
+  margin: 1px 0;
+  padding: 5px 10px;
+  border-left: 3px solid transparent;
+  border-radius: 7px;
+  color: #5a6070;
+  font-size: 13.5px;
+  line-height: 1.45;
+  text-decoration: none;
+  transition: all .15s ease;
+}
+
+.toc-rail a:hover {
+  background: #eeecfc;
+  color: #5845e6;
+  text-decoration: none;
+}
+
+.toc-rail a.active {
+  border-left-color: #5845e6;
+  background: #eeecfc;
+  color: #4636c4;
+  font-weight: 600;
+}
+
+@media (max-width: 1180px) {
+  .toc-rail {
+    display: none;
+  }
+
+  .doc-page {
+    width: 100%;
+    margin-left: 0;
+    padding: 40px 22px 60px;
+  }
+}
+
+@media (max-width: 820px) {
+  .doc-page {
+    width: 100%;
+    padding-top: 44px;
+  }
+
+  .doc-title h1 {
+    font-size: 30px;
+  }
+
+  .doc-subtitle {
+    font-size: 16px;
+  }
+
+  .doc-metrics {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .doc-metric:nth-child(odd) {
+    border-left: 0;
+  }
+
+  .doc-metric:nth-child(n + 3) {
+    border-top: 1px solid var(--line);
+  }
+
+  .chart-canvas {
+    height: 360px;
+  }
+
+  .diagram-lightbox {
+    padding: 18px;
+  }
+
+  .diagram-lightbox-panel {
+    width: calc(100vw - 24px);
+    max-height: calc(100vh - 24px);
+    padding: 22px;
+  }
+
+  .diagram-lightbox-content {
+    min-width: 760px;
+  }
+}
+
+@media (max-width: 560px) {
+  .doc-page {
+    width: 100%;
+  }
+
+  .doc-title h1 {
+    font-size: 27px;
+  }
+
+  .doc-block h2,
+  .doc-chart h2,
+  .doc-table h2,
+  .doc-diagram h2 {
+    font-size: 21px;
+  }
+
+  .doc-metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .doc-metric,
+  .doc-metric + .doc-metric {
+    border-left: 0;
+  }
+
+  .doc-metric + .doc-metric {
+    border-top: 1px solid var(--line);
+  }
+
+  .chart-canvas {
+    height: 320px;
+  }
+}
+
+
+
+    .doc-page { --code-bg: #151922; }
+    .doc-block h3 { margin: 32px 0 10px; color: var(--ink); font-size: 19px; line-height: 1.45; }
+    .doc-block h4 { margin: 23px 0 8px; color: var(--ink); font-size: 16px; }
+    .doc-block li { color: #4b5059; }
+    .lead { font-size: 17px; line-height: 1.85; }
+    .reading-note { margin-top: 22px; color: var(--muted); font-size: 14px; }
+    .math-scroll { width: fit-content; max-width: 100%; margin: 15px 0 20px; overflow-x: auto; border-left: 3px solid #dce5f3; background: #f8fafc; border-radius: 0 10px 10px 0; }
+    .math { width: max-content; min-width: 0; padding: 13px 16px; color: #27364a; font-family: "Cambria Math", "STIX Two Math", Cambria, serif; font-size: 17px; line-height: 1.75; white-space: nowrap; }
+    .mi { font-family: "Cambria Math", "STIX Two Math", Cambria, serif; white-space: nowrap; }
+    .math small { color: var(--muted); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; white-space: normal; }
+    .code-block { position: relative; width: fit-content; max-width: 100%; margin: 18px 0 24px; overflow: hidden; border: 1px solid #242b38; border-radius: 14px; background: var(--code-bg); }
+    .code-block pre { max-width: 100%; margin: 0; padding: 48px 20px 20px; overflow: auto; color: #e5e7eb; font-size: 13px; line-height: 1.65; tab-size: 4; }
+    .code-block code { font-family: "Cascadia Code", "SFMono-Regular", Consolas, "Liberation Mono", monospace; }
+    .code-label { position: absolute; top: 12px; left: 18px; z-index: 1; max-width: calc(100% - 100px); overflow: hidden; color: #9aa4b2; font-size: 12px; letter-spacing: .025em; text-overflow: ellipsis; white-space: nowrap; }
+    .copy-code { position: absolute; top: 8px; right: 9px; z-index: 2; padding: 4px 9px; border: 1px solid #3a4352; border-radius: 7px; background: #202633; color: #cbd5e1; font: inherit; font-size: 12px; cursor: pointer; }
+    .copy-code:hover, .copy-code:focus-visible { background: #2a3343; color: #fff; outline: none; }
+    .algorithm { width: fit-content; max-width: 100%; margin: 18px 0; padding: 16px 18px; border: 1px solid var(--line); border-radius: 14px; background: #fbfcfd; }
+    .algorithm ol { margin: 8px 0 0; padding-left: 22px; }
+    .algorithm li { margin: 7px 0; color: #4b5059; }
+    .doc-data-table code, .doc-block p code, .doc-block li code, .doc-note code, .doc-callout code, .doc-sources code { padding: 2px 5px; border-radius: 5px; background: #f1f4f7; color: #334155; font-family: "Cascadia Code", Consolas, monospace; font-size: .88em; overflow-wrap: anywhere; }
+    .code-block code { padding: 0; background: transparent; color: inherit; }
+    .file-ref { display: inline-block; margin: -8px 0 20px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+    .file-ref a { color: #526d8c; }
+    .checklist { list-style: none; padding-left: 0 !important; }
+    .checklist li { position: relative; padding-left: 25px; }
+    .checklist li::before { content: "✓"; position: absolute; left: 0; color: var(--teal); font-weight: 700; }
+    .doc-sources li { margin: 10px 0; overflow-wrap: anywhere; }
+    .source-scope { color: var(--muted); font-size: 14px; }
+    .equation-number { float: right; color: var(--faint); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+    .no-toc { scroll-margin-top: 28px; }
+    .tree { white-space: pre; }
+    @media (max-width: 560px) {
+      .doc-block h3 { font-size: 17px; }
+      .math { font-size: 15px; padding: 12px 13px; }
+      .code-block pre { font-size: 12px; padding-left: 15px; padding-right: 15px; }
+      .lead { font-size: 16px; }
+    }
+    @media print {
+      .copy-code, .toc-rail { display: none !important; }
+      .code-block { break-inside: avoid; }
+      .math-scroll { overflow: visible; }
+    }
+
+.doc-page{max-width:1520px}.doc-block h3{margin:30px 0 10px;color:var(--ink);font-size:19px;line-height:1.45}.lead{font-size:17px;line-height:1.85}.reading-note{margin-top:20px;color:var(--muted);font-size:14px;overflow-wrap:anywhere}.paper-nav,.paper-meta{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px;font-size:13px}.paper-nav a,.paper-meta a,.paper-meta span{padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:#526071}.paper-meta a{color:var(--accent)}.math-scroll{width:fit-content;max-width:100%;margin:15px 0 20px;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;border-radius:0 10px 10px 0}.math{width:max-content;padding:13px 16px;color:#27364a;font-family:"Cambria Math","STIX Two Math",Cambria,serif;font-size:17px;line-height:1.75;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0 24px;overflow:hidden;border:1px solid #242b38;border-radius:14px;background:#151922}.code-block pre{max-width:100%;max-height:680px;margin:0;padding:48px 20px 20px;overflow:auto;color:#e5e7eb;font-size:13px;line-height:1.65;tab-size:4}.code-block code{font-family:"Cascadia Code",Consolas,monospace}.code-label{position:absolute;top:12px;left:18px;max-width:calc(100% - 100px);overflow:hidden;color:#9aa4b2;font-size:12px;text-overflow:ellipsis;white-space:nowrap}.copy-code{position:absolute;top:8px;right:9px;padding:4px 9px;border:1px solid #3a4352;border-radius:7px;background:#202633;color:#cbd5e1;font:inherit;font-size:12px;cursor:pointer}.doc-warning{margin:22px 0;padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;color:#5b4b2f}.table-frame,.table-scroll{width:100%;max-width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:#fff}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.45}.doc-data-table th,.doc-data-table td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.doc-data-table th{background:var(--soft);color:#566173}.diagram-frame{padding:18px}.figure-svg{display:block;width:100%;height:auto;min-width:620px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}.svg-title{fill:#2f302d;font-size:16px;font-weight:600}.svg-small{fill:#5c6470;font-size:12px}.figure-caption{margin-top:9px;color:var(--muted);font-size:14px}.figure-caption strong,.figure-caption span{display:block}.file-ref{display:inline-block;margin:-8px 0 20px;color:#526d8c;font-size:13px;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0!important}.checklist li{position:relative;padding-left:25px;margin:8px 0}.checklist li::before{content:"✓";position:absolute;left:0;color:#0f766e}.doc-sources li{margin:10px 0;overflow-wrap:anywhere}.toc-rail{padding:28px 16px 36px;scrollbar-width:thin;scrollbar-color:#d5d9e1 transparent}.toc-title{padding:0 12px 16px;margin-bottom:8px;border-bottom:1px solid var(--line);font-size:14px;line-height:1.45}.toc-rail a{display:block;padding:8px 11px 8px 15px;border-left:2px solid transparent;border-radius:0 7px 7px 0;font-size:12.5px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:1180px){.doc-page{width:100%;margin-left:0;padding:40px 22px 60px}.toc-rail{display:none}}
+@media print{.toc-rail,.copy-code{display:none!important}.doc-page{width:100%;margin:0;padding:24px;max-width:none}.code-block,.table-frame,.diagram-frame{break-inside:avoid}}
+</style></head><body data-toc="4D Gaussian Splatting：时空形变场与动态渲染"><nav class="toc-rail"></nav><main class="doc-page"><header class="doc-title" id="top">
+  <h1>4D Gaussian Splatting：用六面时空平面驱动一套规范高斯，而非逐帧复制高斯</h1>
+  <p class="doc-subtitle">从 canonical-to-world 变形、HexPlane 六面乘法与多分辨率拼接，到动态中心/对数尺度/四元数、两阶段训练、CUDA 泼溅和固定提交的调用链；同时解释为何它与 Dynamic 3D Gaussians 的持久动态高斯不是同一种表示。</p>
+  <p class="reading-note"><strong>版本、证据与未实测声明：</strong>本文精读 Guanjun Wu、Taoran Yi、Jiemin Fang 等人的 <a href="https://arxiv.org/abs/2310.08528v3">4D Gaussian Splatting for Real-Time Dynamic Scene Rendering，arXiv:2310.08528v3</a>（2024-07-15，CVPR 2024）。已读取本地 paper.txt/paper.html 的方法、优化、实验、消融、附录及局限。官方仓库固定为 <a href="https://github.com/hustvl/4DGaussians/tree/843d5ac636c37e4b611242287754f3d4ed150144">hustvl/4DGaussians@843d5ac636c37e4b611242287754f3d4ed150144</a>（2024-10-27）；ZIP 完整性检查通过，SHA-256 为 <code>7923aef4bfabdd5878549ecd832d0bfd4cc10118669fb651d278249fd9902c19</code>。代码块中“官方源码”来自该固定快照，可能保留论文之后清理出的参数；<strong>本文未安装 CUDA 子模块、未训练、未推理、未运行模型，也未执行文末教学单元测试</strong>。所有 FPS、PSNR、时长和存储均为论文作者报告，不是本地实测；验证覆盖文档结构、摘录静态语法、本地浏览器预览，以及独立 NumPy 数值对照（不加载官方仓库或教学 PyTorch 代码）。</p>
+  <div class="paper-meta"><span>本文主体：HexPlane deformation field</span><span>张量约定：N=当前高斯数</span><a href="https://guanjunwu.github.io/4dgs/">作者项目页</a><a href="https://github.com/hustvl/4DGaussians">官方仓库</a></div>
+  <div class="paper-nav"><a href="../index.html">← 论文精读首页</a><a href="../categories/3dgs.html">所属分类：3D Gaussian Splatting</a></div>
+</header>
+
+<section class="doc-block" id="problem-and-boundary">
+  <h2>1. 为什么不是给每一帧各训一套 3DGS？先分清任务与表示</h2>
+  <p>动态新视角合成的输入不是一段普通视频那么简单：每个样本还要有相机外参、内参或视场角、对应的标量时间，以及该视图 RGB。目标是给定一个训练中见过或插值得到的时间 t 和一台目标相机 M，输出该时刻该视角的图像。经典 3D Gaussian Splatting 把静态场景拆成 N 个三维高斯；若直接对 T 个时间各自重建，既有跨帧对齐困难，也要付出接近 O(TN) 的显存/存储。论文追求的不是每帧一个互不相干的模型，而是只维护一套规范空间（canonical）高斯 𝒢，再让一个小型时空网络描述它们在 t 时刻应有的位置和形状。</p>
+  <p>给初学者的类比是“共享的 puppet 骨架加一张随时间变化的控制场”：高斯像附着在演员表面的可拉伸颜料团，规范空间保存颜料团的基准位置、大小、朝向和颜色；时间场告诉它们下一刻怎样移动和转动。这个类比只解释索引对应和局部协同，<strong>不意味着存在显式骨骼、刚体约束或真正的物体身份</strong>。模型不输出 SMPL 骨架，也不要求前景 mask；所有对应仍是从图像损失学出来的软几何。</p>
+  <div class="math-scroll"><div class="math">f<sub>d</sub>=ℋ(μ,t)，(Δμ,Δs,Δr)=𝒟(f<sub>d</sub>)，𝒢′<sub>t</sub>={μ+Δμ,s+Δs,r+Δr,σ,𝒞}；Î<sub>t,M</sub>=𝒮(M,𝒢′<sub>t</sub>)<span class="equation-number">(1)</span></div></div>
+  <p>式(1)中 μ∈R<sup>N×3</sup> 是中心，s∈R<sup>N×3</sup> 在官方参数里是<strong>对数尺度</strong>，r∈R<sup>N×4</sup> 是尚未最终归一化的四元数，σ和𝒞分别代表不透明度参数与球谐。𝒮 是可微三维高斯泼溅，不是 NeRF 射线积分。ℋ 是六面多分辨率时空编码器，𝒟 是变形解码器。时间从渲染入口一直进入 HexPlane，而不是只在最后给图像加 embedding。</p>
+  <div class="doc-warning"><strong>最重要的反混淆。</strong>Dynamic 3D Gaussians（Luiten 等，arXiv:2308.09713）强调 persistent dynamic view synthesis，以跨时间持久的同一批高斯及逐时刻姿态/位置状态做在线跟踪；本论文讨论其用显式表存每个时刻的信息，存储随时间线性增长。4D-GS 则把“时间状态”压入共享 HexPlane+MLP，训练时只保留 canonical 参数。两者都可得到跨时索引，但不能把“持久高斯”四个字当作本文的逐帧存储结构。</div>
+</section>
+
+<section class="doc-block" id="pipeline-tensors">
+  <h2>2. 总体数据流与张量合同：一次前向究竟有多少个点、多少层特征</h2>
+  <p>渲染器先把相机的标量时间复制成 [N,1]，再把所有 canonical 中心、log 尺度、四元数、opacity logits、SH 系数交给变形网络。网络只取中心前三列与 [N,1] 时间拼接成 [N,4] 查询坐标；六个平面在每一分辨率级各返回 [N,h]，面相乘、级拼接，得到 [N,Lh]。共享主干产生 [N,W]，三个头产生 [N,3]、[N,3]、[N,4]，随后逐点加回 canonical 参数。变形结果经过 exp、四元数归一化、sigmoid，才进入 CUDA 光栅器。</p>
+  <div class="table-scroll diagram-frame"><svg class="figure-svg" viewBox="0 0 1180 390" role="img" aria-labelledby="overview-title overview-desc"><title id="overview-title">4D-GS 总览</title><desc id="overview-desc">规范高斯中心和时间输入六面编码器，特征进入三个变形头，加回高斯后光栅化。</desc><defs><style>.h{font:600 16px Arial,'Microsoft YaHei',sans-serif;fill:#263b50}.s{font:13px Arial,'Microsoft YaHei',sans-serif;fill:#526678}.w{stroke:#607b91;stroke-width:2;fill:none}</style></defs>
+    <rect x="18" y="35" width="205" height="118" rx="12" fill="#f2efff" stroke="#7765b0"/><text x="120" y="63" text-anchor="middle" class="h">canonical 高斯</text><text x="120" y="91" text-anchor="middle" class="s">μ[N,3]；log s[N,3]</text><text x="120" y="116" text-anchor="middle" class="s">q[N,4]；o[N,1]</text><text x="120" y="141" text-anchor="middle" class="s">SH[N,16,3]</text>
+    <rect x="18" y="224" width="205" height="76" rx="12" fill="#eef5ff" stroke="#2878b9"/><text x="120" y="253" text-anchor="middle" class="h">当前视图与 t</text><text x="120" y="281" text-anchor="middle" class="s">time.repeat(N,1)</text>
+    <rect x="280" y="92" width="254" height="144" rx="12" fill="#fff8e9" stroke="#c3842d"/><text x="407" y="120" text-anchor="middle" class="h">六面多分辨率 HexPlane</text><text x="407" y="148" text-anchor="middle" class="s">xy,xt,xz,yt,yz,zt</text><text x="407" y="174" text-anchor="middle" class="s">面内插值，六面相乘</text><text x="407" y="201" text-anchor="middle" class="s">跨级 concat：[N,Lh]</text><text x="407" y="224" text-anchor="middle" class="s">D-NeRF 示例：[N,64]</text>
+    <rect x="591" y="92" width="233" height="144" rx="12" fill="#edf8f5" stroke="#24866c"/><text x="707" y="121" text-anchor="middle" class="h">共享 MLP + 三头</text><text x="707" y="150" text-anchor="middle" class="s">hidden [N,W]</text><text x="707" y="177" text-anchor="middle" class="s">Δμ[N,3]，Δlog s[N,3]</text><text x="707" y="204" text-anchor="middle" class="s">Δq[N,4]</text><text x="707" y="227" text-anchor="middle" class="s">默认颜色/透明度不变</text>
+    <rect x="881" y="92" width="274" height="144" rx="12" fill="#fff2ec" stroke="#bd6c3e"/><text x="1018" y="121" text-anchor="middle" class="h">变形后 3DGS 光栅化</text><text x="1018" y="150" text-anchor="middle" class="s">exp 尺度；normalize 四元数</text><text x="1018" y="177" text-anchor="middle" class="s">Σ′→Σ₂ᴰ；深度排序+α合成</text><text x="1018" y="204" text-anchor="middle" class="s">RGB[3,H,W]，depth[1,H,W]</text><text x="1018" y="228" text-anchor="middle" class="s">每时刻重新查询，不缓存 T 套高斯</text>
+    <path d="M223 94H251V140H280M223 262H251V189H280M534 164H591M824 164H881" class="w"/><text x="590" y="347" text-anchor="middle" class="s">独立、更完整的训练与源码详图见 parallel_diagrams/4dgs.html；这是原创结构图，不是论文图复制。</text>
+  </svg></div>
+  <p class="figure-caption"><strong>图 1：一条前向，N 个规范点被同一场映射到同一时刻。</strong><span>时间并非视频 token，也没有跨帧注意力；邻点关联来自它们插值到相同或相邻平面单元。</span></p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>张量/对象</th><th>官方形状</th><th>参数域与作用</th><th>梯度/条件</th></tr></thead><tbody>
+    <tr><td>_xyz / μ</td><td>[N,3]</td><td>canonical 世界坐标</td><td>可学习；既查网格又加 Δμ</td></tr>
+    <tr><td>time</td><td>[N,1]</td><td>同一标量 t 复制 N 次</td><td>数据条件，不优化；直接拼中心</td></tr>
+    <tr><td>HexPlane grids</td><td>L×6 个 [1,h,H<sub>p</sub>,W<sub>p</sub>]</td><td>可学习时空特征</td><td>双线性插值、平面 TV 等</td></tr>
+    <tr><td>grid_feature</td><td>[N,Lh]</td><td>每级六面逐元素乘积后 concat</td><td>可微回六个平面</td></tr>
+    <tr><td>hidden</td><td>[N,W]</td><td>feature_out 输出</td><td>共享到全部输出头</td></tr>
+    <tr><td>position/scales/rotations</td><td>[N,3]/[N,3]/[N,4]</td><td>Δ后得到变形参数</td><td>经 CUDA 回到头、主干、平面及 canonical</td></tr>
+    <tr><td>get_features</td><td>[N,16,3]（最高 SH=3）</td><td>1 个 DC + 15 个高阶，每通道</td><td>默认 shs_final=原 SH；配置可开启 ΔSH</td></tr>
+    <tr><td>render/depth</td><td>[3,H,W]/[1,H,W]</td><td>当前 t、当前相机的图</td><td>L1 直接监督 RGB；depth 供下游</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="doc-block" id="gaussian-primitives">
+  <h2>3. 三维高斯与泼溅：为什么只需变形参数，不必改体渲染公式</h2>
+  <p>一个三维高斯由中心 μ 和协方差 Σ 定义。为避免直接优化任意矩阵导致非正定，3DGS 令 Σ=RSSᵀRᵀ，其中 S=diag(s<sub>x</sub>,s<sub>y</sub>,s<sub>z</sub>)，R 是四元数 q 导出的旋转。只要 Δμ、Δlog s、Δq 最终仍组成合法的 3D 高斯，下游就可以原封不动使用光栅器。这里的“4D”不是给 CUDA 核心直接塞一个四维概率密度，而是<strong>用三维空间加时间条件产生一族三维高斯</strong>。</p>
+  <div class="math-scroll"><div class="math">G(x)=exp[−½(x−μ)ᵀΣ⁻¹(x−μ)]，Σ=R(q)diag(exp(2ℓ))R(q)ᵀ<span class="equation-number">(2)</span></div></div>
+  <p>官方 <code>GaussianModel.setup_functions</code> 把尺度激活设为 exp，opacity 激活设为 sigmoid，四元数激活设为归一化。若 ℓ=log s，则协方差对角轴方差为 exp(2ℓ)。形变头输出的 scales 增量发生在 exp 之前，因此同样的 Δℓ 是乘性缩放：s′=s·exp(Δℓ)。若误把它当线性世界单位加在 s 后，细小高斯会尤其容易变成负数或产生完全不同的运动。</p>
+  <div class="math-scroll"><div class="math">μ<sub>c</sub>=Wμ′，Σ<sub>c</sub>=WΣ′Wᵀ，Σ₂ᴰ=[JΣ<sub>c</sub>Jᵀ]<sub>2×2</sub><span class="equation-number">(3)</span></div></div>
+  <p>相机观察变换 W 把变形中心/协方差变到相机坐标，J 是透视投影在当前高斯处的局部 Jacobian。取左上角 2×2 得到屏幕椭圆。协方差随 q′ 和 s′ 变化，所以动态高斯不仅中心运动，还可以伸长、压缩和转向；这正是仅移动点中心所不能表示的表面拉伸。</p>
+  <div class="math-scroll"><div class="math">C(p)=Σ<sub>i=1…K</sub>c<sub>i</sub>a<sub>i</sub>(p)Π<sub>j=1…i−1</sub>[1−a<sub>j</sub>(p)]+T<sub>K</sub>·bg<span class="equation-number">(4)</span></div></div>
+  <p>a<sub>i</sub> 是投影二维高斯值乘 sigmoid 后的每点 opacity，K 是当前像素按深度排序后实际覆盖的高斯数，不是全局 N 的固定别名。连乘表示前面 splat 留下的透射率，bg 是背景颜色。此非线性顺序合成意味着两个相邻高斯独立产生过小位移误差，也可能在遮挡边界形成明显拖影；共享平面只能提供局部先验，不能自动解决遮挡歧义。</p>
+  <p>官方调用为 <code>gaussian_renderer.render → GaussianRasterizer(...)(means3D_final,...)</code>，子模块是 <code>depth-diff-gaussian-rasterization</code>，返回 RGB、radii 和 depth。fine 分支完成后才做 <code>scaling_activation</code>、<code>rotation_activation</code>、<code>opacity_activation</code>。coarse 分支虽然跳过变形，仍对原始 log-scale、四元数、logit 做同样激活，因此前后阶段的参数域一致。</p>
+</section>
+
+<section class="doc-block" id="hexplane-encoding">
+  <h2>4. HexPlane 不是把四个轴存成四维张量：六个面如何共享运动</h2>
+  <p>原始密集 4D 特征体需要 N<sub>x</sub>N<sub>y</sub>N<sub>z</sub>N<sub>t</sub>h 个数，分辨率上升很快不可承受。HexPlane 借 K-Planes 思路，把四维输入 (x,y,z,t) 的六个无序二维组合全部保留：xy、xz、yz 是空间面，xt、yt、zt 连接空间与时间。注意 <code>itertools.combinations(range(4),2)</code> 的 Python 枚举实际顺序是 <strong>(x,y),(x,t),(x,z),(y,t),(y,z),(z,t)</strong>；数学集合写法没有顺序，但源码正则的索引必须按这个顺序读。</p>
+  <div class="math-scroll"><div class="math">u=2(μ−a<sub>min</sub>)/(a<sub>max</sub>−a<sub>min</sub>)−1；p=[u,t]∈[N,4]<br>g<sub>ℓ</sub>(p)=∏<sub>(i,j)∈𝒫</sub>Bilinear(R<sub>ℓ,ij</sub>,p<sub>i</sub>,p<sub>j</sub>)∈R<sup>N×h</sup>；f<sub>h</sub>=Concat<sub>ℓ=1…L</sub>g<sub>ℓ</sub>∈R<sup>N×Lh</sup><span class="equation-number">(5)</span></div></div>
+  <p>每个 Bilinear 在平面四个格点间插值。乘法让某一时间面出现强响应时能调节相应空间特征；它不是六个面的简单平均，也不是先卷积一个 4D CNN。随后不同分辨率特征在 channel 维拼接。论文式(7)用 ⋃ 表示跨级聚合，官方 <code>concat_features=True</code> 明确对应 concat，<code>else</code> 的逐级求和分支在该模型没有使用。</p>
+  <p>为什么不是给每个点一个独立时间 MLP？同一刚体或流面上的相邻中心在平面内共享局部单元，双线性权重又把梯度散布到邻近格点，因此运动更平滑、更少碎裂。为什么不是独立 3D 网格加全局时间 embedding？那样难以表达“运动依赖空间位置”，六面 xt/yt/zt 恰能提供这种局部时间变化。代价是分解表达能力仍有限，拓扑突变、多个不同运动在同一平面投影相撞时，局部场可能只能折中。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/hustvl/4DGaussians/blob/843d5ac636c37e4b611242287754f3d4ed150144/scene/hexplane.py#L73-L106">scene/hexplane.py:73–106</a> · 六面乘积与跨级拼接</span><pre><code>coo_combs = list(itertools.combinations(
+    range(pts.shape[-1]), grid_dimensions))  # 4 选 2：xy,xt,xz,yt,yz,zt
+multi_scale_interp = [] if concat_features else 0.
+for scale_id, grid in enumerate(ms_grids[:num_levels]):
+    interp_space = 1.
+    for ci, coo_comb in enumerate(coo_combs):
+        feature_dim = grid[ci].shape[1]
+        interp_out_plane = grid_sample_wrapper(
+            grid[ci], pts[..., coo_comb]).view(-1, feature_dim)
+        interp_space = interp_space * interp_out_plane  # [N,h]，逐点相乘
+    if concat_features:
+        multi_scale_interp.append(interp_space)
+if concat_features:
+    multi_scale_interp = torch.cat(multi_scale_interp, dim=-1)</code></pre></div>
+  <p>插值包装把无 batch 的平面补成 [1,h,H,W]，坐标 [N,2] 先补 batch 再 view 为 [1,1,N,2]，<code>grid_sample(mode='bilinear', padding_mode='border', align_corners=True)</code> 输出 [1,h,1,N]，最后转成 [N,h]。越界点被钳到边界特征，不是变成零；所以初始点云范围外的大幅变形中心在下一次仍用<strong>旧 canonical 中心</strong>查表，并不通过变形后的坐标递归查询。</p>
+</section>
+
+<section class="doc-block" id="multiresolution">
+  <h2>5. 多分辨率的真实含义：只放大空间轴，时间轴另有分辨率</h2>
+  <p>论文附录说基础分辨率 64、上采样 2 和 4，但不同数据集的配置并不完全一致。固定源码的通用默认 <code>multires=[1,2,4,8]</code>，D-NeRF 的 <code>dnerf_default.py</code> 覆盖成 <code>[1,2]</code>。因此不能见到“multi-resolution”就一律套 [2,4]：D-NeRF 示例的绝对空间倍率是 1 和 2，HyperNeRF 配置才常含 4。复现必须写具体文件而非只抄附录一句。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/hustvl/4DGaussians/blob/843d5ac636c37e4b611242287754f3d4ed150144/scene/hexplane.py#L125-L146">scene/hexplane.py:125–146</a> 与 <a class="file-ref" href="https://github.com/hustvl/4DGaussians/blob/843d5ac636c37e4b611242287754f3d4ed150144/arguments/dnerf/dnerf_default.py">arguments/dnerf/dnerf_default.py</a> · 多分辨率只乘空间</span><pre><code>for res in self.multiscale_res_multipliers:
+    config = self.grid_config[0].copy()
+    config["resolution"] = [
+        r * res for r in config["resolution"][:3]
+    ] + config["resolution"][3:]       # 第四项 Nt 不乘 res
+    gp = init_grid_param(grid_nd=2, in_dim=4,
+        out_dim=config["output_coordinate_dim"],
+        reso=config["resolution"])
+    self.feat_dim += gp[-1].shape[1]   # concat 后 L*h
+    self.grids.append(gp)
+
+# arguments/dnerf/dnerf_default.py
+multires = [1, 2]
+defor_depth = 0
+net_width = 64
+plane_tv_weight = 0.0001
+time_smoothness_weight = 0.01
+l1_time_planes = 0.0001</code></pre></div>
+  <p>以 <code>bouncingballs.py</code> 为例，h=32、基础 resolution=[64,64,64,75]、L=2。第 1 级的 xy 平面是 [1,32,64,64]，xt 是 [1,32,75,64]；第 2 级 xy 是 [1,32,128,128]，xt 是 [1,32,75,128]。<code>init_grid_param</code> 按 <code>coo_comb[::-1]</code> 取分辨率，使张量的 H,W 与传给 <code>grid_sample</code> 的坐标次序对应。时间维始终是 75 格；总输出维 2×32=64，而不是六面合计 6×2×32=384。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>具体输入（N=3 的教学跟踪例）</th><th>操作</th><th>结果形状/数值</th></tr></thead><tbody>
+    <tr><td>μ=[0.1,0.2,0.3]；AABB=[−1,−1,−1] 到 [1,1,1]</td><td>normalize_aabb</td><td>u=[−0.9,−0.8,−0.7]</td></tr>
+    <tr><td>t=0.4</td><td>repeat 并与 u 拼接</td><td>该点 p=[−0.9,−0.8,−0.7,0.4]；全体 [3,4]</td></tr>
+    <tr><td>6 面、h=32、L=2</td><td>每面四角双线性；6 个向量相乘</td><td>每级 [3,32]</td></tr>
+    <tr><td>两级的 32 维结果</td><td>channel concat</td><td>f<sub>h</sub>=[3,64]</td></tr>
+    <tr><td>Linear(64,64)，defor_depth=0</td><td>feature_out</td><td>hidden=[3,64]</td></tr>
+    <tr><td>三个两层头</td><td>φx/φs/φr</td><td>[3,3]/[3,3]/[3,4]</td></tr>
+  </tbody></table></div>
+  <p>空间高分辨率能描述更尖锐的运动区域，低级提供更平滑、较大感受野的约束。它不像 Mip 纹理那样按距离选一级，而是所有级每次同时查询并拼接；增加 L 会增加六次插值、参数与 MLP 输入宽度，不是免费的“金字塔加速”。时间分辨率要配合数据集时间归一化与帧数，注释建议约为动态帧长度的一半，但这只是官方配置注释，不能当普遍最优定理。</p>
+</section>
+
+<section class="doc-block" id="time-input">
+  <h2>6. 时间到底从哪里进入：归一化、repeat、未启用的时间编码</h2>
+  <p>D-NeRF JSON 中每帧带原始 <code>time</code>。<code>read_timeline</code> 收集训练与测试帧的唯一时间，排序，再用 <code>time/max_time_float</code> 映射到 [0,1]。相机对象保存标量；<code>render</code> 将其放到高斯设备并 <code>repeat(N,1)</code>。这条路径与帧编号 index 不是同一概念：若原始时间不是等间隔，仅使用 index/(T−1) 会改变条件。Neu3D、HyperNeRF、多视图各有自己的加载器，跨数据集复现时应检查各自 time 的来源，而不是只看 D-NeRF。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/hustvl/4DGaussians/blob/843d5ac636c37e4b611242287754f3d4ed150144/gaussian_renderer/__init__.py#L34-L99">gaussian_renderer/__init__.py:34–99</a> · 时间复制、粗细阶段与激活</span><pre><code>means3D = pc.get_xyz                                # [N,3]
+time = torch.tensor(viewpoint_camera.time).to(means3D.device)
+time = time.repeat(means3D.shape[0], 1)              # [N,1]
+scales, rotations = pc._scaling, pc._rotation        # 原始 log 参数
+opacity, shs = pc._opacity, pc.get_features
+if "coarse" in stage:
+    means3D_final, scales_final, rotations_final, opacity_final, shs_final = \
+        means3D, scales, rotations, opacity, shs
+elif "fine" in stage:
+    means3D_final, scales_final, rotations_final, opacity_final, shs_final = \
+        pc._deformation(means3D, scales, rotations, opacity, shs, time)
+scales_final = pc.scaling_activation(scales_final)   # exp
+rotations_final = pc.rotation_activation(rotations_final)
+opacity = pc.opacity_activation(opacity_final)        # sigmoid</code></pre></div>
+  <p><code>deform_network</code> 中定义了 timenet 和 time_poc，但真正调用时 <code>times_emb</code> 与 <code>timenet</code> 两行均被注释，<code>time_feature=None</code>；<code>query_time</code> 直接用 <code>time_emb[:,:1]</code>。同样，<code>poc_fre(point,pos_poc)</code> 会产生更宽的位置编码，但 <code>query_time</code> 仅取 <code>rays_pts_emb[:,:3]</code>；尺度/旋转的 sinusoidal 编码也被各自输出分支忽略。这不是说 sinusoidal 编码生效，而是仓库中保留的未使用实验代码。默认路径没有 time MLP，更没有帧级 Transformer。</p>
+  <p>构造层面还有 <code>forward_static</code> 在 <code>time_emb is None</code> 时以 <code>timestamps=None</code> 查询网格；它要求 <code>static_mlp</code> 才合理存在，而默认 <code>static_mlp=False</code>。正常 <code>render(...,stage="fine")</code> 永远传时间，因此不能拿这个备用分支解释主流程。正常主链也没有时序 mask、KV cache 或自回归历史；每个视图都可以独立计算，输出时序连续性来自共享参数、相邻时间插值和时间正则。</p>
+  <p>“任意 desired timestamp”在方法形式上支持连续 t，但学习证据来自训练时刻。默认 grid_sample 能在已覆盖范围插值，超出 [0,1] 时 border 会钳制；这绝不保证外推未来仍符合物理。论文讨论也承认单目复杂场景和剧烈运动容易过拟合或模糊。把视频平滑播放成功误写成可可靠预测未观测未来，是推理边界上的另一种混淆。</p>
+</section>
+
+<section class="doc-block" id="deformation-heads">
+  <h2>7. deformation field 解码器：中心、尺度、旋转三条梯度路径</h2>
+  <p><code>Deformation.create_net</code> 先建立共享 <code>feature_out</code>。当 <code>defor_depth=1</code>，它是 Linear(Lh,W)→ReLU→Linear(W,W)；D-NeRF 配置 defor_depth=0，则只有第一层 Linear(Lh,W)，主干循环体为空。三个头各自是 ReLU→Linear(W,W)→ReLU→Linear(W,3/3/4)。所有头读同一 hidden，但参数独立，因此位置变化不必强迫尺度和旋转以同一比例变化。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/hustvl/4DGaussians/blob/843d5ac636c37e4b611242287754f3d4ed150144/scene/deformation.py#L45-L65">scene/deformation.py:45–65</a> 与 <a class="file-ref" href="https://github.com/hustvl/4DGaussians/blob/843d5ac636c37e4b611242287754f3d4ed150144/scene/deformation.py#L97-L148">97–148</a> · 多头输出和残差合成</span><pre><code>self.feature_out = [nn.Linear(grid_out_dim, self.W)]
+for i in range(self.D - 1):
+    self.feature_out += [nn.ReLU(), nn.Linear(self.W, self.W)]
+self.feature_out = nn.Sequential(*self.feature_out)
+self.pos_deform = nn.Sequential(nn.ReLU(), nn.Linear(W,W),
+                                nn.ReLU(), nn.Linear(W,3))
+self.scales_deform = nn.Sequential(nn.ReLU(), nn.Linear(W,W),
+                                   nn.ReLU(), nn.Linear(W,3))
+self.rotations_deform = nn.Sequential(nn.ReLU(), nn.Linear(W,W),
+                                      nn.ReLU(), nn.Linear(W,4))
+# forward_dynamic（默认 no_dx/no_ds/no_dr=False，static_mlp=False）
+mask = torch.ones_like(opacity_emb[:,0]).unsqueeze(-1)  # [N,1]
+dx = self.pos_deform(hidden)
+pts = rays_pts_emb[:,:3] * mask + dx
+ds = self.scales_deform(hidden)
+scales = scales_emb[:,:3] * mask + ds
+dr = self.rotations_deform(hidden)
+rotations = rotations_emb[:,:4] + dr       # apply_rotation=False</code></pre></div>
+  <p>默认 <code>apply_rotation=False</code>，所以是 q̃=q+Δq，然后外部 <code>F.normalize</code>。四元数 q 与 −q 表示同一旋转，但残差训练并非显式角度回归；将增量误解为四元数乘法不对。代码保留 <code>batch_quaternion_multiply</code> 分支，不过配置注释把 apply_rotation 标为 useless 且默认关闭。无论哪条分支，最终归一化都使 q′ 位于单位球面，避免把四元数模长误当椭球缩放。</p>
+  <p>梯度从像素 L1 经过光栅器分别进入 μ′、s′、q′。μ′ 的梯度一路加到 canonical μ，另一路经 φx、hidden、HexPlane 更新网络；而 μ 作为查询坐标，还能通过双线性插值坐标反向影响网格特征。也就是说 <code>μ+Δμ(μ,t)</code> 不是只训练输出头：中心既是被变形对象也是条件坐标。尺度/旋转同样以自身参数参与残差，但默认它们的查询特征没有进入网格，只有 μ 和 t 决定 hidden。</p>
+  <p>颜色与透明度需要分开陈述。论文主体式(8)只写 ΔX、Δr、Δs，最终 𝒢′={X′,s′,r′,σ,C}；附录为流体/非刚体另加 φ<sub>C</sub>、φ<sub>α</sub>。源码始终创建这两个头，通用默认 <code>no_do=True,no_dshs=True</code> 将其关闭，Neu3D 默认则开启。前者更准确对应主体，后者说明工程分支更丰富。若开启，代码用 16×3 重塑 ΔSH，并加到原 SH；并非只预测三通道 RGB。</p>
+</section>
+
+<section class="doc-block" id="dynamic-3dgs-comparison">
+  <h2>8. 与 Dynamic 3D Gaussians、逐点 MLP 和 4D 边际高斯的取舍</h2>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>设计</th><th>时间信息在哪里</th><th>典型复杂度/索引</th><th>优势与代价</th></tr></thead><tbody>
+    <tr><td>Dynamic 3D Gaussians（2308.09713）</td><td>持久高斯在逐时刻状态中改变中心/旋转等，在线优化</td><td>本文概括为显式逐时表 O(TN)</td><td>长序列跟踪明确；逐时存储与新帧优化成本较高</td></tr>
+    <tr><td>4D-GS（本文）</td><td>共享 canonical + HexPlane(t,μ) + MLP</td><td>参数 O(N+|ℱ|)；一次渲染计算 O(N) 次查询</td><td>紧凑、可批量渲染；大运动/拓扑变化受场容量限制</td></tr>
+    <tr><td>独立每点运动 MLP</td><td>各点编码或点坐标独立预测</td><td>仍可有 O(N) 网络参数/查询</td><td>实现直接；邻近运动共享弱，容易破碎</td></tr>
+    <tr><td>给高斯加时间协方差（2310.10642）</td><td>四维空间—时间边际高斯</td><td>表示本身含时间轴</td><td>局部寿命自然；论文认为可能只关注局部时间范围</td></tr>
+  </tbody></table></div>
+  <p>O(N+|ℱ|) 是模型参数随时间的渐近描述，不是说 HexPlane 与 N 无关：网格分辨率、特征通道和多级数决定 |ℱ|，canonical 数量决定 N；渲染每帧还要给全部 N 个点跑 MLP，再支付光栅化开销。论文脚注明确 FPS 同时受分辨率、高斯数量和变形场规模影响。把 82 FPS 当成任意场景固定常数，会忽略这一成本模型。</p>
+  <p>为什么作者不直接逐帧预测颜色而保留几何？只让颜色或透明度变化，也能在训练图上“假装”物体运动：表面点不移动，而颜色在另一个位置点亮。附录指出这会导致不合理的形状和更差跟踪。位置头提供可跟踪的 μ<sub>i</sub>(t)，尺度/旋转头提供真正的协方差运动；颜色/透明度头对某些流体有帮助，却增加光度捷径。这是表示可解释性与拟合自由度之间的取舍。</p>
+  <p>另一方面，canonical 索引不是永久的物理点身份证。出生/消失、遮挡与拓扑变化无法仅由 μ+Δμ 表达，通常需要 opacity/SH 或新增高斯补偿。即使 default table 全为 True，也不代表网络已把静态/动态高斯显式分离。源码的 <code>_deformation_table</code> 在 <code>render</code> 中被赋给 <code>deformation_point</code> 后没有索引调用；被注释的旧式调用才有 <code>means3D[deformation_point]</code>。因此不能声称官方默认用 learned table 只变形动态点。</p>
+</section>
+
+<section class="doc-block" id="training-full">
+  <h2>9. 完整训练：coarse 预热、fine 变形、增密与优化器如何衔接</h2>
+  <p>训练入口是 <code>train.py:__main__ → training → Scene → scene_reconstruction(coarse) → scene_reconstruction(fine)</code>。<code>Scene</code> 先按 sparse/transforms_train/poses_bounds/dataset.json 等识别数据，读取点云，以初始点云 xyz_max/xyz_min 设置 AABB，再 <code>create_from_pcd</code>。没有 fused.ply 的 Blender 数据默认随机生成 2000 点，范围 [−1.3,1.3]，不是论文泛称的“每个场景都必须 SfM”。若有 COLMAP/预生成点云，就读取实际点。初始尺度来自 distCUDA2 近邻距离，q=[1,0,0,0]，opacity=sigmoid⁻¹(0.1)，SH 最高三阶。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/hustvl/4DGaussians/blob/843d5ac636c37e4b611242287754f3d4ed150144/scene/gaussian_model.py#L137-L196">scene/gaussian_model.py:137–196</a> · 初始化、八组参数与学习率分组</span><pre><code>scales = torch.log(torch.sqrt(dist2))[...,None].repeat(1,3)
+rots = torch.zeros((N,4),device="cuda"); rots[:,0] = 1
+opacities = inverse_sigmoid(0.1*torch.ones((N,1),device="cuda"))
+self._xyz = nn.Parameter(fused_point_cloud.requires_grad_(True))
+self._scaling = nn.Parameter(scales.requires_grad_(True))
+self._rotation = nn.Parameter(rots.requires_grad_(True))
+self._opacity = nn.Parameter(opacities.requires_grad_(True))
+# training_setup：canonical 与网络分组交给同一个 Adam，但日程不同。
+l = [
+ {'params':[self._xyz], 'lr':opt.position_lr_init*self.spatial_lr_scale, 'name':'xyz'},
+ {'params':list(self._deformation.get_mlp_parameters()),
+  'lr':opt.deformation_lr_init*self.spatial_lr_scale, 'name':'deformation'},
+ {'params':list(self._deformation.get_grid_parameters()),
+  'lr':opt.grid_lr_init*self.spatial_lr_scale, 'name':'grid'},
+ {'params':[self._features_dc], 'lr':opt.feature_lr, 'name':'f_dc'},
+ {'params':[self._features_rest], 'lr':opt.feature_lr/20.0, 'name':'f_rest'},
+ {'params':[self._opacity], 'lr':opt.opacity_lr, 'name':'opacity'},
+ {'params':[self._scaling], 'lr':opt.scaling_lr, 'name':'scaling'},
+ {'params':[self._rotation], 'lr':opt.rotation_lr, 'name':'rotation'}]
+self.optimizer = torch.optim.Adam(l, lr=0.0, eps=1e-15)</code></pre></div>
+  <div class="algorithm"><strong>逐步算法（对应固定源码）：</strong><ol>
+    <li>建立 canonical 高斯和 <code>deform_network</code>；由数据点范围设 AABB，完成六面平面初始化。</li>
+    <li>coarse 调用 <code>training_setup</code>，将 xyz、变形 MLP、HexPlane、SH、opacity、scale、rotation 都放入 Adam，但渲染 stage=coarse，跳过网络。默认每次 batch_size=1，从训练相机栈无放回随机抽取直到重置。</li>
+    <li>每 1000 步提高 SH 阶；渲染 canonical 图，计算 L1（默认 λDSSIM=0），反传，记录屏幕梯度与 radii，按阈值 clone/split/prune，执行 Adam。</li>
+    <li>coarse_iterations=3000 后函数返回；fine 再调用 <code>training_setup</code>，重建 Adam 与统计量，但保留高斯和变形网络权重。fine 的迭代循环重新从 1 到 opt.iterations，并不是在日志上自动从 3001 开始。</li>
+    <li>fine 每次对 batch 内每个视图读取标量 t，查询所有 N 点，渲染 [B,3,H,W]；以 L1 为主，加 HexPlane 正则，λDSSIM 非零再加 D-SSIM。</li>
+    <li>反传后聚合各视图 viewspace gradient，按当前 stage 的阈值增密/剪枝，更新 Adam。默认 densify_until_iter=15000、D-NeRF iterations=20000；官方实现增密和 opacity reset 默认仍存在，不能仅凭附录一句“未使用 reset”忽略配置。</li>
+  </ol></div>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/hustvl/4DGaussians/blob/843d5ac636c37e4b611242287754f3d4ed150144/train.py#L180-L225">train.py:180–225</a> 与 <a class="file-ref" href="https://github.com/hustvl/4DGaussians/blob/843d5ac636c37e4b611242287754f3d4ed150144/train.py#L297-L310">297–310</a> · 损失与两阶段入口</span><pre><code>for viewpoint_cam in viewpoint_cams:
+    render_pkg = render(viewpoint_cam, gaussians, pipe, background,
+                        stage=stage, cam_type=scene.dataset_type)
+    images.append(render_pkg["render"].unsqueeze(0))
+    gt_images.append(viewpoint_cam.original_image.cuda().unsqueeze(0))
+image_tensor = torch.cat(images, 0)                  # [B,3,H,W]
+gt_image_tensor = torch.cat(gt_images, 0)
+Ll1 = l1_loss(image_tensor, gt_image_tensor[:,:3,:,:])
+loss = Ll1
+if stage == "fine" and hyper.time_smoothness_weight != 0:
+    loss += gaussians.compute_regulation(
+        hyper.time_smoothness_weight, hyper.l1_time_planes,
+        hyper.plane_tv_weight)
+if opt.lambda_dssim != 0:
+    loss += opt.lambda_dssim * (1.0 - ssim(image_tensor, gt_image_tensor))
+loss.backward()
+# training(...)：同一 scene/gaussians，先 coarse 后 fine
+scene_reconstruction(..., gaussians, scene, "coarse", ..., opt.coarse_iterations, ...)
+scene_reconstruction(..., gaussians, scene, "fine",   ..., opt.iterations, ...)</code></pre></div>
+  <p>coarse 并不是只训练 t=0 的静态模型。除 <code>opt.zerostamp_init</code> 的特殊数据分支外，它照常随机抽所有时刻，只是不应用变形。这会让高斯先落在各时刻都可能需要的位置，减少 fine 一开始超大变形的压力；也会把不同时间的位置混到同一高斯集合，论文把这视作有利初始化而非严格静态重建。</p>
+  <p>两阶段<strong>都没有冻结 canonical 高斯</strong>。coarse 与 fine 都调用 <code>training_setup</code>，将 xyz、变形 MLP、网格、SH、opacity、scale、rotation 八组参数放入 Adam，只是 coarse 渲染路径绕过网络。fine 会重建 Adam 与统计量，但保留高斯和变形网络权重。若要从 checkpoint 恢复，代码有 <code>chkpnt_coarse_*</code>/<code>chkpnt_fine_*</code> 和 <code>capture()/restore()</code>，deformation state_dict 也包含网格。最佳复现记录应写两阶段 iter 语义、数据配置、seed=6666，以及是否手动跳过 coarse，不能只保存最终 point_cloud.ply。</p>
+</section>
+
+<section class="doc-block" id="regularization-config">
+  <h2>10. 损失与真实配置：论文简式之外还有三种网格正则</h2>
+  <p>论文式(9)概括为 L=|Î−I|+L<sub>tv</sub>。官方实现默认损失确实从 L1 出发，但 fine 还明确加入 plane、time、L1-time 三项。时间平滑是对时间平面沿时间轴二阶差分的平方均值；L1-time 惩罚 |1−R<sub>time</sub>|，配合含时间面全 1 初始化，使其在没有证据时倾向于中性乘法因子。<code>_plane_regulation</code> 实际只对 [0,1,3]，即 xy、xz、yz 三个空间面做二阶差分，<code>_time_regulation</code> 对 [2,4,5]，即 xt、yt、zt。</p>
+  <div class="math-scroll"><div class="math">R<sub>time</sub>(R)=mean[(R<sub>k+2</sub>−2R<sub>k+1</sub>+R<sub>k</sub>)²]；R<sub>1-time</sub>(R)=mean|1−R|<br>L=L1+λ<sub>p</sub>R<sub>plane</sub>+λ<sub>t</sub>R<sub>time</sub>+λ<sub>1</sub>R<sub>1-time</sub>+λ<sub>D</sub>(1−SSIM)<span class="equation-number">(6)</span></div></div>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/hustvl/4DGaussians/blob/843d5ac636c37e4b611242287754f3d4ed150144/scene/gaussian_model.py#L538-L577">scene/gaussian_model.py:538–577</a> · 正则索引必须与枚举一致</span><pre><code>def _plane_regulation(self):
+    total = 0
+    for grids in self._deformation.deformation_net.grid.grids:
+        time_grids = [0, 1, 3]       # 名称易误导：这里是 xy,xz,yz 空间面
+        for grid_id in time_grids:
+            total += compute_plane_smoothness(grids[grid_id])
+    return total
+
+def _time_regulation(self):
+    # 对 [2,4,5] = xt,yt,zt 调 compute_plane_smoothness
+    ...
+def _l1_regulation(self):
+    # 对 xt,yt,zt 累加 torch.abs(1-grid).mean()
+    ...
+def compute_regulation(self, time_w, l1_w, plane_w):
+    return plane_w*self._plane_regulation() + time_w*self._time_regulation() \
+           + l1_w*self._l1_regulation()</code></pre></div>
+  <p><code>compute_plane_smoothness</code> 假设时间位于 H 维，一阶差分 [1,h,H−1,W]，再差分得到 [1,h,H−2,W]。若误把 xy 面当时间面做二阶平滑，等于额外约束 y 方向；若把实际枚举当成 xy,xz,yz,xt,yt,zt，又会把正则套错平面。阅读 <code>scene/regulation.py</code> 中的通用 Regularizer 还要小心：其中 PlaneTV 的索引并不等同于 GaussianModel 真正调用的 <code>_plane_regulation</code>；应以调用链为准。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>配置</th><th>D-NeRF default / bouncingballs</th><th>Neu3D default</th><th>复现意义</th></tr></thead><tbody>
+    <tr><td>multires / h / Nt</td><td>[1,2] / 32 / bouncingballs=75</td><td>[1,2] / 16 / 150</td><td>不同场景容量不可混报</td></tr>
+    <tr><td>net_width / defor_depth</td><td>64 / 0</td><td>128 / 0</td><td>MLP 每层尺寸与主干深度</td></tr>
+    <tr><td>no_do / no_dshs</td><td>继承 True / True</td><td>False / False</td><td>真实数据允许 opacity 与 SH 变形</td></tr>
+    <tr><td>iterations / batch_size</td><td>20000 / 1</td><td>14000 / 4</td><td>随机相机栈或 DataLoader 不同</td></tr>
+    <tr><td>grid lr 初→末</td><td>1.6e−3 → 1.6e−5</td><td>继承通用日程</td><td>附录和参数文件一致，勿误写末值</td></tr>
+    <tr><td>deformation lr 初→末</td><td>1.6e−4 → 1.6e−6</td><td>继承通用日程</td><td>与论文附录末尾 1.6e−5 有版本差异</td></tr>
+    <tr><td>plane/time/L1-time 权重</td><td>1e−4 / 1e−2 / 1e−4</td><td>2e−4 / 1e−3 / 1e−4</td><td>不是无权重裸 TV</td></tr>
+  </tbody></table></div>
+  <p>固定源码不是论文超参数表的可替代摘要：附录称 decoder 最终学习率 1.6e−5，D-NeRF 配置却写 1.6e−6；附录称多数测试场景不使用 opacity reset，默认 optimization 的 interval=3000 且训练循环未无条件禁用，Neu3D 才覆盖 60000。正确做法是同时列论文与 commit，并指出差异，不能擅自选一个声称唯一“官方配置”。</p>
+</section>
+
+<section class="doc-block" id="inference-full">
+  <h2>11. 完整推理、逐时刻导出与跟踪：模型文件还缺哪一半</h2>
+  <p>官方 README 的 D-NeRF 训练命令是 <code>python train.py -s data/dnerf/bouncingballs --port 6017 --expname dnerf/bouncingballs --configs arguments/dnerf/bouncingballs.py</code>，渲染命令是 <code>python render.py --model_path output/dnerf/bouncingballs --skip_train --configs ...</code>。这里作为文档转述而非本文执行。<code>render.py → render_sets → Scene(load_iteration) → load_ply + load_model → render_set → gaussian_renderer.render</code>。只拷走 PLY 会漏掉 <code>deformation.pth</code>，fine 场无法重建；PLY 里也没有把 HexPlane 权重藏进额外点属性。</p>
+  <div class="algorithm"><strong>单个 (M,t) 的推理步骤：</strong><ol>
+    <li>用与训练一致的数据配置构造 <code>GaussianModel(max_sh_degree=3, hyperparam)</code>，读取 canonical PLY 与 deformation.pth，并依输入点云重设同一 AABB。加载配置、点云范围或时间映射任一不一致，查询坐标都会错。</li>
+    <li>在 <code>torch.no_grad()</code> 下建立目标相机的 world_view_transform、full_proj_transform、camera_center、FoV 和背景；t 必须沿用训练归一化，不是未经检查的毫秒或帧号。</li>
+    <li>time.repeat(N,1)，对 canonical μ 归一化，和 t 拼 [N,4]；六面 × L 级双线性查询、面乘、级 concat；共享 MLP 和配置允许的头得到动态高斯。</li>
+    <li>exp(log s+Δlog s)，normalize(q+Δq)，sigmoid opacity；若开启，SH 也加残差。默认 convert_SHs_python=False，因此 SH 与视角相关 RGB 在光栅器中计算。</li>
+    <li>CUDA 视锥裁剪、投影、排序和 alpha 合成，输出 RGB、radii、depth。没有时序 cache，也没有通过上一帧初始化当前帧；要生成视频就对有序 views 逐帧独立运行并写 PNG/MP4。</li>
+  </ol></div>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/hustvl/4DGaussians/blob/843d5ac636c37e4b611242287754f3d4ed150144/render.py#L46-L92">render.py:46–92</a> · 推理只加载一次场，逐视图重复变形</span><pre><code>with torch.no_grad():
+    gaussians = GaussianModel(dataset.sh_degree, hyperparam)
+    scene = Scene(dataset, gaussians, load_iteration=iteration, shuffle=False)
+    # Scene 内：load_ply(point_cloud.ply) + load_model(deformation.pth)
+for idx, view in enumerate(views):
+    rendering = render(view, gaussians, pipeline, background,
+                       cam_type=cam_type)["render"]      # stage 默认 fine
+    render_images.append(to8b(rendering).transpose(1,2,0))
+    if name in ["train", "test"]:
+        gt_list.append(view.original_image[0:3,:,:])
+print("FPS:", (len(views)-1)/(time2-time1))</code></pre></div>
+  <p>渲染脚本还返回 <code>depth</code>，但训练主损失没有深度项；不要由此反推作者用了 RGB-D 监督。论文跟踪图的做法是固定 canonical 索引 i，对多个 t 求 μ′<sub>i</sub>(t) 并连线。<code>export_perframe_3DGS.py</code> 则调用 <code>get_state_at_time</code> 把各时刻高斯展开存 PLY。展开文件只是方便下游显示，<strong>不逆转训练表示为 Dynamic 3D Gaussians 式逐时状态表</strong>。</p>
+  <p>组合多个已训练场景时，可对各场景的同一 t 分别计算动态高斯，再将集合合并给光栅器。但共享世界坐标、尺度、遮挡、相机归一化和时间同步都要处理；论文只展示朴素组合和编辑潜力，不保证任意两个独立训练场景直接拼接都物理合理。渲染 FPS 的脚本计时从 idx=0 后开始、以 len(views)−1 为分子，包含每次变形和光栅化但不含此前模型加载；与训练耗时、纯光栅器吞吐需分开报告。</p>
+</section>
+
+<section class="doc-block" id="experiments-ablation">
+  <h2>12. 实验与消融：82 FPS 是某一协议的结果，不是方法定义</h2>
+  <p>作者在单张 RTX 3090 上评估 D-NeRF 合成场景、HyperNeRF 少相机真实场景及 Neu3D 多相机真实场景。D-NeRF 每场景 50–200 个动态帧、800×800；HyperNeRF vrig 为 960×540；Neu3D 为 1352×1014。表 1 报告本文平均 PSNR 34.05、SSIM 0.98、LPIPS 0.02、8 分钟、82 FPS、18 MB；HyperNeRF 为 PSNR 25.2、34 FPS、61 MB；Neu3D 为 PSNR 31.15、D-SSIM 0.016、LPIPS 0.049、40 分钟、30 FPS、90 MB。它们在不同数据和分辨率上，不应横拼成“统一达到 82 FPS”。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>D-NeRF 消融（作者报告）</th><th>PSNR dB</th><th>FPS</th><th>存储 MB</th><th>结构解释</th></tr></thead><tbody>
+    <tr><td>完整模型</td><td>34.05</td><td>82</td><td>18</td><td>六面场 + 位置/旋转/尺度</td></tr>
+    <tr><td>去 HexPlane</td><td>27.05</td><td>140</td><td>12</td><td>更快更小但复杂变形显著欠拟合</td></tr>
+    <tr><td>去初始化预热</td><td>31.91</td><td>79</td><td>18</td><td>初始大变形与数值稳定更难</td></tr>
+    <tr><td>去 φx</td><td>26.67</td><td>82</td><td>17</td><td>可以靠尺度/颜色伪装部分运动，但几何和跟踪变差</td></tr>
+    <tr><td>去 φr</td><td>33.08</td><td>83</td><td>17</td><td>朝向对表面细节和协方差有贡献</td></tr>
+    <tr><td>去 φs</td><td>33.02</td><td>82</td><td>17</td><td>拉伸、扭转与覆盖范围拟合下降</td></tr>
+  </tbody></table></div>
+  <p>消融最有价值的不是“完整模型每一项都最好”，而是各头的误差角色不同。去位置头仍可能让已处于动态区的小高斯在特定时刻放大，得到粗运动；这正好警告不能只看 PSNR 判断真实跟踪。去旋转/尺度平均差距小于去位置，说明大轮廓首先由中心决定，但微观表面仍依赖协方差。去 HexPlane 速度从 82 升到 140，说明变形场不是零成本；将其省略后质量大跌则支持局部时空特征的必要性。</p>
+  <p>渲染速度还依赖 N。论文图 9 讨论 800×800、少于约 30000 个高斯时可达约 90 FPS；大 N 不仅光栅化慢，网络也要做更多六面查询。模型存储可以 O(N+|ℱ|)，但单帧 activations、排序列表和 MLP hidden 仍随 N 增长， Neu3D 才需要将稠密点云下采样到 100k 以下避免 OOM。硬件、CUDA 实现、测试视图循环和计时方式必须一并记录。</p>
+  <p>评价协议也有细节：K-Planes 合成数据结果来自 Deformable-3DGS 论文，其他数字有来自原论文、复现代码或作者提供，速度与存储部分依据官方实现估计。它们不是同一可控环境下的统一基准。PSNR/SSIM/LPIPS 衡量图像，不直接衡量跨时身份一致性；对于跟踪或编辑，应另看轨迹、遮挡和几何连续性，不能只引用合成集 PSNR。</p>
+</section>
+
+<section class="doc-block" id="failure-debug">
+  <h2>13. 失败模式与源码级调试：从症状回到坐标、参数域和调用分支</h2>
+  <p>论文附录明确指出三类边界：大运动或剧烈场景变化会产生模糊；缺少背景点、相机位姿不准让优化困难；单目输入下静/动高斯联合运动难以无额外监督分离，容易记住训练视图而不能新视角泛化。HexPlane 的局部插值先验能提供平滑，却不能从单张时刻图像恢复唯一三维运动，这是欠定问题而不是把网络加宽必然解决。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>症状</th><th>可能原因</th><th>可执行定位（建议，未本地实测）</th></tr></thead><tbody>
+    <tr><td>fine 后训练图反而破碎或突然漂移</td><td>coarse 被跳过；AABB 错；初始头输出非零；lr 版本混用</td><td>固定 t，记录 |Δμ|、|Δlog s|、‖Δq‖ 的分位数；先 coarse 保存再单独加载 fine；比较 1.6e−6/1.6e−5 配置</td></tr>
+    <tr><td>所有时间输出近乎相同</td><td>stage 仍是 coarse；time 全 0；time plane 的 L1 正则过强；时间轴映射退化</td><td>断言 render 的 stage=fine；打印 time.unique() 和原始 time/max；分别查 t0/t1 的 f_h 差值，检查 Nt 与 max_time</td></tr>
+    <tr><td>不同时间形状相同但位置错</td><td>只改动 SH/opacity 或 no_dx 被开启；中心残差没生效</td><td>核对 no_dx/no_ds/no_dr/no_do/no_dshs；检查 μ′−μ 而非只看渲染；确认没有用被注释的 deformation_point 伪链</td></tr>
+    <tr><td>渲染全黑/尺度爆炸</td><td>把 log scale 当线性尺度；q 未归一化；双份 exp 或遗漏 exp</td><td>检查变形前 pc._scaling 与最终 scales_final；断言 s′>0、‖q′‖≈1、opacity∈(0,1)；比较 coarse/fine 同一相机</td></tr>
+    <tr><td>平移/旋转数据后查询异常</td><td>仍在推理时从已变形 PLY 重设 AABB，或 AABB 最大最小顺序颠倒</td><td>记录 scene_info.point_cloud 的 min/max 与 grid.aabb；用 canonical μ 手算 u，确保轴顺序和边界一致</td></tr>
+    <tr><td>显存随时间或帧数线性暴涨</td><td>把每个 t 的 N×W 中间结果缓存；误导出/加载所有时刻 PLY</td><td>逐帧释放图像和中间张量，保持 no_grad；监测 N、网格参数、CUDA rasterizer buffers，区分参数与激活</td></tr>
+    <tr><td>单目训练 PSNR 高、新视角严重鬼影</td><td>静/动联合运动局部极小；颜色/透明度捷径；视角—时间耦合</td><td>固定时间扫相机、固定相机扫时间；关闭颜色/透明度头做消融；按论文建议考虑深度或光流先验</td></tr>
+    <tr><td>加载后 fine 结果与保存前不同</td><td>只加载 PLY，deformation.pth/AABB/config 不匹配</td><td>检查 state_dict keys、Nt、h、multires 和 SH 阶；同 view 对比加载前后参数及最终 RGB</td></tr>
+  </tbody></table></div>
+  <p>时间异常的优先检查不是调大 net_width，而是逐层打印：<code>viewpoint_camera.time</code> 是标量还是随帧变；repeat 后 [N,1] 是否同值；<code>torch.cat((pts,timestamps),-1)</code> 是否 [N,4]；两级 g<sub>ℓ</sub> 是否随 t 改；hidden 是否变化；最后 Δ 是否被 no_* 开关丢弃。这个顺序把数据条件、插值、MLP 和残差合成隔离，比直接看模糊视频更容易定位。</p>
+  <p>对于大运动，canonical μ 固定意味着查询坐标始终围绕初始位置，巨大的 Δμ 需由局部 MLP 学出；而超出训练时间或空间 AABB 的 border 行为不提供新运动证据。可尝试更多初始化点、合理 AABB、增加容量、深度/光流监督或在线更新，但每项都偏离原模型协议。论文自己建议多运动相机场景可借鉴在线训练或其他视图信息，不能承诺六面分解天然解决拓扑出现/消失。</p>
+  <p>还有一个源码陷阱是 <code>train.py</code> 在 <code>loss.backward()</code> 后若 loss 为 NaN，会 <code>os.execv</code> 重启同一命令。自动化调试时可能反复重启却丢掉第一现场；应在隔离复现环境先保存 loss、参数、相机和 iteration，再启用 PyTorch anomaly detection，并检查网格插值与光栅化哪一步产生非有限值。此处是静态代码风险分析，不是已观察的本地崩溃。</p>
+</section>
+
+<section class="doc-block" id="unit-tests">
+  <h2>14. 单元测试：用可证明的不变量守住六面、时间和协方差</h2>
+  <p>下面是<strong>教学实现，非官方源码，本文未执行这些 PyTorch 测试</strong>。它们不需要启动训练，可在有 PyTorch 的隔离环境中按依赖情况实施。目标不是只断言张量 shape，而是固定六面平面，验证“面乘+级 concat”和网格坐标；随后检查时间复制、对数尺度、单位四元数、协方差对称正定和梯度。本文另用 NumPy 独立复算了六面常数乘积、时间面变化、单位四元数与零残差协方差，但不等价于执行下列 PyTorch 代码或官方模型。若读者导入官方包，其子模块需要对应 CUDA 环境，不能把导入失败误判为数学测试失败。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：固定六面与 AABB，测试插值聚合及时间敏感性</span><pre><code>import itertools
+import torch
+import torch.nn.functional as F
+
+def normalize(pts, lo, hi):
+    return 2*(pts-lo)/(hi-lo)-1
+
+def query_six(planes, xyz, t):
+    # planes: 六张 [1,h,H,W]，顺序严格同 combinations(range(4),2)
+    p = torch.cat([xyz, t.expand(xyz.shape[0],1)], dim=-1)
+    per_level = torch.ones(xyz.shape[0], planes[0].shape[1])
+    for (i,j), plane in zip(itertools.combinations(range(4),2), planes):
+        # 以普通二维方形图演示；非方形官方面需按反转坐标次序给 xy
+        grid = p[:,[i,j]].view(1,1,-1,2)
+        f = F.grid_sample(plane, grid, mode="bilinear",
+                          padding_mode="border", align_corners=True)
+        per_level = per_level * f.view(1,plane.shape[1],-1).transpose(1,2).squeeze(0)
+    return per_level
+
+planes = [torch.full((1,4,2,2), float(k+1)) for k in range(6)]
+xyz = torch.zeros(2,3, requires_grad=True)
+t = torch.tensor(0.4)
+f = query_six(planes, xyz, t)
+assert f.shape == (2,4)
+assert torch.allclose(f, torch.full_like(f, float(1*2*3*4*5*6)))
+assert torch.equal(query_six(planes,xyz,t),
+                   query_six(planes,xyz,torch.tensor(0.8)))  # 常量面与时间无关
+varying = [p.clone() for p in planes]
+varying[1] = torch.tensor([[[[1.,2.],[3.,4.]]]]).expand(1,4,2,2)
+assert not torch.allclose(query_six(varying,xyz,torch.tensor(-1.)),
+                          query_six(varying,xyz,torch.tensor(1.)))
+# 多分辨率：f=torch.cat([query_six(level0,...),query_six(level1,...)],dim=-1)。
+# 用官方 grid_sample_wrapper 对照非方形 xt [1,h,Nt,Nx]，避免坐标轴反转。</code></pre></div>
+  <p>常量平面的乘积应精确等于 1×2×3×4×5×6=720；因为六张平面都不随时间变，t=0.4 与 0.8 查询结果相同。把 xt 换成含时间轴梯度的平面后，t=−1 和 t=1 必须产生不同结果。真正使用官方 <code>HexPlaneField</code> 时，可构造两级平面并断言 f_h.shape==(N,2h)，再用相同的 <code>grid_sample_wrapper</code> 手工对照。测试必须区分“时间确实变化”和“常量 toy grid 的合理不变性”，不能把 <code>allclose</code> 套在错误前提上。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：残差参数域、旋转不变量与梯度路径</span><pre><code>import math
+
+def rotation_matrix(q):
+    w,x,y,z = q.unbind(-1)                  # q 已经单位归一化
+    rows = [torch.stack((1-2*(y*y+z*z), 2*(x*y-w*z), 2*(x*z+w*y)),-1),
+            torch.stack((2*(x*y+w*z), 1-2*(x*x+z*z), 2*(y*z-w*x)),-1),
+            torch.stack((2*(x*z-w*y), 2*(y*z+w*x), 1-2*(x*x+y*y)),-1)]
+    return torch.stack(rows,-2)             # [N,3,3]，与 build_rotation 同式
+
+def deform_params(mu, log_s, q, dmu, dlog_s, dq):
+    mu_t = mu + dmu
+    s_t = torch.exp(log_s + dlog_s)          # 不能 linear_s + ds
+    q_t = torch.nn.functional.normalize(q + dq, dim=-1)
+    cov = rotation_matrix(q_t) @ torch.diag_embed(s_t.square()) \
+          @ rotation_matrix(q_t).transpose(-1,-2)
+    return mu_t, s_t, q_t, cov
+
+# 零变形：q=[1,0,0,0]，log_s=0，得到单位协方差。
+mu = torch.zeros(1,3, requires_grad=True)
+log_s = torch.zeros(1,3, requires_grad=True)
+q = torch.tensor([[1.,0.,0.,0.]], requires_grad=True)
+zero = torch.zeros_like
+mu1,s1,q1,cov = deform_params(mu,log_s,q,zero(mu),zero(log_s),zero(q))
+assert torch.allclose(mu1,mu) and torch.allclose(s1,torch.ones_like(s1))
+assert torch.allclose(q1,q) and torch.allclose(cov,torch.eye(3)[None])
+assert torch.allclose(cov,cov.transpose(-1,-2))
+assert torch.all(torch.linalg.eigvalsh(cov) > 0)
+(mu1.sum()+s1.sum()+q1.sum()).backward()
+assert all(torch.isfinite(x.grad).all() for x in (mu,log_s,q))
+# t0/t1 相同 μ 下，若 dmu 不同，索引 0 的轨迹应等于 μ1(t1)-μ1(t0)。</code></pre></div>
+  <p>上面的 <code>rotation_matrix</code> 按官方 <code>build_rotation</code> 的同一四元数公式写成不依赖 CUDA 的教学版，顺序为 w,x,y,z；它与官方函数只是设备构造方式不同，不是另一种旋转约定。补充断言应检查 q 与 −q 产生同一 R；log_s 加 ln2 后 s′ 恰为 2s、协方差特征值为 4 倍；batch 大小 N=1 时不得因无约束的 <code>.squeeze()</code> 把 [1,h] 变 [h] 后污染后续形状；N=0 要约定空输出而非意外异常。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：清晰的时间/阶段/配置单元检查清单</span><pre><code># 数据与渲染集成测试的伪 pytest 结构；均建议在有官方依赖的环境运行。
+def test_time_repeat_and_changes_field(camera_t0, camera_t1, model):
+    assert camera_t0.time != camera_t1.time
+    n = model._xyz.shape[0]
+    t0 = torch.tensor(camera_t0.time).repeat(n,1)
+    t1 = torch.tensor(camera_t1.time).repeat(n,1)
+    assert t0.shape == t1.shape == (n,1)
+    f0 = model._deformation.deformation_net.grid(model._xyz, t0)
+    f1 = model._deformation.deformation_net.grid(model._xyz, t1)
+    assert f0.shape[0] == n and not torch.allclose(f0,f1)
+
+def test_coarse_skips_network_but_fine_uses_it(render_one, model):
+    # 固定相同相机、高斯和随机状态，捕获 deformation.forward 调用次数。
+    # coarse 预期 0 次；fine 预期 1 次，且最终输出形状 [3,H,W]。
+    pass
+
+def test_dnerf_shapes_and_reg_indices(config, model):
+    assert config.multires == [1,2]
+    assert model.grid.feat_dim == 64
+    # itertools 顺序下 [0,1,3] 才是 xy,xz,yz；[2,4,5] 才是 xt,yt,zt。</code></pre></div>
+  <p>验收还应包括保存/恢复一致性：加载 PLY+deformation.pth 后，同一相机、同一 t 的输出与保存前在容差内一致；coarse 与 fine 检查点不可混用；fine 新建 optimizer 是有意代码行为。性能测试需预热 CUDA、同步设备、记录是否含图像写盘，不能采用 Python 异步未同步的瞬时 FPS。以上均为待实施测试设计，本文没有运行这些测试。</p>
+</section>
+
+<section class="doc-block" id="sources-summary">
+  <h2>15. 结论与来源：真正可迁移的是“共享规范表示 + 条件化三维参数场”</h2>
+  <p>4D-GS 的核心不是把点云简单复制到时间轴，而是把动态场景拆成一套显式 canonical 高斯与一个紧凑的时空变形函数。六面 HexPlane 以二维平面近似四维局部特征，乘法连接空间与时间，多分辨率拼接兼顾平滑和局部变化；轻量 MLP 预测中心、对数尺度、四元数增量，再由标准 3DGS 投影和合成出图。这样保留可微 splatting 的速度与显式轨迹索引，但也继承单目几何歧义、大运动、遮挡/拓扑变化和全点查询的成本。</p>
+  <p>源码级阅读还纠正了四个常见误写：D-NeRF 示例是 multires=[1,2]、h=32、两级 concat 为 64；默认时间不走 timenet 或 sinusoidal 编码；默认路径对所有高斯求变形而非按 deformation_table 过滤；主体默认颜色/透明度不变，但 Neu3D 配置可以打开对应头。论文与固定 commit 的学习率、reset 等细节存在差异，复现应分别记录论文版本和代码提交。</p>
+  <ol class="doc-sources">
+    <li><strong>原论文：</strong><a href="https://arxiv.org/abs/2310.08528v3">Wu et al., 4D Gaussian Splatting for Real-Time Dynamic Scene Rendering, arXiv:2310.08528v3</a>。本文实际读取本地 <code>remaining_references/papers/4dgs/paper.txt</code> 与 paper.html；重点 §3–4、§5.3–5.5、附录 A.1–A.3，以及表 1–4、8。性能数字全部按作者报告。</li>
+    <li><strong>官方项目与仓库：</strong><a href="https://guanjunwu.github.io/4dgs/">作者项目页</a>；<a href="https://github.com/hustvl/4DGaussians/tree/843d5ac636c37e4b611242287754f3d4ed150144">固定源码 @843d5ac6</a>；<a href="https://github.com/hustvl/4DGaussians/blob/843d5ac636c37e4b611242287754f3d4ed150144/README.md">README</a> 提供环境、数据、训练、渲染和导出命令。本文只静态阅读 ZIP，不执行仓库或安装脚本。</li>
+    <li><strong>核心实现：</strong><a href="https://github.com/hustvl/4DGaussians/blob/843d5ac636c37e4b611242287754f3d4ed150144/scene/hexplane.py">scene/hexplane.py</a> 的 normalize_aabb/grid_sample_wrapper/init_grid_param/interpolate_ms_features/HexPlaneField；<a href="https://github.com/hustvl/4DGaussians/blob/843d5ac636c37e4b611242287754f3d4ed150144/scene/deformation.py">scene/deformation.py</a> 的 Deformation.create_net/query_time/forward_dynamic 和 deform_network.forward_dynamic。</li>
+    <li><strong>上层调用与保存：</strong><a href="https://github.com/hustvl/4DGaussians/blob/843d5ac636c37e4b611242287754f3d4ed150144/gaussian_renderer/__init__.py">gaussian_renderer/__init__.py</a>；<a href="https://github.com/hustvl/4DGaussians/blob/843d5ac636c37e4b611242287754f3d4ed150144/train.py">train.py</a>；<a href="https://github.com/hustvl/4DGaussians/blob/843d5ac636c37e4b611242287754f3d4ed150144/scene/gaussian_model.py">scene/gaussian_model.py</a>；<a href="https://github.com/hustvl/4DGaussians/blob/843d5ac636c37e4b611242287754f3d4ed150144/scene/__init__.py">scene/__init__.py</a>；<a href="https://github.com/hustvl/4DGaussians/blob/843d5ac636c37e4b611242287754f3d4ed150144/render.py">render.py</a> 与 export_perframe_3DGS.py。</li>
+    <li><strong>真实配置：</strong><a href="https://github.com/hustvl/4DGaussians/blob/843d5ac636c37e4b611242287754f3d4ed150144/arguments/__init__.py">arguments/__init__.py</a>、<a href="https://github.com/hustvl/4DGaussians/blob/843d5ac636c37e4b611242287754f3d4ed150144/arguments/dnerf/dnerf_default.py">arguments/dnerf/dnerf_default.py</a>、bouncingballs.py 和 arguments/dynerf/default.py；正则细节另读 scene/regulation.py。</li>
+    <li><strong>反混淆来源：</strong><a href="https://arxiv.org/abs/2308.09713">Luiten et al., Dynamic 3D Gaussians: Tracking by Persistent Dynamic View Synthesis</a>；<a href="https://arxiv.org/abs/2308.04079">Kerbl et al., 3D Gaussian Splatting</a>；HexPlane 背景为 <a href="https://arxiv.org/abs/2301.09632">Cao &amp; Johnson, HexPlane</a> 与 <a href="https://arxiv.org/abs/2301.10241">K-Planes</a>。这些用于区分表示，不替代本文官方实现。</li>
+  </ol>
+  <p><strong>交付状态：</strong>正文和独立图解均为本地 HTML fragment；未修改分类索引、未发布、未提交 git。阅读者若要把方法用于相机控制，最合理的接口是同时控制 (M,t)，并明确 t 是连续条件而 M 是投影条件；若需要可靠新增物体、长时未来预测或强物理跟踪，则还需超出本论文的监督与状态建模。</p>
+</section>
+</main>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const nav = document.querySelector('.toc-rail');
+  const targets = [...document.querySelectorAll('section[id]')].filter(
+    section => !section.classList.contains('no-toc') && section.querySelector(':scope > h2')
+  );
+  const title = document.createElement('div');
+  title.className = 'toc-title';
+  title.textContent = document.body.dataset.toc || '本文目录';
+  const links = targets.map(target => {
+    const a = document.createElement('a');
+    a.href = '#' + target.id;
+    a.dataset.target = target.id;
+    a.textContent = target.querySelector(':scope > h2').textContent.trim();
+    a.title = a.textContent;
+    a.setAttribute('aria-label', a.textContent);
+    return a;
+  });
+  if (nav) nav.replaceChildren(title, ...links);
+  const setActive = id => links.forEach(a => a.classList.toggle('active', a.dataset.target === id));
+  if (targets[0]) setActive(targets[0].id);
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries.filter(e => e.isIntersecting).sort(
+        (a,b) => Math.abs(a.boundingClientRect.top)-Math.abs(b.boundingClientRect.top))[0];
+      if (visible) setActive(visible.target.id);
+    }, {rootMargin:'-12% 0px -68% 0px',threshold:.01});
+    targets.forEach(t => observer.observe(t));
+  }
+  const fallback = text => {
+    const area = document.createElement('textarea');
+    area.value = text; area.style.position='fixed'; area.style.opacity='0';
+    document.body.appendChild(area); area.select(); document.execCommand('copy'); area.remove();
+  };
+  document.querySelectorAll('.code-block').forEach(block => {
+    const code = block.querySelector('pre code'); if (!code) return;
+    const button = document.createElement('button');
+    button.type='button'; button.className='copy-code'; button.textContent='复制';
+    block.appendChild(button);
+    button.addEventListener('click', async () => {
+      try {
+        if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(code.innerText);
+        else fallback(code.innerText);
+        button.textContent='已复制';
+      } catch (_) {
+        try { fallback(code.innerText); button.textContent='已复制'; }
+        catch (_) { button.textContent='复制失败'; }
+      }
+      setTimeout(() => button.textContent='复制',1600);
+    });
+  });
+});
+</script>
+</body></html>
