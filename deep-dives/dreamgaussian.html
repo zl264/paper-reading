@@ -1,0 +1,1257 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DreamGaussian：扩散引导的高斯生成与纹理网格｜深度精读</title><style>
+:root {
+  --page: #ffffff;
+  --ink: #2f302d;
+  --muted: #6b7280;
+  --faint: #9aa1ad;
+  --line: #e6e8ec;
+  --line-strong: #d4d8df;
+  --soft: #f7f8fa;
+  --soft-2: #f1f4f7;
+  --accent: #2563eb;
+  --teal: #0f766e;
+  --rose: #b83f58;
+  --gold: #b7791f;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--page);
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.72;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+.doc-page {
+  width: calc(100% - 284px);
+  max-width: none;
+  margin: 0 0 0 284px;
+  padding: 56px 56px 80px;
+}
+
+.doc-title {
+  margin-bottom: 32px;
+}
+
+.doc-title h1 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 36px;
+  line-height: 1.18;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+
+.doc-subtitle {
+  margin: 18px 0 0;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1.7;
+}
+
+.doc-block {
+  margin: 36px 0;
+  scroll-margin-top: 28px;
+}
+
+.doc-block h2,
+.doc-chart h2,
+.doc-table h2,
+.doc-diagram h2 {
+  margin: 0 0 12px;
+  color: var(--ink);
+  font-size: 23px;
+  line-height: 1.35;
+  font-weight: 620;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+
+.doc-block p,
+.doc-chart p,
+.doc-table p,
+.doc-diagram p {
+  margin: 10px 0 16px;
+  color: #4b5059;
+  text-wrap: pretty;
+}
+
+.doc-block ul,
+.doc-block ol {
+  margin: 10px 0 0;
+  padding-left: 24px;
+}
+
+.doc-block li {
+  margin: 8px 0;
+}
+
+.doc-block strong,
+.doc-callout strong,
+.doc-note strong {
+  color: var(--ink);
+  font-weight: 620;
+}
+
+.doc-callout {
+  margin: 28px 0 34px;
+  padding: 16px 18px;
+  border: 1px solid #dfe5e2;
+  border-radius: 16px;
+  background: #f7faf8;
+}
+
+.doc-callout p {
+  margin: 6px 0 0;
+  color: #46534f;
+}
+
+.doc-note {
+  margin: 22px 0;
+  padding: 13px 15px;
+  border-left: 3px solid var(--line-strong);
+  border-radius: 0 16px 16px 0;
+  background: var(--soft);
+  color: #535a66;
+}
+
+.doc-note p {
+  margin: 0;
+}
+
+.doc-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 30px 0 42px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.doc-metric {
+  min-width: 0;
+  padding: 16px 17px;
+}
+
+.doc-metric + .doc-metric {
+  border-left: 1px solid var(--line);
+}
+
+.doc-metric span {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.doc-metric strong {
+  display: block;
+  margin: 6px 0 3px;
+  color: var(--ink);
+  font-size: 23px;
+  line-height: 1.18;
+  font-weight: 640;
+}
+
+.doc-metric small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.doc-chart,
+.doc-table,
+.doc-diagram {
+  margin: 46px 0;
+  scroll-margin-top: 28px;
+}
+
+.chart-frame,
+.table-frame,
+.diagram-frame {
+  position: relative;
+  margin-top: 18px;
+}
+
+.mermaid-frame {
+  width: fit-content;
+  max-width: 100%;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.mermaid {
+  margin: 0;
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+
+.mermaid svg {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+}
+
+.diagram-zoom-trigger {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 1px 2px rgba(32, 33, 36, 0.04);
+  opacity: 0;
+  transition: opacity 140ms ease, color 140ms ease, background 140ms ease;
+}
+
+.lucide-icon {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  pointer-events: none;
+}
+
+.mermaid-frame:hover .diagram-zoom-trigger,
+.mermaid-frame:focus-within .diagram-zoom-trigger {
+  opacity: 1;
+}
+
+.diagram-zoom-trigger:hover,
+.diagram-zoom-trigger:focus-visible {
+  background: #fff;
+  color: var(--ink);
+  outline: none;
+}
+
+.diagram-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: none;
+  padding: 34px;
+  background: rgba(25, 28, 34, 0.62);
+}
+
+.diagram-lightbox.open {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.diagram-lightbox-panel {
+  position: relative;
+  width: min(1120px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 22px 60px rgba(15, 23, 42, 0.28);
+  padding: 28px;
+}
+
+.diagram-lightbox-content {
+  min-width: 880px;
+  padding-top: 6px;
+}
+
+.diagram-lightbox-content svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.diagram-lightbox-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+}
+
+.diagram-lightbox-close:hover,
+.diagram-lightbox-close:focus-visible {
+  background: var(--soft);
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-menu {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.chart-frame:hover .chart-menu,
+.chart-frame:focus-within .chart-menu {
+  opacity: 1;
+}
+
+.chart-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 1px 2px rgba(32, 33, 36, 0.04);
+}
+
+.chart-menu-trigger span {
+  display: block;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.chart-menu-trigger:hover,
+.chart-menu-trigger:focus-visible {
+  background: #fff;
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-menu-popover {
+  display: none;
+  position: absolute;
+  right: 0;
+  top: 34px;
+  width: 156px;
+  padding: 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 8px 18px rgba(32, 33, 36, 0.12);
+}
+
+.chart-menu:hover .chart-menu-popover,
+.chart-menu:focus-within .chart-menu-popover {
+  display: block;
+}
+
+.chart-menu-popover button {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+
+.chart-menu-popover button.active,
+.chart-menu-popover button:hover,
+.chart-menu-popover button:focus-visible {
+  background: var(--soft-2);
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-canvas {
+  width: 100%;
+  height: 390px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.figure-caption {
+  margin-top: 9px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.48;
+}
+
+.figure-caption strong {
+  display: block;
+  color: #343941;
+  font-weight: 620;
+}
+
+.figure-caption span {
+  display: block;
+  margin-top: 2px;
+}
+
+.table-scroll {
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.doc-data-table {
+  width: auto;
+  min-width: 0;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.doc-data-table th,
+.doc-data-table td {
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.doc-data-table th {
+  background: var(--soft);
+  color: #566173;
+  font-weight: 620;
+}
+
+.doc-data-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.doc-data-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.diagram-flow {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto 1fr;
+  gap: 10px;
+  align-items: stretch;
+  min-width: 640px;
+}
+
+.diagram-node {
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.diagram-node strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--ink);
+  font-weight: 620;
+}
+
+.diagram-node span {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.diagram-arrow {
+  display: flex;
+  align-items: center;
+  color: var(--faint);
+  font-size: 22px;
+}
+
+.doc-sources {
+  margin-top: 48px;
+  padding-top: 4px;
+}
+
+.source-links {
+  margin: 16px 0 0;
+  padding-left: 22px;
+  color: #535a66;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.source-links li {
+  margin: 7px 0;
+}
+
+.toc-rail {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 10;
+  width: 284px;
+  padding: 28px 18px 40px;
+  overflow-y: auto;
+  border-right: 1px solid #e3e4ec;
+  background: #ffffff;
+}
+
+.toc-title {
+  padding: 0 10px 14px;
+  color: #4636c4;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: .5px;
+}
+
+.toc-rail a {
+  display: block;
+  margin: 1px 0;
+  padding: 5px 10px;
+  border-left: 3px solid transparent;
+  border-radius: 7px;
+  color: #5a6070;
+  font-size: 13.5px;
+  line-height: 1.45;
+  text-decoration: none;
+  transition: all .15s ease;
+}
+
+.toc-rail a:hover {
+  background: #eeecfc;
+  color: #5845e6;
+  text-decoration: none;
+}
+
+.toc-rail a.active {
+  border-left-color: #5845e6;
+  background: #eeecfc;
+  color: #4636c4;
+  font-weight: 600;
+}
+
+@media (max-width: 1180px) {
+  .toc-rail {
+    display: none;
+  }
+
+  .doc-page {
+    width: 100%;
+    margin-left: 0;
+    padding: 40px 22px 60px;
+  }
+}
+
+@media (max-width: 820px) {
+  .doc-page {
+    width: 100%;
+    padding-top: 44px;
+  }
+
+  .doc-title h1 {
+    font-size: 30px;
+  }
+
+  .doc-subtitle {
+    font-size: 16px;
+  }
+
+  .doc-metrics {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .doc-metric:nth-child(odd) {
+    border-left: 0;
+  }
+
+  .doc-metric:nth-child(n + 3) {
+    border-top: 1px solid var(--line);
+  }
+
+  .chart-canvas {
+    height: 360px;
+  }
+
+  .diagram-lightbox {
+    padding: 18px;
+  }
+
+  .diagram-lightbox-panel {
+    width: calc(100vw - 24px);
+    max-height: calc(100vh - 24px);
+    padding: 22px;
+  }
+
+  .diagram-lightbox-content {
+    min-width: 760px;
+  }
+}
+
+@media (max-width: 560px) {
+  .doc-page {
+    width: 100%;
+  }
+
+  .doc-title h1 {
+    font-size: 27px;
+  }
+
+  .doc-block h2,
+  .doc-chart h2,
+  .doc-table h2,
+  .doc-diagram h2 {
+    font-size: 21px;
+  }
+
+  .doc-metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .doc-metric,
+  .doc-metric + .doc-metric {
+    border-left: 0;
+  }
+
+  .doc-metric + .doc-metric {
+    border-top: 1px solid var(--line);
+  }
+
+  .chart-canvas {
+    height: 320px;
+  }
+}
+
+  
+
+    .doc-page { --code-bg: #151922; }
+    .doc-block h3 { margin: 32px 0 10px; color: var(--ink); font-size: 19px; line-height: 1.45; }
+    .doc-block h4 { margin: 23px 0 8px; color: var(--ink); font-size: 16px; }
+    .doc-block li { color: #4b5059; }
+    .lead { font-size: 17px; line-height: 1.85; }
+    .reading-note { margin-top: 22px; color: var(--muted); font-size: 14px; }
+    .math-scroll { width: fit-content; max-width: 100%; margin: 15px 0 20px; overflow-x: auto; border-left: 3px solid #dce5f3; background: #f8fafc; border-radius: 0 10px 10px 0; }
+    .math { width: max-content; min-width: 0; padding: 13px 16px; color: #27364a; font-family: "Cambria Math", "STIX Two Math", Cambria, serif; font-size: 17px; line-height: 1.75; white-space: nowrap; }
+    .mi { font-family: "Cambria Math", "STIX Two Math", Cambria, serif; white-space: nowrap; }
+    .math small { color: var(--muted); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; white-space: normal; }
+    .code-block { position: relative; width: fit-content; max-width: 100%; margin: 18px 0 24px; overflow: hidden; border: 1px solid #242b38; border-radius: 14px; background: var(--code-bg); }
+    .code-block pre { max-width: 100%; margin: 0; padding: 48px 20px 20px; overflow: auto; color: #e5e7eb; font-size: 13px; line-height: 1.65; tab-size: 4; }
+    .code-block code { font-family: "Cascadia Code", "SFMono-Regular", Consolas, "Liberation Mono", monospace; }
+    .code-label { position: absolute; top: 12px; left: 18px; z-index: 1; max-width: calc(100% - 100px); overflow: hidden; color: #9aa4b2; font-size: 12px; letter-spacing: .025em; text-overflow: ellipsis; white-space: nowrap; }
+    .copy-code { position: absolute; top: 8px; right: 9px; z-index: 2; padding: 4px 9px; border: 1px solid #3a4352; border-radius: 7px; background: #202633; color: #cbd5e1; font: inherit; font-size: 12px; cursor: pointer; }
+    .copy-code:hover, .copy-code:focus-visible { background: #2a3343; color: #fff; outline: none; }
+    .algorithm { width: fit-content; max-width: 100%; margin: 18px 0; padding: 16px 18px; border: 1px solid var(--line); border-radius: 14px; background: #fbfcfd; }
+    .algorithm ol { margin: 8px 0 0; padding-left: 22px; }
+    .algorithm li { margin: 7px 0; color: #4b5059; }
+    .doc-data-table code, .doc-block p code, .doc-block li code, .doc-note code, .doc-callout code, .doc-sources code { padding: 2px 5px; border-radius: 5px; background: #f1f4f7; color: #334155; font-family: "Cascadia Code", Consolas, monospace; font-size: .88em; overflow-wrap: anywhere; }
+    .code-block code { padding: 0; background: transparent; color: inherit; }
+    .file-ref { display: inline-block; margin: -8px 0 20px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+    .file-ref a { color: #526d8c; }
+    .checklist { list-style: none; padding-left: 0 !important; }
+    .checklist li { position: relative; padding-left: 25px; }
+    .checklist li::before { content: "✓"; position: absolute; left: 0; color: var(--teal); font-weight: 700; }
+    .doc-sources li { margin: 10px 0; overflow-wrap: anywhere; }
+    .source-scope { color: var(--muted); font-size: 14px; }
+    .equation-number { float: right; color: var(--faint); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+    .no-toc { scroll-margin-top: 28px; }
+    .tree { white-space: pre; }
+    @media (max-width: 560px) {
+      .doc-block h3 { font-size: 17px; }
+      .math { font-size: 15px; padding: 12px 13px; }
+      .code-block pre { font-size: 12px; padding-left: 15px; padding-right: 15px; }
+      .lead { font-size: 16px; }
+    }
+    @media print {
+      .copy-code, .toc-rail { display: none !important; }
+      .code-block { break-inside: avoid; }
+      .math-scroll { overflow: visible; }
+    }
+  
+.doc-page{max-width:1520px}.doc-block h3{margin:30px 0 10px;color:var(--ink);font-size:19px;line-height:1.45}.lead{font-size:17px;line-height:1.85}.reading-note{margin-top:20px;color:var(--muted);font-size:14px;overflow-wrap:anywhere}.paper-nav,.paper-meta{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px;font-size:13px}.paper-nav a,.paper-meta a,.paper-meta span{padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:#526071}.paper-meta a{color:var(--accent)}.math-scroll{width:fit-content;max-width:100%;margin:15px 0 20px;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;border-radius:0 10px 10px 0}.math{width:max-content;padding:13px 16px;color:#27364a;font-family:"Cambria Math","STIX Two Math",Cambria,serif;font-size:17px;line-height:1.75;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0 24px;overflow:hidden;border:1px solid #242b38;border-radius:14px;background:#151922}.code-block pre{max-width:100%;max-height:680px;margin:0;padding:48px 20px 20px;overflow:auto;color:#e5e7eb;font-size:13px;line-height:1.65;tab-size:4}.code-block code{font-family:"Cascadia Code",Consolas,monospace}.code-label{position:absolute;top:12px;left:18px;max-width:calc(100% - 100px);overflow:hidden;color:#9aa4b2;font-size:12px;text-overflow:ellipsis;white-space:nowrap}.copy-code{position:absolute;top:8px;right:9px;padding:4px 9px;border:1px solid #3a4352;border-radius:7px;background:#202633;color:#cbd5e1;font:inherit;font-size:12px;cursor:pointer}.doc-warning{margin:22px 0;padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;color:#5b4b2f}.table-frame,.table-scroll{width:100%;max-width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:#fff}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.45}.doc-data-table th,.doc-data-table td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.doc-data-table th{background:var(--soft);color:#566173}.diagram-frame{padding:18px}.figure-svg{display:block;width:100%;height:auto;min-width:620px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}.svg-title{fill:#2f302d;font-size:16px;font-weight:600}.svg-small{fill:#5c6470;font-size:12px}.figure-caption{margin-top:9px;color:var(--muted);font-size:14px}.figure-caption strong,.figure-caption span{display:block}.file-ref{display:inline-block;margin:-8px 0 20px;color:#526d8c;font-size:13px;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0!important}.checklist li{position:relative;padding-left:25px;margin:8px 0}.checklist li::before{content:"✓";position:absolute;left:0;color:#0f766e}.doc-sources li{margin:10px 0;overflow-wrap:anywhere}.toc-rail{padding:28px 16px 36px;scrollbar-width:thin;scrollbar-color:#d5d9e1 transparent}.toc-title{padding:0 12px 16px;margin-bottom:8px;border-bottom:1px solid var(--line);font-size:14px;line-height:1.45}.toc-rail a{display:block;padding:8px 11px 8px 15px;border-left:2px solid transparent;border-radius:0 7px 7px 0;font-size:12.5px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:1180px){.doc-page{width:100%;margin-left:0;padding:40px 22px 60px}.toc-rail{display:none}}
+@media print{.toc-rail,.copy-code{display:none!important}.doc-page{width:100%;margin:0;padding:24px;max-width:none}.code-block,.table-frame,.diagram-frame{break-inside:avoid}}
+</style></head><body data-toc="DreamGaussian：扩散引导的高斯生成与纹理网格"><nav class="toc-rail"></nav><main class="doc-page"><header class="doc-title" id="top">
+  <h1>DreamGaussian：从扩散先验到可编辑纹理网格的两阶段源码精读</h1>
+  <p class="doc-subtitle">从球内 5000 个高斯出发，追踪相机坐标、SDS 的 stop-gradient、增密与 Adam 行同步，再进入分块密度场、Marching Cubes、26 视图 UV 烘焙和图像空间细化；逐处区分论文 v2 与官方固定实现。</p>
+  <p class="reading-note"><strong>版本、固定证据与未运行声明：</strong>本文阅读 Tang、Ren、Zhou、Liu、Zeng 的 <a href="https://arxiv.org/html/2309.16653v2">DreamGaussian，arXiv:2309.16653v2</a>（2024-03-29，含附录），而非只看摘要。官方源码固定为 <a href="https://github.com/dreamgaussian/dreamgaussian/tree/69a3c7065d580da124dc0bf2e9a21cd3b7973b35">dreamgaussian/dreamgaussian@69a3c70</a>（main，2024-01-02）；本地 ZIP SHA-256=<code>477c9c15fef74bbab4f8ae09413b49479bd41c99262bad4677b062eff82eedbd</code>，CRC 检查通过。已将 <code>main.py</code>、<code>main2.py</code>、<code>gs_renderer.py</code>、<code>mesh_renderer.py</code>、<code>configs/image.yaml</code> 与 raw 固定提交<strong>逐字节比较，五个文件全部一致</strong>，故据此认定快照提交，不靠目录名猜测。<strong>本文未安装依赖、未下载权重、未运行官方训练或推理，未测速度/显存/指标；只静态读源码并用 NumPy 执行文末教学数学测试。</strong>Stable-Zero123、MVDream、ImageDream 是 README 所列后续扩展，不冒充论文主体。</p>
+  <div class="paper-meta"><a href="https://arxiv.org/abs/2309.16653v2">论文 v2</a><a href="https://dreamgaussian.github.io/">官方项目页</a><a href="https://github.com/dreamgaussian/dreamgaussian/tree/69a3c7065d580da124dc0bf2e9a21cd3b7973b35">固定官方源码</a><span>逐对象优化</span><span>500 + 50 步</span><span>可编辑 OBJ / GLB</span></div>
+  <div class="paper-nav"><a href="../index.html">← 论文精读首页</a><a href="../categories/3dgs.html">所属分类：3D Gaussian Splatting</a></div>
+</header>
+
+<section class="doc-block" id="task-and-boundaries">
+  <h2>1. 任务先读准：最终资产是 textured mesh，不是一组多视图真值</h2>
+  <p>DreamGaussian 接受<strong>一张物体图或一句文本</strong>，为当前对象从零优化三维表示，输出带 UV 坐标的三角形网格和 albedo 贴图。单图并不提供背面观测，扩散模型负责“合理地想象”；因此这是生成式三维内容创建，不是有相机位姿的多视图重建，也不是从一组已知视角恢复唯一真实几何。每次调用都要优化当前实例，不能把它误读为“训练一次、任意输入一次前向就吐 3D”的生成网络。</p>
+  <p>可以把流程想成雕塑作坊：先用许多柔软、半透明的椭球快速捏出粗坯，再扫出实体外壳，最后把多视角颜色绘到展开的皮面上。但类比的边界很重要：高斯没有硬表面，扩散模型也会创造观测中不存在的细节；mesh 等值面不是渲染像素的轮廓三角化，贴图也不是把正面照片贴满模型。</p>
+  <p>为什么选 3DGS 而非只沿用 NeRF？作者针对的是<strong>逐样本优化成本</strong>：NeRF 射线采样和 MLP 查询较重，重建中有效的 occupancy pruning 在模糊 SDS 监督下未必能快速收缩空间；显式高斯可用成熟光栅化器，并以 clone/split 在欠重建处增加容量。与一次前向的 One-2-3-45、Shap-E 相比，它仍慢一些且需迭代，但保留 2D 扩散先验的开放域质量；与只交付 3DGS 的渲染表示相比，它额外提供产业工具可编辑的网格和 UV 图。</p>
+  <div class="doc-warning"><strong>论文与仓库版本边界。</strong>v2 主体写单图用 Zero-1-to-3 XL、文本用 Stable Diffusion，附录另展示 MVDream。固定 README 的 News 又记录 2023-10-21 加 MVDream、2023-12-14 加 Stable-Zero123、2023-12-22 加实验性 ImageDream。以下遇到这些分支，都会标为源码后续支持，而非把 README 的功能全部倒填进原论文方法。</div>
+</section>
+
+<section class="doc-block" id="pipeline-and-tensors">
+  <h2>2. 总体结构与端到端张量流：先粗几何，再烘焙，再细化颜色</h2>
+  <p>以 <code>configs/image.yaml</code> 默认设置为例，输入先变成参考 RGB <code>[1,3,256,256]</code> 与 alpha <code>[1,1,256,256]</code>。每次 novel-view 迭代渲染 <code>[1,3,H,W]</code>，H=W 在 128、256、512 间切换；单视图 batch_size=1。SD/Zero123 编码为 latent 后产生梯度，经 VAE 编码与 splat 回到全部高斯参数。500 步后保存高斯 PLY，并立刻 <code>extract_mesh → auto_uv → bake</code>，输出 <code>name_mesh.obj</code>、MTL、PNG。第二阶段读取这份<strong>已存在的 coarse textured mesh</strong>，以 50 次图像编辑目标更新贴图，再导出 <code>name.obj</code>。</p>
+  <div class="table-scroll diagram-frame">
+    <svg class="figure-svg" viewBox="0 0 1240 610" role="img" aria-labelledby="dg-inline-title dg-inline-desc">
+      <title id="dg-inline-title">DreamGaussian 两阶段训练、烘焙与导出的数据流</title>
+      <desc id="dg-inline-desc">单图或文本分别进入对应扩散先验。阶段一随机相机渲染高斯，以单步 SDS 和单图参考损失优化 500 步，并增密和剪枝。阶段一末先由高斯密度场提取网格，展开 UV 后用 26 视图烘焙粗贴图。阶段二读取粗网格，固定顶点，用 nvdiffrast 渲染，经扩散部分加噪和多步 DDIM 生成细化图像，以 MSE 只优化 albedo，最后导出 textured mesh。</desc>
+      <defs><style>.dgi-h{font:600 18px Arial,'Microsoft YaHei',sans-serif;fill:#19344b}.dgi-s{font:14px Arial,'Microsoft YaHei',sans-serif;fill:#465f72}.dgi-m{font:13px Consolas,monospace;fill:#304f68}.dgi-l{fill:none;stroke:#4c718b;stroke-width:2.2}.dgi-d{fill:none;stroke:#a8652d;stroke-width:2.2;stroke-dasharray:7 5}</style></defs>
+      <rect x="14" y="18" width="230" height="122" rx="12" fill="#edf5fd" stroke="#347dab"/><text x="129" y="48" text-anchor="middle" class="dgi-h">输入：单图 / 文本</text><text x="129" y="76" text-anchor="middle" class="dgi-s">RGB + alpha，或 text embedding</text><text x="129" y="103" text-anchor="middle" class="dgi-m">Zero123 / SD</text><text x="129" y="126" text-anchor="middle" class="dgi-s">不是多视图重建输入</text>
+      <rect x="316" y="18" width="354" height="122" rx="12" fill="#edf5fd" stroke="#347dab"/><text x="493" y="48" text-anchor="middle" class="dgi-h">阶段 1：GaussianModel</text><text x="493" y="76" text-anchor="middle" class="dgi-m">xyz[N,3] · DC[N,1,3] · rest[N,K−1,3]</text><text x="493" y="101" text-anchor="middle" class="dgi-m">log s[N,3] · q[N,4] · opacity logit[N,1]</text><text x="493" y="126" text-anchor="middle" class="dgi-s">500 步；随机视角；densify / prune</text>
+      <rect x="752" y="18" width="472" height="122" rx="12" fill="#fff5e9" stroke="#b97532"/><text x="988" y="48" text-anchor="middle" class="dgi-h">可微 splat + 单步 SDS</text><text x="988" y="76" text-anchor="middle" class="dgi-s">w(t)(εφ−ε) · ∂I/∂Θ；UNet 不求梯度</text><text x="988" y="102" text-anchor="middle" class="dgi-s">单图另有 10000 RGB + 1000 alpha</text><text x="988" y="126" text-anchor="middle" class="dgi-m">t 线性退火；render 128 → 256 → 512</text>
+      <path d="M244 79H316M670 79H752" class="dgi-l"/>
+      <rect x="24" y="226" width="348" height="154" rx="12" fill="#eef8f2" stroke="#28836a"/><text x="198" y="256" text-anchor="middle" class="dgi-h">几何转换：不是像素三角化</text><text x="198" y="284" text-anchor="middle" class="dgi-m">Σ=RS²Rᵀ；d(x)=Σ αᵢ exp(−½ΔᵀΣᵢ⁻¹Δ)</text><text x="198" y="311" text-anchor="middle" class="dgi-s">16³ 块 × 每块 8³ = 128³ 查询</text><text x="198" y="338" text-anchor="middle" class="dgi-s">threshold=1 → Marching Cubes</text><text x="198" y="365" text-anchor="middle" class="dgi-s">清理、重网格、至多约 100000 面</text>
+      <rect x="446" y="226" width="354" height="154" rx="12" fill="#eef8f2" stroke="#28836a"/><text x="623" y="256" text-anchor="middle" class="dgi-h">main.py：coarse 纹理烘焙</text><text x="623" y="284" text-anchor="middle" class="dgi-s">xatlas UV；26 个环绕视图</text><text x="623" y="311" text-anchor="middle" class="dgi-m">mesh rasterize + viewcos &gt; 0.5</text><text x="623" y="338" text-anchor="middle" class="dgi-s">mipmap 双线性散布、累计后平均</text><text x="623" y="365" text-anchor="middle" class="dgi-s">空洞扩张 + 最近邻填洞</text>
+      <rect x="874" y="226" width="342" height="154" rx="12" fill="#f5effb" stroke="#775aa2"/><text x="1045" y="256" text-anchor="middle" class="dgi-h">main2.py：UV 图像空间细化</text><text x="1045" y="284" text-anchor="middle" class="dgi-s">50 步；512 render；顶点默认固定</text><text x="1045" y="311" text-anchor="middle" class="dgi-m">Icoarse → 加噪 → 多步 DDIM → Ifine</text><text x="1045" y="338" text-anchor="middle" class="dgi-s">MSE 只更新 raw_albedo</text><text x="1045" y="365" text-anchor="middle" class="dgi-s">strength=0.8+0.15·step_ratio</text>
+      <path d="M988 140V181H198V226M988 181H623V226M800 303H874" class="dgi-l"/>
+      <rect x="245" y="470" width="750" height="108" rx="12" fill="#f2f5f7" stroke="#718597"/><text x="620" y="502" text-anchor="middle" class="dgi-h">两个导出点，不能混为“第二阶段才第一次提 mesh”</text><text x="620" y="532" text-anchor="middle" class="dgi-m">main.py → name_model.ply + name_mesh.obj（已有 coarse texture）</text><text x="620" y="560" text-anchor="middle" class="dgi-m">main2.py → name.obj / name.glb（refined albedo）</text><path d="M198 380V435H475V470M1045 380V435H765V470" class="dgi-d"/>
+    </svg>
+  </div>
+  <p class="figure-caption"><strong>图 1：两阶段职责与真实导出入口。</strong><span>实线为主要张量流，橙色虚线为阶段边界；全部模块与数字来自论文或固定源码，本文原创重绘。</span></p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>张量/资产</th><th>具体形状或尺寸</th><th>可训练性与去向</th></tr></thead><tbody>
+    <tr><td>参考 RGB / mask</td><td>[1,3,256,256] / [1,1,256,256]</td><td>固定监督，不是网络 batch 的多对象样本</td></tr>
+    <tr><td>高斯属性</td><td>所有首维均为 N，N 随增密改变</td><td>Adam 参数；坐标、颜色、尺度、旋转、不透明度</td></tr>
+    <tr><td>novel images</td><td>[B,3,H,H]，H∈{128,256,512}</td><td>保留到 VAE 与光栅化器的梯度</td></tr>
+    <tr><td>SD / Zero123 latents</td><td>典型 [B,4,64,64] / [B,4,32,32]</td><td>SDS 的回归输入；UNet 被隔离</td></tr>
+    <tr><td>密度网格</td><td>[128,128,128]</td><td>no_grad 查询；不从图像反传</td></tr>
+    <tr><td>粗贴图</td><td>[1024,1024,3]，另 count[H,W,1]</td><td>烘焙时无梯度，由 26 视图累计</td></tr>
+    <tr><td><code>raw_albedo</code></td><td>[H,W,3]</td><td>阶段 2 的 logit 参数；sigmoid 后为颜色</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="doc-block" id="gaussian-parameters-init">
+  <h2>3. GaussianModel：每种参数的形状、激活与均匀初始化</h2>
+  <p>第 i 个高斯中心 xᵢ∈R³，存储的 log-scale ℓᵢ 经 exp 得正尺度 sᵢ；四元数 qᵢ 归一化后形成旋转 R；opacity logit oᵢ 经 sigmoid 得 αᵢ。若球谐最高阶为 degree，系数总数 K=(degree+1)²，DC（零阶、 diffuse 基色）存为 <code>[N,1,3]</code>，其余为 <code>[N,K−1,3]</code>。顺序是“高斯、系数、RGB”，不是常见的 <code>[N,3,K]</code>；<code>get_features</code> 在系数维拼成 <code>[N,K,3]</code>。</p>
+  <div class="math-scroll"><div class="math">s=exp(ℓ)，α=sigmoid(o)，R=Rot(q/‖q‖)，Σ=(RS)(RS)ᵀ=RS²Rᵀ<span class="equation-number">(1)</span></div></div>
+  <p>Σ 对称且半正定；正尺度使它正定。log 参数化避免非法负尺度，sigmoid 把不透明度限制在 (0,1)，四元数则必须防零范数。默认 <code>sh_degree=0</code>，K=1，rest 是 <code>[N,0,3]</code>；<code>prepare_train</code> 还直接把 <code>active_sh_degree=max_sh_degree</code>，取消原 3DGS 随训练渐进升阶。这既符合论文“只建简单漫反射色”，也减少每点属性；代价是视角相关高光通常被烘成固定颜色。</p>
+  <div class="code-block"><span class="code-label">官方源码节选（excerpt） · <a class="file-ref" href="https://github.com/dreamgaussian/dreamgaussian/blob/69a3c7065d580da124dc0bf2e9a21cd3b7973b35/gs_renderer.py#L689-L709">gs_renderer.py:689–709</a> · 球内采样与 DC 初始化</span><pre><code>phis = np.random.random((num_pts,)) * 2 * np.pi
+costheta = np.random.random((num_pts,)) * 2 - 1
+thetas = np.arccos(costheta)
+mu = np.random.random((num_pts,))
+radius = radius * np.cbrt(mu)
+x = radius * np.sin(thetas) * np.cos(phis)
+y = radius * np.sin(thetas) * np.sin(phis)
+z = radius * np.cos(thetas)
+xyz = np.stack((x, y, z), axis=1)
+shs = np.random.random((num_pts, 3)) / 255.0
+pcd = BasicPointCloud(points=xyz, colors=SH2RGB(shs),
+                      normals=np.zeros((num_pts, 3)))
+self.gaussians.create_from_pcd(pcd, 10)</code></pre></div>
+  <p>方向用 cosθ 在 [−1,1] 均匀采样，避免向两极聚集；体积元 dV=r²sinθ dr dθ dφ，因此 r=R·U<sup>1/3</sup>，不是 R·U。后者使小半径体积被过少采样、点过密地挤向球面。以 N=5000、R=0.5 为例，总体积 4πR³/3≈0.5236，平均每点“分配体积”约 1.047×10⁻⁴；<code>num_pts=5000</code>、<code>opacity=0.1</code>（存储为 logit 0.1≈−2.197），灰度近零的 SH 经 SH2RGB 加 0.5 后约 0.5。初始尺度由 simple-knn 最近邻距离而不是论文的“unit scaling”字面直接设 1，这是论文概括与固定实现的又一细节差异。</p>
+</section>
+
+<section class="doc-block" id="camera-and-rasterizer">
+  <h2>4. 相机与主 renderer：同一个 c2w，为什么要经过两套约定</h2>
+  <p><code>orbit_camera(elevation, azimuth, radius)</code> 先求世界系相机位置：x=r cos(e)sin(a)、y=−r sin(e)、z=r cos(e)cos(a)，再 <code>look_at</code> 得 camera-to-world（c2w）[4,4]。默认单图 radius=2、文本=2.5，fovy=49.1°；训练方位 hor∈[−180,180)，ver 通常覆盖 [−30,30] 并加输入 elevation，另用边界避免超过 ±80°。</p>
+  <p><code>MiniCam</code> 接收 NeRF/OpenGL 风格 c2w，先 <code>w2c=inv(c2w)</code>，再翻转 w2c 的第 1、2 行旋转和前三行平移符号，适配 3DGS 光栅化器；矩阵转置供列向量约定。投影由 tan(fov/2)、near/far 构成，<code>full_proj_transform=world_view_transform @ projection_matrix</code>。<code>camera_center=-c2w[:3,3]</code> 则是该 fork 的特殊约定，不应按通用相机公式擅自改写。阶段二则直接用 <code>OrbitCamera.perspective</code> 的 OpenGL 透视矩阵，经 <code>inv(pose)</code> 变到相机空间后交 nvdiffrast。</p>
+  <div class="code-block"><span class="code-label">官方源码节选（excerpt） · <a class="file-ref" href="https://github.com/dreamgaussian/dreamgaussian/blob/69a3c7065d580da124dc0bf2e9a21cd3b7973b35/gs_renderer.py#L645-L670">gs_renderer.py:645–670</a> 与 <a class="file-ref" href="https://github.com/dreamgaussian/dreamgaussian/blob/69a3c7065d580da124dc0bf2e9a21cd3b7973b35/gs_renderer.py#L745-L809">745–809</a> · 坐标变换到 CUDA 光栅化</span><pre><code>w2c = np.linalg.inv(c2w)
+w2c[1:3, :3] *= -1
+w2c[:3, 3] *= -1
+self.world_view_transform = torch.tensor(w2c).transpose(0, 1).cuda()
+self.projection_matrix = getProjectionMatrix(
+    znear, zfar, fovX=self.FoVx, fovY=self.FoVy).transpose(0, 1).cuda()
+self.full_proj_transform = self.world_view_transform @ self.projection_matrix
+self.camera_center = -torch.tensor(c2w[:3, 3]).cuda()
+
+raster_settings = GaussianRasterizationSettings(
+    image_height=int(viewpoint_camera.image_height),
+    image_width=int(viewpoint_camera.image_width),
+    tanfovx=tanfovx, tanfovy=tanfovy, bg=bg_color,
+    scale_modifier=scaling_modifier,
+    viewmatrix=viewpoint_camera.world_view_transform,
+    projmatrix=viewpoint_camera.full_proj_transform,
+    sh_degree=self.gaussians.active_sh_degree,
+    campos=viewpoint_camera.camera_center,
+    prefiltered=False, debug=False)
+rendered_image, radii, rendered_depth, rendered_alpha = GaussianRasterizer(
+    raster_settings=raster_settings)(means3D=means3D, means2D=means2D,
+    shs=shs, colors_precomp=colors_precomp, opacities=opacity,
+    scales=scales, rotations=rotations, cov3D_precomp=cov3D_precomp)</code></pre></div>
+  <p>渲染不是“神经网络解码一张图”：CUDA 扩展负责投影、tile、可见性、深度排序和 alpha 合成，返回 RGB[3,H,W]、depth、alpha、radii[N]。像素颜色可写成 C=Σᵢcᵢaᵢ∏ⱼ&lt;ᵢ(1−aⱼ)+(T·bg)，其中连乘是透射率。代码保留 <code>screenspace_points</code> 的梯度供 densify；坐标、FOV 或 RGB/RGBA 任一约定错了，SDS 仍可能降低 loss，却在错误视角/颜色空间里学出伪三维。</p>
+</section>
+
+<section class="doc-block" id="sds-derivation">
+  <h2>5. 从扩散加噪到 SDS：为什么 target 减 grad 等于论文的更新方向</h2>
+  <p>设渲染器 g<sub>Θ</sub>(p) 产生 RGB，VAE 编码为 z₀；扩散前向加噪为 z<sub>t</sub>=√ᾱ<sub>t</sub>z₀+√(1−ᾱ<sub>t</sub>)ε，ε∼N(0,I)。UNet ε<sub>φ</sub>(z<sub>t</sub>,t,c) 估计所加噪声，c 是文本 embedding，或参考图像与相对相机 Δp。论文 SDS 不是要求对 UNet 参数 φ 求导，而直接把噪声残差当作图像方向的建议：</p>
+  <div class="math-scroll"><div class="math">∇<sub>Θ</sub>L<sub>SDS</sub>=E<sub>t,p,ε</sub>[w(t)(ε<sub>φ</sub>(z<sub>t</sub>,t,c)−ε)·∂z₀/∂Θ]<br>w(t)=1−ᾱ<sub>t</sub>；t=clip(round((1−r)1000),20,980)，r=step/iters<span class="equation-number">(2)</span></div></div>
+  <p>CFG（classifier-free guidance）把条件和无条件预测合并为 ε̂=ε<sub>u</sub>+s(ε<sub>c</sub>−ε<sub>u</sub>)。SD 的默认 s=100、Zero123 为 5，是固定实现事实而非通用最优；过大 s 可能强化过饱和。线性 timestep annealing 使训练早期 t 大、形状先受全局语义牵引，后期 t 小、更多关注细节；这与每步都从 [20,980] 均匀取 t 不同。</p>
+  <div class="code-block"><span class="code-label">官方源码节选（excerpt） · <a class="file-ref" href="https://github.com/dreamgaussian/dreamgaussian/blob/69a3c7065d580da124dc0bf2e9a21cd3b7973b35/guidance/sd_utils.py#L153-L205">guidance/sd_utils.py:153–205</a> · 梯度载体是一个人为构造的 MSE</span><pre><code>pred_rgb_512 = F.interpolate(pred_rgb, (512, 512),
+                             mode="bilinear", align_corners=False)
+latents = self.encode_imgs(pred_rgb_512)  # requires grad through VAE
+with torch.no_grad():
+    if step_ratio is not None:
+        t = np.round((1 - step_ratio) * self.num_train_timesteps)
+        t = t.clip(self.min_step, self.max_step)
+        t = torch.full((batch_size,), t, dtype=torch.long, device=self.device)
+    w = (1 - self.alphas[t]).view(batch_size, 1, 1, 1)
+    noise = torch.randn_like(latents)
+    latents_noisy = self.scheduler.add_noise(latents, noise, t)
+    noise_pred = self.unet(latent_model_input, tt,
+                           encoder_hidden_states=embeddings).sample
+    noise_pred_cond, noise_pred_uncond = noise_pred.chunk(2)
+    noise_pred = noise_pred_uncond + guidance_scale * (
+        noise_pred_cond - noise_pred_uncond)
+    grad = torch.nan_to_num(w * (noise_pred - noise))
+target = (latents - grad).detach()
+loss = 0.5 * F.mse_loss(latents.float(), target,
+                        reduction="sum") / latents.shape[0]</code></pre></div>
+  <p>令 g=w(ε̂−ε)、T=sg(z−g)，单个 latent 的 L=½‖z−T‖²。则 ∂L/∂z=z−T=g，与式(2) 的局部梯度一致；外层 <code>loss.backward()</code> 继续乘 ∂z/∂Θ。这不是找到了一个真实标量 SDS loss 再普通求导，而是用回归损失<strong>装载指定梯度</strong>。Zero123 对应行没有除 batch，但默认 B=1 时数值相同。</p>
+  <p>梯度路径要分开看：latents 在 <code>no_grad</code> 之外由 VAE encoder 计算，故 VAE/render 的计算图存在；UNet 推理在 <code>no_grad</code> 内，目标又 <code>detach()</code>，所以 UNet 和 target 都不反传。梯度回到 latents，经 VAE encoder 到 RGB，再经光栅化器到 Θ。扩散权重并未训练，VAE 参数也不需要 optimizer；有计算图不等于参数被更新。每步只取一个 t、一次 UNet 噪声预测，因此称单步 SDS，而非从纯噪声完整采样来构造每一步监督。</p>
+</section>
+
+<section class="doc-block" id="stage1-training">
+  <h2>6. main.py 训练循环：参考视图、随机视图与真实分辨率调度</h2>
+  <p>调用链是 <code>__main__ → GUI(opt) → GUI.train(opt.iters) → prepare_train → 500×train_step</code>。prepare 建立 Adam，按输入是否非空和 lambda 是否大于零选择 SD/Zero123，缓存文本或图像 embedding；不是每步重新加载模型。单图已知视图在 ref_size=256 上渲染，RGB MSE 权重为 10000r，alpha MSE 权重为 1000r；默认 warmup_rgb_loss=True，故从接近 0 线性升温，符合论文从 0 到 10⁴、10³ 的描述。</p>
+  <div class="code-block"><span class="code-label">官方源码节选（excerpt） · <a class="file-ref" href="https://github.com/dreamgaussian/dreamgaussian/blob/69a3c7065d580da124dc0bf2e9a21cd3b7973b35/main.py#L182-L275">main.py:182–275</a> · 一次迭代的完整监督骨架</span><pre><code>self.step += 1
+step_ratio = min(1, self.step / self.opt.iters)
+self.renderer.gaussians.update_learning_rate(self.step)
+loss = 0
+if self.input_img_torch is not None and not self.opt.imagedream:
+    out = self.renderer.render(self.fixed_cam)
+    image = out["image"].unsqueeze(0)       # [1,3,256,256]
+    loss += 10000 * step_ratio * F.mse_loss(image, self.input_img_torch)
+    mask = out["alpha"].unsqueeze(0)        # [1,1,256,256]
+    loss += 1000 * step_ratio * F.mse_loss(mask, self.input_mask_torch)
+
+render_resolution = 128 if step_ratio &lt; 0.3 else (256 if step_ratio &lt; 0.6 else 512)
+for _ in range(self.opt.batch_size):
+    ver = np.random.randint(min_ver, max_ver)
+    hor = np.random.randint(-180, 180)
+    pose = orbit_camera(self.opt.elevation + ver, hor, self.opt.radius)
+    cur_cam = MiniCam(pose, render_resolution, render_resolution,
+                      self.cam.fovy, self.cam.fovx, self.cam.near, self.cam.far)
+    bg_color = torch.tensor([1,1,1] if np.random.rand() &gt; self.opt.invert_bg_prob
+                            else [0,0,0], device="cuda")
+    images.append(self.renderer.render(cur_cam, bg_color=bg_color)["image"].unsqueeze(0))
+images = torch.cat(images, dim=0)
+loss += self.opt.lambda_zero123 * self.guidance_zero123.train_step(
+    images, vers, hors, radii, step_ratio=step_ratio,
+    default_elevation=self.opt.elevation)
+loss.backward()
+self.optimizer.step()
+self.optimizer.zero_grad()</code></pre></div>
+  <p>r&lt;0.3 时 128，0.3≤r&lt;0.6 时 256，此后 512；500 步对应约 149 步、150 步、201 步（首步 r=1/500）。<strong>论文正文写 64→512，而固定代码没有 64 渲染档</strong>，应如实报告版本差异。随机 novel views 先逐个渲染、再 cat 为手工 batch；背景以 invert_bg_prob=0.5 的概率取白，否则黑。MVDream/ImageDream 的每个随机基准视角还加 90°、180°、270°，组成四视图，并让 fixed front 使用 azimuth=90，这和普通 Zero123 配置不是同一条件接口。</p>
+  <p>形状追踪例：B=1、r=0.2 时 images=[1,3,128,128]，SD 分支插值为 [1,3,512,512]，VAE 得 [1,4,64,64]；Zero123 则插值 256、latent=[1,4,32,32]。UNet 为 CFG 把 latent 与条件各复制两份，输出仍拆分回 B；SDS target 与 latent 同形，loss 是标量，reference loss 与 guidance loss 相加后才统一 backward。若用 MVDream，B=4，四视图共享一次优化。</p>
+</section>
+
+<section class="doc-block" id="densify-prune-optimizer">
+  <h2>7. 增密与剪枝：几何变化必须同步 Adam 的“行”</h2>
+  <p>从 density_start_iter=100 起，渲染后累计可见点屏幕梯度的二维范数和出现次数；每 100 步 densify_and_prune。默认 density_end_iter=3000 并不表示主循环有 3000 步——配置 iters=500，所以实际只在 100、200、300、400、500 步进入。opacity_reset_interval=700，同样在这 500 步内不会触发。</p>
+  <p>设平均屏幕梯度 ḡᵢ，小点阈值 max(sᵢ)≤percent_dense·extent=0.01×4，高梯度小点被 clone；大点条件相反，采样两个新位置并缩小尺度后 split，再删除原大点。随后删除 α&lt;min_opacity=0.01、屏幕半径&gt;1，或 max(s)&gt;0.1·extent 的点。extent=4 用于主循环，最后一次单独 <code>prune(..., extent=1, max_screen_size=1)</code>，所以世界尺度过大的删除阈值从 0.4 变为 0.1。</p>
+  <div class="code-block"><span class="code-label">官方源码节选（excerpt） · <a class="file-ref" href="https://github.com/dreamgaussian/dreamgaussian/blob/69a3c7065d580da124dc0bf2e9a21cd3b7973b35/gs_renderer.py#L479-L553">gs_renderer.py:479–553</a> 与 <a class="file-ref" href="https://github.com/dreamgaussian/dreamgaussian/blob/69a3c7065d580da124dc0bf2e9a21cd3b7973b35/gs_renderer.py#L597-L620">597–620</a> · 属性、动量与统计同步</span><pre><code># prune：同一 bool mask 筛参数及 Adam 一、二阶矩
+stored_state["exp_avg"] = stored_state["exp_avg"][mask]
+stored_state["exp_avg_sq"] = stored_state["exp_avg_sq"][mask]
+group["params"][0] = nn.Parameter(group["params"][0][mask].requires_grad_(True))
+# clone/split 新增行：旧动量保留，新行动量置零
+stored_state["exp_avg"] = torch.cat(
+    (stored_state["exp_avg"], torch.zeros_like(extension_tensor)), dim=0)
+stored_state["exp_avg_sq"] = torch.cat(
+    (stored_state["exp_avg_sq"], torch.zeros_like(extension_tensor)), dim=0)
+group["params"][0] = nn.Parameter(torch.cat(
+    (group["params"][0], extension_tensor), dim=0).requires_grad_(True))
+# 六组参数都通过相同 postfix 更新，再重置统计
+self._xyz = optimizable_tensors["xyz"]
+self._features_dc = optimizable_tensors["f_dc"]
+self._features_rest = optimizable_tensors["f_rest"]
+self._opacity = optimizable_tensors["opacity"]
+self._scaling = optimizable_tensors["scaling"]
+self._rotation = optimizable_tensors["rotation"]
+
+self.densify_and_clone(grads, max_grad, extent)
+self.densify_and_split(grads, max_grad, extent)
+prune_mask = (self.get_opacity &lt; min_opacity).squeeze()
+big_points_ws = self.get_scaling.max(dim=1).values &gt; 0.1 * extent
+self.prune_points(prune_mask | (self.max_radii2D &gt; max_screen_size) | big_points_ws)</code></pre></div>
+  <p>这一步的本质不是“点云 list 增删”那么简单。Adam 为每个参数行保存 exp_avg、exp_avg_sq；若 xyz 从 N 变成 N+K 而 opacity 仍 N，下次光栅化直接报形状错；若全部属性变了但动量未筛，旧点 i 的历史动量会施加到另一个物体位置，产生隐蔽漂移。clone 复制所有属性；split 的 q、颜色、opacity 也复制，新 xyz 来自旋转后的高斯位移，新 log-scale=log(s/(0.8Nsplit))。附录文字称 image 梯度阈值 0.5、max scale 0.05，而 image.yaml 实际 densify_grad_threshold=0.01、percent_dense·extent=0.04；不可混写成一套数值。</p>
+</section>
+
+<section class="doc-block" id="density-field-extraction">
+  <h2>8. 网格几何从哪里来：协方差密度场，而非渲染图像的轮廓</h2>
+  <p>阶段一末尾 <code>save_model('geo+tex')</code> 调 <code>GaussianModel.extract_mesh</code>，后者在 no_grad 下构造三维标量场。先删 α≤0.005 的高斯；对剩余中心求轴对齐包围盒，center=(min+max)/2，scale=1.8/max(range)，把中心和标准差同时归一化。旋转不需随整体平移/各向同性缩放改变。Σ 取六个独立分量，逆矩阵用解析式计算。</p>
+  <div class="math-scroll"><div class="math">d(x)=Σ<sub>i∈局部候选</sub>αᵢ exp[−½(x−xᵢ)ᵀΣᵢ⁻¹(x−xᵢ)]<span class="equation-number">(3)</span></div></div>
+  <p>这是不透明度加权的高斯核和，不是把 α 当占率做布尔 OR，也不是带 (2π)<sup>−3/2</sup>|Σ|<sup>−1/2</sup> 的归一化概率密度。每个高斯在中心贡献 α，离中心按 Mahalanobis 距离指数衰减，多个高斯可以相加超过 1。以球形 Σ=s²I 为例，d(x)=αexp(−‖Δ‖²/(2s²))；单点在中心恰好 α，阈值 1 将永远提不出该点，必须多点重叠或其他 α 条件才可能越过。</p>
+  <div class="code-block"><span class="code-label">官方源码节选（excerpt） · <a class="file-ref" href="https://github.com/dreamgaussian/dreamgaussian/blob/69a3c7065d580da124dc0bf2e9a21cd3b7973b35/gs_renderer.py#L218-L290">gs_renderer.py:218–290</a> 与 <a class="file-ref" href="https://github.com/dreamgaussian/dreamgaussian/blob/69a3c7065d580da124dc0bf2e9a21cd3b7973b35/gs_renderer.py#L296-L321">296–321</a> · 分块查询与 Marching Cubes</span><pre><code>mask = (self.get_opacity &gt; 0.005).squeeze(1)
+opacities, xyzs, stds = self.get_opacity[mask], self.get_xyz[mask], self.get_scaling[mask]
+mn, mx = xyzs.amin(0), xyzs.amax(0)
+self.center = (mn + mx) / 2
+self.scale = 1.8 / (mx - mn).amax().item()
+xyzs = (xyzs - self.center) * self.scale
+stds = stds * self.scale
+covs = self.covariance_activation(stds, 1, self._rotation[mask])
+block_size = 2 / num_blocks                 # num_blocks=16
+split_size = resolution // num_blocks       # 128 // 16 = 8
+for xi, xs in enumerate(X):                 # X/Y/Z 各 16 段，每段 8 点
+    for yi, ys in enumerate(Y):
+        for zi, zs in enumerate(Z):
+            pts = torch.cat([xx.reshape(-1,1), yy.reshape(-1,1),
+                             zz.reshape(-1,1)], dim=-1).to(device)  # [512,3]
+            vmin, vmax = pts.amin(0), pts.amax(0)
+            vmin -= block_size * relax_ratio
+            vmax += block_size * relax_ratio
+            mask = (xyzs &lt; vmax).all(-1) &amp; (xyzs &gt; vmin).all(-1)
+            g_pts = pts.unsqueeze(1) - mask_xyzs.unsqueeze(0)        # [512,L,3]
+            # 每 1024 个高斯分批，weight=exp(-1/2 ΔᵀΣ⁻¹Δ)，再乘 opacity 求和
+occ = self.extract_fields(resolution).detach().cpu().numpy()
+vertices, triangles = mcubes.marching_cubes(occ, density_thresh)    # 默认 1
+vertices = vertices / (resolution - 1.0) * 2 - 1
+vertices = vertices / self.scale + self.center.detach().cpu().numpy()
+vertices, triangles = clean_mesh(vertices, triangles, remesh=True, remesh_size=0.015)
+if decimate_target &gt; 0 and triangles.shape[0] &gt; decimate_target:
+    vertices, triangles = decimate_mesh(vertices, triangles, decimate_target)</code></pre></div>
+  <p>16³ 个 block，每块 8³=512 个格点，恰好覆盖 128³；高斯以 1024 个为一批，避免 [512,L,3] 和协方差广播一次吃满显存。Marching Cubes 查 d=1 的等值面，将索引映回 [−1,1]，再逆归一化回原始单位。随后 pymeshlab 删除未引用/重复/退化面、小连通分量，修非流形，按 0.015 平均边长重网格，面数超 10⁵ 时做 quadric edge collapse decimation。它输出真正顶点和三角面，而不是“把 RGB 深度图邻接成三角网”。</p>
+</section>
+
+<section class="doc-block" id="density-approximation-limits">
+  <h2>9. 分块近似的边界：中心剔除、尺度单位与阈值都不是免费午餐</h2>
+  <p><code>relax_ratio=1.5</code> 把 block 的实际采样 AABB 向两侧各扩 0.125，因为 block_size=0.125；但它只按<strong>高斯中心是否落进扩张盒</strong>筛选，并不精确计算椭球与块的相交。高斯理论支承无限，长尾被必然截断；更实际的问题是，一个中心在块外、主轴很大的高斯可能本应显著影响块内，却被完全漏掉。注释直接假设最大尺寸小于 relax_ratio×block_size，这不是对任意训练结果的数学保证。</p>
+  <p>密度阈值 1 也没有跨尺度不变性。若把世界单位从米改成厘米，中心和 s 同乘 k，Mahalanobis 距离不变，核函数值不变，故<em>单纯均匀缩放</em>本身不改变 d；但若固定世界窗口、改变对象占窗口比例，或改变每体素容纳的粒子数、opacity、scale 初始化，等值面都会变。密度还有 N 个核求和的量纲/离散化依赖，不能称“概率占率”。threshold 太高会收缩、断裂和出洞，太低会鼓包、连出雾壳；128³ 格距在归一化空间为 2/127≈0.01575，小于此尺度的结构容易消失或被重网格抹平。</p>
+  <div class="doc-note"><p><strong>调试应分三层：</strong>先看过滤后 N 与 scale 分布，再保存原始 occ 的 min/max/分位数和块和，最后才调 density_thresh；不要看到空 OBJ 就反复修改 SDS。若怀疑 tile 截断，可放大 relax_ratio 或改为“中心距离＋保守半径”的块相交测试，对比总密度，而不是只让画面变厚。</p></div>
+  <p>与“对每像素反投影深度再融合”相比，这里能直接从任意空间位置查核和，也保留背面隐含结构；与“把所有高斯对所有 128³ 点求值”相比，中心 culling 大幅省算力，但牺牲严格全局性。替代方案可使用截断半径、区间树或精确 ellipsoid-AABB 相交；这些会更稳或更省，却不是该固定提交的算法。</p>
+</section>
+
+<section class="doc-block" id="texture-baking">
+  <h2>10. 26 视图贴图烘焙：多视角累积到 UV，不是只投一个正面</h2>
+  <p>粗 mesh 先由 xatlas 展开 UV；同一三维顶点位于 chart 接缝时可以有不同 UV，因此 <code>auto_uv</code> 还 remap v/f，使 OBJ/GLB 导出不丢接缝信息。烘焙分配 albedo[1024,1024,3] 和计数 cnt[1024,1024,1]。视角为 elevation 0°、−45°、45° 各 8 个方位，加 −89.9°、89.9° 顶底，共 3×8+2=26；方位顺序是 0、45、−45、90、−90、135、−135、180。</p>
+  <p>每个视图先用高斯 renderer 得 512² RGB；<strong>另外</strong>用 nvdiffrast 光栅化 mesh，得到每个像素命中的 UV、alpha 和插值法线。normal 旋回相机朝向，viewcos 是相机 z 分量；仅保留 alpha&gt;0 且 viewcos&gt;0.5 的像素，排轮廓附近掠射角和背面不稳定色。这里“颜色反投影”是沿已求交的表面点、借助 UV 把 RGB 写到纹理，<em>不是几何反向投影重建顶点</em>。</p>
+  <div class="code-block"><span class="code-label">官方源码节选（excerpt） · <a class="file-ref" href="https://github.com/dreamgaussian/dreamgaussian/blob/69a3c7065d580da124dc0bf2e9a21cd3b7973b35/main.py#L464-L535">main.py:464–535</a> 与 <a class="file-ref" href="https://github.com/dreamgaussian/dreamgaussian/blob/69a3c7065d580da124dc0bf2e9a21cd3b7973b35/grid_put.py#L129-L159">grid_put.py:129–159</a> · 首次覆盖和累计均值</span><pre><code>uvs, _ = dr.interpolate(mesh.vt.unsqueeze(0), rast, mesh.ft)
+normal, _ = dr.interpolate(mesh.vn.unsqueeze(0).contiguous(), rast, mesh.fn)
+rot_normal = safe_normalize(normal[0]) @ pose[:3, :3]
+viewcos = rot_normal[..., [2]]
+mask = ((alpha &gt; 0) &amp; (viewcos &gt; 0.5)).view(-1)
+uvs = uvs.view(-1, 2).clamp(0, 1)[mask]
+rgbs = rgbs.view(3, -1).permute(1, 0)[mask].contiguous()
+cur_albedo, cur_cnt = mipmap_linear_grid_put_2d(
+    h, w, uvs[..., [1, 0]] * 2 - 1, rgbs,
+    min_resolution=256, return_count=True)
+# 外层只向“此前没计数”的 texel 写；当前视图内仍有加权累计
+mask = cnt.squeeze(-1) &lt; 0.1
+albedo[mask] += cur_albedo[mask]
+cnt[mask] += cur_cnt[mask]
+# 26 视图结束后：albedo = albedo / cnt
+# mipmap_linear_grid_put_2d：每个较低分辨率只填当前仍为空的位置
+mask = (count.squeeze(-1) == 0)
+cur_result, cur_count = linear_grid_put_2d(cur_H, cur_W, coords, values, True)
+result[mask] += F.interpolate(cur_result.permute(2,0,1)[None],
+                              (H,W), mode="bilinear", align_corners=False)[0].permute(1,2,0)[mask]
+count[mask] += F.interpolate(cur_count.view(1,1,cur_H,cur_W),
+                             (H,W), mode="bilinear", align_corners=False).view(H,W,1)[mask]
+cur_H //= 2
+cur_W //= 2</code></pre></div>
+  <p>双线性 put 将 UV 样本按四个权 w₀₀=(1−h)(1−w) 等散布到邻近 texel，并同时累计权重。mipmap 版从 1024 逐级降到 512、256，每级只补当前 count=0 的洞，再插值回原尺寸；返回未除计数的和。外层 cnt&lt;0.1 实现“先前未覆盖才收这个视图”，所以视图顺序会影响覆盖，不是所有 26 视图无条件平均。最后 cnt&gt;0 处才 albedo/=cnt。</p>
+  <p>剩余 texel 用 binary_dilation 扩 32 像素，只在已有覆盖区外扩；search_region 取覆盖 mask 经 3 次 erosion 后留下的边界带，KD-tree 最近邻复制颜色。它不是扩散模型 inpainting，也不保证跨 chart 连续；远景遮挡、viewcos 被滤掉的窄面仍可能形成空洞或 seam。</p>
+</section>
+
+<section class="doc-block" id="mesh-differentiable-render">
+  <h2>11. 阶段二的 UV 链：nvdiffrast 如何把像素误差送回 raw_albedo</h2>
+  <p><code>mesh_renderer.Renderer</code> 加载 coarse mesh，把 albedo 先 clamp 再转 logit，得到可训练 <code>raw_albedo</code>；另建 v_offsets，但只有 <code>train_geo=True</code> 才加入 optimizer。默认 image.yaml 为 False，所以 mesh.v 原样使用，raw_albedo 以 texture_lr=0.2 进入 Adam。<strong>“UV 空间细化”在默认配置中不是继续改几何。</strong></p>
+  <div class="code-block"><span class="code-label">官方源码节选（excerpt） · <a class="file-ref" href="https://github.com/dreamgaussian/dreamgaussian/blob/69a3c7065d580da124dc0bf2e9a21cd3b7973b35/mesh_renderer.py#L79-L152">mesh_renderer.py:79–152</a> · 三角形—UV—mipmap—抗锯齿链</span><pre><code>v = self.mesh.v + self.v_offsets if self.opt.train_geo else self.mesh.v
+v_cam = torch.matmul(F.pad(v, (0,1), value=1.0),
+                     torch.inverse(pose).T).float().unsqueeze(0)
+v_clip = v_cam @ proj.T
+rast, rast_db = dr.rasterize(self.glctx, v_clip, self.mesh.f, (h, w))
+alpha = (rast[0, ..., 3:] &gt; 0).float()
+texc, texc_db = dr.interpolate(self.mesh.vt.unsqueeze(0).contiguous(),
+                               rast, self.mesh.ft, rast_db=rast_db,
+                               diff_attrs="all")
+albedo = dr.texture(self.raw_albedo.unsqueeze(0), texc,
+                    uv_da=texc_db, filter_mode="linear-mipmap-linear")
+albedo = torch.sigmoid(albedo)
+normal = safe_normalize(dr.interpolate(
+    vn.unsqueeze(0).contiguous(), rast, self.mesh.fn)[0])
+viewcos = (normal @ pose[:3, :3])[..., [2]]
+albedo = dr.antialias(albedo, rast, v_clip, self.mesh.f).squeeze(0)
+albedo = alpha * albedo + (1 - alpha) * bg_color
+if ssaa != 1:
+    albedo = scale_img_hwc(albedo, (h0, w0))
+results.update(image=albedo.clamp(0,1), alpha=alpha,
+               depth=depth, normal=(normal+1)/2, viewcos=viewcos)</code></pre></div>
+  <p>输入顶点 [V,3] 变齐次 [1,V,4]，rast 给出 [1,H,W,4] 的 barycentric/triangle id；texc 为 [1,H,W,2]，texc_db 是屏幕空间 UV 导数，决定 mipmap 层级。dr.texture 输出 [1,H,W,3]，sigmoid 限制颜色，再 antialias、白底合成，最终 [H,W,3]。像素 MSE 的梯度经 texture sampling 散回 raw_albedo；固定几何时 v 没有 offset 求和分支，法线也直接读 mesh.vn。</p>
+  <p>SSAA 因子在 0.125 到 2 间随机，实际 <code>min(2,max(0.125,2*random))</code>；高分辨率会向上取整到 8 的倍数，再双线性缩回目标。这里包含放大和缩小，不应把 ssaa 一律叫“两倍超采样”。论文概括 mesh 渲染随机 128–1024；当前 main2 的 novel view 固定 512，参考为 ref_size=256，随机 ssaa 只产生内部分辨率变化，所以也不能逐字当成 128–1024 的实现。</p>
+</section>
+
+<section class="doc-block" id="image-space-refine">
+  <h2>12. 关键细化：guidance.refine 生成目标，MSE 优化贴图，不是继续 latent SDS</h2>
+  <p>直接对 UV 继续 SDS，会让梯度经多个 mipmap 层累积成过饱和色块。DreamGaussian 改为每步先把当前 coarse render 部分加噪，再做若干 DDIM 去噪，得到更像合理照片的 refined image；随后把 refined image 固定为目标，以普通像素 MSE 拉回贴图。强度从 0.8 线性增至 0.95，公式为 strength=0.8+0.15r；strength 越大，改动越自由，也越容易偏离参考身份。</p>
+  <div class="math-scroll"><div class="math">I<sub>fine</sub><sup>p</sup>=DDIM<sub>φ</sub>(AddNoise(VAE(I<sub>coarse</sub><sup>p</sup>),t<sub>start</sub>),c)，t<sub>start</sub>=⌊50·strength⌋<br>L=‖I<sub>coarse</sub><sup>p</sup>−sg[I<sub>fine</sub><sup>p</sup>]‖²<span class="equation-number">(4)</span></div></div>
+  <div class="code-block"><span class="code-label">官方源码节选（excerpt） · <a class="file-ref" href="https://github.com/dreamgaussian/dreamgaussian/blob/69a3c7065d580da124dc0bf2e9a21cd3b7973b35/main2.py#L239-L263">main2.py:239–263</a> 与 <a class="file-ref" href="https://github.com/dreamgaussian/dreamgaussian/blob/69a3c7065d580da124dc0bf2e9a21cd3b7973b35/guidance/zero123_utils.py#L75-L118">guidance/zero123_utils.py:75–118</a> · 多步去噪目标与固定几何贴图更新</span><pre><code>strength = step_ratio * 0.15 + 0.8
+refined_images = self.guidance_zero123.refine(
+    images, vers, hors, radii, strength=strength,
+    default_elevation=self.opt.elevation).float()
+refined_images = F.interpolate(refined_images,
+    (render_resolution, render_resolution), mode="bilinear", align_corners=False)
+loss += self.opt.lambda_zero123 * F.mse_loss(images, refined_images)
+loss.backward()
+self.optimizer.step()                 # 默认只含 raw_albedo
+self.optimizer.zero_grad()
+
+# Zero123.refine，默认 steps=50、guidance_scale=5，整个函数 no_grad
+self.scheduler.set_timesteps(steps)
+init_step = int(steps * strength)
+latents = self.encode_imgs(F.interpolate(pred_rgb, (256,256)).to(self.dtype))
+latents = self.scheduler.add_noise(latents, torch.randn_like(latents),
+                                   self.scheduler.timesteps[init_step])
+for t in self.scheduler.timesteps[init_step:]:
+    x_in = torch.cat([latents] * 2)
+    noise_pred = self.unet(torch.cat([x_in, vae_emb], dim=1),
+                           t_in, encoder_hidden_states=cc_emb).sample
+    noise_pred_cond, noise_pred_uncond = noise_pred.chunk(2)
+    noise_pred = noise_pred_uncond + guidance_scale * (
+        noise_pred_cond - noise_pred_uncond)
+    latents = self.scheduler.step(noise_pred, t, latents).prev_sample
+imgs = self.decode_latents(latents)    # [B,3,256,256]</code></pre></div>
+  <p>默认 50 个调度步，但只从 init_step 开始去噪：r=0.02 时 strength=.803、init_step=40，剩约 10 步；末期 strength=.95、init_step=47，剩约 3 步。并非每训练步恒做 50 次 UNet；也不能伪称本文测过其耗时。SD refine 插值 512、latent 64²、CFG 默认 100，Zero123 为 256、latent 32²、CFG=5。两者 refine 都有 @torch.no_grad，因此 MSE 的梯度只走 images 这一侧，不进入扩散模型。</p>
+  <p>单图参考分支与阶段一不同：main2 使用 <code>valid_mask=(alpha&gt;0)&amp;(viewcos&gt;0.5)</code>，再 MSE(image×mask, reference×mask)。<strong>没有独立 1000×alpha loss，也没有阶段一的 10000 系数</strong>。这与论文“仍应用参考视图 RGBA loss”的概括不完全一致，必须按固定代码理解。main2 不增密、不重提 mesh，最后 export_mesh 将 sigmoid(raw_albedo) 写回并导出。</p>
+</section>
+
+<section class="doc-block" id="call-chain-and-usage">
+  <h2>13. 从命令到文件：完整调用链、预处理与导出检查</h2>
+  <p>以下是官方 README 的操作方式，<strong>本文只抄录和解释，未执行</strong>。process.py 用 rembg 去背，按前景 bounding box 居中并留 20% 边界，保存 256² RGBA；若主程序收到无 alpha 图也会 rembg，但显式预处理便于检查遮罩。图到 3D 用 image.yaml，文本用 text.yaml；两阶段须保持同一 save_path/outdir 和兼容条件配置。</p>
+  <div class="code-block"><span class="code-label">官方 README 命令（非本地执行） · <a class="file-ref" href="https://github.com/dreamgaussian/dreamgaussian/blob/69a3c7065d580da124dc0bf2e9a21cd3b7973b35/readme.md#L55-L95">readme.md:55–95</a> · 逐对象训练与导出</span><pre><code># 单图预处理：去背、居中、RGBA
+python process.py data/name.jpg --size 256
+# 阶段 1：500 步，同时保存 Gaussian PLY 和 coarse textured mesh
+python main.py --config configs/image.yaml input=data/name_rgba.png save_path=name
+# 阶段 2：自动找 logs/name_mesh.obj，50 步细化 albedo
+python main2.py --config configs/image.yaml input=data/name_rgba.png save_path=name
+# 文本：SD 为论文主体，可选 text_mv.yaml 是后续 MVDream 扩展
+python main.py --config configs/text.yaml prompt="a photo of an icecream" save_path=icecream
+python main2.py --config configs/text.yaml prompt="a photo of an icecream" save_path=icecream
+# 可选显式 coarse mesh / GLB；不是一次前向推理接口
+python main2.py --config configs/image.yaml input=data/name_rgba.png save_path=name mesh=logs/name_mesh.obj mesh_format=glb</code></pre></div>
+  <p>源码级调用链一：<code>main.py:__main__ → GUI.train → prepare_train/train_step → gs_renderer.Renderer.render → GaussianRasterizer</code>；循环结束先 final prune，再 <code>save_model('model')</code> 保存 Gaussian PLY，<code>save_model('geo+tex') → extract_mesh/extract_fields → clean_mesh/decimate → mesh.auto_uv/auto_normal → 26×(Gaussian render + dr.rasterize + mipmap_linear_grid_put_2d) → mesh.write</code>。因此 README 的 coarse_mesh 已经带纹理。</p>
+  <p>调用链二：<code>main2.py:__main__ → 自动定位 mesh → mesh_renderer.Renderer(opt) → GUI.train → prepare_train/train_step → mesh_renderer.render → dr.rasterize/interpolate/texture</code>；然后 <code>guidance.refine → MSE(image, refined_images) → raw_albedo → export_mesh</code>。推理/导出期不需要再优化高斯；但“用导出的 OBJ 在新视角渲染”与“给新输入生成 3D”是两件事，后者仍需要重新跑逐对象优化。</p>
+  <p>配置边界：<code>image.yaml</code> 是 lambda_zero123=1、lambda_sd=0、num_pts=5000、start=100、interval=100；<code>text.yaml</code> 相反、radius=2.5、interval=50，尽管 num_pts 当前仍 5000，论文文本段却写 1000。Stable-Zero123 用 image_sai.yaml 并换 camera embedding、关闭 warmup；MVDream 用 text_mv.yaml 一次四视图；ImageDream 用 imagedream.yaml，图像＋文本条件且跳过独立 fixed reference 分支。不能给 Zero123 随便传文本 embedding，也不能把 MVDream 的 [4B,...] 当普通 SD batch。</p>
+</section>
+
+<section class="doc-block" id="experiments-and-ablation">
+  <h2>14. 实验怎样读：两分钟、10×、CLIP 分数各自有什么条件</h2>
+  <h3>14.1 时间、显存与比较对象</h3>
+  <p>论文所有实验在 NVIDIA V100 16GB 测量，作者称实际所需显存少于 8GB。单图两阶段各约 1 分钟，共约 2 分钟；文本因 SD 的 512² 成本，每阶段约 2 分钟。第一阶段 500 步、第二阶段 50 步。所谓约 10×加速是相对<em>同类逐对象优化方法</em>：表中 Zero-1-to-3 为 20 分钟，Zero-1-to-3* 加 mesh fine-tuning 为 30 分钟；One-2-3-45 为 45 秒、Shap-E 27 秒，显然不能用“10×”声称比一次前向方法也快 10 倍。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>方法</th><th>类型</th><th>CLIP-Similarity ↑</th><th>作者报告时间 ↓</th></tr></thead><tbody>
+    <tr><td>One-2-3-45</td><td>一次前向</td><td>0.594</td><td>45 秒</td></tr>
+    <tr><td>Zero-1-to-3</td><td>优化</td><td>0.647</td><td>20 分钟</td></tr>
+    <tr><td>Zero-1-to-3*</td><td>优化＋mesh 细化</td><td><strong>0.778</strong></td><td>30 分钟</td></tr>
+    <tr><td>DreamGaussian Stage 1 Only</td><td>优化</td><td>0.678</td><td>1 分钟</td></tr>
+    <tr><td>DreamGaussian full</td><td>两阶段优化</td><td>0.738</td><td>2 分钟</td></tr>
+  </tbody></table></div>
+  <h3>14.2 指标协议与消融能支持什么结论</h3>
+  <p>0.678→0.738 支持“第二阶段提升 CLIP 相似度”，但 full 仍低于 Zero-1-to-3* 的 0.778，不能写“所有指标最好”。评测用 30 张收集图像，每模型渲染 8 个零 elevation、均匀方位的视图，以指定 laion CLIP-ViT-bigG-14 checkpoint 对参考图计算相似度并跨视图平均。它测的是图像语义相似，不等于几何误差、物理材质正确性或人工偏好。用户研究则 60 人、900 个有效评分，full 的参考一致性 4.31、总体质量 3.92，也不能与 CLIP 混为同一指标。</p>
+  <p>图 7 消融分别去掉周期 densification、线性 timestep annealing、参考视图 loss，作者观察到更模糊/不准确的形状，并影响后续细化；附录图 9 在 MVDream 设置另示 timestep annealing 的合理形状收益。这些是设计证据，不是“任一超参全局最优”的证明。合理设计理由是：densify 提供局部自由度，t 退火先大结构后细节，参考项固定已知正面；若移除，SDS 的视角歧义更难约束。</p>
+</section>
+
+<section class="doc-block" id="failure-debugging">
+  <h2>15. 失败模式与定位清单：先找在哪条数据流，再调参</h2>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>症状</th><th>可能原因与证据定位</th><th>可执行排查</th></tr></thead><tbody>
+    <tr><td>Janus 多面、背面模糊</td><td>SDS 每视角语义不一致、单图背面无观测；论文明确承认</td><td>固定方位做 360° 联系表；区分几何双面与仅贴图模糊。附录指出 MVDream 可缓解多面但不根治</td></tr>
+    <tr><td>过饱和、色块、光照烘死</td><td>高 CFG/SDS 歧义；UV 直接 SDS 经 mipmap；SH=0 且无 BRDF</td><td>比较 stage1、烘焙后、refine 后同一视角；检查 strength 和 CFG，别把高光当可重打光材质</td></tr>
+    <tr><td>空 mesh、洞、厚壳、悬浮碎片</td><td>d 非占率；threshold 尺度依赖；中心 culling 截断大高斯；清理删小连通域</td><td>记录过滤后 N、occ 分位数、每块候选 L；再查 relax_ratio、threshold、clean_mesh，不仅看 OBJ</td></tr>
+    <tr><td>NaN / Inf</td><td>零四元数 normalize、Σ 近奇异；密度解析逆矩阵；大梯度</td><td>逐属性 torch.isfinite，查 ‖q‖、尺度 exp、Σ 行列式；grad 已 nan_to_num 不代表几何必安全</td></tr>
+    <tr><td>densify 后错位/漂移</td><td>参数首维变了而 Adam state 或统计未用同 mask/同扩展顺序</td><td>每个 iteration 断言六属性 N 一致，exp_avg 形状一致，xyz_gradient_accum/denom/max_radii2D 同步</td></tr>
+    <tr><td>颜色反了、参考项异常</td><td>OpenCV BGR/BGRA 与 RGB/RGBA；白底 alpha 合成；UV 的 v 翻转</td><td>保存 input_img/mask 中间图；检查 process.py 输出四通道、load_input 白底、OBJ write 的 1−v</td></tr>
+    <tr><td>物体翻面、比例错</td><td>elevation/azimuth 单位、c2w/w2c、FoVx/FoVy、OpenGL/NeRF 转换混用</td><td>固定相机测试轴方向；核对 MiniCam 的两次转置和 sign flip，不能用另一渲染器矩阵直接替换</td></tr>
+    <tr><td>OpenGL/EGL、CUDA OOM</td><td>nvdiffrast GL context；[512,L,3] 广播；高分辨率 SD</td><td>README 建议 force_cuda_rast=True；缩小 batch/分辨率/高斯批；区分编译失败与显存不足</td></tr>
+    <tr><td>UV seam、漏面、mipmap 色块</td><td>chart 边界；viewcos&gt;.5 滤掠射面；粗级补洞和图像编辑跨视图不一致</td><td>可视化 UV/count/viewcos；检查空洞最近邻，不只提高 texture_size；降低 strength 防身份改变</td></tr>
+    <tr><td>阶段二行为与预期相反</td><td>把 text.yaml 与 image.yaml 混用，或以为 train_geo 默认开启、阶段二仍 SDS</td><td>打印 lambda、mvdream/imagedream/stable_zero123、train_geo；确认 optimizer 只含 raw_albedo，目标来自 refine</td></tr>
+  </tbody></table></div>
+  <p>推荐最小定位顺序：先用保存的 Gaussian PLY 检查固定相机，再跳过 SDS 只测 reference loss；然后单独提密度场、烘焙，最后接 main2。这样能知道问题来自条件/相机、几何、UV 覆盖还是扩散编辑。若一开始同时改模型、视角、阈值和 strength，即使结果变好也无法归因。</p>
+</section>
+
+<section class="doc-block" id="teaching-tests">
+  <h2>16. 可运行的教学数学与单元测试：不加载大模型也能验证核心不变量</h2>
+  <h3>16.1 从概率体积元到梯度恒等式</h3>
+  <p>球内均匀采样若取 r=RU，则半径小于 a 的概率 P(r&lt;a)=a/R，而体积占比应为 (a/R)³；取 r=RU<sup>1/3</sup> 后，P(r&lt;a)=P(U&lt;(a/R)³)=(a/R)³，正好匹配。测试用内半球体积占比 1/8 检查，不是以“看起来随机”为准。协方差测试利用 Σ=RS²Rᵀ 的特征值就是 s²；密度平移测试要求点与中心同加 v 后 Δ 不变，因此 d 不变。这比只断言数值有限更能发现坐标错位。</p>
+  <h3>16.2 非官方完整实现与测试</h3>
+  <p>下面是一份<strong>非官方、NumPy 教学实现</strong>，覆盖球内体积均匀性、协方差正定与平移不变量、SDS 构造梯度的恒等式、双线性 put 权重守恒和 tile 中心剔除。它只验证数学，不替代 PyTorch/CUDA 官方模型。本文环境无 PyTorch/CUDA；已用本机 NumPy 执行同内容测试，6 组断言通过，未声称官方模型测试通过。</p>
+  <div class="code-block"><span class="code-label">教学实现与单元测试 · 非官方源码 · 完整可运行（NumPy）</span><pre><code>import numpy as np
+
+def sample_ball(n, radius=0.5, seed=7):
+    rng = np.random.default_rng(seed)
+    u = rng.random((n, 3))
+    z, phi, radial = 2*u[:, 0]-1, 2*np.pi*u[:, 1], radius*np.cbrt(u[:, 2])
+    xy = np.sqrt(1-z*z)
+    return np.stack([radial*xy*np.cos(phi), radial*xy*np.sin(phi),
+                     radial*z], axis=1)
+
+def covariance(log_scale, quaternion):
+    s = np.exp(log_scale)
+    q = quaternion / np.linalg.norm(quaternion)
+    w, x, y, z = q
+    R = np.array([[1-2*(y*y+z*z), 2*(x*y-w*z), 2*(x*z+w*y)],
+                  [2*(x*y+w*z), 1-2*(x*x+z*z), 2*(y*z-w*x)],
+                  [2*(x*z-w*y), 2*(y*z+w*x), 1-2*(x*x+y*y)]])
+    return (R * s) @ (R * s).T
+
+def density(points, centers, covariances, opacities):
+    delta = points[:, None, :] - centers[None, :, :]
+    inv = np.linalg.inv(covariances)
+    mahal = np.einsum("nmi,mij,nmj-&gt;nm", delta, inv, delta)
+    return (opacities[None, :] * np.exp(-0.5*mahal)).sum(axis=1)
+
+def teaching_sds_gradient(z, noise_prediction, noise, alpha_bar):
+    # 仅演示 target=(z-grad).detach() 的解析梯度，不调用 UNet。
+    grad = (1-alpha_bar) * (noise_prediction-noise)
+    target = z-grad
+    return z-target, grad                 # d[.5(z-target)^2]/dz 与 SDS grad
+
+def bilinear_put(size, coords, values):
+    # coords 为 [-1,1] 的 (row,column)；返回未归一化颜色和计数。
+    ij = (coords*0.5+0.5)*(size-1)
+    base = np.clip(np.floor(ij).astype(int), 0, size-2)
+    frac = ij-base
+    out, count = np.zeros((size, size, 3)), np.zeros((size, size, 1))
+    for dr, dc in [(0,0), (0,1), (1,0), (1,1)]:
+        # 复制列视图，避免 *= 原地改写 frac 导致后续角点重复相乘。
+        weight = ((1-frac[:, 0]) if dr == 0 else frac[:, 0]).copy()
+        weight *= ((1-frac[:, 1]) if dc == 0 else frac[:, 1])
+        # 逐样本累加一维通道，避免多维高级索引的歧义，语义同官方 scatter_add_。
+        for k in range(len(values)):
+            out[base[k, 0]+dr, base[k, 1]+dc, :] += values[k]*weight[k]
+            count[base[k, 0]+dr, base[k, 1]+dc, 0] += weight[k]
+    return out, count
+
+def test_all():
+    p = sample_ball(200000)
+    assert np.max(np.linalg.norm(p, axis=1)) &lt;= 0.5
+    # r&lt;.25 占球体积 (0.25/0.5)^3=1/8；大样本检查体积而非点间距。
+    assert abs(np.mean(np.linalg.norm(p, axis=1)&lt;0.25)-0.125) &lt; 0.002
+    cov = covariance(np.log([0.3,0.2,0.1]), np.array([1.,.2,.3,.4]))
+    assert np.all(np.linalg.eigvalsh(cov) &gt; 0)
+    points = np.array([[0.2,-0.3,0.1], [0.8,0.1,-0.2]])
+    shift = np.array([2.,-1.,3.])
+    d0 = density(points, np.zeros((1,3)), cov[None], np.array([.7]))
+    d1 = density(points+shift, shift[None], cov[None], np.array([.7]))
+    np.testing.assert_allclose(d0, d1, atol=1e-12)
+    z, eps_hat = np.array([1.,-2.]), np.array([.4,.1])
+    eps, alpha_bar = np.array([.2,-.3]), .6
+    autograd_equivalent, sds = teaching_sds_gradient(z, eps_hat, eps, alpha_bar)
+    np.testing.assert_allclose(autograd_equivalent, sds)
+    np.testing.assert_allclose(sds, .4*np.array([.2,.4]))
+    values = np.array([[1.,0.,0.], [0.,1.,0.]])
+    out, count = bilinear_put(8, np.array([[-.3,.2],[.4,-.1]]), values)
+    np.testing.assert_allclose(count.sum(), 2.0, atol=1e-12)
+    np.testing.assert_allclose(out.sum(axis=2), count[..., 0], atol=1e-12)
+    # 四权代数恒和 1，即使越界也成立；但越界会有负权，所以官方主调用先 clamp。
+    for coord in [[0.,0.], [1.,1.], [1.5,0.]]:
+        _, checked_count = bilinear_put(8, np.array([coord]), values[:1])
+        np.testing.assert_allclose(checked_count.sum(), 1.0)
+    # 块中心剔除不是椭球相交：中心在外但支承伸入块内的点会漏算。
+    block = np.array([[0.,0.,0.]])
+    center = np.array([[.3,0.,0.]])
+    assert np.any(density(block, center, cov[None], np.array([1.])) &gt; 0)
+    assert not np.any((center &gt;= -.1).all(1) &amp; (center &lt;= .1).all(1))
+    print("teaching invariant groups passed; no official model was run")
+
+if __name__ == "__main__":
+    test_all()</code></pre></div>
+  <p>另应给官方复现补参数化测试：N=2、degree=0/3 时 rest 形状应为 [2,0,3]/[2,15,3]；同一 mask prune 后所有属性与 Adam state 首维一致；MiniCam 的 c2w 旋转轴用已知点验证；固定 v_offsets 时 raw_albedo 是 optimizer 唯一参数。密度测试还可比较“中心剔除”与全量求和，量化跨块大高斯误差；双线性/mipmap put 则检查总 count、重复覆盖、空洞首次覆盖，而不是只看渲染截图。</p>
+  <div class="doc-warning"><strong>边界不变量与教学代码自检：</strong>linear_grid_put_2d 虽将 indices_00 夹到 H−2/W−2，四个权重仍恒有 (1−h)(1−w)+(1−h)w+h(1−w)+hw=1；越界风险是负权重而非总和衰减，main.py 已先把 UV clamp 到 [0,1]。本文教学测试断言内部、角落和越界输入的总 count 均为 1，并单独检查颜色与计数一致。编写测试时还修正了 frac 列视图被 *= 原地修改的问题，避免把教学实现 bug 误判成官方问题。</div>
+</section>
+
+<section class="doc-block" id="sources-and-evidence">
+  <h2>17. 来源、依赖边界与复现清单</h2>
+  <h3>17.1 四类证据如何分工</h3>
+  <p><strong>原论文：</strong><a href="https://arxiv.org/html/2309.16653v2">arXiv:2309.16653v2 全文及附录</a>，支撑任务定义、式(1)–(6)、64→512 的论文描述、实验表格、局限与消融。公式在本文按代码需要重排编号，不与原式号一一相同。</p>
+  <p><strong>固定官方源码：</strong><a href="https://github.com/dreamgaussian/dreamgaussian/tree/69a3c7065d580da124dc0bf2e9a21cd3b7973b35">69a3c706…</a> 中的 <a href="https://github.com/dreamgaussian/dreamgaussian/blob/69a3c7065d580da124dc0bf2e9a21cd3b7973b35/main.py">main.py</a>、<a href="https://github.com/dreamgaussian/dreamgaussian/blob/69a3c7065d580da124dc0bf2e9a21cd3b7973b35/main2.py">main2.py</a>、<a href="https://github.com/dreamgaussian/dreamgaussian/blob/69a3c7065d580da124dc0bf2e9a21cd3b7973b35/gs_renderer.py">gs_renderer.py</a>、<a href="https://github.com/dreamgaussian/dreamgaussian/blob/69a3c7065d580da124dc0bf2e9a21cd3b7973b35/mesh_renderer.py">mesh_renderer.py</a>、<a href="https://github.com/dreamgaussian/dreamgaussian/blob/69a3c7065d580da124dc0bf2e9a21cd3b7973b35/grid_put.py">grid_put.py</a>、<a href="https://github.com/dreamgaussian/dreamgaussian/blob/69a3c7065d580da124dc0bf2e9a21cd3b7973b35/cam_utils.py">cam_utils.py</a>、mesh/mesh_utils、guidance 和 configs。正文所有行号链接均指向此提交；五核心文件的字节比对是快照身份的直接证据。</p>
+  <p><strong>官方 README/项目页：</strong><a href="https://github.com/dreamgaussian/dreamgaussian/blob/69a3c7065d580da124dc0bf2e9a21cd3b7973b35/readme.md">README</a> 提供命令、环境、坐标说明和扩展发布日期；<a href="https://dreamgaussian.github.io/">项目页</a> 是作者展示入口。本文未把 Colab/Gradio 第三方包装当核心实现。依赖边界：高斯光栅化来自修改版 diff-gaussian-rasterization，UV 来自 xatlas，mesh 处理来自 pymeshlab，UV 可微光栅化来自 nvdiffrast，SD/Zero123 pipeline 来自 diffusers/对应模型；本文仅读到官方调用接口，不将依赖内部伪称为 DreamGaussian 自写。</p>
+  <h3>17.2 发布前的最短验收路径</h3>
+  <ul class="checklist"><li>固定 commit，并保存 ZIP 哈希和核心文件比对；不能仅用“main 最新版”。</li><li>检查 process 后 alpha、白底和居中，先渲染参考相机，再做随机 novel views。</li><li>断言六类高斯属性与 Adam state 的首维同步；记录每次 densify 前后 N。</li><li>保存 occ、count、viewcos 和 coarse albedo，再运行 main2，逐阶段比较同相机结果。</li><li>分别在 Blender/查看器验证 OBJ/GLB 的 UV、法线、接缝与颜色；区分可编辑资产和 3DGS 播放文件。</li></ul>
+  <p><strong>教学边界：</strong>第 16 节 NumPy 函数及测试是本文为核对数学而写，非官方源码；图解也是依据证据原创重绘。复现时应先锁定 commit/依赖与 CUDA，再核对输入 RGBA、相机轴、张量形状、论文—代码差异和导出文件；本文没有执行安装、训练、推理、浏览器内模型、论文 benchmark 或速度/显存测量，因此没有任何“本地达到两分钟/0.738”的暗示。</p>
+</section>
+</main>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const nav = document.querySelector('.toc-rail');
+  const targets = [...document.querySelectorAll('section[id]')].filter(
+    section => !section.classList.contains('no-toc') && section.querySelector(':scope > h2')
+  );
+  const title = document.createElement('div');
+  title.className = 'toc-title';
+  title.textContent = document.body.dataset.toc || '本文目录';
+  const links = targets.map(target => {
+    const a = document.createElement('a');
+    a.href = '#' + target.id;
+    a.dataset.target = target.id;
+    a.textContent = target.querySelector(':scope > h2').textContent.trim();
+    a.title = a.textContent;
+    a.setAttribute('aria-label', a.textContent);
+    return a;
+  });
+  if (nav) nav.replaceChildren(title, ...links);
+  const setActive = id => links.forEach(a => a.classList.toggle('active', a.dataset.target === id));
+  if (targets[0]) setActive(targets[0].id);
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries.filter(e => e.isIntersecting).sort(
+        (a,b) => Math.abs(a.boundingClientRect.top)-Math.abs(b.boundingClientRect.top))[0];
+      if (visible) setActive(visible.target.id);
+    }, {rootMargin:'-12% 0px -68% 0px',threshold:.01});
+    targets.forEach(t => observer.observe(t));
+  }
+  const fallback = text => {
+    const area = document.createElement('textarea');
+    area.value = text; area.style.position='fixed'; area.style.opacity='0';
+    document.body.appendChild(area); area.select(); document.execCommand('copy'); area.remove();
+  };
+  document.querySelectorAll('.code-block').forEach(block => {
+    const code = block.querySelector('pre code'); if (!code) return;
+    const button = document.createElement('button');
+    button.type='button'; button.className='copy-code'; button.textContent='复制';
+    block.appendChild(button);
+    button.addEventListener('click', async () => {
+      try {
+        if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(code.innerText);
+        else fallback(code.innerText);
+        button.textContent='已复制';
+      } catch (_) {
+        try { fallback(code.innerText); button.textContent='已复制'; }
+        catch (_) { button.textContent='复制失败'; }
+      }
+      setTimeout(() => button.textContent='复制',1600);
+    });
+  });
+});
+</script>
+</body></html>
