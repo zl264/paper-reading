@@ -1,0 +1,1186 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Gaussian Grouping：开放场景三维分组与局部编辑｜深度精读</title><style>
+:root {
+  --page: #ffffff;
+  --ink: #2f302d;
+  --muted: #6b7280;
+  --faint: #9aa1ad;
+  --line: #e6e8ec;
+  --line-strong: #d4d8df;
+  --soft: #f7f8fa;
+  --soft-2: #f1f4f7;
+  --accent: #2563eb;
+  --teal: #0f766e;
+  --rose: #b83f58;
+  --gold: #b7791f;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--page);
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.72;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+.doc-page {
+  width: calc(100% - 284px);
+  max-width: none;
+  margin: 0 0 0 284px;
+  padding: 56px 56px 80px;
+}
+
+.doc-title {
+  margin-bottom: 32px;
+}
+
+.doc-title h1 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 36px;
+  line-height: 1.18;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+
+.doc-subtitle {
+  margin: 18px 0 0;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1.7;
+}
+
+.doc-block {
+  margin: 36px 0;
+  scroll-margin-top: 28px;
+}
+
+.doc-block h2,
+.doc-chart h2,
+.doc-table h2,
+.doc-diagram h2 {
+  margin: 0 0 12px;
+  color: var(--ink);
+  font-size: 23px;
+  line-height: 1.35;
+  font-weight: 620;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+
+.doc-block p,
+.doc-chart p,
+.doc-table p,
+.doc-diagram p {
+  margin: 10px 0 16px;
+  color: #4b5059;
+  text-wrap: pretty;
+}
+
+.doc-block ul,
+.doc-block ol {
+  margin: 10px 0 0;
+  padding-left: 24px;
+}
+
+.doc-block li {
+  margin: 8px 0;
+}
+
+.doc-block strong,
+.doc-callout strong,
+.doc-note strong {
+  color: var(--ink);
+  font-weight: 620;
+}
+
+.doc-callout {
+  margin: 28px 0 34px;
+  padding: 16px 18px;
+  border: 1px solid #dfe5e2;
+  border-radius: 16px;
+  background: #f7faf8;
+}
+
+.doc-callout p {
+  margin: 6px 0 0;
+  color: #46534f;
+}
+
+.doc-note {
+  margin: 22px 0;
+  padding: 13px 15px;
+  border-left: 3px solid var(--line-strong);
+  border-radius: 0 16px 16px 0;
+  background: var(--soft);
+  color: #535a66;
+}
+
+.doc-note p {
+  margin: 0;
+}
+
+.doc-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 30px 0 42px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.doc-metric {
+  min-width: 0;
+  padding: 16px 17px;
+}
+
+.doc-metric + .doc-metric {
+  border-left: 1px solid var(--line);
+}
+
+.doc-metric span {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.doc-metric strong {
+  display: block;
+  margin: 6px 0 3px;
+  color: var(--ink);
+  font-size: 23px;
+  line-height: 1.18;
+  font-weight: 640;
+}
+
+.doc-metric small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.doc-chart,
+.doc-table,
+.doc-diagram {
+  margin: 46px 0;
+  scroll-margin-top: 28px;
+}
+
+.chart-frame,
+.table-frame,
+.diagram-frame {
+  position: relative;
+  margin-top: 18px;
+}
+
+.mermaid-frame {
+  width: fit-content;
+  max-width: 100%;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.mermaid {
+  margin: 0;
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+
+.mermaid svg {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+}
+
+.diagram-zoom-trigger {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 1px 2px rgba(32, 33, 36, 0.04);
+  opacity: 0;
+  transition: opacity 140ms ease, color 140ms ease, background 140ms ease;
+}
+
+.lucide-icon {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  pointer-events: none;
+}
+
+.mermaid-frame:hover .diagram-zoom-trigger,
+.mermaid-frame:focus-within .diagram-zoom-trigger {
+  opacity: 1;
+}
+
+.diagram-zoom-trigger:hover,
+.diagram-zoom-trigger:focus-visible {
+  background: #fff;
+  color: var(--ink);
+  outline: none;
+}
+
+.diagram-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: none;
+  padding: 34px;
+  background: rgba(25, 28, 34, 0.62);
+}
+
+.diagram-lightbox.open {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.diagram-lightbox-panel {
+  position: relative;
+  width: min(1120px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 22px 60px rgba(15, 23, 42, 0.28);
+  padding: 28px;
+}
+
+.diagram-lightbox-content {
+  min-width: 880px;
+  padding-top: 6px;
+}
+
+.diagram-lightbox-content svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.diagram-lightbox-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+}
+
+.diagram-lightbox-close:hover,
+.diagram-lightbox-close:focus-visible {
+  background: var(--soft);
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-menu {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.chart-frame:hover .chart-menu,
+.chart-frame:focus-within .chart-menu {
+  opacity: 1;
+}
+
+.chart-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 1px 2px rgba(32, 33, 36, 0.04);
+}
+
+.chart-menu-trigger span {
+  display: block;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.chart-menu-trigger:hover,
+.chart-menu-trigger:focus-visible {
+  background: #fff;
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-menu-popover {
+  display: none;
+  position: absolute;
+  right: 0;
+  top: 34px;
+  width: 156px;
+  padding: 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 8px 18px rgba(32, 33, 36, 0.12);
+}
+
+.chart-menu:hover .chart-menu-popover,
+.chart-menu:focus-within .chart-menu-popover {
+  display: block;
+}
+
+.chart-menu-popover button {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+
+.chart-menu-popover button.active,
+.chart-menu-popover button:hover,
+.chart-menu-popover button:focus-visible {
+  background: var(--soft-2);
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-canvas {
+  width: 100%;
+  height: 390px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.figure-caption {
+  margin-top: 9px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.48;
+}
+
+.figure-caption strong {
+  display: block;
+  color: #343941;
+  font-weight: 620;
+}
+
+.figure-caption span {
+  display: block;
+  margin-top: 2px;
+}
+
+.table-scroll {
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.doc-data-table {
+  width: auto;
+  min-width: 0;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.doc-data-table th,
+.doc-data-table td {
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.doc-data-table th {
+  background: var(--soft);
+  color: #566173;
+  font-weight: 620;
+}
+
+.doc-data-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.doc-data-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.diagram-flow {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto 1fr;
+  gap: 10px;
+  align-items: stretch;
+  min-width: 640px;
+}
+
+.diagram-node {
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.diagram-node strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--ink);
+  font-weight: 620;
+}
+
+.diagram-node span {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.diagram-arrow {
+  display: flex;
+  align-items: center;
+  color: var(--faint);
+  font-size: 22px;
+}
+
+.doc-sources {
+  margin-top: 48px;
+  padding-top: 4px;
+}
+
+.source-links {
+  margin: 16px 0 0;
+  padding-left: 22px;
+  color: #535a66;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.source-links li {
+  margin: 7px 0;
+}
+
+.toc-rail {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 10;
+  width: 284px;
+  padding: 28px 18px 40px;
+  overflow-y: auto;
+  border-right: 1px solid #e3e4ec;
+  background: #ffffff;
+}
+
+.toc-title {
+  padding: 0 10px 14px;
+  color: #4636c4;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: .5px;
+}
+
+.toc-rail a {
+  display: block;
+  margin: 1px 0;
+  padding: 5px 10px;
+  border-left: 3px solid transparent;
+  border-radius: 7px;
+  color: #5a6070;
+  font-size: 13.5px;
+  line-height: 1.45;
+  text-decoration: none;
+  transition: all .15s ease;
+}
+
+.toc-rail a:hover {
+  background: #eeecfc;
+  color: #5845e6;
+  text-decoration: none;
+}
+
+.toc-rail a.active {
+  border-left-color: #5845e6;
+  background: #eeecfc;
+  color: #4636c4;
+  font-weight: 600;
+}
+
+@media (max-width: 1180px) {
+  .toc-rail {
+    display: none;
+  }
+
+  .doc-page {
+    width: 100%;
+    margin-left: 0;
+    padding: 40px 22px 60px;
+  }
+}
+
+@media (max-width: 820px) {
+  .doc-page {
+    width: 100%;
+    padding-top: 44px;
+  }
+
+  .doc-title h1 {
+    font-size: 30px;
+  }
+
+  .doc-subtitle {
+    font-size: 16px;
+  }
+
+  .doc-metrics {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .doc-metric:nth-child(odd) {
+    border-left: 0;
+  }
+
+  .doc-metric:nth-child(n + 3) {
+    border-top: 1px solid var(--line);
+  }
+
+  .chart-canvas {
+    height: 360px;
+  }
+
+  .diagram-lightbox {
+    padding: 18px;
+  }
+
+  .diagram-lightbox-panel {
+    width: calc(100vw - 24px);
+    max-height: calc(100vh - 24px);
+    padding: 22px;
+  }
+
+  .diagram-lightbox-content {
+    min-width: 760px;
+  }
+}
+
+@media (max-width: 560px) {
+  .doc-page {
+    width: 100%;
+  }
+
+  .doc-title h1 {
+    font-size: 27px;
+  }
+
+  .doc-block h2,
+  .doc-chart h2,
+  .doc-table h2,
+  .doc-diagram h2 {
+    font-size: 21px;
+  }
+
+  .doc-metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .doc-metric,
+  .doc-metric + .doc-metric {
+    border-left: 0;
+  }
+
+  .doc-metric + .doc-metric {
+    border-top: 1px solid var(--line);
+  }
+
+  .chart-canvas {
+    height: 320px;
+  }
+}
+
+  
+
+    .doc-page { --code-bg: #151922; }
+    .doc-block h3 { margin: 32px 0 10px; color: var(--ink); font-size: 19px; line-height: 1.45; }
+    .doc-block h4 { margin: 23px 0 8px; color: var(--ink); font-size: 16px; }
+    .doc-block li { color: #4b5059; }
+    .lead { font-size: 17px; line-height: 1.85; }
+    .reading-note { margin-top: 22px; color: var(--muted); font-size: 14px; }
+    .math-scroll { width: fit-content; max-width: 100%; margin: 15px 0 20px; overflow-x: auto; border-left: 3px solid #dce5f3; background: #f8fafc; border-radius: 0 10px 10px 0; }
+    .math { width: max-content; min-width: 0; padding: 13px 16px; color: #27364a; font-family: "Cambria Math", "STIX Two Math", Cambria, serif; font-size: 17px; line-height: 1.75; white-space: nowrap; }
+    .mi { font-family: "Cambria Math", "STIX Two Math", Cambria, serif; white-space: nowrap; }
+    .math small { color: var(--muted); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; white-space: normal; }
+    .code-block { position: relative; width: fit-content; max-width: 100%; margin: 18px 0 24px; overflow: hidden; border: 1px solid #242b38; border-radius: 14px; background: var(--code-bg); }
+    .code-block pre { max-width: 100%; margin: 0; padding: 48px 20px 20px; overflow: auto; color: #e5e7eb; font-size: 13px; line-height: 1.65; tab-size: 4; }
+    .code-block code { font-family: "Cascadia Code", "SFMono-Regular", Consolas, "Liberation Mono", monospace; }
+    .code-label { position: absolute; top: 12px; left: 18px; z-index: 1; max-width: calc(100% - 100px); overflow: hidden; color: #9aa4b2; font-size: 12px; letter-spacing: .025em; text-overflow: ellipsis; white-space: nowrap; }
+    .copy-code { position: absolute; top: 8px; right: 9px; z-index: 2; padding: 4px 9px; border: 1px solid #3a4352; border-radius: 7px; background: #202633; color: #cbd5e1; font: inherit; font-size: 12px; cursor: pointer; }
+    .copy-code:hover, .copy-code:focus-visible { background: #2a3343; color: #fff; outline: none; }
+    .algorithm { width: fit-content; max-width: 100%; margin: 18px 0; padding: 16px 18px; border: 1px solid var(--line); border-radius: 14px; background: #fbfcfd; }
+    .algorithm ol { margin: 8px 0 0; padding-left: 22px; }
+    .algorithm li { margin: 7px 0; color: #4b5059; }
+    .doc-data-table code, .doc-block p code, .doc-block li code, .doc-note code, .doc-callout code, .doc-sources code { padding: 2px 5px; border-radius: 5px; background: #f1f4f7; color: #334155; font-family: "Cascadia Code", Consolas, monospace; font-size: .88em; overflow-wrap: anywhere; }
+    .code-block code { padding: 0; background: transparent; color: inherit; }
+    .file-ref { display: inline-block; margin: -8px 0 20px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+    .file-ref a { color: #526d8c; }
+    .checklist { list-style: none; padding-left: 0 !important; }
+    .checklist li { position: relative; padding-left: 25px; }
+    .checklist li::before { content: "✓"; position: absolute; left: 0; color: var(--teal); font-weight: 700; }
+    .doc-sources li { margin: 10px 0; overflow-wrap: anywhere; }
+    .source-scope { color: var(--muted); font-size: 14px; }
+    .equation-number { float: right; color: var(--faint); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+    .no-toc { scroll-margin-top: 28px; }
+    .tree { white-space: pre; }
+    @media (max-width: 560px) {
+      .doc-block h3 { font-size: 17px; }
+      .math { font-size: 15px; padding: 12px 13px; }
+      .code-block pre { font-size: 12px; padding-left: 15px; padding-right: 15px; }
+      .lead { font-size: 16px; }
+    }
+    @media print {
+      .copy-code, .toc-rail { display: none !important; }
+      .code-block { break-inside: avoid; }
+      .math-scroll { overflow: visible; }
+    }
+  
+.doc-page{max-width:1520px}.doc-block h3{margin:30px 0 10px;color:var(--ink);font-size:19px;line-height:1.45}.lead{font-size:17px;line-height:1.85}.reading-note{margin-top:20px;color:var(--muted);font-size:14px;overflow-wrap:anywhere}.paper-nav,.paper-meta{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px;font-size:13px}.paper-nav a,.paper-meta a,.paper-meta span{padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:#526071}.paper-meta a{color:var(--accent)}.math-scroll{width:fit-content;max-width:100%;margin:15px 0 20px;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;border-radius:0 10px 10px 0}.math{width:max-content;padding:13px 16px;color:#27364a;font-family:"Cambria Math","STIX Two Math",Cambria,serif;font-size:17px;line-height:1.75;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0 24px;overflow:hidden;border:1px solid #242b38;border-radius:14px;background:#151922}.code-block pre{max-width:100%;max-height:680px;margin:0;padding:48px 20px 20px;overflow:auto;color:#e5e7eb;font-size:13px;line-height:1.65;tab-size:4}.code-block code{font-family:"Cascadia Code",Consolas,monospace}.code-label{position:absolute;top:12px;left:18px;max-width:calc(100% - 100px);overflow:hidden;color:#9aa4b2;font-size:12px;text-overflow:ellipsis;white-space:nowrap}.copy-code{position:absolute;top:8px;right:9px;padding:4px 9px;border:1px solid #3a4352;border-radius:7px;background:#202633;color:#cbd5e1;font:inherit;font-size:12px;cursor:pointer}.doc-warning{margin:22px 0;padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;color:#5b4b2f}.table-frame,.table-scroll{width:100%;max-width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:#fff}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.45}.doc-data-table th,.doc-data-table td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.doc-data-table th{background:var(--soft);color:#566173}.diagram-frame{padding:18px}.figure-svg{display:block;width:100%;height:auto;min-width:620px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}.svg-title{fill:#2f302d;font-size:16px;font-weight:600}.svg-small{fill:#5c6470;font-size:12px}.figure-caption{margin-top:9px;color:var(--muted);font-size:14px}.figure-caption strong,.figure-caption span{display:block}.file-ref{display:inline-block;margin:-8px 0 20px;color:#526d8c;font-size:13px;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0!important}.checklist li{position:relative;padding-left:25px;margin:8px 0}.checklist li::before{content:"✓";position:absolute;left:0;color:#0f766e}.doc-sources li{margin:10px 0;overflow-wrap:anywhere}.toc-rail{padding:28px 16px 36px;scrollbar-width:thin;scrollbar-color:#d5d9e1 transparent}.toc-title{padding:0 12px 16px;margin-bottom:8px;border-bottom:1px solid var(--line);font-size:14px;line-height:1.45}.toc-rail a{display:block;padding:8px 11px 8px 15px;border-left:2px solid transparent;border-radius:0 7px 7px 0;font-size:12.5px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:1180px){.doc-page{width:100%;margin-left:0;padding:40px 22px 60px}.toc-rail{display:none}}
+@media print{.toc-rail,.copy-code{display:none!important}.doc-page{width:100%;margin:0;padding:24px;max-width:none}.code-block,.table-frame,.diagram-frame{break-inside:avoid}}
+</style></head><body data-toc="Gaussian Grouping：开放场景三维分组与局部编辑"><nav class="toc-rail"></nav><main class="doc-page"><header class="doc-title" id="top">
+  <h1>Gaussian Grouping：把跨视图 SAM 身份写进高斯，再共同渲染颜色与 16 维身份</h1>
+  <p class="doc-subtitle">从 SAM everything masks 与 DEVA 关联，到共享 alpha 合成的 Identity Encoding、逐像素线性分类、KNN 方向性 KL，以及删除、补全、保存和部署；逐项对照论文 v2 与固定官方源码。</p>
+  <p class="reading-note"><strong>版本、证据与未运行声明：</strong>本文精读 Mingqiao Ye、Martin Danelljan、Fisher Yu、Lei Ke 的 <a href="https://arxiv.org/abs/2312.00732v2">Gaussian Grouping: Segment and Edit Anything in 3D Scenes，arXiv:2312.00732v2</a>（2024-07-08，含附录；ECCV 2024）。官方代码固定为 <a href="https://github.com/lkeab/gaussian-grouping/tree/0ab60afed3385b717c985af1d30a20f7b0884c89">lkeab/gaussian-grouping@0ab60af</a>；所用 ZIP 的 SHA-256 为 <code>07a4493d87773e1039f06609dd01127e846322de1d343ee18d81d2ac61018053</code>，CRC 通过，指定的六个核心文件已与该提交逐字节匹配。本文另实际阅读了数据读取、CUDA fork、开放词汇、补全和配置代码。<strong>未安装 PyTorch/CUDA 及模型依赖，未训练、未推理、未运行 SAM/DEVA/LaMa，也未复测性能。</strong>所有指标、时长和 FPS 都是论文作者报告；文末教学实现不是官方代码，实际执行的仅有静态检查与标准库数学断言。</p>
+  <div class="paper-meta"><a href="https://arxiv.org/html/2312.00732v2">论文 HTML</a><a href="https://ymq2017.github.io/gaussian-grouping/">作者项目页</a><a href="https://github.com/lkeab/gaussian-grouping/tree/0ab60afed3385b717c985af1d30a20f7b0884c89">固定官方源码</a><span>静态场景</span><span>实例与 stuff</span><span>不是语言特征场</span></div>
+  <div class="paper-nav"><a href="../index.html">← 论文精读首页</a><a href="../categories/3dgs.html">所属分类：3D Gaussian Splatting</a></div>
+</header>
+
+<section class="doc-block" id="task-and-boundary">
+  <h2>1. 任务到底是什么：分组重建，不是单图或文本一步生成</h2>
+  <p>输入是一组<strong>已带相机位姿的多视图 RGB</strong>、SfM 稀疏点云，以及为训练视图准备的二维 mask。输出仍是逐场景优化的各向异性高斯集合，只是每个高斯除位置、尺度、旋转、不透明度与颜色 SH 外，还多一个 16 维 Identity Encoding（身份编码）。新相机可同时渲染 RGB、身份特征和实例/stuff 标签；分组后的点还能被单独删除或修改。</p>
+  <p>直观地说，SAM 先在每张照片中剪出许多“纸片”，DEVA 再沿视图序列判断哪些纸片属于同一个东西，最后让三维高斯在学习外观时也记住这些编号。这个类比有两处必须及时停止：二维 mask 不是有语义名称的纸片，高斯也不是严格互不重叠的实体表面。身份会被软混合，空间正则只是先验，不能凭邻居多数票保证真实语义。</p>
+  <div class="doc-warning"><strong>开放词汇的边界。</strong>原始 SAM 的 everything 模式只给 class-agnostic masks，不生成文本或类别名称；本文的 16 维向量也不是 CLIP embedding、语言场或文本相似度空间。开放词汇查询另由 Grounding DINO 将文字变成首视图检测框，再用 SAM 得到文本 mask，最后匹配已有 mask ID。Grounding DINO 选错，三维分组即使正确也会检索错对象。</div>
+  <p>论文把“anything”理解为全场景细粒度实例与 stuff 分组的潜力，不等于无需预处理、支持动态场景或拥有通用语义知识。官方流程需要 convert.py/COLMAP、伪标签生成、逐场景 30K 迭代训练；没有从一张图或一句 prompt 直接产出分组高斯的前馈网络。</p>
+</section>
+
+<section class="doc-block" id="pipeline-and-tensors">
+  <h2>2. 端到端数据流与张量合同：两路监督共享一个分类器</h2>
+  <p>完整链路可写成：<code>input → convert.py/COLMAP → prepare_pseudo_label.sh（内嵌 SAM+DEVA）→ Scene/dataset_readers 读取 RGB/位姿/点云/objects → train.py → GaussianModel → 官方 fork rasterizer → 1×1 Conv2d → 2D/3D losses → point_cloud.ply + classifier.pth</code>。推理则由 <code>render.py</code> 同时载入 PLY 和分类器，渲染身份后 argmax；文本检索走 <code>render_lerf_mask.py</code>，局部编辑另走 removal/inpaint 入口。</p>
+  <div class="table-scroll diagram-frame">
+    <svg id="gg-inline-flow" class="figure-svg" viewBox="0 0 1200 560" role="img" aria-labelledby="gg-inline-title gg-inline-desc">
+      <title id="gg-inline-title">Gaussian Grouping 的预处理、联合训练与输出</title>
+      <desc id="gg-inline-desc">多视图 RGB 经 SAM 和 DEVA 形成一致二维编号，COLMAP 提供位姿和点云。每个高斯保存外观几何及一阶十六通道身份，RGB 与身份共享投影和 alpha 合成。二维交叉熵与三维邻域 KL 共用十六到 K 的线性分类器，最终同时保存点云和分类器。</desc>
+      <defs><style>.gh{font:600 17px Arial,'Microsoft YaHei',sans-serif;fill:#20374a}.gs{font:13px Arial,'Microsoft YaHei',sans-serif;fill:#4b6173}.gm{font:12px Consolas,monospace;fill:#304e65}.gl{fill:none;stroke:#56788f;stroke-width:2}.gd{fill:none;stroke:#a56a32;stroke-width:2;stroke-dasharray:7 5}</style></defs>
+      <rect x="18" y="34" width="242" height="145" rx="12" fill="#eef6fd" stroke="#337faf"/><text x="139" y="64" text-anchor="middle" class="gh">输入：静态多视图</text><text x="139" y="94" text-anchor="middle" class="gs">RGB、相机内外参</text><text x="139" y="121" text-anchor="middle" class="gs">SfM 点云 → xyz[N,3]</text><text x="139" y="151" text-anchor="middle" class="gs">不是单图生成模型</text>
+      <rect x="322" y="20" width="270" height="74" rx="12" fill="#f4f0fb" stroke="#795fa5"/><text x="457" y="49" text-anchor="middle" class="gh">SAM everything masks</text><text x="457" y="76" text-anchor="middle" class="gs">逐视图候选区域，无文本语义</text>
+      <rect x="322" y="116" width="270" height="90" rx="12" fill="#f4f0fb" stroke="#795fa5"/><text x="457" y="147" text-anchor="middle" class="gh">DEVA 关联与传播</text><text x="457" y="175" text-anchor="middle" class="gs">跨视图 instance/stuff IDs</text><text x="457" y="196" text-anchor="middle" class="gm">objects:[H,W] long</text>
+      <path d="M260 107H288V57H322M288 107V161H322" class="gl"/>
+      <rect x="655" y="34" width="260" height="172" rx="12" fill="#fff7eb" stroke="#bb7934"/><text x="785" y="65" text-anchor="middle" class="gh">GaussianModel</text><text x="785" y="94" text-anchor="middle" class="gm">xyz / scale / rotation / opacity</text><text x="785" y="120" text-anchor="middle" class="gm">color SH + objects_dc[N,1,16]</text><text x="785" y="147" text-anchor="middle" class="gs">identity SH degree=0</text><text x="785" y="178" text-anchor="middle" class="gs">增密/剪枝时所有行同步</text>
+      <path d="M592 161H625V120H655M260 107H625V120" class="gl"/>
+      <rect x="655" y="265" width="260" height="137" rx="12" fill="#edf8f3" stroke="#27846b"/><text x="785" y="296" text-anchor="middle" class="gh">同一次可微 splat</text><text x="785" y="325" text-anchor="middle" class="gs">协方差、深度顺序、T 相同</text><text x="785" y="352" text-anchor="middle" class="gm">RGB[3,H,W]；Eid[16,H,W]</text><text x="785" y="379" text-anchor="middle" class="gs">先混合特征，再分类</text>
+      <path d="M785 206V265" class="gl"/>
+      <rect x="978" y="251" width="204" height="164" rx="12" fill="#fff1f1" stroke="#b95b5b"/><text x="1080" y="282" text-anchor="middle" class="gh">共享 Conv2d 16→K</text><text x="1080" y="312" text-anchor="middle" class="gs">2D：像素 CE/log(K)</text><text x="1080" y="341" text-anchor="middle" class="gs">3D：KNN 的概率 KL</text><text x="1080" y="369" text-anchor="middle" class="gs">重建损失同时更新</text><text x="1080" y="395" text-anchor="middle" class="gs">高斯与独立 Adam 分类器</text>
+      <path d="M915 333H978" class="gl"/><path d="M915 120H1080V251" class="gd"/>
+      <rect x="270" y="460" width="660" height="72" rx="12" fill="#f1f4f7" stroke="#7c8d9b"/><text x="600" y="491" text-anchor="middle" class="gh">checkpoint 是一对文件，而非只有 PLY</text><text x="600" y="518" text-anchor="middle" class="gm">point_cloud.ply（obj_dc_0…15） + classifier.pth（K 个输出）</text>
+      <path d="M785 402V435H600V460" class="gl"/>
+    </svg>
+  </div>
+  <p class="figure-caption"><strong>图 1：同一次 splat 后的两个监督入口。</strong><span>更完整的独立原创 SVG 另存于 <code>parallel_diagrams/gaussian-grouping.html</code>，包含开放词汇、编辑与冻结边界；该路径只是交付文件说明，不是正文外部资源依赖。</span></p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>对象</th><th>固定代码形状</th><th>含义与梯度</th></tr></thead><tbody>
+    <tr><td><code>_xyz</code></td><td>[N,3]</td><td>高斯中心；2D 渲染有梯度，3D KNN 搜索前 detach</td></tr>
+    <tr><td><code>_objects_dc</code></td><td><strong>[N,1,16]</strong></td><td>逻辑上是每点 16 维身份；[N,16,1] 只是转置前中间布局</td></tr>
+    <tr><td>render_object</td><td>[16,H,W]</td><td>带梯度的 alpha 合成身份图，不是整数标签图</td></tr>
+    <tr><td>classifier(objects)</td><td>[K,H,W]，加 batch 后 [1,K,H,W]</td><td>逐像素共享权重的线性 logits</td></tr>
+    <tr><td>view.objects</td><td>[H,W] → long</td><td>DEVA 伪标签；0 是普通背景类，并未 ignore</td></tr>
+    <tr><td>3D logits/prob</td><td>[K,N,1] → [N,K]</td><td>同一分类器；概率保留对身份与 classifier 的梯度</td></tr>
+  </tbody></table></div>
+  <p>设 N=200000、H=480、W=640、K=256，则身份渲染含 16×480×640=4,915,200 个标量，分类 logits 含 78,643,200 个标量；仅后者 float32 就约 314.6MB，尚未计 softmax、CE 和卷积工作区。这是形状推算，不是显存实测，也解释了 K 与图像分辨率为何会影响成本。</p>
+</section>
+
+<section class="doc-block" id="identity-initialization">
+  <h2>3. 每点表示与真实内存布局：16 维不是 16 个类别</h2>
+  <p>3DGS 的每个点保留中心 p、对数尺度、四元数、opacity logit、颜色 DC 与高阶 SH。Grouping 新增 <code>num_objects=16</code> 和 <code>_objects_dc</code>。所谓 SH degree=0，指身份只有直流项、不随观察方向变化；颜色仍可按原 3DGS 每 1000 步提高 active SH degree。这里不能因名字都有 SH，就误以为身份有 16 个球谐阶数。</p>
+  <p>论文方法说 K 是当前场景关联 masks 的总数，因此可随场景变化。固定代码却<strong>不扫描 PNG 自动推导 K</strong>：<code>train.py</code> 从 JSON 读取 <code>num_classes</code>，缺省 200；官方 <code>config/gaussian_dataset/train.json</code> 明确为 256，与论文实现描述一致。因此 200 是代码缺省，256 是附带实验配置/论文设置，二者都不是永久常数，更不是 identity 维度。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/lkeab/gaussian-grouping/blob/0ab60afed3385b717c985af1d30a20f7b0884c89/scene/gaussian_model.py#L130-L158">scene/gaussian_model.py:130–158</a> · 注意最后 transpose</span><pre><code>fused_objects = RGB2SH(torch.rand(
+    (fused_point_cloud.shape[0], self.num_objects), device="cuda"))
+fused_objects = fused_objects[:, :, None]
+# 此处 fused_objects 是 [N,16,1]；RGB2SH(x)=(x-0.5)/C0。
+self._objects_dc = nn.Parameter(
+    fused_objects.transpose(1, 2).contiguous().requires_grad_(True))
+# 实际参数布局因此是 [N,1,16]，与论文附录 N×1×16 一致。
+# 其余逐点参数仍为：
+self._xyz = nn.Parameter(fused_point_cloud.requires_grad_(True))
+self._features_dc = nn.Parameter(
+    features[:, :, 0:1].transpose(1, 2).contiguous().requires_grad_(True))
+self._scaling = nn.Parameter(scales.requires_grad_(True))
+self._rotation = nn.Parameter(rots.requires_grad_(True))
+self._opacity = nn.Parameter(opacities.requires_grad_(True))</code></pre></div>
+  <p>随机值先经 <code>RGB2SH</code> 做常量仿射，不是从语义先验初始化。若随机 r∈[0,1)，则直流系数约为 (r−0.5)/0.2820948，范围约 [−1.772,1.772]。这个比例没有类别含义；分类器学习如何把 16 维组合成 K 个场景内 ID。直接用 PCA 把 16 维映成 RGB 只是可视化，也不会产生类别名称。</p>
+  <p>为何不用每点一个 one-hot K？K 可能达数百且随增密复制大量稀疏参数，16 维 Bottleneck 更紧凑，还能让线性分类器组合软身份。代价是不同对象可能在低维空间里纠缠，且分类器成为不可缺少的模型部分；只保存 embedding 并不等于保存了最终标签语义。</p>
+</section>
+
+<section class="doc-block" id="shared-splatting">
+  <h2>4. 身份怎样渲染：与 RGB 共用几何、深度和透射率</h2>
+  <p>第 i 个高斯的三维协方差由旋转和尺度构造，经世界到相机矩阵 W 与投影 Jacobian J 得 Σ<sup>2D</sup>=JWΣ<sup>3D</sup>WᵀJᵀ。像素处有效不透明度 α′<sub>i</sub> 是二维高斯求值与学习 opacity 的乘积。按从前到后的顺序，身份图和 RGB 都使用同一权重 w<sub>i</sub>=α′<sub>i</sub>∏<sub>j&lt;i</sub>(1−α′<sub>j</sub>)：</p>
+  <div class="math-scroll"><div class="math">E<sub>id</sub>(x)=Σ<sub>i∈N(x)</sub>e<sub>i</sub>α′<sub>i</sub>(x)∏<sub>j&lt;i</sub>(1−α′<sub>j</sub>(x))，e<sub>i</sub>∈R<sup>16</sup>，E<sub>id</sub>∈R<sup>16×H×W</sup><span class="equation-number">(1)</span></div></div>
+  <p>数值例：两个前后高斯在像素的 α′ 分别为 0.5、0.25，则 w₁=0.5，w₂=0.5×0.25=0.125。若 e₁=[1,0,…]、e₂=[0,1,…]，输出前两维为 [0.5,0.125]，余下透射率为 0.375；源码身份通道没有再加背景，未覆盖区域保持零。输出也<strong>不做权重归一化</strong>，所以总透射率和遮挡会改变特征幅度。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/lkeab/gaussian-grouping/blob/0ab60afed3385b717c985af1d30a20f7b0884c89/gaussian_renderer/__init__.py#L70-L103">gaussian_renderer/__init__.py:70–103</a> · Python 调用不是兼容性证明</span><pre><code>if override_color is None:
+    if pipe.convert_SHs_python:
+        shs_view = pc.get_features.transpose(1, 2).view(
+            -1, 3, (pc.max_sh_degree + 1) ** 2)
+        colors_precomp = eval_sh(pc.active_sh_degree, shs_view,
+                                 dir_pp_normalized)
+    else:
+        shs = pc.get_features
+        sh_objs = pc.get_objects       # [N,1,16]
+rendered_image, radii, rendered_objects = rasterizer(
+    means3D=means3D, means2D=means2D, shs=shs, sh_objs=sh_objs,
+    colors_precomp=colors_precomp, opacities=opacity,
+    scales=scales, rotations=rotations, cov3D_precomp=cov3D_precomp)</code></pre></div>
+  <p>官方 fork 的 <code>config.h</code> 将 NUM_CHANNELS=3、NUM_OBJECTS=16 编译进 CUDA，前向同一个 renderCUDA 循环先更新 RGB，再以相同 alpha×T 更新身份。反向也由身份损失累计 dL/dobjects，并把身份残差并入 dL/dalpha，所以 2D 分组能影响 opacity 和几何；并非身份分支与几何完全隔离。</p>
+  <div class="code-block"><span class="code-label">官方 CUDA 节选 · <a class="file-ref" href="https://github.com/lkeab/gaussian-grouping/blob/0ab60afed3385b717c985af1d30a20f7b0884c89/submodules/diff-gaussian-rasterization/cuda_rasterizer/forward.cu#L341-L378">submodules/.../forward.cu:341–378</a> · 同一 alpha 与 T</span><pre><code>float alpha = min(0.99f, con_o.w * exp(power));
+if (alpha &lt; 1.0f / 255.0f)
+    continue;
+float test_T = T * (1 - alpha);
+if (test_T &lt; 0.0001f) { done = true; continue; }
+for (int ch = 0; ch &lt; CHANNELS; ch++)
+    C[ch] += features[collected_id[j] * CHANNELS + ch] * alpha * T;
+for (int ch = 0; ch &lt; OBJECTS; ch++)
+    O[ch] += obj_features[collected_id[j] * OBJECTS + ch] * alpha * T;
+T = test_T;
+// RGB 最后加 T*bg_color；out_objects 只写 O[ch]，无背景项。</code></pre></div>
+  <p><strong>标准 gaussian-splatting rasterizer 没有 sh_objs 参数、16 通道缓冲及对应反向。</strong>仅在 Python 调用里塞入一个张量不会 magically 兼容，必须使用此 fork 或等价修改 C++/CUDA/autograd。静态检查还发现：<code>convert_SHs_python=True</code> 或 <code>override_color</code> 路径没有给 <code>sh_objs</code> 赋值；需要 identity 的官方流程应保持默认 SH-in-CUDA 路径，不能把可选 RGB 分支当成同样完整。</p>
+</section>
+
+<section class="doc-block" id="pixel-classification">
+  <h2>5. 2D 分组损失：先软合成，再逐像素线性分类</h2>
+  <p>分类器是 <code>Conv2d(16,K,kernel_size=1)</code>，等价于对每个像素的 16 维向量计算 z=W E+b。它不是三维 MLP，也不会先把每个高斯 argmax 成整数，再把整数标签泼溅。正确顺序是<strong>连续身份先经遮挡合成，再分类</strong>；因而像素可以混合多个物体的特征，CE 再要求该混合结果匹配 DEVA 的一个硬伪标签。</p>
+  <div class="math-scroll"><div class="math">z(x)=W E<sub>id</sub>(x)+b∈R<sup>K</sup>，L<sub>CE</sub>(x)=−log[exp z<sub>y(x)</sub>(x)/Σ<sub>c=1</sub><sup>K</sup>exp z<sub>c</sub>(x)]<br>L<sub>obj</sub>=mean<sub>x</sub>L<sub>CE</sub>(x)/log K<span class="equation-number">(2)</span></div></div>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/lkeab/gaussian-grouping/blob/0ab60afed3385b717c985af1d30a20f7b0884c89/train.py#L31-L35">train.py:31–35</a>、<a class="file-ref" href="https://github.com/lkeab/gaussian-grouping/blob/0ab60afed3385b717c985af1d30a20f7b0884c89/train.py#L83-L104">83–104</a> · 真实 CE 形状与归一化</span><pre><code>num_classes = dataset.num_classes
+classifier = torch.nn.Conv2d(gaussians.num_objects, num_classes, kernel_size=1)
+cls_criterion = torch.nn.CrossEntropyLoss(reduction='none')
+cls_optimizer = torch.optim.Adam(classifier.parameters(), lr=5e-4)
+classifier.cuda()
+
+gt_obj = viewpoint_cam.objects.cuda().long()       # [H,W]
+logits = classifier(objects)                      # [K,H,W]
+loss_obj = cls_criterion(
+    logits.unsqueeze(0), gt_obj.unsqueeze(0)).squeeze().mean()
+loss_obj = loss_obj / torch.log(torch.tensor(num_classes))
+# 在启用 3D 正则的迭代，另一入口：
+logits3d = classifier(gaussians._objects_dc.permute(2, 0, 1))
+prob_obj3d = torch.softmax(logits3d, dim=0).squeeze().permute(1, 0)</code></pre></div>
+  <p><code>_objects_dc.permute(2,0,1)</code> 将 [N,1,16] 变成 [16,N,1]，卷积后 [K,N,1]，softmax 沿 K，再得到 [N,K]。两路共享 W,b，所以三维正则不另设分类头，也不需要把二维像素标签显式反投到每个点。</p>
+  <p>log K 将随机均匀预测的 CE=log K 粗略归一到 1，便于和重建项组合；它并不让损失数学上严格限制在 [0,1]。<strong>K=1 时 logK=0</strong>，而单类 CE 本身恒为 0，源码会发生 0/0，产生 NaN 风险，不能把单实例场景直接当安全特例。应保留额外背景类或在自己的实现里显式处理，但这属于加固而非原代码行为。</p>
+  <p>DEVA 保存 0 作为无覆盖/背景；<code>render.py:id2rgb</code> 也把 ID 0 显示为黑色。然而 <code>CrossEntropyLoss</code> 没有设置 ignore_index，训练照常把 0 当第 0 类。故“黑色区域被忽略”是错误读法。PNG 的 ID 若超过 K−1 或 mask/RGB 尺寸不一致，还会分别导致越界或 CE 形状错误，预处理应逐张核验。</p>
+</section>
+
+<section class="doc-block" id="spatial-regularization">
+  <h2>6. 3D 正则：xyz 只负责找邻居，概率上的有方向 KL 才回传</h2>
+  <p>仅靠二维监督时，物体内部或被其他表面长期遮挡的高斯对可见像素权重很小，几乎收不到身份梯度。作者于是从当前点云抽样 m 个中心，用三维欧氏距离找 k 个近邻，并要求分类概率接近。关键不是比较原始 16 维向量的欧氏距离，也不是让 xyz 通过 KNN 学习，而是：</p>
+  <div class="math-scroll"><div class="math">p<sub>j</sub>=softmax(f(e<sub>j</sub>))∈R<sup>K</sup>，q<sub>ji</sub>=softmax(f(e′<sub>ji</sub>))<br>L<sub>3d</sub>=λ<sub>3d</sub>·[mean<sub>j,i</sub>Σ<sub>c</sub>p<sub>j,c</sub>(log(p<sub>j,c</sub>+ε)−log(q<sub>ji,c</sub>+ε))]/K<span class="equation-number">(3)</span></div></div>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/lkeab/gaussian-grouping/blob/0ab60afed3385b717c985af1d30a20f7b0884c89/utils/loss_utils.py#L74-L115">utils/loss_utils.py:74–115</a> · KL(sample‖neighbors)，不是对称 KL</span><pre><code>def loss_cls_3d(features, predictions, k=5, lambda_val=2.0,
+                max_points=200000, sample_size=800):
+    if features.size(0) &gt; max_points:
+        indices = torch.randperm(features.size(0))[:max_points]
+        features = features[indices]
+        predictions = predictions[indices]
+    indices = torch.randperm(features.size(0))[:sample_size]
+    sample_features, sample_preds = features[indices], predictions[indices]
+    dists = torch.cdist(sample_features, features)  # features 已在入口 detach
+    _, neighbor_indices_tensor = dists.topk(k, largest=False)
+    neighbor_preds = predictions[neighbor_indices_tensor]
+    kl = sample_preds.unsqueeze(1) * (
+        torch.log(sample_preds.unsqueeze(1) + 1e-10)
+        - torch.log(neighbor_preds + 1e-10))
+    loss = kl.sum(dim=-1).mean()
+    return lambda_val * loss / predictions.size(1)</code></pre></div>
+  <p>训练入口传的是 <code>gaussians._xyz.squeeze().detach()</code> 和带梯度的 <code>prob_obj3d</code>。因此 cdist、topk 不更新几何，分类概率和共享 W,b 更新身份。topk 取最小 k 个距离，<strong>没有删除自己</strong>：自身距离通常为 0，会占据一个邻居名额，对应 P‖P≈0，实际有效跨点约束通常只剩 k−1 个；有重合点时还可能有更多零距离项。</p>
+  <p>源码归一化与论文式(3)不完全相同：代码先对 m×k 个 KL 做 mean，再除以类别数 K，最后乘 λ=2；论文写 1/(mk) 求和且没有这层 /K。固定代码 <code>reg3d_max_points</code> 函数默认 200000、训练参数默认 300000，而官方 train.json 又设 200000；同理函数 sample_size 默认 800，但实际参数/配置为 1000。复现必须记录<strong>最终传入值</strong>，不能只抄函数签名。</p>
+  <p>邻域约束的归纳偏置是“空间上近者多半同组”，可帮助内部点继承可见邻居的监督，却不证明邻居类别正确。薄墙两侧、接触物体、交叉枝叶或错误凸区域都可能跨边界传播错误；若整片邻域都错，KL 甚至会让错误更一致。它是平滑先验，不是语义真值修复器。</p>
+</section>
+
+<section class="doc-block" id="training-and-density">
+  <h2>7. 完整训练循环：总损失、两套 Adam 与增密后的行不变量</h2>
+  <p>每次迭代从训练相机列表随机取一个视图，渲染 RGB 和身份。实际总损失是 <code>0.8·L1+0.2·(1−SSIM)+loss_obj</code>，在指定间隔再直接加已经乘 λ=2 的 <code>loss_obj_3d</code>。论文的 λ2d=1、λ3d=2 与此对应；并没有另一个分类 L2 或原始 embedding 距离项。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/lkeab/gaussian-grouping/blob/0ab60afed3385b717c985af1d30a20f7b0884c89/train.py#L92-L143">train.py:92–143</a> · 反向、密度控制与优化器顺序</span><pre><code>if iteration % opt.reg3d_interval == 0:
+    loss_obj_3d = loss_cls_3d(
+        gaussians._xyz.squeeze().detach(), prob_obj3d,
+        opt.reg3d_k, opt.reg3d_lambda_val,
+        opt.reg3d_max_points, opt.reg3d_sample_size)
+    loss = ((1.0-opt.lambda_dssim)*Ll1
+            + opt.lambda_dssim*(1.0-ssim(image, gt_image))
+            + loss_obj + loss_obj_3d)
+else:
+    loss = ((1.0-opt.lambda_dssim)*Ll1
+            + opt.lambda_dssim*(1.0-ssim(image, gt_image)) + loss_obj)
+loss.backward()
+# no_grad 中先保存/增密/剪枝/reset，随后：
+gaussians.optimizer.step()
+gaussians.optimizer.zero_grad(set_to_none=True)
+cls_optimizer.step()
+cls_optimizer.zero_grad()</code></pre></div>
+  <p>Gaussian Adam 的 obj_dc 学习率复用 <code>feature_lr=0.0025</code>；classifier 独立 Adam 为 5e−4，不混入高斯优化器。默认 30000 步，densify 从 500 起、每 100 步，opacity 每 3000 步 reset。函数缺省 reg3d_interval=2，但附带 train.json 是 5、densify_until_iter=10000 而非参数缺省 15000，再次说明命令实际配置比“默认值”三个字更重要。</p>
+  <p>clone/split 会复制原点的 objects_dc；prune 则必须用同一 keep mask 筛 xyz、所有 SH、scale、rotation、opacity、objects_dc，以及 Adam 的 exp_avg/exp_avg_sq。新增行的动量补零。只改 PLY 属性却忘改 optimizer state，会形状报错或让动量错配到另一点。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/lkeab/gaussian-grouping/blob/0ab60afed3385b717c985af1d30a20f7b0884c89/scene/gaussian_model.py#L496-L538">scene/gaussian_model.py:496–538</a>、<a class="file-ref" href="https://github.com/lkeab/gaussian-grouping/blob/0ab60afed3385b717c985af1d30a20f7b0884c89/scene/gaussian_model.py#L566-L580">566–580</a> · 身份是逐点状态的一部分</span><pre><code>d = {"xyz":new_xyz, "f_dc":new_features_dc, "f_rest":new_features_rest,
+     "opacity":new_opacities, "scaling":new_scaling,
+     "rotation":new_rotation, "obj_dc":new_objects_dc}
+optimizable_tensors = self.cat_tensors_to_optimizer(d)
+# cat_tensors_to_optimizer 对每组拼接参数，并给新行动量补零。
+self._objects_dc = optimizable_tensors["obj_dc"]
+self.xyz_gradient_accum = torch.zeros((self.get_xyz.shape[0], 1), device="cuda")
+self.denom = torch.zeros_like(self.xyz_gradient_accum)
+self.max_radii2D = torch.zeros((self.get_xyz.shape[0]), device="cuda")
+
+# clone 的身份继承；split 使用 repeat(N,1,1)，随后再删父点。
+new_objects_dc = self._objects_dc[selected_pts_mask]</code></pre></div>
+  <p>保存与 densify 都发生在 optimizer.step 前；这意味着一次迭代里先反向，再改变行数/替换参数，再更新。任何异步 CUDA 图或缓存若仍持有旧参数引用，都要检查生命周期。论文称 3D 正则不改变密度，从代码看其 xyz detach 支持这一点，但 2D 身份损失可通过 alpha/geometry 反向间接影响重建与后续增密统计。</p>
+</section>
+
+<section class="doc-block" id="pseudo-label-pipeline">
+  <h2>8. 伪标签与数据读取：SAM 粒度、DEVA 时间轴和背景约定</h2>
+  <p>官方 <code>prepare_pseudo_label.sh</code> 调用内嵌 DEVA 的 demo_automatic 两次：第一次保存彩色检查图，第二次加 <code>--use_short_id</code> 保存可直接训练的 uint8 灰度 ID，并把 Annotations 复制为 object_mask。参数含 semionline、size=480、chunk_size=4、suppress_small_objects、SAM_PRED_IOU_THRESHOLD=0.7。此处内嵌代码是官方仓库携带的第三方依赖，不应写成作者重新训练了 SAM 或 DEVA。</p>
+  <div class="code-block"><span class="code-label">官方脚本与内嵌 DEVA 节选 · <a class="file-ref" href="https://github.com/lkeab/gaussian-grouping/blob/0ab60afed3385b717c985af1d30a20f7b0884c89/script/prepare_pseudo_label.sh#L22-L58">script/prepare_pseudo_label.sh:22–58</a> · 两次输出用途不同</span><pre><code>python demo/demo_automatic.py --chunk_size 4 \
+  --img_path "$img_path" --amp --temporal_setting semionline \
+  --size 480 --output "$output" --suppress_small_objects \
+  --SAM_PRED_IOU_THRESHOLD 0.7
+# 第二次增加 --use_short_id：保存整数 ID 而非 long-ID 彩色编码。
+python demo/demo_automatic.py --chunk_size 4 \
+  --img_path "$img_path" --amp --temporal_setting semionline \
+  --size 480 --output "$output" --use_short_id \
+  --suppress_small_objects --SAM_PRED_IOU_THRESHOLD 0.7
+
+# dataset_readers.py 按同名 .png 读取；camera_utils.py 转 torch tensor。
+object_path = os.path.join(objects_folder, image_name + '.png')
+objects = Image.open(object_path) if os.path.exists(object_path) else None</code></pre></div>
+  <p>内嵌 automatic_sam 先 <code>auto_sam.generate(image)</code> 得 everything proposals，再按 mask 面积加权，suppress_small_objects 时让大 mask 优先吞并小碎片，并用重叠阈值筛除保留面积过小的候选。DEVA semionline 分支把检测放入临时 buffer，投票后 incorporate_detection，再向后续视图传播；论文附录另描述双向 clip 共识和新对象分配。这使 ID 关联发生在训练前，而非每轮重新做 Hungarian 匹配。</p>
+  <p>输入顺序因此很重要：多视图被视为逐渐变化的“视频”，若文件名排序让相机突然跳到不相关位置，传播先验可能失效。SAM 过分割会把一件东西拆成多个 ID，欠分割又把多个物体粘在一起；DEVA 的 ID switch 会把这些错误带入 CE。多视图联合优化可补回部分丢失 mask，却不能保证完全纠正。</p>
+  <div class="doc-note"><p><strong>尺寸检查不能省。</strong>固定 <code>camera_utils.loadCam</code> 对 RGB 做 resolution resize，但 objects 只是 <code>np.array(cam_info.objects)</code>，没有对应显式 resize。若伪标签尺寸未与 -r 后的训练 RGB 对齐，CE 的 [K,H,W] 与 [H′,W′] 将不匹配。这是静态代码边界，不是本地运行报错记录。</p></div>
+</section>
+
+<section class="doc-block" id="inference-and-open-vocabulary">
+  <h2>9. 推理与文本检索：argmax、IoA 选 ID 和阈值软查询</h2>
+  <p>普通推理由 Scene.load_ply 恢复全部点属性，再加载同 iteration 的 classifier.pth。每个视图得到 E<sub>id</sub> 后，<code>argmax(logits,dim=0)</code> 才生成整数 mask；PCA 的 objects_feature16 则是另一张仅供观察的连续特征颜色图。不要把 PCA 色差当作预测类数或语言相似度。</p>
+  <p>开放词汇代码更具体：先在 views[0] 渲染 RGB 和 argmax 分类图；Grounding DINO 根据文本产生框，SAM predictor 以框生成 text_mask；<code>select_obj_ioa</code> 对每个预测 ID 计算 intersection / 该 ID 总面积，IoA&gt;0.7 就选中。随后每个视图对选中 IDs 的 softmax 概率取 <code>&gt;0.2</code> 并 any 合并，而不是再次逐视图跑文本检测。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/lkeab/gaussian-grouping/blob/0ab60afed3385b717c985af1d30a20f7b0884c89/render_lerf_mask.py#L40-L68">render_lerf_mask.py:40–68</a> 与 <a class="file-ref" href="https://github.com/lkeab/gaussian-grouping/blob/0ab60afed3385b717c985af1d30a20f7b0884c89/ext/grounded_sam.py#L102-L115">ext/grounded_sam.py:102–115</a> · 文本只负责选场景 ID</span><pre><code>logits = classifier(rendering_obj0)       # 第一视图
+pred_obj = torch.argmax(logits, dim=0)
+text_mask, annotated = grouned_sam_output(
+    groundingdino_model, sam_predictor, TEXT_PROMPT, image)
+selected_obj_ids = select_obj_ioa(pred_obj, text_mask)  # 默认 IoA&gt;0.7
+# select_obj_ioa 内部：ioa = intersection / class_area。
+for view in views:
+    logits = classifier(render(view, gaussians, pipeline, background)["render_object"])
+    prob = torch.softmax(logits, dim=0)
+    pred_obj_mask = (prob[selected_obj_ids, :, :] &gt; threshold).any(dim=0)
+    # threshold=0.2；不是 Eid 与文本向量做余弦相似度。</code></pre></div>
+  <p>这个设计把语言检测成本与三维分组解耦，且相同 ID 可跨视图复用；但也把首视图框质量、SAM text_mask 质量、IoA 分母和阈值串成错误链。复杂 prompt 找不到框时，代码得到零 mask，不会从 16 维 embedding 中“理解”文字。Replica/ScanNet 的 panoptic 实验则使用 MaskDINO 提供的语义 mask labels，是另一种外部语义来源，不能和纯 SAM everything 的无文本输入混成同一协议。</p>
+</section>
+
+<section class="doc-block" id="object-removal">
+  <h2>10. 删除：分类概率选点，凸包扩张，再真正删除张量行</h2>
+  <p>removal 不依赖当前某一视图的 argmax，而是把所有 [N,1,16] 身份直接送入 classifier，得到每点 K 类概率。对 selected_obj_ids 中任一类概率大于 removal_thresh 的点做并集，默认配置阈值为 0.3。然后取这些点的 xyz，先按坐标 IQR 去除离群点，再用 Delaunay 三角剖分实现凸包内外测试，将凸包内所有点也并入删除集合。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/lkeab/gaussian-grouping/blob/0ab60afed3385b717c985af1d30a20f7b0884c89/edit_object_removal.py#L47-L90">edit_object_removal.py:47–90</a> 与 <a class="file-ref" href="https://github.com/lkeab/gaussian-grouping/blob/0ab60afed3385b717c985af1d30a20f7b0884c89/scene/gaussian_model.py#L216-L241">gaussian_model.py:216–241</a> · 凸包后物理筛行</span><pre><code>masked_points = point_cloud[mask].cpu().numpy()
+Q1, Q3 = np.percentile(masked_points, [25, 75], axis=0)
+IQR = Q3 - Q1
+outlier = ((masked_points &lt; Q1 - 1.0 * IQR) |
+           (masked_points &gt; Q3 + 1.0 * IQR))
+filtered_masked_points = masked_points[~np.any(outlier, axis=1)]
+delaunay = Delaunay(filtered_masked_points)
+inside = delaunay.find_simplex(point_cloud.cpu().numpy()) &gt;= 0
+
+logits3d = classifier(gaussians._objects_dc.permute(2, 0, 1))
+prob_obj3d = torch.softmax(logits3d, dim=0)
+mask3d = (prob_obj3d[selected_obj_ids, :, :] &gt; removal_thresh).any(dim=0).squeeze()
+mask3d = torch.logical_or(mask3d, points_inside_convex_hull(
+    gaussians._xyz.detach(), mask3d, outlier_factor=1.0))
+gaussians.removal_setup(opt, mask3d.float()[:, None, None])
+# removal_setup 用 ~mask 同时索引 xyz/SH/opacity/scale/rotation/objects_dc，
+# 然后全部 detach、clone 并设 requires_grad=False；不是 RGB=0。</code></pre></div>
+  <p>阈值控制分类选择，凸包又做空间扩张，两者不能混为一个参数。阈值太低会误收邻物，太高会残留碎片；即使分类选择准确，凸包也会吞掉凹面中的非目标、物体内部本属于背景的点，以及接触物体。凸包是清理内部遮挡点的启发式，不是真实拓扑分割。</p>
+  <p>删除后从未被观察的背景仍是洞或模糊背景，<strong>removal 不保证补全</strong>。Delaunay 还要求足够且非退化的三维点：平面薄物体、共线点或选点过少可能使构造失败；代码没有自动降级为逐点删除。这类失败应从选中点数、IQR 后点数和凸包体积定位，而非继续盲调 RGB。</p>
+</section>
+
+<section class="doc-block" id="object-inpainting">
+  <h2>11. 补全：二维 LaMa 伪标签、新点初始化，以及冻结代码的真实边界</h2>
+  <p>论文流程先删除对象，检测各视图都未见的 hole，用 DEVA 关联这些 hole masks，再让 LaMa 独立修复二维 RGB，最后以修复图监督新增三维点。官方文档的 <code>demo_with_text.py --prompt "black blurry hole"</code> 用 Grounding DINO+SAM+DEVA 找未见区域，prepare_lama_input 膨胀 mask，LaMa predict 后由 prepare_pseudo_label.py 生成 images_inpaint_unseen。LaMa 不生成三维一致性的硬保证，多视图冲突只能由后续拟合部分折中。</p>
+  <p>源码 <code>inpaint_setup</code> 先按与 removal 相同的概率+凸包 mask 移除点，但新增点数等于<strong>凸包扩张前</strong>分类选中的旧点数；论文附录示例写 200K，新点数量并非代码恒定 200K。对每个旧选中位置，在剩余点 KDTree 查 k=5，将邻居 xyz、颜色、尺度、opacity、旋转和 objects_dc 分别取均值，再拼接回属性。这不是从 LaMa 直接反投影有语义的新对象，identity 也只是邻点平均。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/lkeab/gaussian-grouping/blob/0ab60afed3385b717c985af1d30a20f7b0884c89/scene/gaussian_model.py#L289-L347">scene/gaussian_model.py:289–347</a> 与 <a class="file-ref" href="https://github.com/lkeab/gaussian-grouping/blob/0ab60afed3385b717c985af1d30a20f7b0884c89/edit_object_inpaint.py#L76-L108">edit_object_inpaint.py:76–108</a> · 拼接、masked L1 与局部增密</span><pre><code>num_new_points = len(mask_xyz_values)  # 凸包前的分类选中点数
+# 在源码中前一行通过反斜杠显式续接；这里改写为括号便于独立解析。
+(new_xyz, new_features_dc, new_scaling, new_objects_dc,
+ new_features_rest, new_opacity, new_rotation) = initialize_new_features(
+    sub_features, num_new_points, mask_xyz_values)
+# 注释称“Only new points will have gradients”，但实际写法是：
+self._xyz = nn.Parameter(torch.cat([
+    set_requires_grad(xyz_sub, False), set_requires_grad(new_xyz, True)]))
+# nn.Parameter 默认让整个拼接 leaf requires_grad=True；其他属性同样如此。
+
+mask2d = viewpoint_cam.objects &gt; 128
+Ll1 = masked_l1_loss(image, gt_image, ~mask2d)
+bbox = mask_to_bbox(mask2d)
+lpips_loss = LPIPS(render_patches.squeeze()*2-1,
+                   gt_patches.squeeze()*2-1).mean()
+loss = (1.0-opt.lambda_dssim)*Ll1 + opt.lambda_dssim*lpips_loss
+loss.backward()
+if iteration &lt; 5000 and iteration % 300 == 0:
+    gaussians.densify_and_prune(opt.densify_grad_threshold, 0.005,
+                                cameras_extent, 20)
+gaussians.optimizer.step()</code></pre></div>
+  <p><strong>必须区分论文意图与固定源码。</strong>论文/注释希望冻结保留点、只训新点；但上述拼接后新建的 nn.Parameter 是整个 leaf，旧的 false 不会保留为逐行冻结。本函数也没有调用另一个 finetune_setup 中的逐行梯度 hooks。因此不能声称公开补全代码真正只让新点 requires_grad；严格冻结需要自行改成独立参数或行 mask hook，属于后续加固，不是原文结果。</p>
+  <p>masked L1 的 mask 也有反直觉之处：view.objects&gt;128 在补全分支被当作目标 mask，却传 <code>~mask2d</code>，所以 L1 实际在<strong>目标 mask 外部</strong>逐像素监督完整 LaMa RGB；LPIPS 在包含目标的 bbox 内分 2×2 patches 计算。masked_l1_loss 内部还把单通道 mask 复制到 RGB 三通道，却以未乘 3 的 mask.sum 为分母。应照此解释，不能擅自改成“只在洞内 L1”后仍称官方行为。</p>
+  <p>附带配置要求 images=images_inpaint_unseen、object_path=inpaint_object_mask_255，但文档展示的准备脚本并不自动产出这个同名 mask 目录；使用作者打包伪标签或自行准备时必须保持文件名、255 阈值和相机一一对应。补全循环没有 classifier 更新和 object CE，新身份通常保持邻点均值，只随 clone/split 继承。前 5000 次仍 densify/prune，若未额外冻结，保留点也可能被优化或重排；这正是编辑后身份迁移与背景漂移的静态风险。</p>
+</section>
+
+<section class="doc-block" id="other-local-edits">
+  <h2>12. 变色、场景重组与风格化：论文能力不等于同仓库一键脚本</h2>
+  <p>分组表示的编辑优势是“定位后只改局部属性”。删除是物理筛行；场景重组是交换/平移整组中心，几何与颜色随组走；变色原则上只调目标组的 SH，以保留位置、尺度和遮挡结构。因为这些操作利用已经离散化的高斯，而非重新训练一个全局 NeRF，所以可将多个局部编辑叠加。</p>
+  <p>风格化更进一步。论文第 3.3 节说可再开放位置和尺度；附录 6.3 的 Step 2 又写冻结三维位置、让 color/variance/opacity 等训练，二者文字并不完全一致，复现时应明确采用哪一配置。目标图像由 InstructPix2Pix 动态更新，损失限制在目标 mask/bbox，以保持背景；这仍依赖外部图像编辑模型，并非 16 维 identity 自带风格语义。</p>
+  <div class="doc-warning"><strong>固定提交的发布范围。</strong>README Updates 明确发布的是 Training &amp; Rendering、LERF-Mask evaluation、3D Object Removal &amp; Inpainting。对仓库 Python、shell、docs 和配置检索后，未发现颜色编辑、场景重组或 InstructPix2Pix 风格化的完整官方训练入口；只有 Camera 的 style_transfer 参数、transfer_image 副本和 GaussianModel.finetune_setup 等零散支撑，不能拼出“一键全流程已发布”的结论。本文只把相关步骤标为论文方法，不虚构官方脚本名或参数。</div>
+  <p>即使自行实现，也要把选择集合、可训练属性和外部监督写成清单。只改 SH 与同时改 xyz/scale 的自由度、背景和接触边界风险完全不同；组中心交换还可能产生碰撞或错误遮挡。论文的视觉结果说明表示便于编辑，不是任意场景下自动获得物理合理的对象操作。</p>
+</section>
+
+<section class="doc-block" id="serialization-and-checkpoint">
+  <h2>13. 保存与部署：obj_dc_0…15 在 PLY，分类语义在另一个 PTH</h2>
+  <p>Scene.save 把当前高斯写到 point_cloud/iteration_X/point_cloud.ply，随后 train.py 单独保存 classifier.state_dict() 到同目录 classifier.pth。PLY 的逐点字段除 xyz、法线占位、颜色 SH、opacity、log-scale、rotation 外，还包含 <code>obj_dc_0</code> 至 <code>obj_dc_15</code>。加载时先组成 [N,16,1]，再 transpose 成运行时 [N,1,16]，与初始化闭合。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/lkeab/gaussian-grouping/blob/0ab60afed3385b717c985af1d30a20f7b0884c89/scene/gaussian_model.py#L357-L391">scene/gaussian_model.py:357–391</a>、<a class="file-ref" href="https://github.com/lkeab/gaussian-grouping/blob/0ab60afed3385b717c985af1d30a20f7b0884c89/scene/gaussian_model.py#L432-L442">432–442</a> 与 <a class="file-ref" href="https://github.com/lkeab/gaussian-grouping/blob/0ab60afed3385b717c985af1d30a20f7b0884c89/train.py#L120-L123">train.py:120–123</a> · 两个文件必须配套</span><pre><code>for i in range(self._objects_dc.shape[1] * self._objects_dc.shape[2]):
+    attributes.append('obj_dc_{}'.format(i))
+obj_dc = self._objects_dc.detach().transpose(1, 2).flatten(start_dim=1)
+# save_ply 把 obj_dc 与 xyz/appearance/geometry 按同一 N 行拼接。
+scene.save(iteration)
+torch.save(classifier.state_dict(), os.path.join(
+    scene.model_path, "point_cloud/iteration_{}".format(iteration),
+    "classifier.pth"))
+# load_ply：
+objects_dc = np.zeros((xyz.shape[0], self.num_objects, 1))
+for idx in range(self.num_objects):
+    objects_dc[:, idx, 0] = np.asarray(
+        plydata.elements[0]["obj_dc_" + str(idx)])
+self._objects_dc = nn.Parameter(torch.tensor(objects_dc).cuda()
+    .transpose(1, 2).contiguous().requires_grad_(True))</code></pre></div>
+  <p>只把 PLY 拷进普通 3DGS viewer，最多利用它认识的几何/外观字段；新增 obj_dc 很可能被忽略，既没有 1×1 分类器，也没有场景 ID→文本映射，所以不会自动出现语义分类或开放词汇检索。部署至少需要配套 PLY、classifier.pth、K/SH 配置、相同 fork renderer 和查询时的外部文本检测器。</p>
+  <p>版本一致性还包括点行数与 K。另一个 iteration 的 PLY 可能 N 不同，另一个场景的 classifier 不仅 K 可能不同，ID 7 的含义也不同。训练用 <code>capture/restore</code> 保存 Gaussian 与 optimizer，却不在 chkpnt 中保存 classifier 及其 Adam state，故不能把这种 checkpoint 当成完整无缝的联合训练恢复。模型加载也应只接受可信 PTH，避免任意反序列化风险。</p>
+</section>
+
+<section class="doc-block" id="experiments">
+  <h2>14. 实验与消融：把作者数字放回具体指标和阶段</h2>
+  <p>以下均为 v2 作者报告，不是本文实测。LERF-Mask 在 figurines、ramen、teatime 三场景共 23 个文本查询，每场景平均 7.7 个，2–4 张新视图以人工精细 mask 标注。mIoU 衡量区域交并比，mBIoU 强调边界；检索均用 Grounding DINO 选择 ID，不能把这些数字解释为 SAM 原生文本能力。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>方法</th><th>figurines mIoU/mBIoU</th><th>ramen mIoU/mBIoU</th><th>teatime mIoU/mBIoU</th></tr></thead><tbody>
+    <tr><td>DEVA</td><td>46.2 / 45.1</td><td>56.8 / 51.1</td><td>54.3 / 52.2</td></tr>
+    <tr><td>LERF</td><td>33.5 / 30.6</td><td>28.3 / 14.7</td><td>49.7 / 42.6</td></tr>
+    <tr><td>SA3D</td><td>24.9 / 23.8</td><td>7.4 / 7.0</td><td>42.5 / 39.2</td></tr>
+    <tr><td>LangSplat</td><td>52.8 / 50.5</td><td>50.4 / 44.7</td><td>69.5 / 65.6</td></tr>
+    <tr><td>Gaussian Grouping</td><td><strong>69.7 / 67.9</strong></td><td><strong>77.0 / 68.7</strong></td><td><strong>71.7 / 66.1</strong></td></tr>
+  </tbody></table></div>
+  <p>Replica 上 Gaussian Grouping 对 Panoptic Lifting 的 mIoU/PQ<sup>scene</sup>/FPS 为 71.15/66.52/约140 对 66.22/64.34/约10；ScanNet 为 68.70/61.83/约150 对 67.01/60.74/约10。此处语义来自 MaskDINO labels，且沿用论文指定设置，不应与 LERF-Mask 的 Grounding DINO 查询表直接混算。</p>
+  <p>Mip-NeRF 360 七个公开场景上，基线 3DGS 为 PSNR 28.69、SSIM 0.870、LPIPS 0.182、约200 FPS；Grouping 为 28.43、0.863、0.189、约170 FPS。即身份分支带来少量质量和速度代价，而非“完全零开销”。16 维扩为 32 维未改善重建且训练约慢 1.3 倍；所有数据集在一张 A100 上训练 30K iterations，是作者实现条件。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>3D 正则近邻数</th><th>K=0</th><th>K=1</th><th>K=2</th><th>K=5</th><th>K=10</th></tr></thead><tbody><tr><td>PSNR↑</td><td>30.51</td><td>30.62</td><td>30.61</td><td>30.72</td><td>30.62</td></tr><tr><td>RAcc↑</td><td>41.2%</td><td>40.5%</td><td>67.5%</td><td>76.6%</td><td>77.8%</td></tr></tbody></table></div>
+  <p>K=5 的表是 <strong>Object Removal Accuracy（RAcc）</strong>，不是 IoU；K=10 的 RAcc 略高但 PSNR 较低，作者选 K=5 是折中。只用 2D loss 会出现 bear 删除后“透明熊”：内部点因遮挡没学好身份，3D 正则改善这类情况。论文 60× 指 2K training iterations 的 mask association 方案比较：逐迭代 linear assignment 约 1 小时，预先关联 masks 约 1 分钟；不能改写成整个模型、所有迭代或所有数据无条件快 60×。附录另报整场景分组约 9 分钟，SA3D 每对象约 35 分钟，协议也不同。</p>
+</section>
+
+<section class="doc-block" id="failure-debugging">
+  <h2>15. 失败调试：沿“伪标签—身份—选择—优化器—文件”逐层定位</h2>
+  <p><strong>症状 A：新视图边界碎、对象忽隐忽现。</strong>先直接看 SAM proposals 与 DEVA 灰度 ID 视频，排查过分割、欠分割、遮挡后的 ID switch、视图排序跳变；再看 2D CE、预测 ID 直方图和每类像素数。若相同物体在不同视图换了训练标签，调 classifier 学习率不是根治。Grounding DINO 查询为空时，应单独检查文本框与 IoA&gt;0.7 的选 ID 结果。</p>
+  <p><strong>症状 B：单场景 NaN、背景全黑或加载报 out-of-range。</strong>检查 K 是否大于 1，避免 logK=0；PNG 最大值必须小于 K，背景 0 并非 ignore。分类器 K、config、PLY iteration 必须配套。训练 RGB 与 object mask 的 H,W 也要一致，尤其使用 -r 时。不要把 render.py 中背景的黑色可视化误认为损失忽略。</p>
+  <p><strong>症状 C：熊内部透明、薄结构串组、相邻物体染色。</strong>先区分遮挡内部点欠监督与错误 KNN 平滑。检查正则是否实际开启、采样数是否受 max_points 限制、topk 自身是否占名额。薄边界/接触物体的 KL 可能反而泄漏；半透明 splat 的 E<sub>id</sub> 天然混合多组，argmax 只给胜出类。可用每组概率、透射率 T 与点级置信度定位，不能只看 PCA 彩色图。</p>
+  <p><strong>症状 D：删除删多/删少或 Delaunay 报错。</strong>分别保存阈值 mask、IQR 后点和凸包 mask，统计三者数量；再调 removal_thresh 或自行采用非凸几何后处理。点数太少、平面/共线退化是凸包问题，不宜怪分类器。删除后有洞属于未见观测，不是 RGB 没清零；需补全链，但 LaMa 独立视图仍可能纹理漂移。</p>
+  <p><strong>症状 E：增密后 Adam 形状错、背景在补全中漂移或 OOM。</strong>逐一断言所有逐点参数、xyz_gradient_accum、denom、max_radii2D 和 Adam 动量第一维相同；补全不要盲信“只新点”的注释，应实际检查 requires_grad 和 hooks。身份图、K 类 logits、softmax、CE 同时驻留，cdist 又分配 [m,N′]，N′ 最大 200K/300K 时很昂贵；可缩小分辨率、正则采样/子点云或降低频率，但这些变化要另记配置。</p>
+  <p><strong>症状 F：普通 viewer 只有外观，没有语义。</strong>这通常是缺 classifier/fork，而非 PLY 写坏。核对 obj_dc_0…15、PTH 权重形状、K 与固定提交。PCA 三色只是降维显示，颜色不同不等于可靠实例边界，更不等于已有类别文本。</p>
+</section>
+
+<section class="doc-block" id="teaching-and-tests">
+  <h2>16. 教学实现与单测：用数学不变量抓住“看起来能跑”的错误</h2>
+  <p>下面的 PyTorch 代码是<strong>非官方教学实现</strong>，只复现核心张量语义，不替代 CUDA rasterizer。教学实现与测试：把 alpha 合成、共享分类头和 KL 写成可测函数。normalized_pixel_ce 特意拒绝 K≤1，是安全加固；官方代码没有该 guard。knn_kl 让 xyz 默认 detach，并显式保留自身，便于测试与源码行为对照。若改成去自身或对称 KL，结果就会偏离本文所读版本。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码 · 未在本文环境执行 PyTorch</span><pre><code>import math
+import torch
+import torch.nn.functional as F
+
+def blend_identity(features, alphas):
+    # features:[N,16]，alphas:[N] 已按从前到后排序。
+    trans = torch.cat([torch.ones(1, device=alphas.device),
+                       torch.cumprod(1-alphas[:-1], dim=0)])
+    weights = alphas * trans
+    return (weights[:, None] * features).sum(dim=0), trans[-1]*(1-alphas[-1])
+
+def normalized_pixel_ce(identity, target, classifier):
+    # identity:[16,H,W]，target:[H,W] long，输出与官方顺序一致。
+    k = classifier.out_channels
+    if k &lt;= 1:
+        raise ValueError("log(K) normalization requires K &gt; 1")
+    logits = classifier(identity).unsqueeze(0)       # [1,K,H,W]
+    ce = F.cross_entropy(logits, target.long().unsqueeze(0), reduction="none")
+    return ce.mean() / math.log(k)
+
+def knn_kl(xyz, objects_dc, classifier, k=5, m=1000, weight=2.0):
+    # objects_dc:[N,1,16]；显式 detach 邻域坐标，概率仍有梯度。
+    xyz = xyz.detach()
+    logits = classifier(objects_dc.permute(2, 0, 1)) # [K,N,1]
+    probs = F.softmax(logits, dim=0).squeeze(-1).permute(1, 0)
+    take = torch.randperm(xyz.shape[0], device=xyz.device)[:m]
+    neighbors = torch.cdist(xyz[take], xyz).topk(k, largest=False).indices
+    p, q = probs[take].unsqueeze(1), probs[neighbors]
+    kl = (p * ((p+1e-10).log() - (q+1e-10).log())).sum(-1).mean()
+    return weight * kl / probs.shape[1]</code></pre></div>
+  <p>应测试的不只是 forward 形状：① 两点 alpha 例的输出应为 [0.5,0.125]，且与 RGB 共用权重；② logits 经 softmax 后沿 K 和为 1，CE 与手算 −log p<sub>y</sub> 相同；③ KL(p‖q) 非对称，自身项近零，xyz.requires_grad 不被打开，而 objects_dc/classifier 有非零梯度；④ K=1 在加固函数中明确报错，官方式子则标为 NaN 风险。</p>
+  <div class="code-block"><span class="code-label">教学测试 · 非官方源码 · PyTorch 部分未执行；标准库等价断言另已执行</span><pre><code>def test_knn_gradient_and_self_term():
+    xyz = torch.tensor([[0.,0.,0.], [1.,0.,0.], [0.,2.,0.]], requires_grad=True)
+    objects = torch.randn(3,1,16, requires_grad=True)
+    head = torch.nn.Conv2d(16, 3, 1)
+    loss = knn_kl(xyz, objects, head, k=3, m=3)
+    loss.backward()
+    assert xyz.grad is None                  # cdist 坐标已截断
+    assert objects.grad is not None
+    assert head.weight.grad is not None
+
+def test_density_row_invariant(parameters, adam_moments, keep):
+    # 非官方测试接口：所有逐点张量和动量必须应用同一 keep。
+    n = int(keep.sum())
+    for tensor in [*parameters, *adam_moments]:
+        assert tensor.shape[0] == n
+
+def test_checkpoint_roundtrip(gaussians, head, tmp_path, scene_k):
+    # 应同时比较 obj_dc_0…15、K、权重和固定相机的 argmax，而非只测文件存在。
+    assert head.out_channels == scene_k
+    assert gaussians._objects_dc.shape[1:] == (1,16)
+    assert head.weight.shape[1] == 16
+
+# 阈值+凸包的单测应含凹形目标：证明凸包会选择内部非目标点；
+# 对共面/不足四点应要求加固实现显式报错，而不是宣称原代码总能处理。</code></pre></div>
+  <p>实际执行方面，本文用隔离 Python 的标准库与 NumPy 对 alpha 合成、softmax CE、方向性 KL、KNN 自身邻居和 PLY 布局往返做了独立数值断言，并做 Python AST/HTML 检查；没有导入 PyTorch，因而上面的梯度、Adam 行同步与完整 PLY/PTH 模型往返仅是可执行测试设计，未产生“测试通过”的冒称。完整复现还应增加 clone/split/prune 后行不变量、冻结点逐位不变、分类器与点云版本不匹配应失败等集成测试。</p>
+</section>
+
+<section class="doc-block" id="sources-and-checklist">
+  <h2>17. 复现清单、依赖与原始来源：哪些结论可以带走</h2>
+  <p>建议按以下顺序实现：固定论文 v2、提交与 JSON；先跑通 COLMAP 位姿/点云和普通 RGB 3DGS；逐视图检查 SAM/DEVA mask 的文件名、H,W、ID 范围和背景 0；记录实际 K；再接入带 sh_objs 的 fork；分别验证 2D CE 与 3D KL 梯度；开启增密时检查所有行和 Adam；保存 PLY+PTH 并做固定相机往返；最后才做开放词汇、removal 和 inpaint。不要把外观 PSNR 上升当分组正确，也不要把 removal RAcc 当 IoU。</p>
+  <ol class="source-list doc-sources">
+    <li><a href="https://arxiv.org/html/2312.00732v2">论文原文 arXiv:2312.00732v2</a>：第 3 节方法与式(1)–(4)、第 4 节实验、附录 6.1–6.5；身份维度、损失动机、编辑步骤、数据和所有作者报告数字以此为准。</li>
+    <li><a href="https://github.com/lkeab/gaussian-grouping/tree/0ab60afed3385b717c985af1d30a20f7b0884c89">官方仓库固定提交 0ab60af</a>：实际核读 <code>train.py</code>、<code>scene/gaussian_model.py</code>、<code>gaussian_renderer/__init__.py</code>、<code>utils/loss_utils.py</code>、<code>scene/dataset_readers.py</code>、<code>scene/__init__.py</code>、<code>utils/camera_utils.py</code> 与 <code>arguments/__init__.py</code>，用于张量布局、损失、优化器和数据流。</li>
+    <li><a href="https://github.com/lkeab/gaussian-grouping/blob/0ab60afed3385b717c985af1d30a20f7b0884c89/submodules/diff-gaussian-rasterization/cuda_rasterizer/forward.cu">官方 fork 的 forward.cu</a>、<a href="https://github.com/lkeab/gaussian-grouping/blob/0ab60afed3385b717c985af1d30a20f7b0884c89/submodules/diff-gaussian-rasterization/cuda_rasterizer/backward.cu">backward.cu</a> 与 Python/C++ 绑定：证明 RGB/identity 共用 alpha、T 和反向路径；不能换成无 sh_objs 的标准光栅化器。</li>
+    <li><a href="https://github.com/lkeab/gaussian-grouping/blob/0ab60afed3385b717c985af1d30a20f7b0884c89/render.py">render.py</a>、<a href="https://github.com/lkeab/gaussian-grouping/blob/0ab60afed3385b717c985af1d30a20f7b0884c89/render_lerf_mask.py">render_lerf_mask.py</a> 与 <a href="https://github.com/lkeab/gaussian-grouping/blob/0ab60afed3385b717c985af1d30a20f7b0884c89/ext/grounded_sam.py">ext/grounded_sam.py</a>：普通 argmax、PCA 可视化、Grounding DINO+SAM 选 ID、IoA 和概率阈值的直接证据。</li>
+    <li><a href="https://github.com/lkeab/gaussian-grouping/blob/0ab60afed3385b717c985af1d30a20f7b0884c89/edit_object_removal.py">edit_object_removal.py</a>、<a href="https://github.com/lkeab/gaussian-grouping/blob/0ab60afed3385b717c985af1d30a20f7b0884c89/edit_object_inpaint.py">edit_object_inpaint.py</a> 与 <a href="https://github.com/lkeab/gaussian-grouping/blob/0ab60afed3385b717c985af1d30a20f7b0884c89/docs/edit_removal_inpaint.md">编辑文档</a>：凸包、真删行、新点 KNN、mask/LPIPS、伪标签目录及冻结边界。</li>
+    <li><a href="https://github.com/lkeab/gaussian-grouping/blob/0ab60afed3385b717c985af1d30a20f7b0884c89/README.md">官方 README</a>、<a href="https://github.com/lkeab/gaussian-grouping/blob/0ab60afed3385b717c985af1d30a20f7b0884c89/docs/train.md">训练文档</a>、<a href="https://github.com/lkeab/gaussian-grouping/blob/0ab60afed3385b717c985af1d30a20f7b0884c89/docs/dataset.md">LERF-Mask 文档</a> 与 <a href="https://github.com/lkeab/gaussian-grouping/blob/0ab60afed3385b717c985af1d30a20f7b0884c89/docs/install.md">安装文档</a>：发布范围、命令和依赖。官方安装建议 Python 3.8、PyTorch 1.12.1、CUDA toolkit 11.3、两个本地 CUDA 子模块；SAM/DEVA、Grounding DINO/Grounded-SAM、LaMa、LPIPS、SciPy 等分别属于外部或内嵌第三方依赖。</li>
+  </ol>
+  <div class="doc-note"><p><strong>最终边界：</strong>Gaussian Grouping 的核心不是“给高斯贴 16 类标签”，而是学习 16 维连续、视角无关身份，再借场景特定线性头映射到 K 个关联 ID。二维 mask 提供语义以外的实例/stuff 监督，三维 KL 提供邻域先验，文本能力来自额外检测器。本文所有官方结论均来自上述固定源码静态阅读；教学修改、失败推断和测试建议没有冒充已运行复现。</p></div>
+</section>
+</main>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const nav = document.querySelector('.toc-rail');
+  const targets = [...document.querySelectorAll('section[id]')].filter(
+    section => !section.classList.contains('no-toc') && section.querySelector(':scope > h2')
+  );
+  const title = document.createElement('div');
+  title.className = 'toc-title';
+  title.textContent = document.body.dataset.toc || '本文目录';
+  const links = targets.map(target => {
+    const a = document.createElement('a');
+    a.href = '#' + target.id;
+    a.dataset.target = target.id;
+    a.textContent = target.querySelector(':scope > h2').textContent.trim();
+    a.title = a.textContent;
+    a.setAttribute('aria-label', a.textContent);
+    return a;
+  });
+  if (nav) nav.replaceChildren(title, ...links);
+  const setActive = id => links.forEach(a => a.classList.toggle('active', a.dataset.target === id));
+  if (targets[0]) setActive(targets[0].id);
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries.filter(e => e.isIntersecting).sort(
+        (a,b) => Math.abs(a.boundingClientRect.top)-Math.abs(b.boundingClientRect.top))[0];
+      if (visible) setActive(visible.target.id);
+    }, {rootMargin:'-12% 0px -68% 0px',threshold:.01});
+    targets.forEach(t => observer.observe(t));
+  }
+  const fallback = text => {
+    const area = document.createElement('textarea');
+    area.value = text; area.style.position='fixed'; area.style.opacity='0';
+    document.body.appendChild(area); area.select(); document.execCommand('copy'); area.remove();
+  };
+  document.querySelectorAll('.code-block').forEach(block => {
+    const code = block.querySelector('pre code'); if (!code) return;
+    const button = document.createElement('button');
+    button.type='button'; button.className='copy-code'; button.textContent='复制';
+    block.appendChild(button);
+    button.addEventListener('click', async () => {
+      try {
+        if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(code.innerText);
+        else fallback(code.innerText);
+        button.textContent='已复制';
+      } catch (_) {
+        try { fallback(code.innerText); button.textContent='已复制'; }
+        catch (_) { button.textContent='复制失败'; }
+      }
+      setTimeout(() => button.textContent='复制',1600);
+    });
+  });
+});
+</script>
+</body></html>
