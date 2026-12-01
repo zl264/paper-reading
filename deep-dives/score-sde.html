@@ -570,7 +570,7 @@ a:hover {
   text-decoration: none;
 }
 
-.toc-rail a.active {
+.toc-rail a.toc-subtopic {padding-left:22px;color:#788494;font-size:12px}.toc-rail a.toc-subtopic {padding-left:22px;color:#788494;font-size:12px}.toc-rail a.active {
   border-left-color: #5845e6;
   background: #eeecfc;
   color: #4636c4;
@@ -668,7 +668,7 @@ a:hover {
   }
 }
 
-  
+
 
     .doc-page { --code-bg: #151922; }
     .doc-block h3 { margin: 32px 0 10px; color: var(--ink); font-size: 19px; line-height: 1.45; }
@@ -712,7 +712,7 @@ a:hover {
       .code-block { break-inside: avoid; }
       .math-scroll { overflow: visible; }
     }
-  
+
 .doc-page{max-width:1520px}.doc-block h3{margin:30px 0 10px;color:var(--ink);font-size:19px;line-height:1.45}.lead{font-size:17px;line-height:1.85}.reading-note{margin-top:20px;color:var(--muted);font-size:14px}.paper-nav,.paper-meta{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px;font-size:13px}.paper-nav a,.paper-meta a,.paper-meta span{padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:#526071}.paper-meta a{color:var(--accent)}.math-scroll{width:fit-content;max-width:100%;margin:15px 0 20px;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;border-radius:0 10px 10px 0}.math{width:max-content;padding:13px 16px;color:#27364a;font-family:"Cambria Math","STIX Two Math",Cambria,serif;font-size:17px;line-height:1.75;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0 24px;overflow:hidden;border:1px solid #242b38;border-radius:14px;background:#151922}.code-block pre{max-width:100%;max-height:680px;margin:0;padding:48px 20px 20px;overflow:auto;color:#e5e7eb;font-size:13px;line-height:1.65;tab-size:4}.code-block code{font-family:"Cascadia Code",Consolas,monospace}.code-label{position:absolute;top:12px;left:18px;max-width:calc(100% - 100px);overflow:hidden;color:#9aa4b2;font-size:12px;text-overflow:ellipsis;white-space:nowrap}.copy-code{position:absolute;top:8px;right:9px;padding:4px 9px;border:1px solid #3a4352;border-radius:7px;background:#202633;color:#cbd5e1;font:inherit;font-size:12px;cursor:pointer}.doc-warning{margin:22px 0;padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;color:#5b4b2f}.table-frame,.table-scroll{width:100%;max-width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:#fff}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.45}.doc-data-table th,.doc-data-table td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.doc-data-table th{background:var(--soft);color:#566173}.diagram-frame{padding:18px}.figure-svg{display:block;width:100%;height:auto;min-width:620px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}.svg-title{fill:#2f302d;font-size:16px;font-weight:600}.svg-small{fill:#5c6470;font-size:12px}.figure-caption{margin-top:9px;color:var(--muted);font-size:14px}.figure-caption strong,.figure-caption span{display:block}.file-ref{display:inline-block;margin:-8px 0 20px;color:#526d8c;font-size:13px;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0!important}.checklist li{position:relative;padding-left:25px;margin:8px 0}.checklist li::before{content:"✓";position:absolute;left:0;color:#0f766e}.doc-sources li{margin:10px 0;overflow-wrap:anywhere}.toc-rail{padding:28px 16px 36px;scrollbar-width:thin;scrollbar-color:#d5d9e1 transparent}.toc-title{padding:0 12px 16px;margin-bottom:8px;border-bottom:1px solid var(--line);font-size:14px;line-height:1.45}.toc-rail a{display:block;padding:8px 11px 8px 15px;border-left:2px solid transparent;border-radius:0 7px 7px 0;font-size:12.5px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:1180px){.doc-page{width:100%;margin-left:0;padding:40px 22px 60px}.toc-rail{display:none}}
 @media print{.toc-rail,.copy-code{display:none!important}.doc-page{width:100%;margin:0;padding:24px;max-width:none}.code-block,.table-frame,.diagram-frame{break-inside:avoid}}
@@ -729,7 +729,6 @@ a:hover {
   <p>扩散模型选择另一种思路：先人为构造一条从数据逐渐加噪的路径，再学习怎样把这条路径逆转。Score SDE 把这条路径从有限步推广到连续时间：状态不是只存在于第 1、2、3 步，而是在任意时间 t∈[0,T] 都满足一个随机微分方程。</p>
   <p>可以把它想成一滴墨在水中扩散：随着时间增加，原本清晰的结构逐渐变得均匀。生成过程不是简单把像素“变清楚”，而是需要知道在当前位置、当前时刻，概率密度应该往哪个方向移动。</p>
 </section>
-
 <section class="doc-block" id="sde-definition">
   <h2>2. SDE 到底写什么：漂移项、扩散项与布朗运动</h2>
   <p>论文用下式描述前向扩散：</p>
@@ -738,7 +737,6 @@ a:hover {
   <p>这不是“把图片按公式旋转”的几何变换，而是随机过程的演化。不同 f、g 对应不同扩散路径，论文重点讨论 VE、VP 和 sub-VP 等形式。它们选择不同的时间尺度与噪声增长方式，从而影响训练与采样。</p>
   <p>例如 VP 类过程会使数据的均值逐步收缩，同时增加噪声；VE 类过程则更直接提高扰动方差。理解 SDE 的第一步不是背公式，而是分清“确定性漂移”和“随机扩散”分别做什么。</p>
 </section>
-
 <section class="doc-block" id="marginal">
   <h2>3. 为什么能一步采样任意时间 x(t)</h2>
   <p>对很多常用线性 SDE，条件转移分布 q(x(t)|x(0)) 是高斯。因此训练时不需要从 x(0) 开始逐时刻模拟到目标 t，而可以直接写出该时刻的均值与方差并采样。</p>
@@ -746,7 +744,6 @@ a:hover {
   <p>μ(t) 与 σ(t) 由所选 SDE 决定。这个闭式条件分布是高效训练的基础：每次从数据集中取 x(0)，随机取 t 和 ε，就能构造一个中间样本，而不必付出整段数值模拟成本。</p>
   <p>需要注意，能直接采样边际分布不等于已知如何逆转。逆转需要知道每个中间分布的 score，即对数密度关于状态的梯度；这正是神经网络要学习的对象。</p>
 </section>
-
 <section class="doc-block" id="score">
   <h2>4. Score 是什么：不是分类分数，而是对数概率的方向</h2>
   <p>在时间 t，中间状态 x 服从 p_t(x)。score 定义为：</p>
@@ -755,7 +752,19 @@ a:hover {
   <p>由于我们不知道真实 p_t 的解析式，训练网络 s_θ(x,t) 去近似它。输入通常包含当前 noisy sample、时间 t 与可选条件；输出必须与 x 的维度一致。对于图像，输出不是类别概率，而是与图像/latent 同形状的梯度场。</p>
   <p>score 与噪声预测存在代数关系。在简单高斯转移中，噪声方向与对数密度梯度可以互相换算；具体符号和系数依 μ、σ 与时间约定，不应把 ε̂ 与 score 直接画等号。</p>
 </section>
-
+<section class="doc-block" id="score-noise-conversion" data-subtopic="true">
+  <h2>附录 B：score、噪声与 clean prediction 的转换</h2>
+  <p>若 x_t=μ_t x₀+σ_tε，则给定 x₀ 的条件 score 为 −ε/σ_t。用 ε=(x_t−μ_t x₀)/σ_t 代回，就能把噪声预测与条件 score 联系起来。由此可知，不同模型看似一个预测噪声、一个预测 score，实际上可能是同一对象的不同参数化。</p>
+  <p>但转换必须同时考虑 μ_t、σ_t 和输出 head 的定义。如果模型输出的是 x₀、velocity 或其他量，需要再按路径方程转换。直接把 score 当作 ε，或把 ε 当作 score，会导致反向漂移方向与尺度都错误。</p>
+  <p>这种转换在跨论文比较时尤其重要：DDPM、Score SDE、Flow Matching 的公式可以互相联系，但各自的训练时间、噪声参数化和采样器约定不同，不能靠变量名直接替换。</p>
+</section>
+<section class="doc-block" id="fokker-planck" data-subtopic="true">
+  <h2>附录 A：Fokker–Planck 如何把 SDE 与概率路径连起来</h2>
+  <p>SDE 描述单个样本怎样随机移动，Fokker–Planck 方程描述整个概率密度怎样随时间变化。对 dx=f(x,t)dt+g(t)dw，密度满足：</p>
+  <div class="math-scroll"><div class="math">∂<sub>t</sub>p<sub>t</sub>(x)=−∇·[f(x,t)p<sub>t</sub>(x)] + ½g(t)²∇²p<sub>t</sub>(x)<span class="equation-number">(7)</span></div></div>
+  <p>第一项是漂移引起的概率运输，第二项是噪声引起的扩散。score 之所以有用，是因为反向 SDE 和概率流 ODE 的构造都要满足这类密度演化约束，而不是仅让某一条样本轨迹看起来合理。</p>
+  <p>对初学者而言，可以把它理解为“样本运动规则”和“整团概率云的运动规则”之间的桥梁。训练网络时我们不需要显式求解这个偏微分方程，但反向生成公式正是从它推导出来的。</p>
+</section>
 <section class="doc-block" id="training">
   <h2>5. 训练：Denoising Score Matching 怎样提供监督</h2>
   <p>直接优化真实 p_t 的 score 通常不可行，因为没有解析形式。Denoising Score Matching 改为利用已知条件转移 q(x_t|x_0)，让网络逼近条件 score。常用形式是：</p>
@@ -772,7 +781,6 @@ loss = (weight_t*(pred_score-conditional_score)**2).mean()
 loss.backward()
 # 真实仓库中还会处理时间权重、EMA、设备和模型配置。</code></pre></div>
 </section>
-
 <section class="doc-block" id="reverse-sde">
   <h2>6. 反向 SDE：从终端噪声怎样走回数据</h2>
   <p>论文利用反向时间随机微分方程：若前向是 dx=f(x,t)dt+g(t)dw，则反向过程包含一个由 score 修正的漂移项：</p>
@@ -786,7 +794,6 @@ loss.backward()
     x = x + drift*dt + g(t)*math.sqrt(abs(dt))*torch.randn_like(x)
 # 实际需按 SDE 的离散化定义处理时间、噪声尺度和索引。</code></pre></div>
 </section>
-
 <section class="doc-block" id="probability-flow">
   <h2>7. 概率流 ODE：同一个边际分布也可以确定性地走</h2>
   <p>Score SDE 的另一个关键是：可以构造一个确定性 ODE，使它在每个 t 的边际分布与原 SDE 相同：</p>
@@ -794,7 +801,12 @@ loss.backward()
   <p>与反向 SDE 相比，系数从 g² 变为 ½g²，且去掉随机项。它共享的是边际分布，不是每条随机轨迹都相同。这个确定性形式可使用通用 ODE solver，并便于做似然、反演和可控编辑。</p>
   <p>“共享边际分布”不是说 SDE 与 ODE 在每个随机种子下输出完全相同，也不是说有限步数下没有数值误差。二者是不同的采样动力学，只是在理想连续模型下具有相同的 p_t。</p>
 </section>
-
+<section class="doc-block" id="numerical-detail" data-subtopic="true">
+  <h2>附录 C：数值采样为什么需要预测—校正</h2>
+  <p>Euler–Maruyama 只用当前位置的漂移和扩散做局部更新，步长过大时会偏离真实反向分布。预测—校正方法先做一次预测，再用 score-based corrector 对样本分布做局部修正，例如 Langevin 类型的更新。</p>
+  <p>它的额外成本是更多网络前向与噪声注入；收益是减少离散轨迹的分布偏移。概率流 ODE 则选择另一条路线：使用确定性动力学和高阶求解器来减少离散误差。两者不是“谁一定更快”，而是误差、随机性和调用次数的权衡。</p>
+  <p>采样调试时，应分别记录 predictor、corrector 与 ODE solver 的模型调用次数、步长、噪声尺度与随机种子。若只比较最终图片而不记录这些配置，就无法判断差异来自模型还是采样器。</p>
+</section>
 <section class="doc-block" id="network">
   <h2>8. 网络结构：score 网络需要哪些输入与形状</h2>
   <p>官方实现使用带时间嵌入的 U-Net 类网络处理图像。空间下采样提取大结构，上采样恢复分辨率，跳跃连接保留局部细节；时间 t 经 Fourier/正弦嵌入后注入残差块。条件生成还可加入标签或其他上下文。</p>
@@ -808,7 +820,12 @@ loss.backward()
   <div class="table-scroll diagram-frame"><svg class="figure-svg" viewBox="0 0 1080 320" role="img" aria-label="Score SDE 的连续扩散与反向采样"><rect x="20" y="110" width="180" height="78" rx="12" fill="#eef5ff" stroke="#257de0"/><text x="110.0" y="142" text-anchor="middle" class="svg-title">前向 SDE</text><text x="110.0" y="167" text-anchor="middle" class="svg-small">数据逐渐加噪</text><rect x="231" y="110" width="180" height="78" rx="12" fill="#fff5ed" stroke="#f47230"/><text x="321.0" y="142" text-anchor="middle" class="svg-title">Score 网络</text><text x="321.0" y="167" text-anchor="middle" class="svg-small">估计 ∇log p_t</text><path d="M200 149 H231" stroke="#788493" fill="none" stroke-width="1.6"/><rect x="442" y="110" width="180" height="78" rx="12" fill="#eefaf6" stroke="#00a887"/><text x="532.0" y="142" text-anchor="middle" class="svg-title">反向 SDE</text><text x="532.0" y="167" text-anchor="middle" class="svg-small">随机反向积分</text><path d="M411 149 H442" stroke="#788493" fill="none" stroke-width="1.6"/><rect x="653" y="110" width="180" height="78" rx="12" fill="#fffaf0" stroke="#d28e05"/><text x="743.0" y="142" text-anchor="middle" class="svg-title">概率流 ODE</text><text x="743.0" y="167" text-anchor="middle" class="svg-small">共享边际分布</text><path d="M622 149 H653" stroke="#788493" fill="none" stroke-width="1.6"/><text x="540" y="260" text-anchor="middle" class="svg-title">同一 score 同时支持反向 SDE 与概率流 ODE。</text></svg></div>
   <p>图 1：前向 SDE 训练 score，反向 SDE 与概率流 ODE 共用该 score，但动力学和采样器不同。</p>
 </section>
-
+<section class="doc-block" id="architecture-detail" data-subtopic="true">
+  <h2>附录 G：为什么 U-Net 的时间嵌入与尺度结构重要</h2>
+  <p>Score 网络不仅需要知道图像内容，还要知道当前噪声强度。时间 t 通常先经过正弦/Fourier embedding，再经 MLP 注入每个残差块；如果这一步失效，网络很难区分“轻微噪声”和“接近纯噪声”的状态。</p>
+  <p>U-Net 的下采样让网络能看大结构，上采样与 skip connection 保留空间细节。score 输出的每个像素都应是当前状态对数密度的局部梯度，不是全图一个标量。若输出被全局池化或分类头替代，就无法执行逐像素反向扩散。</p>
+  <p>实际官方模型还会包含注意力、归一化、条件标签与多尺度通道配置。阅读时应画出每层 shape，而不是只记“U-Net 很大”；特别是 batch 维、时间维与通道维不能在 reshape 时交换。</p>
+</section>
 <section class="doc-block" id="official-source">
   <h2>9. 官方源码调用链：main → config → model/SDE → loss/sampler</h2>
   <p>官方仓库 <code>main.py</code> 是入口，读取配置并区分训练与评估；<code>sde_lib.py</code> 定义 VP/VE/sub-VP 等过程的漂移、扩散和边际分布；<code>losses.py</code> 将时间采样、加噪、score 网络与 DSM 目标连接；<code>sampling.py</code> 提供反向 SDE、预测—校正与 ODE 采样。</p>
@@ -835,7 +852,12 @@ class SDE:
 # 训练调用 marginal_prob；反向采样调用 discretize。
 # 这两者的输出不能混用。</code></pre></div>
 </section>
-
+<section class="doc-block" id="source-detail" data-subtopic="true">
+  <h2>附录 D：从官方代码进一步核对哪些细节</h2>
+  <p><code>sde_lib.py</code> 中每类 SDE 都要分别检查 drift、diffusion、marginal_prob、discretize 和先验采样；不能只看类名就假设 VP/VE 公式相同。<code>losses.py</code> 负责把时间、噪声、模型与损失权重接起来，训练时应查看它是否包含连续/离散时间处理及似然相关分支。</p>
+  <p><code>sampling.py</code> 中的 Euler、ReverseDiffusionPredictor、LangevinCorrector 与 ODE sampler 对同一 score 模型的调用方式不同；使用哪一个由采样配置决定。<code>main.py</code> 则把配置、训练、评估与模型保存串起来。这个文件级分工比只看一张 U-Net 图更重要。</p>
+  <p>对于本文的教学实现，建议把这些函数拆开并固定随机种子做数值对照；只有在所有路径的输入输出一致后，才值得进入大规模训练。</p>
+</section>
 <section class="doc-block" id="code-examples">
   <h2>10. 具体实现：训练、反向采样与 ODE 求解</h2>
   <p>以下代码把论文的关键计算拆成三个独立层次。它们是讲解用实现，不是官方源码完整复制；生产训练还需正确 SDE 系数、模型、EMA、设备和数值稳定处理。</p>
@@ -862,14 +884,24 @@ class SDE:
 # 不使用随机项；可使用高阶 ODE solver 替换 Euler。</code></pre></div>
   <p>这三个代码块分别回答：训练数据怎么构造、随机反向怎么采样、确定性 ODE 怎么积分。若只复制其中一个而改错时间方向，结果就可能完全失真。</p>
 </section>
-
+<section class="doc-block" id="complete-algorithms" data-subtopic="true">
+  <h2>附录 F：完整训练与推理算法，不省略关键步骤</h2>
+  <p><strong>训练：</strong>从数据集中取 x₀，随机采时间 t 与 ε；由所选 SDE 计算当前均值/标准差并生成 x_t；score 网络读取 x_t 与 t；根据条件转移计算目标 score；按 λ(t) 加权损失，反向传播并更新参数；若使用 EMA，则另行更新平滑权重。训练时不需要模拟整条反向链。</p>
+  <p><strong>推理：</strong>从终端先验采 x_T；在每个时间点由 score 网络估计当前 score；根据选择的反向 SDE、预测—校正或概率流 ODE 更新状态；逐渐减小时间到数据端；必要时解码 latent、裁剪/映射到图像范围并保存。所有采样都使用同一个 score 模型与一致的 SDE 定义。</p>
+  <p>对预测—校正，预测器和校正器的输入时间、噪声强度和 mask 必须一致；对概率流，ODE 的方向与端点必须匹配。训练时可以随机时间采样，推理却必须按时间顺序积分，这两个阶段的“随机性”作用不同。</p>
+</section>
+<section class="doc-block" id="worked-numeric-example" data-subtopic="true">
+  <h2>附录 E：一个可手算的二维例子</h2>
+  <p>设目标数据是二维点 (2,0)，源分布是标准高斯。若某条高斯路径在时刻 t 的均值为 μ(t)(2,0)、标准差为 σ(t)，那么真实条件 score 是 −ε/σ(t)。若当前状态 x_t 恰好是 μ(t)(2,0)，则 score 为零；偏离均值的点会收到指向均值方向的梯度。</p>
+  <p>当模型面对多峰分布时，情况更重要：不同峰对应不同局部方向，score 不能简单写成指向全数据均值。用二维混合高斯做测试，可以直观看到模型是否学到多个模式，而不是把全部输出拉到同一中心。</p>
+  <p>该例也解释了为什么单点回归容易平均化，而学习分布的 score 或扩散方向更适合生成。训练完成后再检查反向积分是否回到这些峰附近，而不是只检查 loss 是否下降。</p>
+</section>
 <section class="doc-block" id="design-rationale">
   <h2>11. 设计理由与消融：为什么要研究不同 SDE 与采样器</h2>
   <p>论文并不只提出一个抽象公式，还比较 VE、VP、sub-VP 与不同数值采样策略。选择 SDE 会改变噪声随时间的分布、训练信噪比与最终采样难度；选择采样器则影响离散误差、随机修正与模型调用次数。</p>
   <p>预测—校正方法在反向更新之外加入 score-based correction，用来修正分布偏移；ODE 方法则完全去掉随机扩散项。它们的精度/速度权衡不同，不能仅按“哪个采样器更新”判断。</p>
   <p>论文实验中的 FID、IS、似然与图像质量来自特定网络、数据、训练和采样配置。本文不将这些数字当作本地复现结果，也不声称任意 SDE/求解器组合都有同样效果。</p>
 </section>
-
 <section class="doc-block" id="failure-debugging">
   <h2>12. 失败调试：症状、原因与定位方法</h2>
   <ul>
@@ -880,7 +912,6 @@ class SDE:
   </ul>
   <p>推荐把路径、score 网络与采样器分开测试：先测试已知高斯分布的 score 是否恢复 −x/σ²，再用简单一维/二维分布测试反向积分，最后才训练图像模型。</p>
 </section>
-
 <section class="doc-block" id="unit-tests">
   <h2>13. 可直接编写的单元测试</h2>
   <ul class="checklist">
@@ -892,83 +923,28 @@ class SDE:
     <li>分别记录采样器模型调用次数、离散误差、随机种子与设备，不将论文时间当本地实测。</li>
   </ul>
 </section>
-
-<section class="doc-block" id="limitations">
-  <h2>14. 局限与后续工作的边界</h2>
-  <p>Score SDE 提供统一框架，但并不自动解决高分辨率生成、长视频、控制精度或实时性。后续 DiT、Flow Matching、Consistency、视频扩散等工作会改变表示、目标或采样策略，不能都归为原论文的同一实现。</p>
-  <p>模型能力还受数据、网络容量、训练时长与 score 近似误差限制。SDE 的理论可逆性不等于有限步、有限精度下每个输出都可无损反演。</p>
-</section>
-
-<section class="doc-block" id="fokker-planck">
-  <h2>附录 A：Fokker–Planck 如何把 SDE 与概率路径连起来</h2>
-  <p>SDE 描述单个样本怎样随机移动，Fokker–Planck 方程描述整个概率密度怎样随时间变化。对 dx=f(x,t)dt+g(t)dw，密度满足：</p>
-  <div class="math-scroll"><div class="math">∂<sub>t</sub>p<sub>t</sub>(x)=−∇·[f(x,t)p<sub>t</sub>(x)] + ½g(t)²∇²p<sub>t</sub>(x)<span class="equation-number">(7)</span></div></div>
-  <p>第一项是漂移引起的概率运输，第二项是噪声引起的扩散。score 之所以有用，是因为反向 SDE 和概率流 ODE 的构造都要满足这类密度演化约束，而不是仅让某一条样本轨迹看起来合理。</p>
-  <p>对初学者而言，可以把它理解为“样本运动规则”和“整团概率云的运动规则”之间的桥梁。训练网络时我们不需要显式求解这个偏微分方程，但反向生成公式正是从它推导出来的。</p>
-</section>
-
-<section class="doc-block" id="score-noise-conversion">
-  <h2>附录 B：score、噪声与 clean prediction 的转换</h2>
-  <p>若 x_t=μ_t x₀+σ_tε，则给定 x₀ 的条件 score 为 −ε/σ_t。用 ε=(x_t−μ_t x₀)/σ_t 代回，就能把噪声预测与条件 score 联系起来。由此可知，不同模型看似一个预测噪声、一个预测 score，实际上可能是同一对象的不同参数化。</p>
-  <p>但转换必须同时考虑 μ_t、σ_t 和输出 head 的定义。如果模型输出的是 x₀、velocity 或其他量，需要再按路径方程转换。直接把 score 当作 ε，或把 ε 当作 score，会导致反向漂移方向与尺度都错误。</p>
-  <p>这种转换在跨论文比较时尤其重要：DDPM、Score SDE、Flow Matching 的公式可以互相联系，但各自的训练时间、噪声参数化和采样器约定不同，不能靠变量名直接替换。</p>
-</section>
-
-<section class="doc-block" id="numerical-detail">
-  <h2>附录 C：数值采样为什么需要预测—校正</h2>
-  <p>Euler–Maruyama 只用当前位置的漂移和扩散做局部更新，步长过大时会偏离真实反向分布。预测—校正方法先做一次预测，再用 score-based corrector 对样本分布做局部修正，例如 Langevin 类型的更新。</p>
-  <p>它的额外成本是更多网络前向与噪声注入；收益是减少离散轨迹的分布偏移。概率流 ODE 则选择另一条路线：使用确定性动力学和高阶求解器来减少离散误差。两者不是“谁一定更快”，而是误差、随机性和调用次数的权衡。</p>
-  <p>采样调试时，应分别记录 predictor、corrector 与 ODE solver 的模型调用次数、步长、噪声尺度与随机种子。若只比较最终图片而不记录这些配置，就无法判断差异来自模型还是采样器。</p>
-</section>
-
-<section class="doc-block" id="source-detail">
-  <h2>附录 D：从官方代码进一步核对哪些细节</h2>
-  <p><code>sde_lib.py</code> 中每类 SDE 都要分别检查 drift、diffusion、marginal_prob、discretize 和先验采样；不能只看类名就假设 VP/VE 公式相同。<code>losses.py</code> 负责把时间、噪声、模型与损失权重接起来，训练时应查看它是否包含连续/离散时间处理及似然相关分支。</p>
-  <p><code>sampling.py</code> 中的 Euler、ReverseDiffusionPredictor、LangevinCorrector 与 ODE sampler 对同一 score 模型的调用方式不同；使用哪一个由采样配置决定。<code>main.py</code> 则把配置、训练、评估与模型保存串起来。这个文件级分工比只看一张 U-Net 图更重要。</p>
-  <p>对于本文的教学实现，建议把这些函数拆开并固定随机种子做数值对照；只有在所有路径的输入输出一致后，才值得进入大规模训练。</p>
-</section>
-
-<section class="doc-block" id="worked-numeric-example">
-  <h2>附录 E：一个可手算的二维例子</h2>
-  <p>设目标数据是二维点 (2,0)，源分布是标准高斯。若某条高斯路径在时刻 t 的均值为 μ(t)(2,0)、标准差为 σ(t)，那么真实条件 score 是 −ε/σ(t)。若当前状态 x_t 恰好是 μ(t)(2,0)，则 score 为零；偏离均值的点会收到指向均值方向的梯度。</p>
-  <p>当模型面对多峰分布时，情况更重要：不同峰对应不同局部方向，score 不能简单写成指向全数据均值。用二维混合高斯做测试，可以直观看到模型是否学到多个模式，而不是把全部输出拉到同一中心。</p>
-  <p>该例也解释了为什么单点回归容易平均化，而学习分布的 score 或扩散方向更适合生成。训练完成后再检查反向积分是否回到这些峰附近，而不是只检查 loss 是否下降。</p>
-</section>
-
-<section class="doc-block" id="complete-algorithms">
-  <h2>附录 F：完整训练与推理算法，不省略关键步骤</h2>
-  <p><strong>训练：</strong>从数据集中取 x₀，随机采时间 t 与 ε；由所选 SDE 计算当前均值/标准差并生成 x_t；score 网络读取 x_t 与 t；根据条件转移计算目标 score；按 λ(t) 加权损失，反向传播并更新参数；若使用 EMA，则另行更新平滑权重。训练时不需要模拟整条反向链。</p>
-  <p><strong>推理：</strong>从终端先验采 x_T；在每个时间点由 score 网络估计当前 score；根据选择的反向 SDE、预测—校正或概率流 ODE 更新状态；逐渐减小时间到数据端；必要时解码 latent、裁剪/映射到图像范围并保存。所有采样都使用同一个 score 模型与一致的 SDE 定义。</p>
-  <p>对预测—校正，预测器和校正器的输入时间、噪声强度和 mask 必须一致；对概率流，ODE 的方向与端点必须匹配。训练时可以随机时间采样，推理却必须按时间顺序积分，这两个阶段的“随机性”作用不同。</p>
-</section>
-
-<section class="doc-block" id="architecture-detail">
-  <h2>附录 G：为什么 U-Net 的时间嵌入与尺度结构重要</h2>
-  <p>Score 网络不仅需要知道图像内容，还要知道当前噪声强度。时间 t 通常先经过正弦/Fourier embedding，再经 MLP 注入每个残差块；如果这一步失效，网络很难区分“轻微噪声”和“接近纯噪声”的状态。</p>
-  <p>U-Net 的下采样让网络能看大结构，上采样与 skip connection 保留空间细节。score 输出的每个像素都应是当前状态对数密度的局部梯度，不是全图一个标量。若输出被全局池化或分类头替代，就无法执行逐像素反向扩散。</p>
-  <p>实际官方模型还会包含注意力、归一化、条件标签与多尺度通道配置。阅读时应画出每层 shape，而不是只记“U-Net 很大”；特别是 batch 维、时间维与通道维不能在 reshape 时交换。</p>
-</section>
-
-<section class="doc-block" id="practical-testing">
+<section class="doc-block" id="practical-testing" data-subtopic="true">
   <h2>附录 H：从解析高斯到图像生成的分阶段验证</h2>
   <p>第一阶段使用单个高斯：给定 μ、σ，直接比较网络预测 score 与 −(x−μ)/σ²；第二阶段使用二维混合高斯，检查多个模式是否被覆盖；第三阶段使用低分辨率图像，检查反向 SDE 与概率流 ODE 的轨迹是否都回到数据分布。</p>
   <p>每一步都固定随机种子、时间网格和数值精度，记录误差随步数的变化。如果简单高斯都失败，先修公式/符号；如果高斯成功而图像失败，再检查网络容量、训练数据和数值稳定。不要从大规模 ImageNet 训练开始寻找坐标错误。</p>
   <p>这些测试可以用 NumPy/PyTorch 完成，不需要下载完整模型。它们验证的是算法实现，而不是论文图像指标；若要声称论文复现，还需另行执行原训练与评价协议。</p>
 </section>
-
-<section class="doc-block" id="integration-checklist">
+<section class="doc-block" id="integration-checklist" data-subtopic="true">
   <h2>附录 I：实现完成后的最终检查</h2>
   <p>最后把训练、采样和源码版本放在一张表里：所用 SDE 类型、时间离散、score 参数化、噪声尺度、采样器、步数、随机种子、模型/EMA 与数据预处理。任何一项变化都可能导致结果不可比。</p>
   <p>如果只读论文而没有核对代码，容易把论文的连续时间与代码的离散索引混淆；如果只读代码而不读推导，又容易把某个实现分支当成普遍定理。完整精读必须把两条证据链同时展示给读者。</p>
 <p>这也是本文与简短方法概览的区别：不仅要知道有反向 SDE，还要能解释每个系数、每个张量、每个源码函数和每个采样步骤之间的关系。</p>
 </section>
-
-<section class="doc-block" id="reading-summary">
+<section class="doc-block" id="limitations">
+  <h2>14. 局限与后续工作的边界</h2>
+  <p>Score SDE 提供统一框架，但并不自动解决高分辨率生成、长视频、控制精度或实时性。后续 DiT、Flow Matching、Consistency、视频扩散等工作会改变表示、目标或采样策略，不能都归为原论文的同一实现。</p>
+  <p>模型能力还受数据、网络容量、训练时长与 score 近似误差限制。SDE 的理论可逆性不等于有限步、有限精度下每个输出都可无损反演。</p>
+</section>
+<section class="doc-block" id="reading-summary" data-subtopic="true">
   <h2>附录 J：如何把整篇论文读成一张实现地图</h2>
   <p>可以从四个问题复盘：前向 SDE 怎样构造训练样本？score 网络学习什么条件方向？反向 SDE/概率流 ODE 怎样利用这个方向？官方代码的哪个文件负责每一步？只要其中任一问题答不出来，就不能算真正读懂。</p>
   <p>进一步把自己写的训练循环与官方 <code>losses.py</code> 对照，把采样循环与 <code>sampling.py</code> 对照，把 SDE 系数与 <code>sde_lib.py</code> 对照。这样的读法能把理论、代码和调试统一起来，而不是停留在“扩散模型很强大”的泛化描述。</p>
 </section>
-
 <section class="doc-block doc-sources" id="sources">
   <ul class="source-links">
     <li><a href="https://arxiv.org/abs/2011.13456">Score-Based Generative Modeling through Stochastic Differential Equations</a>，重点为前向/反向 SDE、概率流 ODE、训练与采样。</li>
@@ -990,7 +966,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const a = document.createElement('a');
     a.href = '#' + target.id;
     a.dataset.target = target.id;
-    a.textContent = target.querySelector(':scope > h2').textContent.trim();
+    a.textContent = target.querySelector(':scope > h2').textContent.trim().replace(/^附录\s*[A-Z]+[：:]/,'细节 · '); if(target.dataset.subtopic==='true') a.classList.add('toc-subtopic');
     a.title = a.textContent;
     a.setAttribute('aria-label', a.textContent);
     return a;

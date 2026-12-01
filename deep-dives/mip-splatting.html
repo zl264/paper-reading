@@ -1,0 +1,1169 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mip-Splatting：无混叠三维高斯泼溅｜深度精读</title><style>
+:root {
+  --page: #ffffff;
+  --ink: #2f302d;
+  --muted: #6b7280;
+  --faint: #9aa1ad;
+  --line: #e6e8ec;
+  --line-strong: #d4d8df;
+  --soft: #f7f8fa;
+  --soft-2: #f1f4f7;
+  --accent: #2563eb;
+  --teal: #0f766e;
+  --rose: #b83f58;
+  --gold: #b7791f;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--page);
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.72;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+.doc-page {
+  width: calc(100% - 284px);
+  max-width: none;
+  margin: 0 0 0 284px;
+  padding: 56px 56px 80px;
+}
+
+.doc-title {
+  margin-bottom: 32px;
+}
+
+.doc-title h1 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 36px;
+  line-height: 1.18;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+
+.doc-subtitle {
+  margin: 18px 0 0;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1.7;
+}
+
+.doc-block {
+  margin: 36px 0;
+  scroll-margin-top: 28px;
+}
+
+.doc-block h2,
+.doc-chart h2,
+.doc-table h2,
+.doc-diagram h2 {
+  margin: 0 0 12px;
+  color: var(--ink);
+  font-size: 23px;
+  line-height: 1.35;
+  font-weight: 620;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+
+.doc-block p,
+.doc-chart p,
+.doc-table p,
+.doc-diagram p {
+  margin: 10px 0 16px;
+  color: #4b5059;
+  text-wrap: pretty;
+}
+
+.doc-block ul,
+.doc-block ol {
+  margin: 10px 0 0;
+  padding-left: 24px;
+}
+
+.doc-block li {
+  margin: 8px 0;
+}
+
+.doc-block strong,
+.doc-callout strong,
+.doc-note strong {
+  color: var(--ink);
+  font-weight: 620;
+}
+
+.doc-callout {
+  margin: 28px 0 34px;
+  padding: 16px 18px;
+  border: 1px solid #dfe5e2;
+  border-radius: 16px;
+  background: #f7faf8;
+}
+
+.doc-callout p {
+  margin: 6px 0 0;
+  color: #46534f;
+}
+
+.doc-note {
+  margin: 22px 0;
+  padding: 13px 15px;
+  border-left: 3px solid var(--line-strong);
+  border-radius: 0 16px 16px 0;
+  background: var(--soft);
+  color: #535a66;
+}
+
+.doc-note p {
+  margin: 0;
+}
+
+.doc-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 30px 0 42px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.doc-metric {
+  min-width: 0;
+  padding: 16px 17px;
+}
+
+.doc-metric + .doc-metric {
+  border-left: 1px solid var(--line);
+}
+
+.doc-metric span {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.doc-metric strong {
+  display: block;
+  margin: 6px 0 3px;
+  color: var(--ink);
+  font-size: 23px;
+  line-height: 1.18;
+  font-weight: 640;
+}
+
+.doc-metric small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.doc-chart,
+.doc-table,
+.doc-diagram {
+  margin: 46px 0;
+  scroll-margin-top: 28px;
+}
+
+.chart-frame,
+.table-frame,
+.diagram-frame {
+  position: relative;
+  margin-top: 18px;
+}
+
+.mermaid-frame {
+  width: fit-content;
+  max-width: 100%;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.mermaid {
+  margin: 0;
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+
+.mermaid svg {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+}
+
+.diagram-zoom-trigger {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 1px 2px rgba(32, 33, 36, 0.04);
+  opacity: 0;
+  transition: opacity 140ms ease, color 140ms ease, background 140ms ease;
+}
+
+.lucide-icon {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  pointer-events: none;
+}
+
+.mermaid-frame:hover .diagram-zoom-trigger,
+.mermaid-frame:focus-within .diagram-zoom-trigger {
+  opacity: 1;
+}
+
+.diagram-zoom-trigger:hover,
+.diagram-zoom-trigger:focus-visible {
+  background: #fff;
+  color: var(--ink);
+  outline: none;
+}
+
+.diagram-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: none;
+  padding: 34px;
+  background: rgba(25, 28, 34, 0.62);
+}
+
+.diagram-lightbox.open {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.diagram-lightbox-panel {
+  position: relative;
+  width: min(1120px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 22px 60px rgba(15, 23, 42, 0.28);
+  padding: 28px;
+}
+
+.diagram-lightbox-content {
+  min-width: 880px;
+  padding-top: 6px;
+}
+
+.diagram-lightbox-content svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.diagram-lightbox-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+}
+
+.diagram-lightbox-close:hover,
+.diagram-lightbox-close:focus-visible {
+  background: var(--soft);
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-menu {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.chart-frame:hover .chart-menu,
+.chart-frame:focus-within .chart-menu {
+  opacity: 1;
+}
+
+.chart-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 1px 2px rgba(32, 33, 36, 0.04);
+}
+
+.chart-menu-trigger span {
+  display: block;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.chart-menu-trigger:hover,
+.chart-menu-trigger:focus-visible {
+  background: #fff;
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-menu-popover {
+  display: none;
+  position: absolute;
+  right: 0;
+  top: 34px;
+  width: 156px;
+  padding: 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 8px 18px rgba(32, 33, 36, 0.12);
+}
+
+.chart-menu:hover .chart-menu-popover,
+.chart-menu:focus-within .chart-menu-popover {
+  display: block;
+}
+
+.chart-menu-popover button {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+
+.chart-menu-popover button.active,
+.chart-menu-popover button:hover,
+.chart-menu-popover button:focus-visible {
+  background: var(--soft-2);
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-canvas {
+  width: 100%;
+  height: 390px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.figure-caption {
+  margin-top: 9px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.48;
+}
+
+.figure-caption strong {
+  display: block;
+  color: #343941;
+  font-weight: 620;
+}
+
+.figure-caption span {
+  display: block;
+  margin-top: 2px;
+}
+
+.table-scroll {
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.doc-data-table {
+  width: auto;
+  min-width: 0;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.doc-data-table th,
+.doc-data-table td {
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.doc-data-table th {
+  background: var(--soft);
+  color: #566173;
+  font-weight: 620;
+}
+
+.doc-data-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.doc-data-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.diagram-flow {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto 1fr;
+  gap: 10px;
+  align-items: stretch;
+  min-width: 640px;
+}
+
+.diagram-node {
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.diagram-node strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--ink);
+  font-weight: 620;
+}
+
+.diagram-node span {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.diagram-arrow {
+  display: flex;
+  align-items: center;
+  color: var(--faint);
+  font-size: 22px;
+}
+
+.doc-sources {
+  margin-top: 48px;
+  padding-top: 4px;
+}
+
+.source-links {
+  margin: 16px 0 0;
+  padding-left: 22px;
+  color: #535a66;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.source-links li {
+  margin: 7px 0;
+}
+
+.toc-rail {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 10;
+  width: 284px;
+  padding: 28px 18px 40px;
+  overflow-y: auto;
+  border-right: 1px solid #e3e4ec;
+  background: #ffffff;
+}
+
+.toc-title {
+  padding: 0 10px 14px;
+  color: #4636c4;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: .5px;
+}
+
+.toc-rail a {
+  display: block;
+  margin: 1px 0;
+  padding: 5px 10px;
+  border-left: 3px solid transparent;
+  border-radius: 7px;
+  color: #5a6070;
+  font-size: 13.5px;
+  line-height: 1.45;
+  text-decoration: none;
+  transition: all .15s ease;
+}
+
+.toc-rail a:hover {
+  background: #eeecfc;
+  color: #5845e6;
+  text-decoration: none;
+}
+
+.toc-rail a.active {
+  border-left-color: #5845e6;
+  background: #eeecfc;
+  color: #4636c4;
+  font-weight: 600;
+}
+
+@media (max-width: 1180px) {
+  .toc-rail {
+    display: none;
+  }
+
+  .doc-page {
+    width: 100%;
+    margin-left: 0;
+    padding: 40px 22px 60px;
+  }
+}
+
+@media (max-width: 820px) {
+  .doc-page {
+    width: 100%;
+    padding-top: 44px;
+  }
+
+  .doc-title h1 {
+    font-size: 30px;
+  }
+
+  .doc-subtitle {
+    font-size: 16px;
+  }
+
+  .doc-metrics {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .doc-metric:nth-child(odd) {
+    border-left: 0;
+  }
+
+  .doc-metric:nth-child(n + 3) {
+    border-top: 1px solid var(--line);
+  }
+
+  .chart-canvas {
+    height: 360px;
+  }
+
+  .diagram-lightbox {
+    padding: 18px;
+  }
+
+  .diagram-lightbox-panel {
+    width: calc(100vw - 24px);
+    max-height: calc(100vh - 24px);
+    padding: 22px;
+  }
+
+  .diagram-lightbox-content {
+    min-width: 760px;
+  }
+}
+
+@media (max-width: 560px) {
+  .doc-page {
+    width: 100%;
+  }
+
+  .doc-title h1 {
+    font-size: 27px;
+  }
+
+  .doc-block h2,
+  .doc-chart h2,
+  .doc-table h2,
+  .doc-diagram h2 {
+    font-size: 21px;
+  }
+
+  .doc-metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .doc-metric,
+  .doc-metric + .doc-metric {
+    border-left: 0;
+  }
+
+  .doc-metric + .doc-metric {
+    border-top: 1px solid var(--line);
+  }
+
+  .chart-canvas {
+    height: 320px;
+  }
+}
+
+
+
+    .doc-page { --code-bg: #151922; }
+    .doc-block h3 { margin: 32px 0 10px; color: var(--ink); font-size: 19px; line-height: 1.45; }
+    .doc-block h4 { margin: 23px 0 8px; color: var(--ink); font-size: 16px; }
+    .doc-block li { color: #4b5059; }
+    .lead { font-size: 17px; line-height: 1.85; }
+    .reading-note { margin-top: 22px; color: var(--muted); font-size: 14px; }
+    .math-scroll { width: fit-content; max-width: 100%; margin: 15px 0 20px; overflow-x: auto; border-left: 3px solid #dce5f3; background: #f8fafc; border-radius: 0 10px 10px 0; }
+    .math { width: max-content; min-width: 0; padding: 13px 16px; color: #27364a; font-family: "Cambria Math", "STIX Two Math", Cambria, serif; font-size: 17px; line-height: 1.75; white-space: nowrap; }
+    .mi { font-family: "Cambria Math", "STIX Two Math", Cambria, serif; white-space: nowrap; }
+    .math small { color: var(--muted); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; white-space: normal; }
+    .code-block { position: relative; width: fit-content; max-width: 100%; margin: 18px 0 24px; overflow: hidden; border: 1px solid #242b38; border-radius: 14px; background: var(--code-bg); }
+    .code-block pre { max-width: 100%; margin: 0; padding: 48px 20px 20px; overflow: auto; color: #e5e7eb; font-size: 13px; line-height: 1.65; tab-size: 4; }
+    .code-block code { font-family: "Cascadia Code", "SFMono-Regular", Consolas, "Liberation Mono", monospace; }
+    .code-label { position: absolute; top: 12px; left: 18px; z-index: 1; max-width: calc(100% - 100px); overflow: hidden; color: #9aa4b2; font-size: 12px; letter-spacing: .025em; text-overflow: ellipsis; white-space: nowrap; }
+    .copy-code { position: absolute; top: 8px; right: 9px; z-index: 2; padding: 4px 9px; border: 1px solid #3a4352; border-radius: 7px; background: #202633; color: #cbd5e1; font: inherit; font-size: 12px; cursor: pointer; }
+    .copy-code:hover, .copy-code:focus-visible { background: #2a3343; color: #fff; outline: none; }
+    .algorithm { width: fit-content; max-width: 100%; margin: 18px 0; padding: 16px 18px; border: 1px solid var(--line); border-radius: 14px; background: #fbfcfd; }
+    .algorithm ol { margin: 8px 0 0; padding-left: 22px; }
+    .algorithm li { margin: 7px 0; color: #4b5059; }
+    .doc-data-table code, .doc-block p code, .doc-block li code, .doc-note code, .doc-callout code, .doc-sources code { padding: 2px 5px; border-radius: 5px; background: #f1f4f7; color: #334155; font-family: "Cascadia Code", Consolas, monospace; font-size: .88em; overflow-wrap: anywhere; }
+    .code-block code { padding: 0; background: transparent; color: inherit; }
+    .file-ref { display: inline-block; margin: -8px 0 20px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+    .file-ref a { color: #526d8c; }
+    .checklist { list-style: none; padding-left: 0 !important; }
+    .checklist li { position: relative; padding-left: 25px; }
+    .checklist li::before { content: "✓"; position: absolute; left: 0; color: var(--teal); font-weight: 700; }
+    .doc-sources li { margin: 10px 0; overflow-wrap: anywhere; }
+    .source-scope { color: var(--muted); font-size: 14px; }
+    .equation-number { float: right; color: var(--faint); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+    .no-toc { scroll-margin-top: 28px; }
+    .tree { white-space: pre; }
+    @media (max-width: 560px) {
+      .doc-block h3 { font-size: 17px; }
+      .math { font-size: 15px; padding: 12px 13px; }
+      .code-block pre { font-size: 12px; padding-left: 15px; padding-right: 15px; }
+      .lead { font-size: 16px; }
+    }
+    @media print {
+      .copy-code, .toc-rail { display: none !important; }
+      .code-block { break-inside: avoid; }
+      .math-scroll { overflow: visible; }
+    }
+
+.doc-page{max-width:1520px}.doc-block h3{margin:30px 0 10px;color:var(--ink);font-size:19px;line-height:1.45}.lead{font-size:17px;line-height:1.85}.reading-note{margin-top:20px;color:var(--muted);font-size:14px}.paper-nav,.paper-meta{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px;font-size:13px}.paper-nav a,.paper-meta a,.paper-meta span{padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:#526071}.paper-meta a{color:var(--accent)}.math-scroll{width:fit-content;max-width:100%;margin:15px 0 20px;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;border-radius:0 10px 10px 0}.math{width:max-content;padding:13px 16px;color:#27364a;font-family:"Cambria Math","STIX Two Math",Cambria,serif;font-size:17px;line-height:1.75;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0 24px;overflow:hidden;border:1px solid #242b38;border-radius:14px;background:#151922}.code-block pre{max-width:100%;max-height:680px;margin:0;padding:48px 20px 20px;overflow:auto;color:#e5e7eb;font-size:13px;line-height:1.65;tab-size:4}.code-block code{font-family:"Cascadia Code",Consolas,monospace}.code-label{position:absolute;top:12px;left:18px;max-width:calc(100% - 100px);overflow:hidden;color:#9aa4b2;font-size:12px;text-overflow:ellipsis;white-space:nowrap}.copy-code{position:absolute;top:8px;right:9px;padding:4px 9px;border:1px solid #3a4352;border-radius:7px;background:#202633;color:#cbd5e1;font:inherit;font-size:12px;cursor:pointer}.doc-warning{margin:22px 0;padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;color:#5b4b2f}.table-frame,.table-scroll{width:100%;max-width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:#fff}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.45}.doc-data-table th,.doc-data-table td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.doc-data-table th{background:var(--soft);color:#566173}.diagram-frame{padding:18px}.figure-svg{display:block;width:100%;height:auto;min-width:620px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}.svg-title{fill:#2f302d;font-size:16px;font-weight:600}.svg-small{fill:#5c6470;font-size:12px}.figure-caption{margin-top:9px;color:var(--muted);font-size:14px}.figure-caption strong,.figure-caption span{display:block}.file-ref{display:inline-block;margin:-8px 0 20px;color:#526d8c;font-size:13px;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0!important}.checklist li{position:relative;padding-left:25px;margin:8px 0}.checklist li::before{content:"✓";position:absolute;left:0;color:#0f766e}.doc-sources li{margin:10px 0;overflow-wrap:anywhere}.toc-rail{padding:28px 16px 36px;scrollbar-width:thin;scrollbar-color:#d5d9e1 transparent}.toc-title{padding:0 12px 16px;margin-bottom:8px;border-bottom:1px solid var(--line);font-size:14px;line-height:1.45}.toc-rail a{display:block;padding:8px 11px 8px 15px;border-left:2px solid transparent;border-radius:0 7px 7px 0;font-size:12.5px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:1180px){.doc-page{width:100%;margin-left:0;padding:40px 22px 60px}.toc-rail{display:none}}
+@media print{.toc-rail,.copy-code{display:none!important}.doc-page{width:100%;margin:0;padding:24px;max-width:none}.code-block,.table-frame,.diagram-frame{break-inside:avoid}}
+</style></head><body data-toc="Mip-Splatting：无混叠三维高斯泼溅"><nav class="toc-rail"></nav><main class="doc-page"><header class="doc-title" id="top">
+  <h1>Mip-Splatting：把采样定理落实到高斯协方差，而不只是“多加一个模糊核”</h1>
+  <p class="doc-subtitle">从像素对应的三维采样间隔、逐高斯最大采样频率，到 3D smoothing 与 2D Mip 的卷积归一化；逐行追踪 Python 参数、CUDA 协方差、梯度、单尺度训练/多尺度测试及融合导出。</p>
+  <p class="reading-note"><strong>版本、来源固定与未实测声明：</strong>本文只精读 Zehao Yu、Anpei Chen、Binbin Huang、Torsten Sattler、Andreas Geiger 的 <a href="https://arxiv.org/abs/2311.16493v1">Mip-Splatting: Alias-free 3D Gaussian Splatting，arXiv:2311.16493v1</a>（2023-11-27），包含 v1 HTML 所附消融材料。官方仓库为 <a href="https://github.com/autonomousvision/mip-splatting/tree/dda02ab5ecf45d6edb8c540d9bb65c7e451345a9">autonomousvision/mip-splatting@dda02ab5ecf45d6edb8c540d9bb65c7e451345a9</a>，本地 ZIP SHA-256 为 <code>b82daa5024dda159e7c228ea6a90f9ae0815013e1b0facaf7c21ff749239e94b</code>；ZIP 完整性检查通过，本文实际读取的六个核心文件均与固定提交远端原文件及解压副本逐字节一致。<strong>核心滤波与 train.py 自 v1 同日 release 起未变，但固定代码含 2024 年 GOF 增密更新，不能把整份仓库冒充 v1 当日快照。</strong>论文数值均标作作者报告；本文<strong>未安装 CUDA 依赖、未训练、未推理、未运行模型，也未执行教学测试</strong>，只做静态源码阅读与文档结构验证。错误的旧 paper.txt（UniHPE/arXiv:2311.16477）未读取、未使用。</p>
+  <div class="paper-nav"><a href="../index.html">← 论文精读首页</a><a href="../categories/3dgs.html">所属分类：3D Gaussian Splatting</a></div>
+</header>
+
+<section class="doc-block" id="problem-and-evidence">
+  <h2>1. 问题与证据边界：训练视图清晰，为什么一变焦就坏？</h2>
+  <p>3D Gaussian Splatting（3DGS）把场景表示为 K 个可优化的三维高斯。每个有中心 μ<sub>k</sub>、协方差 Σ<sub>k</sub>、不透明度与随视角变化的颜色；输入多视图照片和相机内外参，输出任意相机下的 RGB 图像。Mip-Splatting 不换掉这一表示，也不引入 U-Net 或扩散模型，而是问一个信号处理问题：当焦距、输出分辨率或相机距离改变时，像素对连续场景的采样间隔已经变了，原 3DGS 的表示和屏幕滤波是否仍合法？</p>
+  <p>一个准确类比是“先规定录音能保存到多高频率，再按播放设备的采样率做防混叠”。三维平滑相当于不让记录介质保存超过采集设备能力的尖峰；二维 Mip 相当于每个输出像素对感光面积做积分。类比不能过度延伸：高斯不是严格频带有限的音频，多个高斯还有遮挡与非线性 alpha 合成。因此论文标题中的 alias-free 是方法目标和实验语境的概括，不是任意场景、任意视角下数学上零误差的承诺。</p>
+  <p>两个症状必须分开。<strong>zoom in（提高采样率）</strong>会放大投影；原本靠固定屏幕 dilation 遮住的退化小高斯暴露出来，形成针孔、细线断裂或侵蚀。<strong>zoom out（降低采样率）</strong>让物体覆盖更小区域；固定 dilation 却仍把中心亮度撑开，导致轮辐等区域过亮、膨胀，同时细密纹理还可能混叠成低频假纹。将二者统称为“模糊”会掩盖不同病因，也无法解释为什么两个滤波分别有效。</p>
+  <div class="doc-warning"><strong>论文式子不是源码 API。</strong>v1 式(7)的可见性指中心落入视锥，深度 d 由高斯中心近似且忽略遮挡；实际代码额外要求 z&gt;0.2，把屏幕边界扩到 1.3 倍，并用所有可见相机的最小 z 与全局最大 f<sub>x</sub> 组成滤波。本文同时展示理想定义与真实实现，不用理论最大频率掩盖工程近似。</div>
+</section>
+
+<section class="doc-block" id="pipeline-and-tensors">
+  <h2>2. 总体数据流与张量合同：两次卷积不在同一空间</h2>
+  <p>训练先用所有训练相机计算每个高斯的三维滤波标准差 b<sub>k</sub>，再从点云初始化和优化高斯参数。每次渲染从尺度与四元数构造三维协方差，叠加 b<sub>k</sub><sup>2</sup>I 并补偿三维峰值；随后投影得到二维协方差，再加入 0.1I 并补偿二维峰值。最后按深度排序，在 16×16 像素 tile 上做 alpha 合成。训练损失仍由渲染图像和当前训练视图 RGB 比较得到。</p>
+  <div class="table-scroll diagram-frame">
+    <svg class="figure-svg" viewBox="0 0 1200 380" role="img" aria-labelledby="flow-title flow-desc">
+      <title id="flow-title">Mip-Splatting 张量流</title><desc id="flow-desc">训练相机统计产生 b，原始高斯经三维平滑、二维投影、Mip 卷积与 alpha 合成产生三通道图像。</desc>
+      <defs><style>.h{font:600 16px Arial,'Microsoft YaHei',sans-serif;fill:#24384c}.s{font:13px Arial,'Microsoft YaHei',sans-serif;fill:#506171}.w{stroke:#65788b;stroke-width:2;fill:none}</style></defs>
+      <rect x="10" y="24" width="190" height="106" rx="10" fill="#eef5ff" stroke="#257de0"/><text x="105" y="52" text-anchor="middle" class="h">N 个训练相机</text><text x="105" y="79" text-anchor="middle" class="s">R,T,FoV,H,W</text><text x="105" y="103" text-anchor="middle" class="s">只影响 b，不是每帧条件</text>
+      <rect x="10" y="202" width="190" height="118" rx="10" fill="#f3efff" stroke="#7964b4"/><text x="105" y="232" text-anchor="middle" class="h">K 个原始高斯</text><text x="105" y="259" text-anchor="middle" class="s">μ[K,3]；s[K,3]</text><text x="105" y="283" text-anchor="middle" class="s">q[K,4]；α[K,1]</text><text x="105" y="307" text-anchor="middle" class="s">SH[K,(L+1)²,3]</text>
+      <rect x="268" y="106" width="218" height="126" rx="10" fill="#eefaf6" stroke="#16876a"/><text x="377" y="136" text-anchor="middle" class="h">3D smoothing</text><text x="377" y="163" text-anchor="middle" class="s">b[K,1] → Σ̃[K,3,3]</text><text x="377" y="187" text-anchor="middle" class="s">s̃=√(s²+b²)</text><text x="377" y="212" text-anchor="middle" class="s">α̃=α·√detΣ/√detΣ̃</text>
+      <rect x="553" y="106" width="210" height="126" rx="10" fill="#eef5ff" stroke="#257de0"/><text x="658" y="136" text-anchor="middle" class="h">当前视图投影</text><text x="658" y="163" text-anchor="middle" class="s">J：像素/相机坐标</text><text x="658" y="188" text-anchor="middle" class="s">Σ₂ᴰ[K,2,2]</text><text x="658" y="212" text-anchor="middle" class="s">实际只存 a,b,c 三个数</text>
+      <rect x="830" y="106" width="180" height="126" rx="10" fill="#fff4e9" stroke="#c76a2c"/><text x="920" y="136" text-anchor="middle" class="h">2D Mip</text><text x="920" y="163" text-anchor="middle" class="s">Σ₂ᴰ+0.1I₂</text><text x="920" y="188" text-anchor="middle" class="s">coef[K]</text><text x="920" y="212" text-anchor="middle" class="s">conic_opacity[K,4]</text>
+      <rect x="1072" y="106" width="116" height="126" rx="10" fill="#f7f9fb" stroke="#718198"/><text x="1130" y="137" text-anchor="middle" class="h">合成</text><text x="1130" y="167" text-anchor="middle" class="s">[3,H,W]</text><text x="1130" y="193" text-anchor="middle" class="s">radii[K]</text><text x="1130" y="217" text-anchor="middle" class="s">深度排序</text>
+      <path d="M200 77H238V142H268M200 261H238V197H268M486 169H553M763 169H830M1010 169H1072" class="w"/>
+      <text x="600" y="362" text-anchor="middle" class="s">K 在 densify/prune 时改变，所以每 100 步重算 b；输出 H、W 可变，但 b 不从测试相机重新估计。</text>
+    </svg>
+  </div>
+  <p class="figure-caption"><strong>图 1：两条滤波路径。</strong><span>独立更详细的原创 SVG 位于 <code>parallel_diagrams/mip-splatting.html</code>。图中 K 是当前高斯数量，N 是训练相机数，L 是球谐最高阶；不要把 K 误当相机内参 K。</span></p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>对象</th><th>形状</th><th>单位/激活</th><th>是否可学习及流向</th></tr></thead><tbody>
+    <tr><td>_xyz / μ</td><td>[K,3]</td><td>世界坐标</td><td>Adam 更新；投影与 CUDA 均值梯度</td></tr>
+    <tr><td>_scaling</td><td>[K,3]</td><td>log 标准差；exp 得 s</td><td>可学习；3D 滤波前后是两套尺度</td></tr>
+    <tr><td>_rotation / q</td><td>[K,4]</td><td>四元数，归一化</td><td>可学习；Σ=O diag(s²)Oᵀ</td></tr>
+    <tr><td>_opacity</td><td>[K,1]</td><td>sigmoid 得 α</td><td>可学习；3D 与 2D 两次归一化</td></tr>
+    <tr><td>get_features</td><td>[K,(L+1)²,3]</td><td>球谐系数，默认 L=3</td><td>可学习；按视角求 RGB，输出 [K,3]</td></tr>
+    <tr><td>filter_3D / b</td><td>[K,1]</td><td>世界坐标标准差</td><td><code>no_grad</code> 统计；非 nn.Parameter</td></tr>
+    <tr><td>cov2D</td><td>每点三个 float</td><td>pixel²，对称 2×2</td><td>由 Σ̃、J 与当前 R 决定</td></tr>
+    <tr><td>subpixel_offset</td><td>[H,W,2]</td><td>像素偏移</td><td>默认全零；ray_jitter 时随机，不是 Mip 必需项</td></tr>
+    <tr><td>render</td><td>[3,H,W]</td><td>RGB</td><td>与 [3,H,W] GT 计算 L1+D-SSIM</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="doc-block" id="gaussian-splatting">
+  <h2>3. 原始 3DGS 的几何与合成：固定 dilation 如何埋下歧义</h2>
+  <p>令 x∈R³，第 k 个高斯的未归一化空间权重为 G<sub>k</sub>(x)=exp[−(x−μ<sub>k</sub>)ᵀΣ<sub>k</sub><sup>−1</sup>(x−μ<sub>k</sub>)/2]。尺度向量 s 和旋转 O 使 Σ=O diag(s²)Oᵀ 对称半正定。这里的“尺度”不是顶点数，而是高斯沿三个主轴的标准差；代码在 log 空间存尺度，以确保 exp 后为正。</p>
+  <div class="math-scroll"><div class="math">μ′=Rμ+t，Σ′=RΣRᵀ；Σ₂ᴰ=[JΣ′Jᵀ]<sub>2×2</sub><span class="equation-number">(1)</span></div></div>
+  <p>R、t 把世界点变到相机坐标，J 是以 μ′ 为中心的投影局部 Jacobian。跳过第三行第三列得到二维椭圆协方差。对正交近似且主轴正对成像平面的高斯，世界尺度 σ 在深度 z 处的屏幕标准差约为 fσ/z。一般各向异性或倾斜表面则必须用完整矩阵乘法，不能用 f/z 同时乘三个坐标。</p>
+  <div class="math-scroll"><div class="math">C(x)=Σ<sub>k</sub> c<sub>k</sub> a<sub>k</sub>(x) Π<sub>j&lt;k</sub>[1−a<sub>j</sub>(x)] + T<sub>final</sub>·bg<span class="equation-number">(2)</span></div></div>
+  <p>c<sub>k</sub> 是 RGB，a<sub>k</sub>=min(0.99, opacity·G₂ᴰ) 是当前像素有效 alpha，连乘是前面高斯留下的透射率。这个离散合成不是简单把像素上的高斯相加，因此卷积后的峰值必须进入 alpha，而不是仅把 RGB 乘一个系数。背景、低 alpha 丢弃与透射率阈值也使最终积分只能近似保持能量。</p>
+  <p>原 3DGS 在投影协方差对角线加固定 s=0.3，却不改变透明度。一个极小三维高斯与一个有实际体积的高斯，可在训练图像上产生近似的膨胀足迹；光度损失因而难以唯一确定三维尺度。这就是逆渲染的尺度歧义，不是“高斯数量不够多”。而且原始 3DGS 论文没有写出这一 dilation，Mip 论文专门以脚注指出其来自实现。</p>
+</section>
+
+<section class="doc-block" id="sampling-rate">
+  <h2>4. 从像素反推采样率：为什么是 d/f，而不是分辨率本身</h2>
+  <p>采样定理要求连续信号带限，且采样率 ν̂ 至少是信号最高频率 ν 的两倍，即 ν̂≥2ν。采样前低通要抑制 ν̂/2 以上成分，否则两个不同连续信号可能产生同一组离散样本，重建便出现混叠。这里 ν̂ 是世界单位倒数的采样频率，不是相机帧率；图像每像素一步对应屏幕采样间隔 1。</p>
+  <p>在针孔相机中，像素坐标 u=fX/Z+c<sub>x</sub>，其中 f 的单位是 pixel，X、Z 使用世界单位。固定某个深度 z，对一个像素间隔 Δu=1，有 ΔX≈z·Δu/f=z/f。因此：</p>
+  <div class="math-scroll"><div class="math">T̂<sub>kn</sub>=z<sub>kn</sub>/f<sub>n</sub>，ν̂<sub>kn</sub>=1/T̂<sub>kn</sub>=f<sub>n</sub>/z<sub>kn</sub>，ν<sub>Nyquist</sub>=ν̂/2=f<sub>n</sub>/(2z<sub>kn</sub>)<span class="equation-number">(3)</span></div></div>
+  <p>离相机越近，z 越小，世界空间采样越密；焦距越大，同样世界范围被更多像素覆盖，采样也越密。仅报“800×800”并不足以决定采样率：相同分辨率、不同 FoV 仍有不同 f。源码 <code>Camera</code> 用 f<sub>x</sub>=W/[2tan(FoVx/2)]、f<sub>y</sub>=H/[2tan(FoVy/2)] 把内参统一到像素单位，避免了毫米焦距与像素焦距混用。</p>
+  <div class="math-scroll"><div class="math">ν̂<sub>k</sub>=max<sub>n=1…N</sub>{1<sub>n</sub>(μ<sub>k</sub>)·f<sub>n</sub>/z<sub>kn</sub>}<span class="equation-number">(4)</span></div></div>
+  <p>为什么取最大值？多视图重建可利用最清晰的那次观测：只要至少一台相机看得足够近、像素足够密，就不应让其他远距离相机的粗采样把可恢复信息一律抹掉。等价地选择所有可见视图中的最小采样间隔 min(z/f)。1<sub>n</sub> 在论文中只做中心视锥判断，不是 z-buffer 可见性；被遮挡中心仍可能参与。</p>
+  <p><strong>数值例：</strong>某点在训练相机 A 中 z=4、f=400，则 T̂=0.01，ν̂=100，Nyquist 为 50 个周期/世界单位；相机 B 中 z=2、f=800，则 ν̂=400，后者决定重建界。如果 1/8 分辨率训练使 f 从 800 变为 100，而同点 z=2，ν̂ 降为 50，滤波应显著增大。分辨率缩八倍而 FoV 不变，正是“每个输出像素对应更粗世界采样”，不是把已有 3D 滤波也跟着放大八倍。</p>
+  <p>严格说，倾斜表面的相邻像素光线未必在同一 z 平面，各向异性三维频谱也不能由单个各向同性长度完全刻画。本文的 d/f 是局部、各向同性、中心深度的工程近似；这解释方法有效的同时，也划定了理论边界。</p>
+</section>
+
+<section class="doc-block" id="sampling-code">
+  <h2>5. 官方 compute_3D_filter：真实代码比式 (4) 多做也少了什么</h2>
+  <p>训练入口在初始化 <code>Scene</code> 后立即调用 <code>gaussians.compute_3D_filter(trainCameras)</code>，增密/剪枝每 100 步再次调用，densify_until_iter=15000 后仍每 100 步更新，最后 100 步跳过。该函数有 <code>@torch.no_grad()</code>：b 是由相机和当前中心计算的缓存，不是让损失通过“最大频率”再反传的神经层。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/autonomousvision/mip-splatting/blob/dda02ab5ecf45d6edb8c540d9bb65c7e451345a9/scene/gaussian_model.py#L142-L191">scene/gaussian_model.py:142–191</a> · 固定提交</span><pre><code>@torch.no_grad()
+def compute_3D_filter(self, cameras):
+    xyz = self.get_xyz                              # [K,3]
+    distance = torch.ones(xyz.shape[0], device=xyz.device) * 100000.0
+    valid_points = torch.zeros(xyz.shape[0], device=xyz.device, dtype=torch.bool)
+    focal_length = 0.0
+    for camera in cameras:
+        R = torch.tensor(camera.R, device=xyz.device, dtype=torch.float32)
+        T = torch.tensor(camera.T, device=xyz.device, dtype=torch.float32)
+        xyz_cam = xyz @ R + T[None, :]              # R 已转置存储
+        valid_depth = xyz_cam[:, 2] &gt; 0.2
+        x, y, z = xyz_cam[:,0], xyz_cam[:,1], xyz_cam[:,2]
+        z = torch.clamp(z, min=0.001)
+        x = x / z * camera.focal_x + camera.image_width / 2.0
+        y = y / z * camera.focal_y + camera.image_height / 2.0
+        in_screen = ((x &gt;= -0.15*camera.image_width) &amp;
+                     (x &lt;= 1.15*camera.image_width) &amp;
+                     (y &gt;= -0.15*camera.image_height) &amp;
+                     (y &lt;= 1.15*camera.image_height))
+        valid = valid_depth &amp; in_screen
+        distance[valid] = torch.min(distance[valid], z[valid])
+        valid_points |= valid
+        focal_length = max(focal_length, camera.focal_x)
+    distance[~valid_points] = distance[valid_points].max()
+    self.filter_3D = (distance / focal_length * (0.2 ** 0.5))[..., None]</code></pre></div>
+  <p>这段代码实际计算 b<sub>k</sub>=√0.2·min<sub>visible</sub> z<sub>kn</sub>/max<sub>n</sub>f<sub>x,n</sub>。若同一相机集合焦距不同，min z 与 max f 可能来自不同相机，所以结果不一定等于式(4)的 max(f/z)，而是启发式上界；若所有焦距相同则两者一致。它只取 f<sub>x</sub>，注释也留下“consider focal length and image width”的 TODO，不能声称逐像素各向异性频率被完整实现。</p>
+  <p>无可见点时，所有不可见高斯被赋为“至少一个可见高斯的最大距离”；如果一个都没有，<code>distance[valid_points].max()</code> 没有可用语义。正常训练应避免空集。z≤0.2 点被排除，边界放宽 15% 是为了保留可能覆盖画面的邻近 splat。忽略遮挡意味着背景点也可能得到很近的深度，从而被较弱平滑；这些是静态阅读即可确认的复现风险。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/autonomousvision/mip-splatting/blob/dda02ab5ecf45d6edb8c540d9bb65c7e451345a9/scene/cameras.py#L54-L62">scene/cameras.py:54–62</a> 与 <a class="file-ref" href="https://github.com/autonomousvision/mip-splatting/blob/dda02ab5ecf45d6edb8c540d9bb65c7e451345a9/utils/camera_utils.py#L19-L52">utils/camera_utils.py:19–52</a> · 分辨率如何变成 f</span><pre><code># Camera.__init__：原始图片加载/resize 后才确定 H、W。
+self.image_width = self.original_image.shape[2]
+self.image_height = self.original_image.shape[1]
+self.focal_y = self.image_height / (2.0 * np.tan(self.FoVy / 2.0))
+self.focal_x = self.image_width / (2.0 * np.tan(self.FoVx / 2.0))
+
+# loadCam：-r 8 表示宽高各除以 8，FoV 保持不变。
+resolution = (round(orig_w / args.resolution),
+              round(orig_h / args.resolution))
+resized_image_rgb = PILtoTorch(cam_info.image, resolution)</code></pre></div>
+  <p>因此 -r 8 既改变 W、H，也改变 f<sub>x</sub>、f<sub>y</sub>；它并不重新计算一个“滤波等级”，而是自然通过 d/f 改变 b。输入相机矩阵的 R 按 GLM 习惯转置存储，<code>xyz @ R + T</code> 才对应论文 Rμ+t。若在单元测试中直接套 NumPy 的 <code>R @ xyz</code>，可能把平移/旋转方向弄反。</p>
+</section>
+
+<section class="doc-block" id="smoothing-derivation">
+  <h2>6. 3D smoothing 推导：高斯卷积为什么同时改尺度和不透明度</h2>
+  <p>重建阶段的目标不是再把当前输出降采样，而是限制可学习三维表示的频率。作者对每个原始高斯施加同一形式的各向同性低通核，其大小由该点的训练采样率决定。由于两个归一化高斯的卷积仍是高斯，均值为均值之和、协方差为协方差之和，所以不需要离散三维网格或 FFT。</p>
+  <div class="math-scroll"><div class="math">B<sub>k</sub> ~ N(0,σ<sub>f,k</sub><sup>2</sup>I₃)，σ<sub>f,k</sub>=√s₃ᴅ/ν̂<sub>k</sub>；G̃<sub>k</sub>=G<sub>k</sub>*B<sub>k</sub> ⇒ Σ̃<sub>k</sub>=Σ<sub>k</sub>+σ<sub>f,k</sub><sup>2</sup>I₃<span class="equation-number">(5)</span></div></div>
+  <p>这里使用源码友好的方差写法：论文 6.1 节称三维 filter variance 为 0.2，式(9)却印为 s/ν̂ 加到协方差上；真实实现明确是 <code>distance/focal * sqrt(0.2)</code> 得到标准差，再 square 后加协方差。因此应把 σ<sub>f</sub><sup>2</sup>=0.2(d/f)²，而不是把 0.2 当作标准差。这个细节直接决定 √0.2 是否遗漏。</p>
+  <div class="math-scroll"><div class="math">N(x;μ,Σ)=(2π)<sup>−3/2</sup>|Σ|<sup>−1/2</sup>e<sup>−½(x−μ)ᵀΣ⁻¹(x−μ)</sup><br>G<sub>k</sub>=(2π)<sup>3/2</sup>|Σ|<sup>1/2</sup>N(x;μ,Σ)<br>⇒ G̃<sub>k</sub>=√(|Σ|/|Σ̃|)·e<sup>−½(x−μ)ᵀΣ̃⁻¹(x−μ)</sup><span class="equation-number">(6)</span></div></div>
+  <p>推导关键是原始 G 的中心峰值为 1，而概率密度 N 积分为 1。卷积保持积分质量，不保持中心峰值。若只把 Σ 换成 Σ̃，得到的是更宽却仍高 1 的函数，总质量增大；真正的卷积需乘 √(|Σ|/|Σ̃|)。这就是 opacity 系数来自行列式比、而非随手启发式降低透明度的原因。</p>
+  <p>一维数值例可看清：σ=0.1、σ<sub>f</sub>=0.2，则卷积标准差 √(0.01+0.04)=√0.05≈0.2236，中心系数 0.1/0.2236≈0.4472。三维若三个轴原尺度都是 0.1、b=0.2，则系数为 √[0.1⁶/(0.05)³]=(0.01/0.05)<sup>3/2</sup>=0.08944。论文的“primitive 小于 2T̂ 可能混叠”是尺度直觉，不是由协方差自动得到严格带宽硬截断；高斯的傅里叶变换仍有无限支集。</p>
+</section>
+
+<section class="doc-block" id="smoothing-code">
+  <h2>7. 3D 滤波的 Python 实现：坐标轴、梯度和保存语义</h2>
+  <p>因为 bI 与旋转 O 可交换，O diag(s²+b²)Oᵀ=O diag(s²)Oᵀ+b²I，实现不必构造完整 K×3×3 矩阵。默认 <code>compute_cov3D_python=False</code>，Python 只把已滤波的尺度与透明度交给 CUDA；旋转仍传 q，三维协方差在设备端构造。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/autonomousvision/mip-splatting/blob/dda02ab5ecf45d6edb8c540d9bb65c7e451345a9/scene/gaussian_model.py#L95-L137">scene/gaussian_model.py:95–137</a> · 尺度与 opacity 必须成对</span><pre><code>@property
+def get_scaling_with_3D_filter(self):
+    scales = self.get_scaling                       # exp(_scaling): [K,3]
+    scales = torch.square(scales) + torch.square(self.filter_3D)
+    return torch.sqrt(scales)                       # 广播 [K,1] → [K,3]
+
+@property
+def get_opacity_with_3D_filter(self):
+    opacity = self.opacity_activation(self._opacity)
+    scales_square = torch.square(self.get_scaling)  # 未滤波尺度
+    det1 = scales_square.prod(dim=1)                # |Σ|，O 的行列式模为 1
+    scales_after_square = scales_square + torch.square(self.filter_3D)
+    det2 = scales_after_square.prod(dim=1)          # |Σ̃|
+    coef = torch.sqrt(det1 / det2)
+    return opacity * coef[..., None]                 # [K,1]</code></pre></div>
+  <p>这段性质函数不在 <code>no_grad</code> 内。图像损失经过 CUDA 回到 <code>scales</code> 与 <code>opacity</code>，再经 exp/sigmoid 回到原始参数；b 是常数缓存。不要以“3D filter 不可学习”为理由把整段 detach，那将切断尺度和不透明度的正常训练。</p>
+  <p>一个重要坑是 Python 预计算协方差旁路。默认路径使用 <code>get_scaling_with_3D_filter</code>；但若开启 <code>pipe.compute_cov3D_python</code>，<code>get_covariance()</code> 使用 <code>get_scaling</code> 而不是滤波尺度。透明度仍经过 3D 滤波，因此该开关组合与默认路径并不函数等价。复现或改 GUI 时应单独测试，不能默认“在 Python 算协方差只是换个设备位置”。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/autonomousvision/mip-splatting/blob/dda02ab5ecf45d6edb8c540d9bb65c7e451345a9/gaussian_renderer/__init__.py#L58-L98">gaussian_renderer/__init__.py:58–98</a> · 默认调用链</span><pre><code>means3D = pc.get_xyz                                # [K,3]
+means2D = screenspace_points                        # 可保留梯度的 [K,3] 零张量
+opacity = pc.get_opacity_with_3D_filter             # 3D 归一化后的 [K,1]
+if pipe.compute_cov3D_python:
+    cov3D_precomp = pc.get_covariance(scaling_modifier)
+else:
+    scales = pc.get_scaling_with_3D_filter
+    rotations = pc.get_rotation
+rendered_image, radii = rasterizer(
+    means3D=means3D, means2D=means2D, shs=shs,
+    colors_precomp=colors_precomp, opacities=opacity,
+    scales=scales, rotations=rotations,
+    cov3D_precomp=cov3D_precomp)</code></pre></div>
+  <p>调用链为 <code>train.py:training → gaussian_renderer.render → GaussianRasterizer.forward → _RasterizeGaussians.apply → C++/CUDA forward</code>。返回 <code>render[3,H,W]</code>、<code>radii[K]</code> 与 <code>visibility_filter=radii&gt;0</code>；后者用于增密统计，不是 3D filter 的视锥 mask。两张 mask 的空间、更新时间与用途完全不同。</p>
+  <p>保存普通 <code>point_cloud.ply</code> 时仍存原始 log-scale/logit-opacity，并附加 <code>filter_3D</code>；加载后滤波可继续应用。<code>save_fused_ply</code> 则把滤波尺度取 log、把滤波 opacity 取 inverse_sigmoid，再省略 filter 列。重置 opacity 也先取当前滤波值、限到 0.01，再除以三维系数变回原始 opacity，避免每次 reset 重复让 b 压低有效透明度。</p>
+</section>
+
+<section class="doc-block" id="mip-vs-dilation">
+  <h2>8. 2D Mip 与固定 dilation：同样的“+0.1I”，峰值处理决定物理意义</h2>
+  <p>三维滤波只限制重建出的场景复杂度，不能替代输出端抗混叠。降低采样率时，一个像素代表更大世界区域；理想传感器是对像素面积积分，而不是在中心无限细地取样。Mip-Splatting 用二维高斯卷积近似二维 box filter，把像素大小 1 映射为小方差 0.1，而不是在 mip 纹理图上人工选一层。</p>
+  <div class="math-scroll"><div class="math">Σ<sub>mip</sub>=Σ₂ᴰ+0.1I₂，c₂ᴰ=√(|Σ₂ᴰ|/|Σ<sub>mip</sub>|)<br>G<sub>mip</sub>(x)=c₂ᴰ·exp{−½(x−μ₂ᴰ)ᵀΣ<sub>mip</sub><sup>−1</sup>(x−μ₂ᴰ)}<span class="equation-number">(7)</span></div></div>
+  <p>固定 dilation 的原始公式只有 Σ₂ᴰ+sI，峰值为 1。Mip 多出的 c₂ᴰ 来自与第 6 节相同的卷积积分守恒推导。假设圆高斯原始二维方差 σ²=0.01，Mip 后每轴方差为 0.11，c₂ᴰ=0.01/0.11≈0.0909；原始 dilation 却仍以 1 为中心。同样宽的椭圆，前者总辐射近似不变，后者放大质量，这正解释 zoom out 时“光斑变肥且过亮”。</p>
+  <p>zoom in 时若 Σ₂ᴰ 很大，0.1I 的相对影响小，c₂ᴰ 接近 1；主要防护来自训练时已固定的 3D smoothing。zoom out 时 Σ₂ᴰ 缩小，c₂ᴰ 明显小于 1，Mip 同时展宽与衰减。它不是随缩放把核半径不断调大：像素在当前输出坐标里仍是 1，变的是高斯投影相对像素的大小。若直接对图片做屏幕空间 blur，会混淆前后物体边界；协方差预滤波在 alpha 合成之前，概念不同。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>设计</th><th>3D 表示约束</th><th>二维核</th><th>峰值/能量</th><th>主要失败</th></tr></thead><tbody>
+    <tr><td>3DGS 固定 dilation</td><td>无显式频率界</td><td>Σ+0.3I</td><td>中心不重新归一化</td><td>zoom out 膨胀；zoom in 显露侵蚀</td></tr>
+    <tr><td>3DGS−Dilation</td><td>无</td><td>无低通</td><td>原高斯中心</td><td>优化产生大量小高斯；降采样混叠</td></tr>
+    <tr><td>3DGS+EWA</td><td>仍无训练频率界</td><td>经验屏幕低通，可大至约 3×3</td><td>依具体滤波形式</td><td>过平滑；高分辨率仍有高频伪影</td></tr>
+    <tr><td>Mip-Splatting</td><td>训练视图决定 b</td><td>当前投影 Σ+0.1I</td><td>3D、2D 都有行列式补偿</td><td>box→Gaussian 近似与视锥估计误差</td></tr>
+  </tbody></table></div>
+  <p>与 Mip-NeRF/Tri-MipRF 的替代设计相比，这里没有让 MLP 或特征网格在多尺度监督中学插值，而是显式修改连续高斯。与超采样相比，无需每像素多投很多光线；与任意窗口抗锯齿相比，也没有按当前目标频率自适应选经验核。方法的强项正是“单尺度训练后换采样率”，但效果仍受合成、遮挡和近似限制。</p>
+</section>
+
+<section class="doc-block" id="cuda-mip">
+  <h2>9. CUDA 源码级精读：投影、行列式补偿、反向和逐像素合成</h2>
+  <p>真正的 2D Mip 不在 Python 图像后处理中，而在 <code>computeCov2D</code> 内。J 的像素焦距由 W/(2tanFoVx)、H/(2tanFoVy) 给出，<code>cov=Tᵀ Vrk T</code> 实现局部仿射投影。GLM 列主序使源码下标看起来与数学转置不同，不能只按视觉上的矩阵排列抄到 NumPy。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/autonomousvision/mip-splatting/blob/dda02ab5ecf45d6edb8c540d9bb65c7e451345a9/submodules/diff-gaussian-rasterization/cuda_rasterizer/forward.cu#L73-L123">forward.cu:73–123</a> · 2D Mip 的准确位置</span><pre><code>glm::mat3 J = glm::mat3(
+    focal_x/t.z, 0, -(focal_x*t.x)/(t.z*t.z),
+    0, focal_y/t.z, -(focal_y*t.y)/(t.z*t.z),
+    0, 0, 0);
+glm::mat3 T = W * J;
+glm::mat3 cov = glm::transpose(T) * glm::transpose(Vrk) * T;
+
+const float det_0 = max(1e-6f,
+    cov[0][0]*cov[1][1] - cov[0][1]*cov[0][1]);
+const float det_1 = max(1e-6f,
+    (cov[0][0]+kernel_size)*(cov[1][1]+kernel_size)
+    - cov[0][1]*cov[0][1]);
+float coef = sqrt(det_0/(det_1+1e-6f) + 1e-6f);
+if (det_0 &lt;= 1e-6f || det_1 &lt;= 1e-6f) coef = 0.0f;
+cov[0][0] += kernel_size;                         // 默认 0.1 pixel²
+cov[1][1] += kernel_size;
+return {cov[0][0], cov[0][1], cov[1][1], coef};</code></pre></div>
+  <p>数值稳定性不是可忽略装饰：行列式 clamp 到 1e-6，极小或退化二维协方差直接令 coef=0。加上 1e-6 后 c 并不严格等于理论式，在很小高斯上可能有相对误差；它与 box→Gaussian 近似一起，构成极小足迹的误差来源。kernel_size 在 <code>ModelParams</code> 默认 0.1，而 v1 实验将 2D 0.1 与 3D 0.2 合计为 0.3，以便与 3DGS 的总 dilation 经验量比较。</p>
+  <p>预处理后 <code>conic_opacity[idx]={conic.x,conic.y,conic.z,opacities[idx]*cov.w}</code>，将逆二维协方差和两级补偿后的透明度打包。三 sigma 半径为 ceil(3√λ<sub>max</sub>)，决定覆盖 tile 数；投影变大不仅增加每像素运算，也可能增加排序与 binning 内存。Mip 的 0.1 项也会轻微扩大此半径。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/autonomousvision/mip-splatting/blob/dda02ab5ecf45d6edb8c540d9bb65c7e451345a9/submodules/diff-gaussian-rasterization/cuda_rasterizer/forward.cu#L346-L393">forward.cu:346–393</a> · 前到后合成</span><pre><code>float2 d = {xy.x - pixf.x, xy.y - pixf.y};
+float power = -0.5f*(con_o.x*d.x*d.x + con_o.z*d.y*d.y)
+              - con_o.y*d.x*d.y;
+float alpha = min(0.99f, con_o.w * exp(power));
+if (alpha &lt; 1.0f/255.0f) continue;
+float test_T = T * (1.0f - alpha);
+if (test_T &lt; 0.0001f) { done = true; continue; }
+for (int ch = 0; ch &lt; CHANNELS; ch++)
+    C[ch] += features[collected_id[j]*CHANNELS + ch] * alpha * T;
+T = test_T;
+// 最后：out_color[ch*H*W + pix_id] = C[ch] + T*bg_color[ch];</code></pre></div>
+  <p>反向同样真实实现了滤波导数，不是只改 forward。<code>backward.cu:201–247</code> 重算 det0、det1 与 coef，从 dL/dcombined_opacity 得到 dL/dcoef，再把 c 对协方差 a、b、c 的导数加到 conic 路径；原始 opacity 的梯度乘 coef。随后 dL/dcov 经 T、J 回到三维均值和协方差，再由 Python autograd 回到 log-scale。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/autonomousvision/mip-splatting/blob/dda02ab5ecf45d6edb8c540d9bb65c7e451345a9/submodules/diff-gaussian-rasterization/cuda_rasterizer/backward.cu#L201-L247">backward.cu:201–247</a> · Mip 系数的梯度也进入协方差</span><pre><code>const float coef = sqrt(det_0/(det_1+1e-6f) + 1e-6f);
+const float opacity = combined_opacity/(coef+1e-6f);
+const float dL_dcoef = dL_dopacity[idx] * opacity;
+const float dL_dsqrtcoef = dL_dcoef * 0.5f/(coef+1e-6f);
+const float dL_ddet0 = dL_dsqrtcoef/(det_1+1e-6f);
+const float dL_ddet1 = -dL_dsqrtcoef*det_0/(det_1*det_1+1e-6f);
+// dcoef_da/db/dc 加到由逆协方差得到的 dL_da/db/dc。
+dL_da += dcoef_da; dL_dc += dcoef_dc; dL_db += dcoef_db;
+dL_dopacity[idx] *= coef;</code></pre></div>
+  <p>另一个可复现性细节是 <code>pixf=(pix.x,pix.y)</code>，源码有“TODO plus 0.5”；默认 subpixel_offset 全零。启用 ray_jitter 时随机偏移在 [−0.5,0.5)，还可 grid_sample 移动 GT，但它不是 Mip 论文核心必需开关。比较实验应把 jitter、滤波和数据降采样分别消融，不能把 ray jitter 的超采样收益归给 Mip。</p>
+</section>
+
+<section class="doc-block" id="training">
+  <h2>10. 训练全流程：没有新增频率损失，频率界在前向参数里</h2>
+  <p>Mip-Splatting 延续 3DGS 的优化，而不是另训一个抗锯齿网络。默认 30000 iterations，六组 Adam 参数包括 xyz、DC/高阶 SH、opacity、scaling、rotation；没有把 filter_3D 加入优化器。SH 每 1000 步升一阶，位置学习率按指数日程衰减，增密从 500 到 15000 步。固定仓库后来集成 GOF 的绝对屏幕均值梯度指标，与 v1 原 3DGS 增密准则有版本差别，分析结果时应记录 commit。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/autonomousvision/mip-splatting/blob/dda02ab5ecf45d6edb8c540d9bb65c7e451345a9/train.py#L106-L177">train.py:106–177</a> · 损失、更新 b、增密与 Adam</span><pre><code>if not viewpoint_stack:
+    viewpoint_stack = scene.getTrainCameras().copy()
+viewpoint_cam = viewpoint_stack.pop(randint(0, len(viewpoint_stack)-1))
+if random.random() &lt; 0.3 and dataset.sample_more_highres:
+    viewpoint_cam = trainCameras[highresolution_index[
+        randint(0, len(highresolution_index)-1)]]
+render_pkg = render(viewpoint_cam, gaussians, pipe, background,
+                    kernel_size=dataset.kernel_size,
+                    subpixel_offset=subpixel_offset)
+image = render_pkg["render"]
+gt_image = viewpoint_cam.original_image.cuda()
+Ll1 = l1_loss(image, gt_image)
+loss = 0.8*Ll1 + 0.2*(1.0 - ssim(image, gt_image))
+loss.backward()
+
+if iteration &gt; opt.densify_from_iter and iteration % 100 == 0:
+    gaussians.densify_and_prune(opt.densify_grad_threshold, 0.005,
+                                scene.cameras_extent, size_threshold)
+    gaussians.compute_3D_filter(cameras=trainCameras)
+if iteration % 100 == 0 and iteration &gt; opt.densify_until_iter:
+    if iteration &lt; opt.iterations - 100:
+        gaussians.compute_3D_filter(cameras=trainCameras)
+gaussians.optimizer.step()
+gaussians.optimizer.zero_grad(set_to_none=True)</code></pre></div>
+  <p>逐步顺序是：① 从 COLMAP 点云或 Blender 随机 100000 点建立高斯，尺度由近邻距离初始化、opacity 初始 0.1；② 用训练相机计算 b；③ 无放回随机抽取视图直至栈空；④ 使用滤波尺度/透明度渲染；⑤ L1 与 D-SSIM 加权和反传；⑥ 可见 splat 记录 radii 与屏幕位置梯度；⑦ 周期性 clone/split/prune，并对新 K 重算 b；⑧ opacity reset 考虑三维系数；⑨ Adam 更新。这里没有显式 ||ν−ν<sub>Nyquist</sub>|| 正则项，约束通过每轮前向的 Σ+b²I 生效。</p>
+  <p>多尺度训练时 <code>--load_allres</code> 把所有尺度放入训练列表；<code>--sample_more_highres</code> 先随机取视图，再以 0.3 概率从高分辨率集合重抽。对均匀基础抽样，最终高分辨率比例是 0.7×0.4+0.3=0.58，其余三个尺度各 0.7×0.2=0.14。论文说 40% full、其他各 20% 对应 Mip-NeRF 射线采样权重；真实脚本用额外 30% 重采样的具体实现不等同于直接构造 40/20/20/20 的图像离散分布，复现时必须以代码为准。</p>
+  <p>训练只抽当前视图，无需 mask/cache 或时序帧序；这里的 cache 只有 b 和 CUDA 中间缓冲。固定源码 <code>capture()</code> 没有打包 filter_3D，而恢复后训练循环虽会重算 b，但 checkpoint 的滤波缓存不是模型状态一部分。若训练在增密之外中心显著漂移，100 步缓存会带来滞后，这是“中心相对稳定”假设的成本/精度折中。</p>
+</section>
+
+<section class="doc-block" id="inference-and-scales">
+  <h2>11. 推理与 zoom 协议：同一个三维模型，不是所有尺度重新训练</h2>
+  <p>推理通过 <code>render.py → Scene(load_iteration) → gaussians.load_ply → render_set → gaussian_renderer.render</code>，在 <code>torch.no_grad()</code> 下逐视图输出 [3,H,W] PNG，同时保存对应 GT。普通 PLY 必须带 filter_3D 列；如果把它交给不认识该列的通用 3DGS 查看器，至多只有部分兼容性，不能声称仍是 Mip 渲染。渲染时既不扫描测试相机重算 b，也不对图像做二次模糊。</p>
+  <p>zoom out 实验通过改变输出分辨率及像素焦距模拟采样率变化，而不是仅把一张高分辨率 PNG 用 bilinear 缩小。Blender 多尺度转换器用 <code>down2</code> 对每 2×2 像素做均值 box downsample，并把 focal 每级除以 2；相机外参不变。单尺度训练只读取 d0.png，测试保留全部分辨率。相对全分辨率依次是 1、1/2、1/4、1/8。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/autonomousvision/mip-splatting/blob/dda02ab5ecf45d6edb8c540d9bb65c7e451345a9/convert_blender_data.py#L64-L82">convert_blender_data.py:64–82</a> 与 <a class="file-ref" href="https://github.com/autonomousvision/mip-splatting/blob/dda02ab5ecf45d6edb8c540d9bb65c7e451345a9/scene/dataset_readers.py#L259-L310">dataset_readers.py:259–310</a> · 多尺度监督不是后处理渲染结果</span><pre><code># 生成第 j 级参考图：真正的 2×2 box 平均。
+img8 = Image.fromarray(np.uint8(img * 255))
+img8.save(imgout)
+widths.append(img.shape[1]); heights.append(img.shape[0])
+focals.append(f / 2**j)
+img = down2(img)
+
+# 单尺度训练：only_highres=True，仅保留 d0.png。
+if only_highres and not relative_path.endswith("d0.png"):
+    continue
+# 测试：only_highres=False，读所有尺度；外参 cam2world 保持。</code></pre></div>
+  <p>Mip-NeRF 360 的 zoom in 协议则训练 <code>-r 8</code>，依次渲染 <code>-r 8,4,2,1</code>，对应 1×、2×、4×、8×。FoV 不变、像素数量增加，等价于提高采样率。补充材料还在同一数据上用 4× downsample 的中等尺度训练，测试 1/4×、1/2×、1×、2×、4×，同时检验两个方向。实际移动相机与改分辨率/焦距都能改变 d/f，但前者还改变视差与遮挡，两者不能完全互换。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/autonomousvision/mip-splatting/blob/dda02ab5ecf45d6edb8c540d9bb65c7e451345a9/scripts/run_mipnerf360_stmt.py#L20-L31">scripts/run_mipnerf360_stmt.py:20–31</a> · 一次训练、四次渲染</span><pre><code>cmd = (f"python train.py -s 360_v2/{scene} "
+       f"-m {output_dir}/{scene} --eval -r 8 --kernel_size 0.1")
+os.system(cmd)
+for scale in [8, 4, 2, 1]:
+    cmd = (f"python render.py -m {output_dir}/{scene} -r {scale} "
+           "--data_device cpu --skip_train")
+    os.system(cmd)</code></pre></div>
+  <p><strong>融合部署：</strong><code>create_fused_ply.py</code> 固定读取 iteration_30000/point_cloud.ply，将 b 合入尺度和 opacity 后保存。此后 3D smoothing 不需运行时再计算训练频率界，消除这部分开销；但 2D Mip 仍必须由光栅器实现。若普通查看器只保留旧 dilation 而无 c₂ᴰ，融合 PLY 不是完整的 Mip-Splatting 替代品。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/autonomousvision/mip-splatting/blob/dda02ab5ecf45d6edb8c540d9bb65c7e451345a9/scene/gaussian_model.py#L288-L308">scene/gaussian_model.py:288–308</a> 与 <a class="file-ref" href="https://github.com/autonomousvision/mip-splatting/blob/dda02ab5ecf45d6edb8c540d9bb65c7e451345a9/create_fused_ply.py#L21-L24">create_fused_ply.py:21–24</a> · 只融合 3D，不融合 2D</span><pre><code>current_opacity_with_filter = self.get_opacity_with_3D_filter
+opacities = inverse_sigmoid(current_opacity_with_filter)
+scale = self.scaling_inverse_activation(self.get_scaling_with_3D_filter)
+# construct_list_of_attributes(exclude_filter=True)：不再保存 filter_3D。
+# 外部查看器仍须按当前视图实现 Σ₂ᴰ + 0.1I 和二维 coef。</code></pre></div>
+  <p>“任意尺度”也不等于“超分辨率 hallucination”。提高输出分辨率只能得到带限场景的连续重采样，训练没观测的高频纹理不应凭空恢复。若要新视角下的真实细节，需要更多观测或生成先验，那已超出该方法的确定性重建目标。</p>
+</section>
+
+<section class="doc-block" id="experiments">
+  <h2>12. 实验与消融如何读：指标是作者报告，趋势比孤立榜首更重要</h2>
+  <p>论文报告三组关键结果。Blender 单尺度 full-res 训练、多尺度测试时，Mip 的 PSNR 为 33.36/34.00/31.85/28.67 dB（full、1/2、1/4、1/8），平均 31.97；3DGS 为 33.33/26.95/21.38/17.69，平均 24.84。训练尺度几乎持平，低分辨率差距扩大，符合 Mip 主要负责 zoom out 的预测。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>作者协议</th><th>对照/消融</th><th>PSNR 变化（dB）</th><th>能支持的结论</th></tr></thead><tbody>
+    <tr><td>Blender：full 训练→1/8 测试</td><td>3DGS → Mip</td><td>17.69 → 28.67</td><td>低尺度采样下显著改善；不是本地实测</td></tr>
+    <tr><td>同上，zoom out</td><td>Mip 去 2D Mip</td><td>1/2:34.00→33.38；1/8:28.67→26.28</td><td>2D 滤波是 zoom out 主因</td></tr>
+    <tr><td>同上，zoom out</td><td>Mip 去 3D smoothing</td><td>平均 31.97→31.90</td><td>此方向 3D 滤波贡献很小，不应夸大</td></tr>
+    <tr><td>Mip360：1×训练→8×测试</td><td>Mip 去 3D smoothing</td><td>26.22→25.38；平均 27.37→26.93</td><td>3D 滤波缓解高分辨率伪影</td></tr>
+    <tr><td>Mip360：同上</td><td>Mip 去 2D Mip</td><td>平均 27.37→27.23</td><td>zoom in 时 2D 作用相对小</td></tr>
+    <tr><td>Mip360 标准同尺度</td><td>3DGS* / +EWA / Mip</td><td>27.70 / 27.77 / 27.79</td><td>加入约束没有牺牲常规基准表现</td></tr>
+  </tbody></table></div>
+  <p>zoom in 的 Mip-NeRF 360 实验中，Mip 在 1×、2×、4×、8× 的 PSNR 是 29.39、27.39、26.47、26.22，平均 27.37；3DGS 是 29.19、23.50、20.71、19.59。这里最重要的是采样率差距越大，3DGS 的退化越明显，而不是宣称 Mip 在 8× 输出上恢复了完整细节。作者明确提醒这是一项 super-resolution 任务，模型不应幻觉未观测高频。</p>
+  <p>两个滤波同时去掉时，作者在 40GB A100 上仍遇到 OOM，因而没有报告该消融结果。这不是“算法一定需要 A100”的一般硬件要求，而是说明无约束的小高斯增密可能爆炸。成本也不能从 PSNR 推断：训练增加每 100 步的 O(KN) 相机遍历、投影和布尔筛选；渲染增加常数级协方差运算，可通过融合消除三维频率扫描，但不能消除像素/排序成本。</p>
+  <p>评价必须在相同相机、相同尺度参考图、相同背景与相同降采样协议下进行。直接把 Mip 的 1/8 渲染与原图 resize 结果比较，和作者提供的 box-downsample GT 不一定等价。PSNR/SSIM/LPIPS 也不能揭示所有针孔或时序闪烁，最好补充局部放大、跨尺度一致性和未挑图可视化。</p>
+</section>
+
+<section class="doc-block" id="limitations-debug">
+  <h2>13. 局限与调试：把症状映射到具体张量，而非盲调 kernel</h2>
+  <p>第一，Gaussian 不是 box。用有限高斯近似像素面积积分有误差，论文特别指出小屏幕高斯更明显，zoom out 越远误差越大。第二，3D 频率界是各向同性、中心深度、忽略遮挡的近似；斜面和深度不连续处的真实像素足迹更复杂。第三，最大采样频率依赖训练覆盖：某区域只被远距离观察，就不应期待近距离新视图产生可靠细节。第四，高斯傅里叶谱没有有限截止频率，所谓限频是衰减/正则，而非数学硬带限。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>症状</th><th>优先检查</th><th>定位方法</th></tr></thead><tbody>
+    <tr><td>zoom in 出现针孔、轮辐断裂</td><td>b 是否近零；原始 scale 是否退化；是否加载 filter_3D</td><td>记录 b=min z/f·√0.2、滤波前后尺度与 α；关闭 2D 但保留 3D 做交叉对照</td></tr>
+    <tr><td>zoom out 过亮、轮廓膨胀</td><td>2D coef 是否漏乘；是否仍用旧固定 dilation</td><td>打印 cov2D、det0/det1、coef；检查 conic_opacity.w 与最终 alpha</td></tr>
+    <tr><td>改变输出尺寸但结果没合理变化</td><td>FoV/H/W 与 focal 是否同步更新</td><td>断言 f=W/(2tanFoVx)，不要把焦距始终缓存为训练分辨率值</td></tr>
+    <tr><td>训练视角全黑或 b 异常大</td><td>R 转置约定、z&gt;0.2、15% 扩展边界、空 valid</td><td>单相机手算一个中心投影，与 xyz@R+T 对照；统计可见点数</td></tr>
+    <tr><td>Python 协方差模式与默认不一致</td><td>get_covariance 是否绕过滤波尺度</td><td>固定所有参数，逐点比较默认与 compute_cov3D_python 输出</td></tr>
+    <tr><td>OOM 或小高斯数量爆炸</td><td>是否同时移除两个滤波；增密版本是否变化</td><td>记录 K、tiles_touched、radii、geom/binning/imgBuffer；分离 GOF 更新</td></tr>
+    <tr><td>融合 PLY 仍不一致</td><td>是否把 filter 再应用一次，或查看器缺 2D Mip</td><td>先对原始与融合路径比较 Python 的 s̃、α̃，再检查二维 coef</td></tr>
+  </tbody></table></div>
+  <p>建议首先做“单高斯、单像素、固定相机”最小复现，再扩展到多视图。若一上来同时调 0.1、0.2、ray_jitter、增密阈值、背景和数据预处理，就无法判断改善来自抗锯齿还是记忆容量。训练 b 的更新应在 optimizer.step 前还是后、最后 100 步是否更新等调度也应按固定源码保留，否则小差别会在大尺度测试中放大。</p>
+  <p>源码可进一步工程化的方向是把 b 计算放入 CUDA，减少 N×K 的 PyTorch 相机循环；缓存静态相机参数并利用中心缓慢变化；为异分辨率/异 FoV 实现逐视图 max(f/z)；用更准确的像素积分或解析近似替代 Gaussian/box。每一项都改变性能或近似误差，不能只改代码后沿用论文表格。</p>
+</section>
+
+<section class="doc-block" id="unit-tests">
+  <h2>14. 单元测试与实现验收：把卷积、坐标和版本不变量变成断言</h2>
+  <p>下面是<strong>教学实现，非官方源码，且本文未执行</strong>。建议在实际有 PyTorch/CUDA 的隔离复现环境中运行；第一段只测数学 helper，不需要官方包。测试不仅检查 shape，还检查三维卷积的积分/峰值关系、最大采样率、融合恒等和梯度。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：3D 卷积归一化、各向异性轴和梯度</span><pre><code>import torch
+
+def smooth_3d(log_s, logit_alpha, b):
+    s = log_s.exp()                                # [K,3]
+    alpha = logit_alpha.sigmoid()                  # [K,1]
+    s2 = s.square()
+    coef = (s2.prod(1) / (s2 + b.square()).prod(1)).sqrt()
+    return (s2 + b.square()).sqrt(), alpha * coef[:,None]
+
+# 单个各向同性高斯：sigma=0.1，b=0.2。
+log_s = torch.log(torch.full((1,3), 0.1, requires_grad=True))
+logit_a = torch.zeros(1,1, requires_grad=True)
+b = torch.full((1,1), 0.2)
+s_new, a_new = smooth_3d(log_s, logit_a, b)
+assert s_new.shape == (1,3) and a_new.shape == (1,1)
+assert torch.allclose(s_new, torch.full((1,3), 0.05**0.5), atol=1e-6)
+assert torch.allclose(a_new, 0.5*torch.tensor([[0.08944272]]), atol=1e-6)
+(a_new.sum()+s_new.sum()).backward()
+assert torch.isfinite(log_s.grad).all() and torch.isfinite(logit_a.grad).all()
+# b=0 必须精确退化为原尺度与原 alpha；不同轴不能用一维 sigma 比值代替三维行列式。</code></pre></div>
+  <p>下一项用与源码相同的数据布局测采样近似，并另外实现论文式(4)，避免把近似误当恒等式。测试数据必须显式给转置 R；非方形图像还要验证 fx/fy，而不是只检查 focal_x。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：最大采样率、官方距离近似与协方差不变量</span><pre><code>import math
+
+def focal(width, fov_x):
+    return width / (2*math.tan(fov_x/2))
+
+def paper_max_nu(z_by_cam, f_by_cam, visible):
+    values = [f/z for z,f,v in zip(z_by_cam,f_by_cam,visible) if v and z&gt;0.2]
+    assert values, "至少一个可见正深度相机"
+    return max(values)
+
+# 数值例：A: z=4,f=400；B: z=2,f=800。
+nu = paper_max_nu([4.,2.],[400.,800.],[True,True])
+assert nu == 400.0
+assert math.isclose(1/nu, 0.0025)
+# 同焦距时官方 min(z)/max(f) 与 max(f/z) 一致；异焦距时需明确二者可能不同。
+
+def cov2d_isotropic(scale_world, b, f, z):
+    v = ((scale_world**2+b**2) * (f/z)**2)         # pixel²
+    det0, det1 = v*v, (v+0.1)**2
+    return v, math.sqrt(det0/det1)
+v,c = cov2d_isotropic(0.01,0.02,800,4)
+assert v &gt; 0 and 0 &lt; c &lt;= 1
+# zoom out：f→f/2 后 v 应变小，c 应衰减；3D b 不变。</code></pre></div>
+  <p>融合测试应断言：未融合前向的 s̃=√(s²+b²)、α̃=α√detΣ/detΣ̃，与融合 PLY 再 exp/sigmoid 的值在浮点容差内一致，并且 fused 文件没有 filter_3D 列。渲染级测试则比较相同相机下 fused/unfused 的 [3,H,W] 输出；只测参数不算完整验证，因为二维滤波和 CUDA 路径仍可能不同。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：二维 Mip 与固定 dilation 的解析对照</span><pre><code>import torch
+
+def circular_2d(v, mip=True):
+    # v 是投影前每轴方差，对角二维协方差；输出中心峰值和积分（未归一化高斯）。
+    if mip:
+        peak = v / (v + 0.1)                       # 圆高斯 sqrt(det/det_new)
+        mass = 2*torch.pi*v                        # 卷积前后不变
+    else:
+        peak = torch.ones_like(v)                  # 固定 dilation 中心仍为 1
+        mass = 2*torch.pi*(v + 0.3)
+    return peak, mass
+v = torch.tensor([0.01, 0.1, 1.0])
+pm,mm = circular_2d(v,True)
+pd,md = circular_2d(v,False)
+assert torch.all(pm &lt; 1) and torch.allclose(mm, 2*torch.pi*v)
+assert torch.all(pd == 1) and torch.all(md &gt; mm)
+# CUDA gradcheck 还应覆盖 cov 对 coef 的路径，并单独测试 det&lt;=1e-6 的屏蔽分支。</code></pre></div>
+  <p>最后做端到端验收：① 单尺度训练时 trainCameras 不含测试尺度；② -r 改变 H/W 后 focal 同步；③ 普通 PLY 含 b 且 b.requires_grad=False；④ 每次 densify/prune 后 b.shape[0]==K；⑤ 默认与 Python cov 分支差异有记录；⑥ 单/多尺度与 zoom 方向写入结果目录名；⑦ 结果声明固定 commit、种子、硬件和是否执行，绝不把论文表格变成本地实测。</p>
+</section>
+
+<section class="doc-block" id="summary-sources">
+  <h2>15. 结论与固定来源：真正可迁移的是“表示限频 + 传感器积分”</h2>
+  <p>Mip-Splatting 最值得掌握的不是某个 0.1 或 0.2，而是把采样率分成两个问题。训练输入决定三维表示最多应该保存什么，因而 b 由训练相机的深度/焦距确定并成为场景的一部分；输出相机决定当前像素怎样积分，因而 Σ₂ᴰ 每次重新投影，再加一个像素单位的 Mip 协方差。两者都用高斯卷积的行列式补偿保持积分语义，但作用对象、坐标单位和生命周期不同。</p>
+  <p>从实现角度，<code>compute_3D_filter</code> 不是论文公式的完美逐点实现，Python 协方差旁路也有不默认等价之处；这说明源码精读必须越过函数名。另一方面，CUDA backward 对 Mip 系数、协方差和 opacity 的导数确实存在，融合导出确实只处理三维滤波，这些都能由固定文件核实。任何复现结论都应同时说明论文版本和代码提交。</p>
+  <ol>
+    <li><a href="https://arxiv.org/abs/2311.16493v1">原论文：arXiv:2311.16493v1</a>；重点 §3.1 采样定理、§4 敏感性、§5.1–5.2 两个滤波、§6.1 实现、§6.4 局限，以及补充 §8.1–8.3 消融。本文实际使用本地 <code>correct-paper.txt</code>/<code>correct-paper.html</code>，不是错误的 2311.16477。</li>
+    <li><a href="https://github.com/autonomousvision/mip-splatting/tree/dda02ab5ecf45d6edb8c540d9bb65c7e451345a9">官方固定仓库 @dda02ab5</a>：<code>scene/gaussian_model.py</code>、<code>gaussian_renderer/__init__.py</code>、<code>train.py</code>、<code>render.py</code> 给出真实调用链；<a href="https://github.com/autonomousvision/mip-splatting/tree/c43a62aaabc5d0571b1c723e30747c6c6259f91a">v1 同日 release @c43a62a</a> 用于历史核对，核心滤波文件未变。</li>
+    <li><a href="https://github.com/autonomousvision/mip-splatting/blob/dda02ab5ecf45d6edb8c540d9bb65c7e451345a9/submodules/diff-gaussian-rasterization/cuda_rasterizer/forward.cu">官方 forward.cu</a> 与 <a href="https://github.com/autonomousvision/mip-splatting/blob/dda02ab5ecf45d6edb8c540d9bb65c7e451345a9/submodules/diff-gaussian-rasterization/cuda_rasterizer/backward.cu">backward.cu</a>：J、二维协方差、coef、conic_opacity、alpha 合成及真实反向。</li>
+    <li><a href="https://github.com/autonomousvision/mip-splatting/blob/dda02ab5ecf45d6edb8c540d9bb65c7e451345a9/README.md">官方 README</a> 与 <code>scripts/run_nerf_synthetic_{stmt,mtmt}.py</code>、<code>scripts/run_mipnerf360_stmt.py</code>：数据、命令与单尺度/多尺度协议；<a href="https://niujinshuchong.github.io/mip-splatting/">作者项目页</a>仅作索引，不覆盖源码事实。</li>
+    <li>3DGS 上游背景为 <a href="https://github.com/graphdeco-inria/gaussian-splatting">graphdeco-inria/gaussian-splatting</a>；本仓基础代码遵循其许可。本文没有下载权重或数据，没有执行官方脚本，所有教学测试只是可实施建议。</li>
+  </ol>
+  <p>若把它用于相机控制，正确的预期是“同一带限三维场景在不同采样率下更稳定”，而不是“任何大角度、近距离或遮挡区域都能凭空变清晰”。把频率预算、当前像素积分和真实观测覆盖写进调试日志，通常比继续堆高斯数量更能定位跨尺度伪影。</p>
+</section>
+</main>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const nav = document.querySelector('.toc-rail');
+  const targets = [...document.querySelectorAll('section[id]')].filter(
+    section => !section.classList.contains('no-toc') && section.querySelector(':scope > h2')
+  );
+  const title = document.createElement('div');
+  title.className = 'toc-title';
+  title.textContent = document.body.dataset.toc || '本文目录';
+  const links = targets.map(target => {
+    const a = document.createElement('a');
+    a.href = '#' + target.id;
+    a.dataset.target = target.id;
+    a.textContent = target.querySelector(':scope > h2').textContent.trim();
+    a.title = a.textContent;
+    a.setAttribute('aria-label', a.textContent);
+    return a;
+  });
+  if (nav) nav.replaceChildren(title, ...links);
+  const setActive = id => links.forEach(a => a.classList.toggle('active', a.dataset.target === id));
+  if (targets[0]) setActive(targets[0].id);
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries.filter(e => e.isIntersecting).sort(
+        (a,b) => Math.abs(a.boundingClientRect.top)-Math.abs(b.boundingClientRect.top))[0];
+      if (visible) setActive(visible.target.id);
+    }, {rootMargin:'-12% 0px -68% 0px',threshold:.01});
+    targets.forEach(t => observer.observe(t));
+  }
+  const fallback = text => {
+    const area = document.createElement('textarea');
+    area.value = text; area.style.position='fixed'; area.style.opacity='0';
+    document.body.appendChild(area); area.select(); document.execCommand('copy'); area.remove();
+  };
+  document.querySelectorAll('.code-block').forEach(block => {
+    const code = block.querySelector('pre code'); if (!code) return;
+    const button = document.createElement('button');
+    button.type='button'; button.className='copy-code'; button.textContent='复制';
+    block.appendChild(button);
+    button.addEventListener('click', async () => {
+      try {
+        if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(code.innerText);
+        else fallback(code.innerText);
+        button.textContent='已复制';
+      } catch (_) {
+        try { fallback(code.innerText); button.textContent='已复制'; }
+        catch (_) { button.textContent='复制失败'; }
+      }
+      setTimeout(() => button.textContent='复制',1600);
+    });
+  });
+});
+</script>
+</body></html>
