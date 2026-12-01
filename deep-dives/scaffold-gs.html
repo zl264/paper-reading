@@ -1,0 +1,1087 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Scaffold-GS：结构化锚点与视角自适应高斯｜深度精读</title><style>
+:root {
+  --page: #ffffff;
+  --ink: #2f302d;
+  --muted: #6b7280;
+  --faint: #9aa1ad;
+  --line: #e6e8ec;
+  --line-strong: #d4d8df;
+  --soft: #f7f8fa;
+  --soft-2: #f1f4f7;
+  --accent: #2563eb;
+  --teal: #0f766e;
+  --rose: #b83f58;
+  --gold: #b7791f;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--page);
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.72;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+.doc-page {
+  width: calc(100% - 284px);
+  max-width: none;
+  margin: 0 0 0 284px;
+  padding: 56px 56px 80px;
+}
+
+.doc-title {
+  margin-bottom: 32px;
+}
+
+.doc-title h1 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 36px;
+  line-height: 1.18;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+
+.doc-subtitle {
+  margin: 18px 0 0;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1.7;
+}
+
+.doc-block {
+  margin: 36px 0;
+  scroll-margin-top: 28px;
+}
+
+.doc-block h2,
+.doc-chart h2,
+.doc-table h2,
+.doc-diagram h2 {
+  margin: 0 0 12px;
+  color: var(--ink);
+  font-size: 23px;
+  line-height: 1.35;
+  font-weight: 620;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+
+.doc-block p,
+.doc-chart p,
+.doc-table p,
+.doc-diagram p {
+  margin: 10px 0 16px;
+  color: #4b5059;
+  text-wrap: pretty;
+}
+
+.doc-block ul,
+.doc-block ol {
+  margin: 10px 0 0;
+  padding-left: 24px;
+}
+
+.doc-block li {
+  margin: 8px 0;
+}
+
+.doc-block strong,
+.doc-callout strong,
+.doc-note strong {
+  color: var(--ink);
+  font-weight: 620;
+}
+
+.doc-callout {
+  margin: 28px 0 34px;
+  padding: 16px 18px;
+  border: 1px solid #dfe5e2;
+  border-radius: 16px;
+  background: #f7faf8;
+}
+
+.doc-callout p {
+  margin: 6px 0 0;
+  color: #46534f;
+}
+
+.doc-note {
+  margin: 22px 0;
+  padding: 13px 15px;
+  border-left: 3px solid var(--line-strong);
+  border-radius: 0 16px 16px 0;
+  background: var(--soft);
+  color: #535a66;
+}
+
+.doc-note p {
+  margin: 0;
+}
+
+.doc-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 30px 0 42px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.doc-metric {
+  min-width: 0;
+  padding: 16px 17px;
+}
+
+.doc-metric + .doc-metric {
+  border-left: 1px solid var(--line);
+}
+
+.doc-metric span {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.doc-metric strong {
+  display: block;
+  margin: 6px 0 3px;
+  color: var(--ink);
+  font-size: 23px;
+  line-height: 1.18;
+  font-weight: 640;
+}
+
+.doc-metric small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.doc-chart,
+.doc-table,
+.doc-diagram {
+  margin: 46px 0;
+  scroll-margin-top: 28px;
+}
+
+.chart-frame,
+.table-frame,
+.diagram-frame {
+  position: relative;
+  margin-top: 18px;
+}
+
+.mermaid-frame {
+  width: fit-content;
+  max-width: 100%;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.mermaid {
+  margin: 0;
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+
+.mermaid svg {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+}
+
+.diagram-zoom-trigger {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 1px 2px rgba(32, 33, 36, 0.04);
+  opacity: 0;
+  transition: opacity 140ms ease, color 140ms ease, background 140ms ease;
+}
+
+.lucide-icon {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  pointer-events: none;
+}
+
+.mermaid-frame:hover .diagram-zoom-trigger,
+.mermaid-frame:focus-within .diagram-zoom-trigger {
+  opacity: 1;
+}
+
+.diagram-zoom-trigger:hover,
+.diagram-zoom-trigger:focus-visible {
+  background: #fff;
+  color: var(--ink);
+  outline: none;
+}
+
+.diagram-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: none;
+  padding: 34px;
+  background: rgba(25, 28, 34, 0.62);
+}
+
+.diagram-lightbox.open {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.diagram-lightbox-panel {
+  position: relative;
+  width: min(1120px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 22px 60px rgba(15, 23, 42, 0.28);
+  padding: 28px;
+}
+
+.diagram-lightbox-content {
+  min-width: 880px;
+  padding-top: 6px;
+}
+
+.diagram-lightbox-content svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.diagram-lightbox-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+}
+
+.diagram-lightbox-close:hover,
+.diagram-lightbox-close:focus-visible {
+  background: var(--soft);
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-menu {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.chart-frame:hover .chart-menu,
+.chart-frame:focus-within .chart-menu {
+  opacity: 1;
+}
+
+.chart-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 1px 2px rgba(32, 33, 36, 0.04);
+}
+
+.chart-menu-trigger span {
+  display: block;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.chart-menu-trigger:hover,
+.chart-menu-trigger:focus-visible {
+  background: #fff;
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-menu-popover {
+  display: none;
+  position: absolute;
+  right: 0;
+  top: 34px;
+  width: 156px;
+  padding: 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 8px 18px rgba(32, 33, 36, 0.12);
+}
+
+.chart-menu:hover .chart-menu-popover,
+.chart-menu:focus-within .chart-menu-popover {
+  display: block;
+}
+
+.chart-menu-popover button {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+
+.chart-menu-popover button.active,
+.chart-menu-popover button:hover,
+.chart-menu-popover button:focus-visible {
+  background: var(--soft-2);
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-canvas {
+  width: 100%;
+  height: 390px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.figure-caption {
+  margin-top: 9px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.48;
+}
+
+.figure-caption strong {
+  display: block;
+  color: #343941;
+  font-weight: 620;
+}
+
+.figure-caption span {
+  display: block;
+  margin-top: 2px;
+}
+
+.table-scroll {
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.doc-data-table {
+  width: auto;
+  min-width: 0;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.doc-data-table th,
+.doc-data-table td {
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.doc-data-table th {
+  background: var(--soft);
+  color: #566173;
+  font-weight: 620;
+}
+
+.doc-data-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.doc-data-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.diagram-flow {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto 1fr;
+  gap: 10px;
+  align-items: stretch;
+  min-width: 640px;
+}
+
+.diagram-node {
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.diagram-node strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--ink);
+  font-weight: 620;
+}
+
+.diagram-node span {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.diagram-arrow {
+  display: flex;
+  align-items: center;
+  color: var(--faint);
+  font-size: 22px;
+}
+
+.doc-sources {
+  margin-top: 48px;
+  padding-top: 4px;
+}
+
+.source-links {
+  margin: 16px 0 0;
+  padding-left: 22px;
+  color: #535a66;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.source-links li {
+  margin: 7px 0;
+}
+
+.toc-rail {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 10;
+  width: 284px;
+  padding: 28px 18px 40px;
+  overflow-y: auto;
+  border-right: 1px solid #e3e4ec;
+  background: #ffffff;
+}
+
+.toc-title {
+  padding: 0 10px 14px;
+  color: #4636c4;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: .5px;
+}
+
+.toc-rail a {
+  display: block;
+  margin: 1px 0;
+  padding: 5px 10px;
+  border-left: 3px solid transparent;
+  border-radius: 7px;
+  color: #5a6070;
+  font-size: 13.5px;
+  line-height: 1.45;
+  text-decoration: none;
+  transition: all .15s ease;
+}
+
+.toc-rail a:hover {
+  background: #eeecfc;
+  color: #5845e6;
+  text-decoration: none;
+}
+
+.toc-rail a.active {
+  border-left-color: #5845e6;
+  background: #eeecfc;
+  color: #4636c4;
+  font-weight: 600;
+}
+
+@media (max-width: 1180px) {
+  .toc-rail {
+    display: none;
+  }
+
+  .doc-page {
+    width: 100%;
+    margin-left: 0;
+    padding: 40px 22px 60px;
+  }
+}
+
+@media (max-width: 820px) {
+  .doc-page {
+    width: 100%;
+    padding-top: 44px;
+  }
+
+  .doc-title h1 {
+    font-size: 30px;
+  }
+
+  .doc-subtitle {
+    font-size: 16px;
+  }
+
+  .doc-metrics {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .doc-metric:nth-child(odd) {
+    border-left: 0;
+  }
+
+  .doc-metric:nth-child(n + 3) {
+    border-top: 1px solid var(--line);
+  }
+
+  .chart-canvas {
+    height: 360px;
+  }
+
+  .diagram-lightbox {
+    padding: 18px;
+  }
+
+  .diagram-lightbox-panel {
+    width: calc(100vw - 24px);
+    max-height: calc(100vh - 24px);
+    padding: 22px;
+  }
+
+  .diagram-lightbox-content {
+    min-width: 760px;
+  }
+}
+
+@media (max-width: 560px) {
+  .doc-page {
+    width: 100%;
+  }
+
+  .doc-title h1 {
+    font-size: 27px;
+  }
+
+  .doc-block h2,
+  .doc-chart h2,
+  .doc-table h2,
+  .doc-diagram h2 {
+    font-size: 21px;
+  }
+
+  .doc-metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .doc-metric,
+  .doc-metric + .doc-metric {
+    border-left: 0;
+  }
+
+  .doc-metric + .doc-metric {
+    border-top: 1px solid var(--line);
+  }
+
+  .chart-canvas {
+    height: 320px;
+  }
+}
+
+
+
+    .doc-page { --code-bg: #151922; }
+    .doc-block h3 { margin: 32px 0 10px; color: var(--ink); font-size: 19px; line-height: 1.45; }
+    .doc-block h4 { margin: 23px 0 8px; color: var(--ink); font-size: 16px; }
+    .doc-block li { color: #4b5059; }
+    .lead { font-size: 17px; line-height: 1.85; }
+    .reading-note { margin-top: 22px; color: var(--muted); font-size: 14px; }
+    .math-scroll { width: fit-content; max-width: 100%; margin: 15px 0 20px; overflow-x: auto; border-left: 3px solid #dce5f3; background: #f8fafc; border-radius: 0 10px 10px 0; }
+    .math { width: max-content; min-width: 0; padding: 13px 16px; color: #27364a; font-family: "Cambria Math", "STIX Two Math", Cambria, serif; font-size: 17px; line-height: 1.75; white-space: nowrap; }
+    .mi { font-family: "Cambria Math", "STIX Two Math", Cambria, serif; white-space: nowrap; }
+    .math small { color: var(--muted); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; white-space: normal; }
+    .code-block { position: relative; width: fit-content; max-width: 100%; margin: 18px 0 24px; overflow: hidden; border: 1px solid #242b38; border-radius: 14px; background: var(--code-bg); }
+    .code-block pre { max-width: 100%; margin: 0; padding: 48px 20px 20px; overflow: auto; color: #e5e7eb; font-size: 13px; line-height: 1.65; tab-size: 4; }
+    .code-block code { font-family: "Cascadia Code", "SFMono-Regular", Consolas, "Liberation Mono", monospace; }
+    .code-label { position: absolute; top: 12px; left: 18px; z-index: 1; max-width: calc(100% - 100px); overflow: hidden; color: #9aa4b2; font-size: 12px; letter-spacing: .025em; text-overflow: ellipsis; white-space: nowrap; }
+    .copy-code { position: absolute; top: 8px; right: 9px; z-index: 2; padding: 4px 9px; border: 1px solid #3a4352; border-radius: 7px; background: #202633; color: #cbd5e1; font: inherit; font-size: 12px; cursor: pointer; }
+    .copy-code:hover, .copy-code:focus-visible { background: #2a3343; color: #fff; outline: none; }
+    .algorithm { width: fit-content; max-width: 100%; margin: 18px 0; padding: 16px 18px; border: 1px solid var(--line); border-radius: 14px; background: #fbfcfd; }
+    .algorithm ol { margin: 8px 0 0; padding-left: 22px; }
+    .algorithm li { margin: 7px 0; color: #4b5059; }
+    .doc-data-table code, .doc-block p code, .doc-block li code, .doc-note code, .doc-callout code, .doc-sources code { padding: 2px 5px; border-radius: 5px; background: #f1f4f7; color: #334155; font-family: "Cascadia Code", Consolas, monospace; font-size: .88em; overflow-wrap: anywhere; }
+    .code-block code { padding: 0; background: transparent; color: inherit; }
+    .file-ref { display: inline-block; margin: -8px 0 20px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+    .file-ref a { color: #526d8c; }
+    .checklist { list-style: none; padding-left: 0 !important; }
+    .checklist li { position: relative; padding-left: 25px; }
+    .checklist li::before { content: "✓"; position: absolute; left: 0; color: var(--teal); font-weight: 700; }
+    .doc-sources li { margin: 10px 0; overflow-wrap: anywhere; }
+    .source-scope { color: var(--muted); font-size: 14px; }
+    .equation-number { float: right; color: var(--faint); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+    .no-toc { scroll-margin-top: 28px; }
+    .tree { white-space: pre; }
+    @media (max-width: 560px) {
+      .doc-block h3 { font-size: 17px; }
+      .math { font-size: 15px; padding: 12px 13px; }
+      .code-block pre { font-size: 12px; padding-left: 15px; padding-right: 15px; }
+      .lead { font-size: 16px; }
+    }
+    @media print {
+      .copy-code, .toc-rail { display: none !important; }
+      .code-block { break-inside: avoid; }
+      .math-scroll { overflow: visible; }
+    }
+
+.doc-page{max-width:1520px}.doc-block h3{margin:30px 0 10px;color:var(--ink);font-size:19px;line-height:1.45}.lead{font-size:17px;line-height:1.85}.reading-note{margin-top:20px;color:var(--muted);font-size:14px}.paper-nav,.paper-meta{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px;font-size:13px}.paper-nav a,.paper-meta a,.paper-meta span{padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:#526071}.paper-meta a{color:var(--accent)}.math-scroll{width:fit-content;max-width:100%;margin:15px 0 20px;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;border-radius:0 10px 10px 0}.math{width:max-content;padding:13px 16px;color:#27364a;font-family:"Cambria Math","STIX Two Math",Cambria,serif;font-size:17px;line-height:1.75;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0 24px;overflow:hidden;border:1px solid #242b38;border-radius:14px;background:#151922}.code-block pre{max-width:100%;max-height:680px;margin:0;padding:48px 20px 20px;overflow:auto;color:#e5e7eb;font-size:13px;line-height:1.65;tab-size:4}.code-block code{font-family:"Cascadia Code",Consolas,monospace}.code-label{position:absolute;top:12px;left:18px;max-width:calc(100% - 100px);overflow:hidden;color:#9aa4b2;font-size:12px;text-overflow:ellipsis;white-space:nowrap}.copy-code{position:absolute;top:8px;right:9px;padding:4px 9px;border:1px solid #3a4352;border-radius:7px;background:#202633;color:#cbd5e1;font:inherit;font-size:12px;cursor:pointer}.doc-warning{margin:22px 0;padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;color:#5b4b2f}.table-frame,.table-scroll{width:100%;max-width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:#fff}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.45}.doc-data-table th,.doc-data-table td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.doc-data-table th{background:var(--soft);color:#566173}.diagram-frame{padding:18px}.figure-svg{display:block;width:100%;height:auto;min-width:620px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}.svg-title{fill:#2f302d;font-size:16px;font-weight:600}.svg-small{fill:#5c6470;font-size:12px}.figure-caption{margin-top:9px;color:var(--muted);font-size:14px}.figure-caption strong,.figure-caption span{display:block}.file-ref{display:inline-block;margin:-8px 0 20px;color:#526d8c;font-size:13px;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0!important}.checklist li{position:relative;padding-left:25px;margin:8px 0}.checklist li::before{content:"✓";position:absolute;left:0;color:#0f766e}.doc-sources li{margin:10px 0;overflow-wrap:anywhere}.toc-rail{padding:28px 16px 36px;scrollbar-width:thin;scrollbar-color:#d5d9e1 transparent}.toc-title{padding:0 12px 16px;margin-bottom:8px;border-bottom:1px solid var(--line);font-size:14px;line-height:1.45}.toc-rail a{display:block;padding:8px 11px 8px 15px;border-left:2px solid transparent;border-radius:0 7px 7px 0;font-size:12.5px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:1180px){.doc-page{width:100%;margin-left:0;padding:40px 22px 60px}.toc-rail{display:none}}
+@media print{.toc-rail,.copy-code{display:none!important}.doc-page{width:100%;margin:0;padding:24px;max-width:none}.code-block,.table-frame,.diagram-frame{break-inside:avoid}}
+</style></head><body data-toc="Scaffold-GS：结构化锚点与视角自适应高斯"><nav class="toc-rail"></nav><main class="doc-page"><header class="doc-title" id="top">
+  <h1>Scaffold-GS：用稀疏 anchor 搭骨架，让每个视角按需生成局部高斯</h1>
+  <p class="doc-subtitle">从 SfM 点云的体素化、32 维锚点特征与视角条件 MLP，到局部 offset、Tanh 可见性选择、两级过滤、anchor 生长/剪枝与 Adam 状态迁移；逐项核对论文公式、张量形状、真实函数和源码调用链。</p>
+  <p class="reading-note"><strong>证据边界与未实测声明：</strong>本文精读 Tao Lu、Mulin Yu、Linning Xu、Yuanbo Xiangli、Limin Wang、Dahua Lin、Bo Dai 的 <a href="https://arxiv.org/abs/2312.00109v1">Scaffold-GS: Structured 3D Gaussians for View-Adaptive Rendering，arXiv:2312.00109v1</a>（2023-11-30），已阅读本地 paper.txt 与 paper.html 的方法、实验、消融和补充材料；README 记录该工作后来入选 CVPR 2024。官方实现固定为 <a href="https://github.com/city-super/Scaffold-GS/tree/59c833b56bbbf510f3f64d40f81721995caced66">city-super/Scaffold-GS@59c833b</a>。本地 source.zip 的 SHA-256 为 <code>478e48c1a4882a3b0dae03734b091ebcfd4639fa5813976f37eed7e218342a6d</code>，2250 个条目的 CRC 检查通过，压缩包 comment 正为该提交；本文实际引用的五个核心 Python 文件已与固定提交远端逐字节核对一致。源码包含论文之后增加的 appearance 等选项，故论文事实、当前固定源码和教学建议分开标注。本文<strong>未安装 CUDA 依赖、未训练、未推理、未运行模型，也未执行文中单元测试</strong>；性能数字仅为论文作者报告，不是本地复现。本文不讨论也不混入 Compact 3DGS 的量化、熵编码或码本。</p>
+  <div class="paper-nav"><a href="../index.html">← 论文精读首页</a><a href="../categories/3dgs.html">所属分类：3D Gaussian Splatting</a></div>
+</header>
+
+<section class="doc-block" id="problem-evidence">
+  <h2>1. 为什么要搭“骨架”：固定高斯数量背后的冗余</h2>
+  <p>Scaffold-GS 解决的是逐场景的新视角合成：输入一组带相机内外参的照片和通常由 COLMAP 得到的稀疏 SfM 点云，优化一份场景参数；推理时给一台新相机，输出该视角的 RGB 图像。它不是输入两三张图片便直接预测通用高斯的前馈网络，也不是从文本生成三维资产。每个场景都需训练，30k iterations 是论文的协议。</p>
+  <p>原始 3D Gaussian Splatting（3DGS）把场景拆成大量各向异性高斯，每个高斯有自己的位置、协方差、不透明度和球谐颜色。它很快，但同一个局部表面为了拟合不同观察方向、距离、反光和尺度，可能堆出很多相近原语。训练视角都拟合得好，并不保证大角度移动后仍合理。作者的诊断不是“MLP 不够大”，而是<strong>自由高斯缺少区域结构，局部几何和视角相关外观被摊进大量互相冗余的参数</strong>。</p>
+  <p>直观类比是“固定路灯杆与按路况点亮灯泡”：anchor 是稀疏杆位，局部 offset 是少量可安装的位置，MLP 则根据观察者所在方向和距离决定灯泡的颜色、透明度、大小与朝向。类比有三条边界：anchor 坐标不是永远不动，只是默认学习率被置零；offset 并不直接等于最终世界位移，还要乘 anchor 的六维尺度参数前三维；透明度等不是离散开关，而是经可微 MLP 解码后才硬筛选。</p>
+  <p>与两个替代设计相比，直接为每个高斯接一个独立 MLP 会重新引入巨量参数；让一个全局 NeRF MLP 对每条像素光线大量采样则丢失 splatting 的实时优势。Scaffold-GS 折中为<strong>少量局部特征 + 全场景共享的小 MLP + 只生成当前视图需要的局部高斯</strong>。所谓 compact 来自共享与动态生成，不来自权重量化。</p>
+</section>
+
+<section class="doc-block" id="pipeline-tensors">
+  <h2>2. 总体结构与形状合同：从 M 个 SfM 点到一张 RGB</h2>
+  <p>一次渲染有两次不同筛选。先用 <code>prefilter_voxel</code> 把全部 N 个 anchor 交给光栅器的可见性测试，得到长度 N 的布尔 mask；再取可见的 V 个 anchor，每个产生 k=10 个候选，解码出 Vk 个 neural Gaussians。opacity 经 Tanh 后只保留大于 0 的 A 项，最终光栅化 A 个高斯并输出 <code>[3,H,W]</code>。训练时 A 随相机变化，不能按 Nk 固定分配一张最终高斯表。</p>
+  <div class="table-scroll diagram-frame">
+    <svg class="figure-svg" viewBox="0 0 1200 450" role="img" aria-labelledby="scaffold-flow-title scaffold-flow-desc">
+      <title id="scaffold-flow-title">Scaffold-GS 两级筛选与局部高斯生成</title>
+      <desc id="scaffold-flow-desc">M 个 SfM 点体素化为 N 个锚点，视锥过滤剩 V 个，每个经视角条件 MLP 生成 k 个候选，Tanh 透明度大于零筛至 A 个，再光栅化为 RGB。训练统计驱动锚点生长剪枝。</desc>
+      <defs><style>.sh{font:600 16px Arial,'Microsoft YaHei',sans-serif;fill:#20364c}.ss{font:13px Arial,'Microsoft YaHei',sans-serif;fill:#506375}.sw{fill:none;stroke:#57768c;stroke-width:2}.sd{fill:none;stroke:#b77332;stroke-width:2;stroke-dasharray:7 5}</style></defs>
+      <rect x="20" y="52" width="182" height="128" rx="12" fill="#eef5ff" stroke="#2877bd"/><text x="111" y="82" text-anchor="middle" class="sh">SfM 点云</text><text x="111" y="110" text-anchor="middle" class="ss">P [M,3]</text><text x="111" y="138" text-anchor="middle" class="ss">round(P/ε)·ε</text><text x="111" y="163" text-anchor="middle" class="ss">np.unique 去重</text>
+      <rect x="245" y="52" width="210" height="128" rx="12" fill="#f3efff" stroke="#7760ad"/><text x="350" y="79" text-anchor="middle" class="sh">N 个 anchor</text><text x="350" y="106" text-anchor="middle" class="ss">xᵥ[N,3]，fᵥ[N,32]</text><text x="350" y="132" text-anchor="middle" class="ss">O[N,k,3]</text><text x="350" y="157" text-anchor="middle" class="ss">log 尺度 lᵥ,sᵥ [N,6]</text>
+      <rect x="502" y="52" width="200" height="128" rx="12" fill="#edf9f5" stroke="#16836c"/><text x="602" y="79" text-anchor="middle" class="sh">一级：视锥可见</text><text x="602" y="106" text-anchor="middle" class="ss">visible_filter</text><text x="602" y="132" text-anchor="middle" class="ss">radii_pure &gt; 0</text><text x="602" y="158" text-anchor="middle" class="ss">N → V 个 anchor</text>
+      <rect x="748" y="25" width="260" height="182" rx="12" fill="#fff5e9" stroke="#c47832"/><text x="878" y="54" text-anchor="middle" class="sh">视角条件 MLP</text><text x="878" y="82" text-anchor="middle" class="ss">d=xᵥ−x𝚌；δ=||d||₂</text><text x="878" y="109" text-anchor="middle" class="ss">f,d/δ[,δ],appearance</text><text x="878" y="136" text-anchor="middle" class="ss">opacity [V,k]</text><text x="878" y="161" text-anchor="middle" class="ss">color/cov [Vk,3]/[Vk,7]</text><text x="878" y="187" text-anchor="middle" class="ss">μ=xᵥ+O·lᵥ</text>
+      <rect x="1044" y="52" width="136" height="128" rx="12" fill="#fff1f1" stroke="#bf5555"/><text x="1112" y="79" text-anchor="middle" class="sh">二级：筛选</text><text x="1112" y="108" text-anchor="middle" class="ss">Tanh α &gt; 0</text><text x="1112" y="135" text-anchor="middle" class="ss">Vk → A</text><text x="1112" y="161" text-anchor="middle" class="ss">不是 sigmoid</text>
+      <rect x="463" y="289" width="290" height="106" rx="12" fill="#f5f7fa" stroke="#667c90"/><text x="608" y="321" text-anchor="middle" class="sh">GPU 高斯光栅化</text><text x="608" y="349" text-anchor="middle" class="ss">xyz/color/opacity/scaling/rot</text><text x="608" y="375" text-anchor="middle" class="ss">A 个 → RGB [3,H,W]</text>
+      <path d="M202 116H245M455 116H502M702 116H748M1008 116H1044M1112 180V248H608V289" class="sw"/>
+      <path d="M608 395V428H350V180" class="sd"/><text x="479" y="424" text-anchor="middle" class="ss">训练：L1+D-SSIM+体积正则；屏幕梯度与累计透明度更新 N</text>
+      <text x="600" y="25" text-anchor="middle" class="sh">当前视图生成，不缓存一张静态 neural-Gaussian 集合</text>
+    </svg>
+  </div>
+  <p class="figure-caption"><strong>图 1：两级过滤的真实位置。</strong><span>更完整、可横向滚动的原创 SVG 见 <code>parallel_diagrams/scaffold-gs.html</code>；蓝色是几何数据流，橙色虚线只表示训练统计回写 anchor 集合。</span></p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>对象/真实字段</th><th>形状</th><th>语义与梯度</th></tr></thead><tbody>
+    <tr><td><code>_anchor</code> / xᵥ</td><td>[N,3]</td><td>世界坐标；默认 position lr=0，可经生长/剪枝改变 N</td></tr>
+    <tr><td><code>_anchor_feat</code> / fᵥ</td><td>[N,32]</td><td>共享局部隐变量；从 RGB 损失经 MLP 反传</td></tr>
+    <tr><td><code>_offset</code> / Oᵥ</td><td>[N,k,3]</td><td>可学习局部归一化位移；不是 RGB 或协方差</td></tr>
+    <tr><td><code>_scaling</code></td><td>[N,6]</td><td>log(lᵥ₃) 与 log(sᵥ₃) 拼接；exp 后分别用于位置和最终尺度</td></tr>
+    <tr><td>ob_view / ob_dist</td><td>[V,3] / [V,1]</td><td>anchor−camera 单位向量与欧氏距离；默认距离不送属性 MLP</td></tr>
+    <tr><td>neural_opacity</td><td>[V,k]→[Vk,1]</td><td>Tanh 输出 (−1,1)，正值作为 alpha；mask 不反传</td></tr>
+    <tr><td>xyz, color, opacity, scaling, rot</td><td>[A,3],[A,3],[A,1],[A,3],[A,4]</td><td>过滤后的 splatting 参数，A≤Vk</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="doc-block" id="splatting-basis">
+  <h2>3. 预备推导：为什么协方差与 alpha 合成仍要懂</h2>
+  <p>Scaffold-GS 没有换掉 3DGS 的可微光栅器，而是改变其输入的来源。第 i 个高斯的空间权重为 <code>Gᵢ(x)=exp[−½(x−μᵢ)ᵀΣᵢ⁻¹(x−μᵢ)]</code>。μ 是三维中心，Σ 是 3×3 协方差；用旋转 R 和正对角尺度 S 写为：</p>
+  <div class="math-scroll"><div class="math">Σᵢ=RᵢSᵢSᵢᵀRᵢᵀ=Rᵢdiag(sᵢₓ²,sᵢy²,sᵢz²)Rᵢᵀ<span class="equation-number">(1)</span></div></div>
+  <p>这个分解使半正定性由构造保证，而不用优化任意九个矩阵元素后再投影到合法集合。源码将四元数归一化后转旋转，将尺度经 exp 保持为正。注意 S 在这里是 diag(s)，不是神经网络预测出来的任意矩阵。</p>
+  <p>投影到图像后，按深度从前到后进行 alpha 合成。对像素 x′：</p>
+  <div class="math-scroll"><div class="math">aᵢ(x′)=αᵢG′ᵢ(x′)，C(x′)=Σᵢ cᵢaᵢ(x′) Πⱼ&lt;ᵢ[1−aⱼ(x′)] + T·bg<span class="equation-number">(2)</span></div></div>
+  <p>cᵢ 是 RGB，αᵢ 是高斯自身不透明度，G′ᵢ 是投影后的空间权重，连乘表示前面高斯留下的透射率，bg 是黑或白背景。它说明 opacity 筛选不仅是省计算：把低 α 项去掉会改变连乘与颜色求和，只是当贡献足够小时图像差异通常很小。论文消融观察到精度基本持平，但不能把这一观察推广为“任意阈值都无损”。</p>
+  <p>源码明确传 <code>shs=None, colors_precomp=color</code>，颜色由 MLP 直接输出，<strong>此处不是沿球谐系数再求值</strong>。<code>GaussianRasterizationSettings.sh_degree=1</code> 是保留的配置字段，不代表 Scaffold 的颜色分支用了 SH。调用链为 <code>train.py → gaussian_renderer.render → GaussianRasterizer.forward → _RasterizeGaussians.apply → CUDA forward/backward</code>。</p>
+</section>
+
+<section class="doc-block" id="anchor-voxel">
+  <h2>4. 稀疏体素初始化：anchor 是体素中心，不是原始点的均值</h2>
+  <p>设 SfM 点云 P∈R<sup>M×3</sup>，体素边长为 ε。论文式(4)将每个坐标量化到 round(P/ε)·ε，再把相同坐标去重为 V∈R<sup>N×3</sup>。这样会消除密集采样不均，并将不规则点云变成稀疏规则骨架；但“稀疏体素”不是所有空体素都存一张稠密特征网格。代码只保留有初始化点的格点，后续生长才补入新格点。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/city-super/Scaffold-GS/blob/59c833b56bbbf510f3f64d40f81721995caced66/scene/gaussian_model.py#L229-L271">scene/gaussian_model.py:229–271</a> · 固定提交</span><pre><code>def voxelize_sample(self, data=None, voxel_size=0.01):
+    np.random.shuffle(data)
+    data = np.unique(np.round(data/voxel_size), axis=0)*voxel_size
+    return data
+
+# create_from_pcd：points = pcd.points[::self.ratio]
+if self.voxel_size &lt;= 0:
+    init_dist = distCUDA2(torch.tensor(points).float().cuda())
+    median_dist, _ = torch.kthvalue(init_dist,
+                                    int(init_dist.shape[0]*0.5))
+    self.voxel_size = median_dist.item()
+points = self.voxelize_sample(points, self.voxel_size)
+self._anchor = nn.Parameter(torch.tensor(points).float().cuda())
+self._offset = nn.Parameter(torch.zeros(N, self.n_offsets, 3).cuda())
+self._anchor_feat = nn.Parameter(torch.zeros(N, self.feat_dim).cuda())
+dist2 = torch.clamp_min(distCUDA2(self._anchor), 1e-7)
+self._scaling = nn.Parameter(torch.log(torch.sqrt(dist2))[...,None].repeat(1,6))</code></pre></div>
+  <p>实际 <code>distCUDA2</code> 给平方最近邻距离，sqrt 得到距离，再 log 存入六列。<code>voxel_size=0</code> 触发“初始点最近邻距离的中位数”，不是 anchor 的最近邻距离，也不是所有点两两距离的中位数。固定源码 <code>ModelParams</code> 默认 ε=0.001、k=10；single_train.sh 又将 appearance_dim 设为 0，说明 README 后来增加的默认 appearance 不能无条件当成论文 v1 配置。</p>
+  <p><strong>数值例：</strong>ε=0.1，点 (0.04,0.26,−0.24) 映到 (0,0.3,−0.2)。Python 的 <code>np.round</code> 在恰半格处采用 ties-to-even，例如 0.05/0.1=0.5 会到 0；这与把公式笼统解释成“四舍五入总是远离零”不同。去重后初始化 offset=0，意味着同一 anchor 的 k 个候选中心起初重合，颜色、尺度、旋转和透明度可由不同 MLP 输出列产生差异，之后 offset 才把它们拉开。</p>
+  <p>六列初始尺度共用同一最近邻距离；前三列控制 offset 的世界单位，后三列乘 MLP 的 sigmoid 得到高斯尺度。这与单独存一个标量体素边长不同，也使局部几何的“放置范围”和“椭球大小”能分别学习。论文把 lᵥ、sᵥ写成三维向量，代码合在一个 <code>[N,6]</code> 参数里。</p>
+</section>
+
+<section class="doc-block" id="mlp-view-conditioning">
+  <h2>5. 视角相关 MLP：方向、距离与 appearance 到底在哪里进入</h2>
+  <p>对可见 anchor xᵥ 和相机中心 x𝚌，代码令 d=xᵥ−x𝚌，δ=||d||₂，再使用 d/δ。因此方向是<strong>从相机指向 anchor</strong>，不是视线从物体朝相机的出射方向；换实现时若反转符号，即使模长不变也会得到另一套外观条件。δ 是每 anchor 一个标量，而不是每个像素或每个 offset 单独计算。这很高效，但也意味着同一 anchor 的 k 个高斯共用相同的视角条件。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/city-super/Scaffold-GS/blob/59c833b56bbbf510f3f64d40f81721995caced66/scene/gaussian_model.py#L98-L128">scene/gaussian_model.py:98–128</a> · 四个共享解码头</span><pre><code>self.mlp_feature_bank = nn.Sequential(       # 仅 use_feat_bank=True
+    nn.Linear(4, feat_dim), nn.ReLU(True),
+    nn.Linear(feat_dim, 3), nn.Softmax(dim=1)).cuda()
+self.mlp_opacity = nn.Sequential(
+    nn.Linear(feat_dim+3+self.opacity_dist_dim, feat_dim),
+    nn.ReLU(True), nn.Linear(feat_dim, n_offsets), nn.Tanh()).cuda()
+self.mlp_cov = nn.Sequential(
+    nn.Linear(feat_dim+3+self.cov_dist_dim, feat_dim), nn.ReLU(True),
+    nn.Linear(feat_dim, 7*n_offsets)).cuda()  # 每点 3 scale + 4 quaternion
+self.mlp_color = nn.Sequential(
+    nn.Linear(feat_dim+3+self.color_dist_dim+self.appearance_dim, feat_dim),
+    nn.ReLU(True), nn.Linear(feat_dim, 3*n_offsets), nn.Sigmoid()).cuda()</code></pre></div>
+  <p>论文补充称各核心分支为 Linear→ReLU→Linear、隐藏维 32，随后 head activation；与固定代码一致。默认 add_*_dist=False 时，opacity/cov 的输入是 <code>[f,d̂]</code>，形状 [V,35]；color 还拼接 appearance_dim=32 的相机 embedding，得到 [V,67]。若 appearance_dim=0，color 输入 [V,35]。只有对应开关开启，δ 才加入该分支。不能把“feature bank 总用 δ”误写成“所有属性默认总用 δ”。</p>
+  <p>所有 MLP 是场景共享而非每 anchor 一份。对 anchor 特征 f 的梯度是各属性分支贡献之和；d、δ 来自可学习 anchor 与相机中心，因此在计算图中也有几何路径，但默认 anchor lr=0 使其参数值不变。筛选索引只是不可微的数据选择，并未把 sigmoid 或 ReLU 的导数当成筛选概率。</p>
+  <p><code>set_appearance(len(train_cameras))</code> 只按训练相机数创建表，推理以 <code>viewpoint_camera.uid</code> 索引。新相机若 uid 超出训练表，或测试 uid 语义不匹配，会出错或取得不合适外观；真实新视角部署应明确选择/平均/优化 appearance，而不能声称任意相机都自动获得正确曝光。这是 2024-01-22 README 所列后续能力，与 v1 主体应分开。</p>
+</section>
+
+<section class="doc-block" id="feature-bank">
+  <h2>6. 可选 feature bank：切片重复，而非真正三级体素下采样</h2>
+  <p>论文将 {fᵥ,fᵥ↓1,fᵥ↓2} 称作多分辨率特征库，权重由 Softmax(Fw(δ,d̂)) 给出。固定源码进一步揭示它不是从三维网格做 pooling，而是把每个 32 维向量视为通道序列，按 stride 4、2、1 取子序列，再 repeat 回 32 维。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/city-super/Scaffold-GS/blob/59c833b56bbbf510f3f64d40f81721995caced66/gaussian_renderer/__init__.py#L28-L50">gaussian_renderer/__init__.py:28–50</a> · 可选特征混合</span><pre><code>ob_view = anchor - viewpoint_camera.camera_center
+ob_dist = ob_view.norm(dim=1, keepdim=True)       # [V,1]
+ob_view = ob_view / ob_dist                       # [V,3]
+if pc.use_feat_bank:
+    bank_weight = pc.get_featurebank_mlp(
+        torch.cat([ob_view, ob_dist], dim=1)).unsqueeze(1)  # [V,1,3]
+    feat = feat.unsqueeze(-1)                     # [V,32,1]
+    feat = feat[:,::4,:1].repeat([1,4,1]) * bank_weight[:,:,:1] + \
+           feat[:,::2,:1].repeat([1,2,1]) * bank_weight[:,:,1:2] + \
+           feat[:,::1,:1]                      * bank_weight[:,:,2:]
+    feat = feat.squeeze(-1)                       # [V,32]</code></pre></div>
+  <p>以 32 维 f=(f₀,…,f₃₁) 为例，最粗一支实际是 (f₀,f₄,…,f₂₈) 重复四次，次粗是 (f₀,f₂,…,f₃₀) 重复两次，最细为原向量。权重沿最后一个维度 softmax，三者和为 1。这是补充材料明确说的 slicing and repeating，不是三维邻域平均，也不会减少持久特征存储；32 维底层参数仍完整保存。</p>
+  <p>为何有用？粗支反复使用相隔较远的通道，给同一 anchor 提供更平滑、较少自由度的视图响应；细支保留全部变化。Fw 能随距离/方向重新加权，使 MLP 不必只从一个固定 f 学习所有尺度。不过源码默认 <code>use_feat_bank=False</code>，是否开启必须跟随每个数据集的脚本，不能把 feature bank 当成所有官方结果无条件启用的模块。</p>
+  <p>从梯度看，wᵣ 是 δ 与方向的函数，f̂=Σwᵣbᵣ(f)。因此 ∂f̂/∂f 同时包含权重对特征的线性作用和“特征影响权重”吗？这里 f 不进入 Fw，所以没有后者；Fw 的梯度来自权重乘特征，f 的梯度来自固定于当前相机的权重。方向/距离只影响权重，不直接对 f 做位置编码拼接。</p>
+</section>
+
+<section class="doc-block" id="local-generation">
+  <h2>7. 局部高斯生成：一次算出 Vk 个，再一起索引过滤</h2>
+  <p>核心几何公式为 μᵥ,ⱼ=xᵥ+Oᵥ,ⱼ⊙lᵥ，其中 j=0…k−1，⊙逐轴相乘。最终尺度 sᵥ,ⱼ=sᵥ⊙sigmoid(Fs,ⱼ)，四元数 qᵥ,ⱼ=normalize(Fq,ⱼ)，RGB 在 (0,1)，α 是 Tanh 输出的正值部分。opacity 分支输出 k 个数，cov 把 7k 个数 reshape 为 [Vk,7]，color 把 3k 个数 reshape 为 [Vk,3]。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/city-super/Scaffold-GS/blob/59c833b56bbbf510f3f64d40f81721995caced66/gaussian_renderer/__init__.py#L90-L111">gaussian_renderer/__init__.py:90–111</a> · 对齐 mask 后构造高斯</span><pre><code>offsets = grid_offsets.view([-1, 3])               # [Vk,3]
+concatenated = torch.cat([grid_scaling, anchor], dim=-1)  # [V,9]
+concatenated_repeated = repeat(concatenated,
+                               'n c -&gt; (n k) c', k=pc.n_offsets)
+concatenated_all = torch.cat([concatenated_repeated,
+                              color, scale_rot, offsets], dim=-1)
+masked = concatenated_all[mask]                    # [A,22]
+scaling_repeat, repeat_anchor, color, scale_rot, offsets = \
+    masked.split([6, 3, 3, 7, 3], dim=-1)
+scaling = scaling_repeat[:,3:] * torch.sigmoid(scale_rot[:,:3])
+rot = pc.rotation_activation(scale_rot[:,3:7])
+xyz = repeat_anchor + offsets * scaling_repeat[:,:3]</code></pre></div>
+  <p>这段把六维 scale、三维 anchor、三维 RGB、七维 cov、三维 offset 拼成 22 列后应用同一个 mask，避免不同字段各自过滤导致错位。color 和 cov 在 mask 之前对全部 Vk 个候选都算完，所以 opacity 过滤省掉的是光栅化量，不省掉全部颜色/协方差 MLP FLOPs；一级 anchor 过滤才减少 MLP 调用规模。</p>
+  <p>默认 k=10、V=2 时，如果 x₀=(0,0,0)，x₁=(1,0,0)，O 在 anchor0 的第2个候选为 (0.1,−0.2,0.3)，l₀=(0.5,1,2)，那么 μ₀,₂=(0.05,−0.2,0.6)。若 s₀=(0.02,0.03,0.04)，该候选 Fs 三轴 raw 均为 0，sigmoid 后为 0.5，最终 s=(0.01,0.015,0.02)。所有 20 个候选先生成 [20,3] RGB 与 [20,7] cov，再假设 mask 留下 7 个，则 xyz [7,3]、opacity [7,1]、rot [7,4]。这个 A=7 是本例假设，不是实测。</p>
+  <div class="doc-warning"><strong>不要把它叫“全局自由生成”。</strong>高斯中心被 xᵥ+O⊙l 限制在 anchor 邻域，但 l 和 O 可学习，不能保证严格不越出某个体素边界；透明度也随视角变化。结构约束是归纳偏置，而非显式 mesh 或硬占据场。</div>
+</section>
+
+<section class="doc-block" id="visibility-filtering">
+  <h2>8. 两种可见性与 mask：论文符号 τ 和真实阈值 0 的对应</h2>
+  <p>一级过滤并不只检查 anchor 中心是否在标准矩形内。<code>prefilter_voxel</code> 构造以 anchor 为中心、使用 get_scaling 前三维及 get_rotation 的临时高斯，再调用定制 CUDA <code>rasterize_aussians_filter</code>（源码中确有此拼写）获得 radii，返回 radii&gt;0。这比论文概括的“within view frustum”多了投影/半径语义，但不是 z-buffer 遮挡剔除，也不是已经生成 neural Gaussian 后的可见性。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/city-super/Scaffold-GS/blob/59c833b56bbbf510f3f64d40f81721995caced66/gaussian_renderer/__init__.py#L56-L68">gaussian_renderer/__init__.py:56–68</a> 与 <a class="file-ref" href="https://github.com/city-super/Scaffold-GS/blob/59c833b56bbbf510f3f64d40f81721995caced66/gaussian_renderer/__init__.py#L220-L239">220–239</a></span><pre><code># generate_neural_gaussians：Tanh 已在 mlp_opacity 内
+neural_opacity = neural_opacity.reshape([-1, 1])
+mask = (neural_opacity &gt; 0.0).view(-1)          # [Vk]
+opacity = neural_opacity[mask]                  # [A,1]，范围 (0,1)
+
+# prefilter_voxel：screen-space anchor 代理只用于求 radii
+radii_pure = rasterizer.visible_filter(
+    means3D=pc.get_anchor, scales=pc.get_scaling[:,:3],
+    rotations=pc.get_rotation, cov3D_precomp=cov3D_precomp)
+return radii_pure &gt; 0                            # [N]</code></pre></div>
+  <p>Tanh(z)&gt;0 等价于 raw z&gt;0，正值部分恰在 (0,1)，所以补充材料才说 0 是天然选择阈值，同时有效值覆盖 [0,1)。论文正文用 α≥τ_α 表达一般阈值思想；官方代码实际 τ=0，且边界是严格 &gt; 而非 ≥。若将 Tanh 替换为 sigmoid 后仍保留 &gt;0，所有有限 logit 都通过，过滤器完全失效；若用 sigmoid&gt;0.5，虽与 tanh&gt;0 的判定相近，但实际数值 alpha 会不同。</p>
+  <p>训练返回另一个 <code>visibility_filter=radii&gt;0</code>，形状 [A]，它是真正进入光栅器的局部高斯是否可见；生成前的 <code>selection_mask</code> 形状 [Vk]，一级 mask 形状 [N]。三者不能混用。训练统计通过组合索引把 [A] 的 radii 可见性嵌回 [Vk]，再嵌回 [Nk] 全局 offset 统计。</p>
+  <p>空集风险也要显式处理。若某视图 A=0，光栅化与尺度均值 <code>scaling.prod(dim=1).mean()</code> 可能产生异常或 NaN，这并非作者论文中的保证场景。调试时应记录 N、V、Vk、A、最终 radii&gt;0 数量，而不是只打印 PLY 的顶点数 N；后者既不是当前候选数也不是最终 splat 数。</p>
+</section>
+
+<section class="doc-block" id="training-loss">
+  <h2>9. 训练算法与损失：随机相机、筛选梯度、参数调度</h2>
+  <p>初始化由 <code>Scene(...,load_iteration=None)</code> 读取 COLMAP 或 Blender 数据，创建 anchor/特征/MLP；训练相机列表用尽后重新复制，再随机 pop，因而不是固定 epoch 顺序。每个 iteration 执行一次视图过滤、一次生成与渲染，取当前相机 GT，反向传播，再在 no_grad 区域累计增长/剪枝统计和更新参数。没有论文中的扩散时间步、采样 noise、EMA 权重或跨场景 batch。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/city-super/Scaffold-GS/blob/59c833b56bbbf510f3f64d40f81721995caced66/train.py#L125-L184">train.py:125–184</a> · 真实主循环</span><pre><code>voxel_visible_mask = prefilter_voxel(viewpoint_cam, gaussians, pipe, background)
+retain_grad = iteration &lt; opt.update_until
+pkg = render(viewpoint_cam, gaussians, pipe, background,
+             visible_mask=voxel_visible_mask, retain_grad=retain_grad)
+image, gt_image = pkg['render'], viewpoint_cam.original_image.cuda()
+Ll1 = l1_loss(image, gt_image)
+ssim_loss = 1.0 - ssim(image, gt_image)
+scaling_reg = pkg['scaling'].prod(dim=1).mean()
+loss = ((1.0-opt.lambda_dssim)*Ll1 + opt.lambda_dssim*ssim_loss
+        + 0.01*scaling_reg)
+loss.backward()
+if opt.start_stat &lt; iteration &lt; opt.update_until:
+    gaussians.training_statis(pkg['viewspace_points'], pkg['neural_opacity'],
+        pkg['visibility_filter'], pkg['selection_mask'], voxel_visible_mask)
+    if iteration &gt; opt.update_from and iteration % opt.update_interval == 0:
+        gaussians.adjust_anchor(check_interval=opt.update_interval,
+            success_threshold=opt.success_threshold,
+            grad_threshold=opt.densify_grad_threshold,
+            min_opacity=opt.min_opacity)
+gaussians.optimizer.step()
+gaussians.optimizer.zero_grad(set_to_none=True)</code></pre></div>
+  <p>令 D-SSIM=1−SSIM，源码等价于 L=(1−λ)L1+λD-SSIM+0.01·meanᵢ(∏₃sᵢ)。λ=0.2，所以 RGB 项系数实际为 0.8。论文式(11)写 L1+λSSIM LSSIM+λvol Lvol 且补充 λvol=0.001；固定代码的 0.01 与均值 reduction 是另一个明确版本事实，不能用论文数字悄悄覆盖代码。体积项不是按各向同性半径立方，而是三个最终轴尺度之积，再对当前 A 个筛后高斯取 mean，能惩罚过大椭球并间接减少重叠。</p>
+  <p>梯度经颜色、透明度、尺度和中心回到 MLP、anchor_feat、offset、_scaling。由于 <code>position_lr_init=position_lr_final=0</code>，anchor 即便有梯度也不被 Adam 改变；_rotation 与 _opacity 是继承的逐 anchor 字段，初始 requires_grad=False，不是 neural opacity/rotation 解码头。真正的旋转和不透明度由 MLP 输出，千万别把冻结的 <code>_opacity=0.1</code> 当作渲染时的 alpha。</p>
+  <p>anchor 与 offset 使用指数衰减 lr；opacity/cov/color MLP 有各自调度。feature_lr=0.0075、offset 0.01→0.0001、opacity MLP 0.002→0.00002、color MLP 0.008→0.00005，cov MLP 0.004→0.004。训练 500 步后开始统计，1500 步后每 100 步调整 anchor，15000 步后停止并删除主要累积张量；统计和参数更新存在先后次序，阅读 profiler 时不要将 no_grad 区的集合变更当成一次反向操作。</p>
+</section>
+
+<section class="doc-block" id="growth-pruning">
+  <h2>10. anchor 生长与剪枝：不是 3DGS 的 clone/split 改名</h2>
+  <p>生长从 neural Gaussian 的屏幕中心梯度出发，而不是直接把大高斯分裂。<code>screenspace_points=torch.zeros_like(xyz,requires_grad=True)</code> 保留二维均值梯度，对 xy 分量取 L2 范数；只累计 opacity mask 选中且 radii&gt;0 的项。offset_denom 统计它们出现的次数，grad=累计梯度/次数，NaN 被置零。再要求 denom&gt;100×0.8×0.5=40，才进入候选，减少短暂视角噪声驱动的生长。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/city-super/Scaffold-GS/blob/59c833b56bbbf510f3f64d40f81721995caced66/scene/gaussian_model.py#L582-L658">scene/gaussian_model.py:582–658</a> · 多分辨率生长</span><pre><code>grads = self.offset_gradient_accum / self.offset_denom
+grads[grads.isnan()] = 0.0
+offset_mask = self.offset_denom &gt; check_interval*success_threshold*0.5
+self.anchor_growing(torch.norm(grads, dim=-1), grad_threshold, offset_mask)
+# anchor_growing 内，对每个层级 i：
+cur_threshold = threshold * ((self.update_hierachy_factor//2)**i)
+candidate_mask = (grads &gt;= cur_threshold) &amp; offset_mask
+candidate_mask &amp;= torch.rand_like(candidate_mask.float()) &gt; (0.5**(i+1))
+size_factor = self.update_init_factor // (self.update_hierachy_factor**i)
+cur_size = self.voxel_size * size_factor
+selected_grid_coords_unique, inverse_indices = torch.unique(
+    torch.round(selected_xyz/cur_size).int(), return_inverse=True, dim=0)
+# 删除已有 anchor 的 grid 坐标，新特征用 scatter_max 聚合候选来源特征
+candidate_anchor = selected_grid_coords_unique[remove_duplicates] * cur_size</code></pre></div>
+  <p>默认 update_depth=3、hierachy=4，所以阈值倍率是 1、2、4，cur_size 是 ε×16、ε×4、ε×1；随机保留阈值是 rand&gt;0.5、0.25、0.125，即越细保留概率越高。论文式(10)概括为 εg/4^(m−1)、τg·2^(m−1)，代码用可配置 init_factor 和 hierachy//2 具体化。候选先按每格 unique 合并，再剔除已有 anchor 所在格，防止同一位置无限复制。</p>
+  <p>新 anchor 的 offset 重置为零、尺度设为 log(cur_size) 六列、旋转设为单位四元数；新特征不是零初始化，而是对落入同一新格的来源 neural Gaussians 所属 anchor 特征做 scatter_max。Adam 的旧 anchor 保留动量，新增行补零，_anchor 等所有逐点参数一起 cat，MLP 参数不复制。</p>
+  <p>剪枝统计将负 Tanh opacity 截为 0，把每个 anchor 的 k 项求和并累计，anchor_demon 记录该 anchor 被一级 mask 选中的次数。仅当访问次数&gt;100×0.8=80 且 <code>opacity_accum &lt; min_opacity*anchor_demon</code> 时删除。默认 min_opacity=0.005，即平均每视图 k 个 alpha 总和小于 0.005；论文 v1 报告的“累计 opacity &lt;0.5”是不同协议描述，不应与当前源码混为同一阈值。剪枝同步筛选参数、Adam 动量和统计数组，避免维度错位。</p>
+</section>
+
+<section class="doc-block" id="inference-checkpoint">
+  <h2>11. 推理与 checkpoint：只存骨架，不存所有视图的展开结果</h2>
+  <p>推理时先由 <code>Scene(load_iteration=-1)</code> 找最大 iteration，读取 <code>point_cloud.ply</code> 与拆分 TorchScript MLP，调用 gaussians.eval()，在 <code>torch.no_grad()</code> 内对每个目标相机重复一级过滤→条件解码→opacity 筛选→光栅化。没有训练时的 GT、loss.backward、梯度/不透明度累计、anchor 生长/剪枝或 optimizer.step。eval 对这种仅 Linear/ReLU 的网络不改变数值，但仍正确表达流程边界。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/city-super/Scaffold-GS/blob/59c833b56bbbf510f3f64d40f81721995caced66/scene/gaussian_model.py#L403-L420">scene/gaussian_model.py:403–420</a>、<a class="file-ref" href="https://github.com/city-super/Scaffold-GS/blob/59c833b56bbbf510f3f64d40f81721995caced66/scene/gaussian_model.py#L737-L765">737–765</a> 与 <a class="file-ref" href="https://github.com/city-super/Scaffold-GS/blob/59c833b56bbbf510f3f64d40f81721995caced66/scene/__init__.py#L85-L99">scene/__init__.py:85–99</a></span><pre><code># save_ply：存 anchor，而非当前视角的 xyz
+attributes = np.concatenate((self._anchor.detach().cpu().numpy(),
+    np.zeros_like(anchor), self._offset.detach().transpose(1,2).flatten(1).cpu(),
+    self._anchor_feat.detach().cpu().numpy(), self._opacity.detach().cpu().numpy(),
+    self._scaling.detach().cpu().numpy(), self._rotation.detach().cpu().numpy()), axis=1)
+# save_mlp_checkpoints：trace 时输入维度必须匹配 dist/appearance 开关
+opacity_mlp = torch.jit.trace(self.mlp_opacity,
+    torch.rand(1, self.feat_dim+3+self.opacity_dist_dim).cuda())
+opacity_mlp.save(os.path.join(path, 'opacity_mlp.pt'))
+# Scene 加载顺序：先 PLY 骨架，再 MLP；训练不会执行此加载分支
+self.gaussians.load_ply_sparse_gaussian(point_cloud_path)
+self.gaussians.load_mlp_checkpoints(iteration_dir)</code></pre></div>
+  <p>PLY 每个顶点包含 anchor xyz、法线占位、k×3 offset、32 维 feature，以及继承的 opacity、6 个 scale、4 个 rotation。单独保存 opacity_mlp.pt、cov_mlp.pt、color_mlp.pt，另有可选 feature_bank_mlp.pt 与 embedding_appearance.pt。因而存储量随 N 和 k 增长，而不随所有训练视角数乘展开高斯数增长；但每帧仍需跑 MLP， compact storage 不等于零计算。</p>
+  <p>render.py 的 FPS 在 prefilter+render 两端 torch.cuda.synchronize，去掉前五帧后取平均。论文表 2 报告作者机器上 Mip-NeRF360 102 FPS/156 MB，3DGS 97 FPS/693 MB；Tanks&amp;Temples 110 FPS/87 MB，Deep Blending 139 FPS/66 MB。这些是 v1 作者实验，不能拿来承诺当前固定代码、任意 GPU、appearance 开关下的性能。</p>
+  <p>部署时必须先恢复 cfg_args 中 n_offsets、feat_dim、dist 开关与 appearance 维度，再加载网络。一个 PLY 顶点数 N 不会告诉你当前视角 A；只把 PLY 丢给普通 3DGS 查看器也不会自动运行解码 MLP。官方定制 SIBR viewer 或 Python 渲染路径才是完整模型。</p>
+</section>
+
+<section class="doc-block" id="ablations-design">
+  <h2>12. 消融与设计理由：省在哪里，质量为何可能更稳</h2>
+  <p>论文过滤消融在 DB-Playroom 上：无过滤 30.4 PSNR/84 FPS，仅 anchor 过滤 30.3/118，仅 opacity 过滤 30.6/109，二者全开 30.62/150；DrJohnson 全开 29.8/129。数字说明两级过滤可以互补：一级减少进入 MLP 的 anchor 数，二级减少进入光栅器的高斯数。它不证明过滤完全无损，也不能据此忽略当前代码“color/cov 在 opacity mask 前已计算”的成本。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>设计选择</th><th>替代方案</th><th>改变的归纳偏置/成本</th></tr></thead><tbody>
+    <tr><td>共享 MLP+anchor feature</td><td>每高斯独立属性</td><td>局部相似内容共享参数，持久存储更小；每视图增加解码成本</td></tr>
+    <tr><td>offset 限制在 anchor 邻域</td><td>自由漂移、clone/split</td><td>结构更稳定；极稀疏初始化或大范围空洞更难修复</td></tr>
+    <tr><td>视角条件直接回归 RGB/α/Σ</td><td>固定颜色或仅 SH 视角颜色</td><td>尺度和透明度也可随视角变；条件误解可能产生视图特异伪影</td></tr>
+    <tr><td>正 opacity 作为 selector</td><td>所有候选一律渲染</td><td>软特征经硬索引变为稀疏 splat；小贡献被舍去，筛选处不可微</td></tr>
+    <tr><td>梯度体素生长</td><td>随机加点或固定密网格</td><td>把预算放到高误差且常被观察区域；依赖可见性与统计窗口</td></tr>
+  </tbody></table></div>
+  <p>生长/剪枝消融进一步表明二者职责不同。Playroom 全无生长剪枝为 28.45 PSNR/24 MB，仅生长为 30.54/71 MB，全开为 30.62/63 MB；DrJohnson 仅生长 29.75/76 MB，全开 29.80/68 MB。这里“仅 pruning”在 DrJohnson 的 28.51 比 None 28.81 略低，所以不应把剪枝叙述为必然提高 PSNR；它的主要作用是控制无效 anchor 与存储。</p>
+  <p>论文关于不同 k 最终激活数量趋近的观察，解释了 opacity selector 不只是后处理：它参与决定哪些候选得到光栅梯度。k 增大提供更大候选集合，但并不线性转化为最终 splat 数。可是未选中的候选仍由 color/cov MLP 前向计算，因此 k 不是完全免费的旋钮；显存中还可能有 [Vk,22] 拼接和多个解码输出。</p>
+</section>
+
+<section class="doc-block" id="debug-failures">
+  <h2>13. 调试与失败定位：黑图、爆显存、长得太多分别查什么</h2>
+  <p><strong>症状一：换实现后图像空白或候选全部保留。</strong>先打印 neural_opacity 的 min/max、正值率与 A/(Vk)。若用了 sigmoid&gt;0，正值率会接近 100%，不是“学习得特别好”；若用了 tanh 后却又 sigmoid，数值语义也会错。检查方向是否 anchor−camera、distance 是否重复拼接，及 Tanh 是否已在 Sequential 内，避免 double activation。相机方向错误不必然全黑，更可能表现为换视角颜色/透明度不合理。</p>
+  <p><strong>症状二：某一迭代 loss NaN。</strong>依次记录 N→V→Vk→A→radii&gt;0；A=0 时重点查 scaling_reg 的 mean，ob_dist=0 时检查 ob_view/ob_dist 是否产生 NaN。相机与 anchor 完全重合虽少见，但属于可构造的边界。开启 <code>--detect_anomaly</code> 可定位首个非有限梯度；光栅器 <code>pipe.debug</code> 在 CUDA 异常时会保存 snapshot_fw.dump 或 snapshot_bw.dump。不要把所有 NaN 都归咎于学习率。</p>
+  <p><strong>症状三：anchor 数量暴涨、显存上涨。</strong>按层记录 cur_size、候选数、随机保留数、去重后新增数；确认 update_init_factor//4**i 没意外变成 0，检查 grad 是否按 denom 归一化及统计是否只包含可见项。offset_denom 为 0 会产生 NaN，代码将其梯度置 0 是合理防空点策略。若 offset mask 在生长后被拼长，要检查所有累积数组与 Adam state 都同步扩展，而不只 _anchor 变长。</p>
+  <p><strong>症状四：弱纹理区域仍空洞。</strong>论文自己承认极稀疏 SfM 初始化仍是限制。一级筛选不解决没被初始化也没被看见的区域；生长需要 neural Gaussian 已存在、通过 opacity、屏幕可见并有足够大梯度。若某个区域从未形成候选，就不会有梯度指引新增点，这构成冷启动。可比较更密初始化、较小 ε 或调整生长阈值，但每种都会改变存储和训练成本，不能无条件提升质量。</p>
+  <p>还要留意训练脚本在导入阶段执行 nvidia-smi 并设置 CUDA_VISIBLE_DEVICES，Windows/无 GPU 的静态导入测试可能先在这里失败，而非模型公式出错。train.py 的 <code>--warmup</code> 会把训练生成的 point_cloud.ply 当作 input 再跑一次；源码新分支假定目录存在，也不应与前馈预热混淆。固定代码的 capture/restore 还保留旧字段，若依赖训练中断恢复应另做兼容性测试。</p>
+</section>
+
+<section class="doc-block" id="unit-tests">
+  <h2>14. 可执行单元测试设计：先测不变量，再谈完整训练</h2>
+  <p>以下代码是<strong>教学测试示例，不是官方测试，也未在本次运行</strong>。它把几何、mask、统计和优化器一致性拆成无需真实数据即可构造的断言。实际接入官方仓时仍需 CUDA、torch_scatter、simple_knn 与 diff-gaussian-rasterization；可用小型 mock 测纯 PyTorch 逻辑，但 mock 通过不代表 CUDA 光栅化正确。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：形状、视角条件与筛选不变量</span><pre><code>import torch
+
+def decode_geometry(anchor, offsets, log_scale6, raw_scale):
+    # anchor [V,3], offsets [V,k,3], log_scale6 [V,6]
+    scale6 = log_scale6.exp()
+    xyz = anchor[:,None,:] + offsets * scale6[:,None,:3]
+    scales = scale6[:,None,3:] * torch.sigmoid(raw_scale)
+    return xyz, scales
+anchor = torch.tensor([[0.,0.,0.],[1.,0.,0.]])
+offset = torch.zeros(2,10,3); offset[0,2] = torch.tensor([.1,-.2,.3])
+logs = torch.log(torch.tensor([[.5,1.,2.,.02,.03,.04]])).repeat(2,1)
+xyz, scales = decode_geometry(anchor,offset,logs,torch.zeros(2,10,3))
+assert xyz.shape == (2,10,3) and scales.shape == (2,10,3)
+assert torch.allclose(xyz[0,2],torch.tensor([.05,-.2,.6]))
+assert torch.allclose(scales[0,2],torch.tensor([.01,.015,.02]))
+
+# opacity 语义与拼接 mask：同一索引必须作用于每个字段
+raw = torch.tensor([[-1.,0.,2.],[.2,-.3,.4]])
+alpha = raw.tanh(); mask = (alpha &gt; 0).flatten()
+assert torch.equal(mask,torch.tensor([False,False,True,True,False,True]))
+assert torch.all((alpha.flatten()[mask] &gt; 0) &amp; (alpha.flatten()[mask] &lt; 1))
+# d 是 camera→anchor；固定 x_v，平移相机必须改变 d 和 distance。
+d = anchor - torch.tensor([0.,0.,-2.]); delta = d.norm(dim=1,keepdim=True)
+assert torch.allclose(d[0]/d[0].norm(), torch.tensor([0.,0.,1.]))</code></pre></div>
+  <p>第一组断言直接追踪第 7 节的数值例；第二组检查 0 恰好不通过、正值 alpha 的范围和跨字段索引。实际项目还应断言 visible_mask 长度 N、neural_opacity 长度 Vk、visibility_filter 长度 A，以及 selection mask 映射回全局统计后总长度 Nk。对于 feature bank，可构造只有 f₀=1 的向量，验证粗支每四通道重复、权重和为 1；默认 use_feat_bank=False 时则断言 Fw 不参与计算。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：生长/剪枝与梯度路径测试清单</span><pre><code>def prune_rule(opacity_sum, visits, min_opacity=.005,
+               check_interval=100, success_threshold=.8):
+    # 单 anchor 的教学等价规则；负 opacity 应在上游先截零。
+    return ((opacity_sum &lt; min_opacity*visits) &amp;
+            (visits &gt; check_interval*success_threshold))
+assert not bool(prune_rule(torch.tensor(0.),torch.tensor(80.))) # 严格 &gt;80
+assert bool(prune_rule(torch.tensor(.4),torch.tensor(81.)))
+assert not bool(prune_rule(torch.tensor(.406),torch.tensor(81.)))
+
+# 真正接入模型时的集成断言（伪上下文，需准备相机与 CUDA rasterizer）：
+# 1) offset.requires_grad and anchor_feat.requires_grad；小图像 loss.backward 后梯度非空。
+# 2) position lr=0 时 optimizer.step 不改变 anchor，但 offset 会改变。
+# 3) 人工构造一个空格候选，adjust_anchor 后 N、offset、六维 scale、
+#    opacity_accum、anchor_demon、Adam exp_avg/exp_avg_sq 的第一维一致。
+# 4) 对删除 mask 做同一操作，保存 PLY 再 load，逐字段 allclose。
+# 5) train/eval 同一相机比较图像；no_grad 推理不得改变 N 或参数。
+# 6) 分别测 A=0、camera==anchor、所有 radii=0，明确预期错误而非静默通过。</code></pre></div>
+  <p>数学测试还应包含 normalize(q) 的模长为 1、exp(log_scale)&gt;0、R diag(s²)Rᵀ 的对称性与非负特征值，以及双视角下只改变相机时属性确实变化而持久 anchor feature 不变。若测试“平移相机但保持方向和距离”则属性应相同（appearance 不变时）；若改变方向，输出一般可变，但没有强制单调性，不能错误断言近看一定更透明或更大。</p>
+  <p>最后做三档验证：纯函数 CPU 测试验证索引与公式；小图 CUDA 测试验证前向/反向及 radii mask；单场景短训验证保存—加载—推理闭环。指标回归必须记录 commit、cfg_args、数据划分、输入分辨率、背景、appearance uid 和种子。本文这些测试均只提供可执行设计，没有声称已经通过。</p>
+</section>
+
+<section class="doc-block" id="sources-conclusion">
+  <h2>15. 结论与来源：Skeleton 提供结构，MLP 提供视角适应性</h2>
+  <p>Scaffold-GS 的关键不是把每个高斯“变小”，而是把表示拆成两层。持久层存 N 个稀疏 anchor、32 维局部特征、k 组 offset 和少量共享 MLP；瞬态层根据当前相机把可见 anchor 展开为局部高斯，经 Tanh 正值筛选后交给与 3DGS 相同类型的光栅器。视角相关能力来自条件解码，结构约束来自局部生成，覆盖修复来自梯度生长与低不透明度剪枝，三者不可互相替代。</p>
+  <p>源码级复现最容易错的地方恰好是细节：SfM 点 round 后 unique、scale 六列的分工、camera→anchor 方向、距离开关、feature bank 的切片重复、颜色不走 SH、opacity 阈值 0、三种 mask 的不同长度，以及 anchor 变更时 Adam 状态同步。论文与固定源码在体积正则权重、剪枝阈值、默认 appearance 上存在版本/实现差异，应如实记录而不是强行统一。</p>
+  <ol class="doc-sources">
+    <li><a href="https://arxiv.org/abs/2312.00109v1">原论文 arXiv:2312.00109v1</a> 与 <a href="https://arxiv.org/html/2312.00109v1">arXiv HTML</a>：§3.1–3.4、§4.1–4.4 和补充 §7 的 Feature Bank、MLP、Voxel Size、Anchor Refinement。本文以本地 paper.txt/paper.html 为直接阅读证据。</li>
+    <li><a href="https://github.com/city-super/Scaffold-GS/tree/59c833b56bbbf510f3f64d40f81721995caced66">官方固定仓库 @59c833b</a>：<a href="https://github.com/city-super/Scaffold-GS/blob/59c833b56bbbf510f3f64d40f81721995caced66/scene/gaussian_model.py">scene/gaussian_model.py</a>、<a href="https://github.com/city-super/Scaffold-GS/blob/59c833b56bbbf510f3f64d40f81721995caced66/gaussian_renderer/__init__.py">gaussian_renderer/__init__.py</a>、<a href="https://github.com/city-super/Scaffold-GS/blob/59c833b56bbbf510f3f64d40f81721995caced66/train.py">train.py</a>、<a href="https://github.com/city-super/Scaffold-GS/blob/59c833b56bbbf510f3f64d40f81721995caced66/arguments/__init__.py">arguments/__init__.py</a>、<a href="https://github.com/city-super/Scaffold-GS/blob/59c833b56bbbf510f3f64d40f81721995caced66/render.py">render.py</a> 均逐行核读；另核对 Scene、Camera、损失与 rasterizer Python 绑定。</li>
+    <li><a href="https://github.com/city-super/Scaffold-GS/blob/59c833b56bbbf510f3f64d40f81721995caced66/README.md">官方 README</a>：2023-12-10 发布代码，2024-01-22 增加 appearance 和 viewer，2024-02 接收 CVPR；数据、Ubuntu 18.04/CUDA 11.6/gcc 9.4.0 环境、训练/渲染命令和 checkpoint 文件结构。</li>
+    <li><a href="https://city-super.github.io/scaffold-gs/">作者项目页</a>与 <a href="https://github.com/graphdeco-inria/gaussian-splatting">上游 3D Gaussian Splatting</a>：前者用于索引，后者用于理解可微 splatting 背景。官方 LICENSE 要求遵循上游 3DGS 许可，复用前需自行核对用途。</li>
+  </ol>
+  <p><strong>未实测范围再次声明：</strong>本次只进行原文/源码静态核对、ZIP 完整性与固定提交文件一致性检查、HTML 结构检查；未下载数据或权重，未安装依赖，未运行训练、推理或单元测试，未复测 PSNR、SSIM、LPIPS、FPS、存储。文中的两个小高斯数值例是公式演算，作者实验表格均明确为论文报告。</p>
+</section>
+</main>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const nav = document.querySelector('.toc-rail');
+  const targets = [...document.querySelectorAll('section[id]')].filter(
+    section => !section.classList.contains('no-toc') && section.querySelector(':scope > h2')
+  );
+  const title = document.createElement('div');
+  title.className = 'toc-title';
+  title.textContent = document.body.dataset.toc || '本文目录';
+  const links = targets.map(target => {
+    const a = document.createElement('a');
+    a.href = '#' + target.id;
+    a.dataset.target = target.id;
+    a.textContent = target.querySelector(':scope > h2').textContent.trim();
+    a.title = a.textContent;
+    a.setAttribute('aria-label', a.textContent);
+    return a;
+  });
+  if (nav) nav.replaceChildren(title, ...links);
+  const setActive = id => links.forEach(a => a.classList.toggle('active', a.dataset.target === id));
+  if (targets[0]) setActive(targets[0].id);
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries.filter(e => e.isIntersecting).sort(
+        (a,b) => Math.abs(a.boundingClientRect.top)-Math.abs(b.boundingClientRect.top))[0];
+      if (visible) setActive(visible.target.id);
+    }, {rootMargin:'-12% 0px -68% 0px',threshold:.01});
+    targets.forEach(t => observer.observe(t));
+  }
+  const fallback = text => {
+    const area = document.createElement('textarea');
+    area.value = text; area.style.position='fixed'; area.style.opacity='0';
+    document.body.appendChild(area); area.select(); document.execCommand('copy'); area.remove();
+  };
+  document.querySelectorAll('.code-block').forEach(block => {
+    const code = block.querySelector('pre code'); if (!code) return;
+    const button = document.createElement('button');
+    button.type='button'; button.className='copy-code'; button.textContent='复制';
+    block.appendChild(button);
+    button.addEventListener('click', async () => {
+      try {
+        if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(code.innerText);
+        else fallback(code.innerText);
+        button.textContent='已复制';
+      } catch (_) {
+        try { fallback(code.innerText); button.textContent='已复制'; }
+        catch (_) { button.textContent='复制失败'; }
+      }
+      setTimeout(() => button.textContent='复制',1600);
+    });
+  });
+});
+</script>
+</body></html>
