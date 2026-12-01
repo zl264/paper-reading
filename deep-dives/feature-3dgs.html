@@ -1,0 +1,1150 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Feature 3DGS：高斯语义特征场与提示式编辑｜深度精读</title><style>
+:root {
+  --page: #ffffff;
+  --ink: #2f302d;
+  --muted: #6b7280;
+  --faint: #9aa1ad;
+  --line: #e6e8ec;
+  --line-strong: #d4d8df;
+  --soft: #f7f8fa;
+  --soft-2: #f1f4f7;
+  --accent: #2563eb;
+  --teal: #0f766e;
+  --rose: #b83f58;
+  --gold: #b7791f;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--page);
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.72;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+.doc-page {
+  width: calc(100% - 284px);
+  max-width: none;
+  margin: 0 0 0 284px;
+  padding: 56px 56px 80px;
+}
+
+.doc-title {
+  margin-bottom: 32px;
+}
+
+.doc-title h1 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 36px;
+  line-height: 1.18;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+
+.doc-subtitle {
+  margin: 18px 0 0;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1.7;
+}
+
+.doc-block {
+  margin: 36px 0;
+  scroll-margin-top: 28px;
+}
+
+.doc-block h2,
+.doc-chart h2,
+.doc-table h2,
+.doc-diagram h2 {
+  margin: 0 0 12px;
+  color: var(--ink);
+  font-size: 23px;
+  line-height: 1.35;
+  font-weight: 620;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+
+.doc-block p,
+.doc-chart p,
+.doc-table p,
+.doc-diagram p {
+  margin: 10px 0 16px;
+  color: #4b5059;
+  text-wrap: pretty;
+}
+
+.doc-block ul,
+.doc-block ol {
+  margin: 10px 0 0;
+  padding-left: 24px;
+}
+
+.doc-block li {
+  margin: 8px 0;
+}
+
+.doc-block strong,
+.doc-callout strong,
+.doc-note strong {
+  color: var(--ink);
+  font-weight: 620;
+}
+
+.doc-callout {
+  margin: 28px 0 34px;
+  padding: 16px 18px;
+  border: 1px solid #dfe5e2;
+  border-radius: 16px;
+  background: #f7faf8;
+}
+
+.doc-callout p {
+  margin: 6px 0 0;
+  color: #46534f;
+}
+
+.doc-note {
+  margin: 22px 0;
+  padding: 13px 15px;
+  border-left: 3px solid var(--line-strong);
+  border-radius: 0 16px 16px 0;
+  background: var(--soft);
+  color: #535a66;
+}
+
+.doc-note p {
+  margin: 0;
+}
+
+.doc-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 30px 0 42px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.doc-metric {
+  min-width: 0;
+  padding: 16px 17px;
+}
+
+.doc-metric + .doc-metric {
+  border-left: 1px solid var(--line);
+}
+
+.doc-metric span {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.doc-metric strong {
+  display: block;
+  margin: 6px 0 3px;
+  color: var(--ink);
+  font-size: 23px;
+  line-height: 1.18;
+  font-weight: 640;
+}
+
+.doc-metric small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.doc-chart,
+.doc-table,
+.doc-diagram {
+  margin: 46px 0;
+  scroll-margin-top: 28px;
+}
+
+.chart-frame,
+.table-frame,
+.diagram-frame {
+  position: relative;
+  margin-top: 18px;
+}
+
+.mermaid-frame {
+  width: fit-content;
+  max-width: 100%;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.mermaid {
+  margin: 0;
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+
+.mermaid svg {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+}
+
+.diagram-zoom-trigger {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 1px 2px rgba(32, 33, 36, 0.04);
+  opacity: 0;
+  transition: opacity 140ms ease, color 140ms ease, background 140ms ease;
+}
+
+.lucide-icon {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  pointer-events: none;
+}
+
+.mermaid-frame:hover .diagram-zoom-trigger,
+.mermaid-frame:focus-within .diagram-zoom-trigger {
+  opacity: 1;
+}
+
+.diagram-zoom-trigger:hover,
+.diagram-zoom-trigger:focus-visible {
+  background: #fff;
+  color: var(--ink);
+  outline: none;
+}
+
+.diagram-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: none;
+  padding: 34px;
+  background: rgba(25, 28, 34, 0.62);
+}
+
+.diagram-lightbox.open {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.diagram-lightbox-panel {
+  position: relative;
+  width: min(1120px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 22px 60px rgba(15, 23, 42, 0.28);
+  padding: 28px;
+}
+
+.diagram-lightbox-content {
+  min-width: 880px;
+  padding-top: 6px;
+}
+
+.diagram-lightbox-content svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.diagram-lightbox-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+}
+
+.diagram-lightbox-close:hover,
+.diagram-lightbox-close:focus-visible {
+  background: var(--soft);
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-menu {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.chart-frame:hover .chart-menu,
+.chart-frame:focus-within .chart-menu {
+  opacity: 1;
+}
+
+.chart-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 1px 2px rgba(32, 33, 36, 0.04);
+}
+
+.chart-menu-trigger span {
+  display: block;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.chart-menu-trigger:hover,
+.chart-menu-trigger:focus-visible {
+  background: #fff;
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-menu-popover {
+  display: none;
+  position: absolute;
+  right: 0;
+  top: 34px;
+  width: 156px;
+  padding: 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 8px 18px rgba(32, 33, 36, 0.12);
+}
+
+.chart-menu:hover .chart-menu-popover,
+.chart-menu:focus-within .chart-menu-popover {
+  display: block;
+}
+
+.chart-menu-popover button {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+
+.chart-menu-popover button.active,
+.chart-menu-popover button:hover,
+.chart-menu-popover button:focus-visible {
+  background: var(--soft-2);
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-canvas {
+  width: 100%;
+  height: 390px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.figure-caption {
+  margin-top: 9px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.48;
+}
+
+.figure-caption strong {
+  display: block;
+  color: #343941;
+  font-weight: 620;
+}
+
+.figure-caption span {
+  display: block;
+  margin-top: 2px;
+}
+
+.table-scroll {
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.doc-data-table {
+  width: auto;
+  min-width: 0;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.doc-data-table th,
+.doc-data-table td {
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.doc-data-table th {
+  background: var(--soft);
+  color: #566173;
+  font-weight: 620;
+}
+
+.doc-data-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.doc-data-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.diagram-flow {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto 1fr;
+  gap: 10px;
+  align-items: stretch;
+  min-width: 640px;
+}
+
+.diagram-node {
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.diagram-node strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--ink);
+  font-weight: 620;
+}
+
+.diagram-node span {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.diagram-arrow {
+  display: flex;
+  align-items: center;
+  color: var(--faint);
+  font-size: 22px;
+}
+
+.doc-sources {
+  margin-top: 48px;
+  padding-top: 4px;
+}
+
+.source-links {
+  margin: 16px 0 0;
+  padding-left: 22px;
+  color: #535a66;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.source-links li {
+  margin: 7px 0;
+}
+
+.toc-rail {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 10;
+  width: 284px;
+  padding: 28px 18px 40px;
+  overflow-y: auto;
+  border-right: 1px solid #e3e4ec;
+  background: #ffffff;
+}
+
+.toc-title {
+  padding: 0 10px 14px;
+  color: #4636c4;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: .5px;
+}
+
+.toc-rail a {
+  display: block;
+  margin: 1px 0;
+  padding: 5px 10px;
+  border-left: 3px solid transparent;
+  border-radius: 7px;
+  color: #5a6070;
+  font-size: 13.5px;
+  line-height: 1.45;
+  text-decoration: none;
+  transition: all .15s ease;
+}
+
+.toc-rail a:hover {
+  background: #eeecfc;
+  color: #5845e6;
+  text-decoration: none;
+}
+
+.toc-rail a.active {
+  border-left-color: #5845e6;
+  background: #eeecfc;
+  color: #4636c4;
+  font-weight: 600;
+}
+
+@media (max-width: 1180px) {
+  .toc-rail {
+    display: none;
+  }
+
+  .doc-page {
+    width: 100%;
+    margin-left: 0;
+    padding: 40px 22px 60px;
+  }
+}
+
+@media (max-width: 820px) {
+  .doc-page {
+    width: 100%;
+    padding-top: 44px;
+  }
+
+  .doc-title h1 {
+    font-size: 30px;
+  }
+
+  .doc-subtitle {
+    font-size: 16px;
+  }
+
+  .doc-metrics {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .doc-metric:nth-child(odd) {
+    border-left: 0;
+  }
+
+  .doc-metric:nth-child(n + 3) {
+    border-top: 1px solid var(--line);
+  }
+
+  .chart-canvas {
+    height: 360px;
+  }
+
+  .diagram-lightbox {
+    padding: 18px;
+  }
+
+  .diagram-lightbox-panel {
+    width: calc(100vw - 24px);
+    max-height: calc(100vh - 24px);
+    padding: 22px;
+  }
+
+  .diagram-lightbox-content {
+    min-width: 760px;
+  }
+}
+
+@media (max-width: 560px) {
+  .doc-page {
+    width: 100%;
+  }
+
+  .doc-title h1 {
+    font-size: 27px;
+  }
+
+  .doc-block h2,
+  .doc-chart h2,
+  .doc-table h2,
+  .doc-diagram h2 {
+    font-size: 21px;
+  }
+
+  .doc-metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .doc-metric,
+  .doc-metric + .doc-metric {
+    border-left: 0;
+  }
+
+  .doc-metric + .doc-metric {
+    border-top: 1px solid var(--line);
+  }
+
+  .chart-canvas {
+    height: 320px;
+  }
+}
+
+  
+
+    .doc-page { --code-bg: #151922; }
+    .doc-block h3 { margin: 32px 0 10px; color: var(--ink); font-size: 19px; line-height: 1.45; }
+    .doc-block h4 { margin: 23px 0 8px; color: var(--ink); font-size: 16px; }
+    .doc-block li { color: #4b5059; }
+    .lead { font-size: 17px; line-height: 1.85; }
+    .reading-note { margin-top: 22px; color: var(--muted); font-size: 14px; }
+    .math-scroll { width: fit-content; max-width: 100%; margin: 15px 0 20px; overflow-x: auto; border-left: 3px solid #dce5f3; background: #f8fafc; border-radius: 0 10px 10px 0; }
+    .math { width: max-content; min-width: 0; padding: 13px 16px; color: #27364a; font-family: "Cambria Math", "STIX Two Math", Cambria, serif; font-size: 17px; line-height: 1.75; white-space: nowrap; }
+    .mi { font-family: "Cambria Math", "STIX Two Math", Cambria, serif; white-space: nowrap; }
+    .math small { color: var(--muted); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; white-space: normal; }
+    .code-block { position: relative; width: fit-content; max-width: 100%; margin: 18px 0 24px; overflow: hidden; border: 1px solid #242b38; border-radius: 14px; background: var(--code-bg); }
+    .code-block pre { max-width: 100%; margin: 0; padding: 48px 20px 20px; overflow: auto; color: #e5e7eb; font-size: 13px; line-height: 1.65; tab-size: 4; }
+    .code-block code { font-family: "Cascadia Code", "SFMono-Regular", Consolas, "Liberation Mono", monospace; }
+    .code-label { position: absolute; top: 12px; left: 18px; z-index: 1; max-width: calc(100% - 100px); overflow: hidden; color: #9aa4b2; font-size: 12px; letter-spacing: .025em; text-overflow: ellipsis; white-space: nowrap; }
+    .copy-code { position: absolute; top: 8px; right: 9px; z-index: 2; padding: 4px 9px; border: 1px solid #3a4352; border-radius: 7px; background: #202633; color: #cbd5e1; font: inherit; font-size: 12px; cursor: pointer; }
+    .copy-code:hover, .copy-code:focus-visible { background: #2a3343; color: #fff; outline: none; }
+    .algorithm { width: fit-content; max-width: 100%; margin: 18px 0; padding: 16px 18px; border: 1px solid var(--line); border-radius: 14px; background: #fbfcfd; }
+    .algorithm ol { margin: 8px 0 0; padding-left: 22px; }
+    .algorithm li { margin: 7px 0; color: #4b5059; }
+    .doc-data-table code, .doc-block p code, .doc-block li code, .doc-note code, .doc-callout code, .doc-sources code { padding: 2px 5px; border-radius: 5px; background: #f1f4f7; color: #334155; font-family: "Cascadia Code", Consolas, monospace; font-size: .88em; overflow-wrap: anywhere; }
+    .code-block code { padding: 0; background: transparent; color: inherit; }
+    .file-ref { display: inline-block; margin: -8px 0 20px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+    .file-ref a { color: #526d8c; }
+    .checklist { list-style: none; padding-left: 0 !important; }
+    .checklist li { position: relative; padding-left: 25px; }
+    .checklist li::before { content: "✓"; position: absolute; left: 0; color: var(--teal); font-weight: 700; }
+    .doc-sources li { margin: 10px 0; overflow-wrap: anywhere; }
+    .source-scope { color: var(--muted); font-size: 14px; }
+    .equation-number { float: right; color: var(--faint); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+    .no-toc { scroll-margin-top: 28px; }
+    .tree { white-space: pre; }
+    @media (max-width: 560px) {
+      .doc-block h3 { font-size: 17px; }
+      .math { font-size: 15px; padding: 12px 13px; }
+      .code-block pre { font-size: 12px; padding-left: 15px; padding-right: 15px; }
+      .lead { font-size: 16px; }
+    }
+    @media print {
+      .copy-code, .toc-rail { display: none !important; }
+      .code-block { break-inside: avoid; }
+      .math-scroll { overflow: visible; }
+    }
+  
+.doc-page{max-width:1520px}.doc-block h3{margin:30px 0 10px;color:var(--ink);font-size:19px;line-height:1.45}.lead{font-size:17px;line-height:1.85}.reading-note{margin-top:20px;color:var(--muted);font-size:14px;overflow-wrap:anywhere}.paper-nav,.paper-meta{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px;font-size:13px}.paper-nav a,.paper-meta a,.paper-meta span{padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:#526071}.paper-meta a{color:var(--accent)}.math-scroll{width:fit-content;max-width:100%;margin:15px 0 20px;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;border-radius:0 10px 10px 0}.math{width:max-content;padding:13px 16px;color:#27364a;font-family:"Cambria Math","STIX Two Math",Cambria,serif;font-size:17px;line-height:1.75;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0 24px;overflow:hidden;border:1px solid #242b38;border-radius:14px;background:#151922}.code-block pre{max-width:100%;max-height:680px;margin:0;padding:48px 20px 20px;overflow:auto;color:#e5e7eb;font-size:13px;line-height:1.65;tab-size:4}.code-block code{font-family:"Cascadia Code",Consolas,monospace}.code-label{position:absolute;top:12px;left:18px;max-width:calc(100% - 100px);overflow:hidden;color:#9aa4b2;font-size:12px;text-overflow:ellipsis;white-space:nowrap}.copy-code{position:absolute;top:8px;right:9px;padding:4px 9px;border:1px solid #3a4352;border-radius:7px;background:#202633;color:#cbd5e1;font:inherit;font-size:12px;cursor:pointer}.doc-warning{margin:22px 0;padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;color:#5b4b2f}.table-frame,.table-scroll{width:100%;max-width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:#fff}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.45}.doc-data-table th,.doc-data-table td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.doc-data-table th{background:var(--soft);color:#566173}.diagram-frame{padding:18px}.figure-svg{display:block;width:100%;height:auto;min-width:620px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}.svg-title{fill:#2f302d;font-size:16px;font-weight:600}.svg-small{fill:#5c6470;font-size:12px}.figure-caption{margin-top:9px;color:var(--muted);font-size:14px}.figure-caption strong,.figure-caption span{display:block}.file-ref{display:inline-block;margin:-8px 0 20px;color:#526d8c;font-size:13px;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0!important}.checklist li{position:relative;padding-left:25px;margin:8px 0}.checklist li::before{content:"✓";position:absolute;left:0;color:#0f766e}.doc-sources li{margin:10px 0;overflow-wrap:anywhere}.toc-rail{padding:28px 16px 36px;scrollbar-width:thin;scrollbar-color:#d5d9e1 transparent}.toc-title{padding:0 12px 16px;margin-bottom:8px;border-bottom:1px solid var(--line);font-size:14px;line-height:1.45}.toc-rail a{display:block;padding:8px 11px 8px 15px;border-left:2px solid transparent;border-radius:0 7px 7px 0;font-size:12.5px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:1180px){.doc-page{width:100%;margin-left:0;padding:40px 22px 60px}.toc-rail{display:none}}
+@media print{.toc-rail,.copy-code{display:none!important}.doc-page{width:100%;margin:0;padding:24px;max-width:none}.code-block,.table-frame,.diagram-frame{break-inside:avoid}}
+</style></head><body data-toc="Feature 3DGS：高斯语义特征场与提示式编辑"><nav class="toc-rail"></nav><main class="doc-page"><header class="doc-title" id="top">
+  <h1>Feature 3DGS：把基础模型特征蒸馏进高斯，再让语言与 SAM prompt 进入三维</h1>
+  <p class="doc-subtitle">从逐点连续语义、N 维 alpha 光栅化与反向传播，到 1×1 通道 decoder、LSeg 分割、SAM 二维 prompt 和原位语言编辑；逐项核对论文 v3 与固定官方源码。</p>
+  <p class="reading-note"><strong>版本、证据与未实测声明：</strong>本文精读 Shijie Zhou、Haoran Chang、Sicheng Jiang 等的 <a href="https://arxiv.org/abs/2312.03203v3">Feature 3DGS，arXiv:2312.03203v3</a>（2024-04-08，含附录 A–G；CVPR 2024）。项目页确认官方实现为 <a href="https://github.com/ShijieZhou-UCLA/feature-3dgs/tree/6c570d6e7e4375129e57a588a206e6f629be2ff1">ShijieZhou-UCLA/feature-3dgs@6c570d6</a>（2024-10-17）。所用 codeload ZIP 的 SHA-256 为 <code>83787e6a0335e3ae239a35cdcd4ee990b84dc8804075a08a84c9d3eb518914e3</code>，CRC 通过。<strong>仅静态阅读，未安装 CUDA/PyTorch/模型，未训练、未推理、未复测性能。</strong>论文数字、固定代码事实、README 配置与文末教学实现分别标明。</p>
+  <div class="paper-meta"><a href="https://arxiv.org/html/2312.03203v3">论文 HTML</a><a href="https://feature-3dgs.github.io/">作者项目页</a><a href="https://github.com/ShijieZhou-UCLA/feature-3dgs/tree/6c570d6e7e4375129e57a588a206e6f629be2ff1">固定官方源码</a><span>逐场景优化</span><span>LSeg 与 SAM 两条不同语义</span></div>
+  <div class="paper-nav"><a href="../index.html">← 论文精读首页</a><a href="../categories/3dgs.html">所属分类：3D Gaussian Splatting</a></div>
+</header>
+
+<section class="doc-block" id="task-and-boundary">
+  <h2>1. 任务与边界：学习场景里的特征场，不是再训练一个基础模型</h2>
+  <p>输入是同一场景的多视图 RGB、COLMAP 位姿与稀疏点云，以及每张训练图像对应的 SAM 或 LSeg 二维 teacher feature（教师特征）。输出是逐场景优化的三维高斯集合：除外观与几何，每点还存一个可学习连续向量。新视图不必再次运行图像 encoder，就能同时得到 RGB 与特征图，随后接文本相似度或 SAM mask decoder。</p>
+  <p>把高斯想成许多“会透光的椭圆笔刷”：原 3DGS 给每支笔刷颜色，Feature 3DGS 再给一份语义配方；同一像素按前后遮挡混合颜色和配方。这个类比有两处边界：语义向量不是离散贴纸，多个物体会因透明度而混合；teacher 也不是训练循环里的联网教师，而是预先计算、冻结的二维监督缓存。训练对象是当前场景的高斯与可选小 decoder，<strong>没有反向更新 SAM/LSeg 基础权重</strong>。</p>
+  <p>与普通 3DGS 相比，增量不是“把 RGB 的 3 改成一个类别”，而是额外渲染 D 通道并与 teacher 做逐像素 L1。与 <a href="gaussian-grouping.html">Gaussian Grouping</a> 相比，后者保存 16 维场景内 Identity Encoding，经 Conv2d(16,K) 与 K 类交叉熵拟合 SAM+DEVA 关联的 ID；本文则让数值向量逼近外部基础模型空间。前者 ID 7 只在当前场景有定义，后者 LSeg 向量可直接与语言向量比较。这里的“连续”首先指特征取值是实数且经 alpha 连续混合，不是声称三维空间坐标上的语义函数处处解析连续；离散高斯仍可能在边界产生跳变。</p>
+  <div class="doc-warning"><strong>SAM 与 LSeg 不可混称。</strong>LSeg 特征与 CLIP 文本空间兼容，用于开放词汇分割和文字编辑；SAM 图像 embedding 保留供 prompt/mask decoder 使用的信息，点与框仍由 SAM decoder 解码。SAM 特征不是文本相似度空间，LSeg 流程也不因接了 decoder 就变成 SAM prompt。</div>
+</section>
+
+<section class="doc-block" id="pipeline-and-tensors">
+  <h2>2. 端到端数据流：一次 splat，两个分辨率阶段</h2>
+  <p>固定代码主链为 <code>Scene → readColmapSceneInfo → camera_utils.loadCam → GaussianModel.create_from_pcd → train.training → gaussian_renderer.render → _RasterizeGaussians.apply → CUDA forward</code>。RGB 与 feature 在同一 H×W 网格生成；随后学生图双线性插值到 teacher 的 h×w，可选 1×1 decoder 把 D 通道映到 M 通道，再与 [M,h,w] teacher 算 L1。</p>
+  <div class="table-scroll diagram-frame"><svg id="f3d-inline-pipeline" class="figure-svg" viewBox="0 0 1200 555" role="img" aria-labelledby="f3d-inline-title f3d-inline-desc">
+    <title id="f3d-inline-title">Feature 3DGS 联合训练与三种推理出口</title><desc id="f3d-inline-desc">COLMAP RGB 与点云进入高斯，预计算 LSeg 或 SAM 特征作为教师。同一次 N 维光栅化输出 RGB 和 D 通道特征，先对齐空间分辨率，再经可选一乘一卷积混合通道。推理分为 LSeg 文本点积、SAM 补 padding 后 prompt decoder 和逐点语言编辑。</desc>
+    <defs><style>.fh{font:600 17px Arial,'Microsoft YaHei',sans-serif;fill:#20374a}.fs{font:13px Arial,'Microsoft YaHei',sans-serif;fill:#4b6173}.fm{font:12px Consolas,'Microsoft YaHei',monospace;fill:#304e65}.fl{fill:none;stroke:#56788f;stroke-width:2}.fd{fill:none;stroke:#a56a32;stroke-width:2;stroke-dasharray:7 5}</style></defs>
+    <rect x="20" y="35" width="230" height="140" rx="12" fill="#eef6fd" stroke="#337faf"/><text x="135" y="65" text-anchor="middle" class="fh">静态多视图输入</text><text x="135" y="92" text-anchor="middle" class="fs">RGB、COLMAP 位姿</text><text x="135" y="120" text-anchor="middle" class="fm">SfM points[N,3]</text><text x="135" y="148" text-anchor="middle" class="fs">不是单图生成模型</text>
+    <rect x="20" y="218" width="230" height="140" rx="12" fill="#f4f0fb" stroke="#795fa5"/><text x="135" y="248" text-anchor="middle" class="fh">外部 teacher encoder</text><text x="135" y="275" text-anchor="middle" class="fs">LSeg: 512 / SAM: 256</text><text x="135" y="303" text-anchor="middle" class="fm">name_fmap_CxHxW.pt</text><text x="135" y="331" text-anchor="middle" class="fs">预计算、冻结，不更新基础模型</text>
+    <rect x="310" y="35" width="260" height="200" rx="12" fill="#fff7eb" stroke="#bb7934"/><text x="440" y="65" text-anchor="middle" class="fh">逐场景高斯参数</text><text x="440" y="95" text-anchor="middle" class="fm">xyz / scale / q / opacity / SH</text><text x="440" y="125" text-anchor="middle" class="fm">_semantic_feature[N,1,D]</text><text x="440" y="154" text-anchor="middle" class="fs">零初始化；视角无关连续向量</text><text x="440" y="184" text-anchor="middle" class="fs">speedup: D=M/4，否则 D=M</text><text x="440" y="210" text-anchor="middle" class="fs">增密、剪枝、Adam 行同步</text>
+    <rect x="635" y="35" width="265" height="200" rx="12" fill="#edf8f3" stroke="#27846b"/><text x="767" y="65" text-anchor="middle" class="fh">同一次 CUDA splat</text><text x="767" y="95" text-anchor="middle" class="fm">Σ=RSSᵀRᵀ；投影与深度排序</text><text x="767" y="125" text-anchor="middle" class="fm">wᵢ=αᵢTᵢ 共享</text><text x="767" y="154" text-anchor="middle" class="fm">RGB[3,H,W] + F[D,H,W]</text><text x="767" y="184" text-anchor="middle" class="fs">feature 无背景颜色项</text><text x="767" y="210" text-anchor="middle" class="fs">编译常数必须等于 D</text>
+    <rect x="635" y="278" width="265" height="112" rx="12" fill="#fff1f1" stroke="#b95b5b"/><text x="767" y="309" text-anchor="middle" class="fh">对齐的是两个不同轴</text><text x="767" y="340" text-anchor="middle" class="fm">bilinear: H,W → h,w</text><text x="767" y="367" text-anchor="middle" class="fm">1×1 Conv2d: D → M，位置不混合</text>
+    <rect x="960" y="28" width="220" height="112" rx="12" fill="#f4f0fb" stroke="#795fa5"/><text x="1070" y="58" text-anchor="middle" class="fh">LSeg 新视图</text><text x="1070" y="87" text-anchor="middle" class="fm">[hw,M] @ [C,M]ᵀ</text><text x="1070" y="115" text-anchor="middle" class="fs">归一化点积 / argmax</text>
+    <rect x="960" y="177" width="220" height="123" rx="12" fill="#f4f0fb" stroke="#795fa5"/><text x="1070" y="207" text-anchor="middle" class="fh">SAM 新视图</text><text x="1070" y="237" text-anchor="middle" class="fm">裁剪特征补回 64×64</text><text x="1070" y="266" text-anchor="middle" class="fs">2D point/box → ONNX decoder</text>
+    <rect x="960" y="337" width="220" height="146" rx="12" fill="#fff7eb" stroke="#bb7934"/><text x="1070" y="367" text-anchor="middle" class="fh">语言编辑</text><text x="1070" y="397" text-anchor="middle" class="fm">_semantic_feature[:,0,:]</text><text x="1070" y="426" text-anchor="middle" class="fs">CLIP 文本相似度直接选点</text><text x="1070" y="454" text-anchor="middle" class="fs">改 opacity / DC SH，原位进行</text>
+    <path d="M250 105H310M250 288H285V205H570M570 135H635M767 235V278M900 334H930V84H960M900 334H930V238H960M440 235V435H930V410H960" class="fl"/><path d="M1070 300V337M570 85H605V62H635" class="fd"/>
+    <rect x="310" y="462" width="590" height="65" rx="12" fill="#f1f4f7" stroke="#7c8d9b"/><text x="605" y="491" text-anchor="middle" class="fh">训练：0.8L1 + 0.2D-SSIM + 1.0·feature L1</text><text x="605" y="516" text-anchor="middle" class="fs">固定提交反向：更新 feature，但 feature→alpha 累加行被禁用</text>
+  </svg></div>
+  <p class="figure-caption"><strong>图 1：学生与 teacher 在哪里相遇。</strong><span>独立完整 SVG 另存为 <code>parallel_diagrams/feature-3dgs.html</code>；正文图无外部资源依赖。颜色只是辅助，所有连接均有文字与形状。</span></p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>对象</th><th>固定实现形状</th><th>物理/语义</th></tr></thead><tbody>
+    <tr><td>xyz / scale / q / opacity</td><td>[N,3] / [N,3] / [N,4] / [N,1]</td><td>几何、旋转与 logit 不透明度；N 会随密度控制变化</td></tr>
+    <tr><td>RGB SH</td><td>[N,K,3]</td><td>最多 K=16 个球谐系数，颜色可随观察方向变化</td></tr>
+    <tr><td>_semantic_feature</td><td><strong>[N,1,D]</strong>，不是 [N,D,1]</td><td>每点数值向量，无方向编码；初始化为零</td></tr>
+    <tr><td>teacher semantic_feature</td><td>[M,h,w]</td><td>LSeg M=512，SAM M=256；文件按 C×H×W 命名</td></tr>
+    <tr><td>rendered feature</td><td>[D,H,W] → [D,h,w] → [M,h,w]</td><td>与 RGB 同网格光栅化，之后分别处理空间与通道</td></tr>
+  </tbody></table></div>
+  <p>数值例：N=100,000、RGB H×W=720×960、LSeg teacher h×w=360×480、speedup D=128。CUDA 输出 [128,720,960]，插值后为 [128,360,480]，decoder 输出 [512,360,480]。decoder 权重含 512×128=65,536 个标量（另有 bias）；它并没有把 360×480 提升成更高空间分辨率。</p>
+</section>
+
+<section class="doc-block" id="input-and-teachers">
+  <h2>3. 数据读取与教师缓存：每个视图必须精确同名同轴</h2>
+  <p>COLMAP 的 cameras/images/points3D 提供内参、位姿和初始点；RGB 由 <code>PILtoTorch</code> 按 resolution 变成 [3,H,W]。位姿不依赖 feature 文件名，但读取器用 <code>image_name</code> 到 <code>sam_embeddings</code> 或 <code>rgb_feature_langseg</code> 找同名 <code>_fmap_CxHxW.pt</code>，直接 <code>torch.load</code>。Camera 随后同时保存 original_image 和 semantic_feature，<strong>不会把 teacher resize 成 RGB 尺寸</strong>；这个有意的不等形由训练端插值解决。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/ShijieZhou-UCLA/feature-3dgs/blob/6c570d6e7e4375129e57a588a206e6f629be2ff1/scene/dataset_readers.py#L105-L118">scene/dataset_readers.py:105–118</a>、<a class="file-ref" href="https://github.com/ShijieZhou-UCLA/feature-3dgs/blob/6c570d6e7e4375129e57a588a206e6f629be2ff1/utils/camera_utils.py#L19-L63">utils/camera_utils.py:19–63</a></span><pre><code>image_name = os.path.basename(image_path).split(".")[0]
+semantic_feature_path = os.path.join(
+    semantic_feature_folder, image_name) + '_fmap_CxHxW.pt'
+semantic_feature = torch.load(semantic_feature_path)  # [M,h,w]
+
+# resolution=0 时 RGB 才直接采用 teacher 的空间大小
+resolution = (gt_semantic_feature.shape[2],
+              gt_semantic_feature.shape[1])
+resized_image_rgb = PILtoTorch(cam_info.image, resolution)
+# 其余 resolution 分支保持 RGB 自己的 H,W；teacher 原样进入 Camera。</code></pre></div>
+  <p>论文附录 C 的 LSeg teacher 是 360×480×512；预计算脚本用 CLIP ViT-L/16 图像 encoder，并把半精度 unnormalized fmap 存盘。SAM 用 ViT-H/16：图像最长边缩放至 1024、较短边 padding，encoder 下采样 16 倍得到 256×64×64，再裁掉无效短边区域。官方 <code>export_image_embeddings.py</code> 以 <code>round(64×H/W)</code> 得裁剪高度，而不是把长宽公式写反。</p>
+  <p>teacher 误差、多视图配准误差和遮挡会被学生折中吸收。同一三维表面在不同视图可能得到不同二维 embedding；学生不是通过显式多视图投票消除冲突，而是各次随机视图渲染 L1 共同更新显式点。蒸馏能学习相关性，却不能保证恢复 teacher 没见过的信息，也不等于得到真实类别监督。若某区域只在一个训练视图出现，该点的特征主要由这一个视图决定；若视角改变后 teacher 对同一表面给出冲突响应，L1 会倾向折中值，而不是选择某个“真标签”。遮挡后方的高斯还可能权重很小、训练信号微弱，导致新视图首次暴露时语义错误。</p>
+</section>
+
+<section class="doc-block" id="gaussian-layout">
+  <h2>4. 逐点表示：D 是语义通道，K 是颜色 SH 系数</h2>
+  <p>初始化先由点云颜色构造 RGB SH；尺度来自最近邻距离的对数，四元数为 [1,0,0,0]，opacity logit 对应 sigmoid=0.1。语义创建时先临时分配 [N,D,1]，再 <code>transpose(1,2)</code> 成参数 [N,1,D]；这是源码里最易写错的布局。它不像 RGB 一样有多阶 SH，也不像离散分割一样先做每点 argmax 再泼溅标签。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/ShijieZhou-UCLA/feature-3dgs/blob/6c570d6e7e4375129e57a588a206e6f629be2ff1/scene/gaussian_model.py#L133-L178">scene/gaussian_model.py:133–178</a> · 初始化和优化器</span><pre><code>if speedup:
+    semantic_feature_size = int(semantic_feature_size / 4)
+self._semantic_feature = torch.zeros(
+    fused_point_cloud.shape[0], semantic_feature_size, 1).float().cuda()
+# 临时 [N,D,1]，转置后的真正参数是 [N,1,D]
+self._semantic_feature = nn.Parameter(
+    self._semantic_feature.transpose(1, 2).contiguous().requires_grad_(True))
+
+l = [
+ {'params':[self._features_dc],   'lr':training_args.feature_lr},
+ {'params':[self._features_rest], 'lr':training_args.feature_lr / 20.0},
+ # ... xyz、opacity、scale、rotation ...
+ {'params':[self._semantic_feature],
+  'lr':training_args.semantic_feature_lr, 'name':'semantic_feature'}]
+self.optimizer = torch.optim.Adam(l, lr=0.0, eps=1e-15)</code></pre></div>
+  <p><code>semantic_feature_lr=1e−3</code> 与 RGB DC 的 <code>feature_lr=2.5e−3</code>、RGB 高阶 SH 的 1.25e−4 不同。速度版固定代码让 D=M/4：当前 LSeg 512→128、SAM 256→64；非 speedup D=M。论文正文 SAM 示例曾写 128（half），附录 Table C 也扫到 256，而固定 README 的 SAM speedup 配置为 64。它们是论文实验配置与当前代码默认规则的差别，不能合并成“SAM 永远 128”。</p>
+  <p>为何不用标签或 autoencoder？标签会丢失基础模型空间中的相似度，不能自由换文本；通用 autoencoder 需要额外预训练并跨场景约束，而这里的 1×1 线性头随场景与高斯一起拟合。代价是 decoder 成为配套模型，且 D&lt;M 是信息瓶颈，不可能数学上保证无损恢复任意 teacher。</p>
+</section>
+
+<section class="doc-block" id="n-d-rasterizer">
+  <h2>5. N 维光栅化：RGB 与语义共享权重，不共享数值</h2>
+  <p>旋转 R 与尺度 S 保证 Σ=RSSᵀRᵀ 对称半正定；世界到相机变换 W 和局部投影 Jacobian J 得 Σ′=JWΣWᵀJᵀ。二维椭圆在像素的指数衰减乘学习 opacity 得到有效 α，按 tile 内从前到后的顺序更新透射率 T。RGB 有 <code>+T·bg</code>，语义输出只写累加 SF，<strong>没有背景颜色</strong>，也没有把权重和归一化成 1。</p>
+  <div class="math-scroll"><div class="math">T₁=1，Tᵢ=∏<sub>j&lt;i</sub>(1−αⱼ)；C=ΣᵢcᵢαᵢTᵢ+T<sub>final</sub>bg，Fₛ=ΣᵢfᵢαᵢTᵢ<span class="equation-number">(1)</span></div></div>
+  <p>若两个高斯的 α=[0.5,0.25]、语义分别 [1,0] 与 [0,1]，则 F=[0.5,0.125]，末尾 T=0.375。这里透明区域意味着特征幅度下降，不是自动填入某个背景类。RGB 颜色随视角由 SH 求值，f 本身则不随视角变化；视角变化只改变投影、可见性和混合权重。若换成 RGB 向量 c₁=[1,0,0]、c₂=[0,1,0]，同一点输出 RGB=[0.5,0.125,0]+0.375·bg，而 feature 仍使用上面的 f，两者不会串通道。将 F 再除以 1−T<sub>final</sub> 虽可得到条件平均，却不是官方公式，也会放大低覆盖率区域的噪声。</p>
+  <div class="code-block"><span class="code-label">官方 CUDA 节选 · <a class="file-ref" href="https://github.com/ShijieZhou-UCLA/feature-3dgs/blob/6c570d6e7e4375129e57a588a206e6f629be2ff1/submodules/diff-gaussian-rasterization-feature/cuda_rasterizer/forward.cu#L303-L394">forward.cu:303–394</a> 与 <a class="file-ref" href="https://github.com/ShijieZhou-UCLA/feature-3dgs/blob/6c570d6e7e4375129e57a588a206e6f629be2ff1/submodules/diff-gaussian-rasterization-feature/cuda_rasterizer/config.h#L15-L19">config.h:15–19</a></span><pre><code>#define NUM_CHANNELS 3
+#define NUM_SEMANTIC_CHANNELS 128  // 必须按实际 D 修改并重编译
+float C[CHANNELS] = { 0 };
+float SF[NUM_SEMANTIC_CHANNELS] = { 0 };
+// ... 每个 pixel 按深度遍历 ...
+float alpha = min(0.99f, con_o.w * exp(power));
+float test_T = T * (1 - alpha);
+for (int ch = 0; ch &lt; CHANNELS; ch++)
+    C[ch] += features[collected_id[j] * CHANNELS + ch] * alpha * T;
+for (int ch = 0; ch &lt; NUM_SEMANTIC_CHANNELS; ch++)
+    SF[ch] += semantics[collected_id[j] * NUM_SEMANTIC_CHANNELS + ch] * alpha * T;
+T = test_T;
+// 写出：RGB 加 T*bg_color[ch]；feature 只写 SF[ch]。</code></pre></div>
+  <p>“Parallel N-dimensional”是同一 pixel 内同时累加 RGB、任意编译期 D 维 feature（以及当前版本 depth），不是批大小 N 或点数 N。16×16 tile 的排序、conic/opacity 和早停全部共享；另跑一次标准 RGB rasterizer 再把语义插值到 RGB 上不是同一实现。标准 3DGS renderer 没有 semantic_feature 参数和相应缓冲，必须使用此 fork 或补齐 C++/CUDA/autograd。</p>
+  <h3>5.1 从投影到像素权重的逐步计算</h3>
+  <p>设第 i 点的中心为 μᵢ，实际尺度向量为 sᵢ=exp(_scalingᵢ)，R(qᵢ) 来自归一化四元数，S=diag(sᵢ)。先构造 Σᵢ=R(qᵢ)SSᵀR(qᵢ)ᵀ，因此不论优化怎样改变参数，Σᵢ 都保持对称半正定。视图变换只旋转和平移三维点，投影在 μᵢ 附近用 Jacobian J 线性化，取二维左上块；源码还给对角线加 0.3 的低通项，避免椭圆过窄。</p>
+  <p>二维协方差逆矩阵 conic 用于求像素偏移 d 的二次型，<code>power=−½dᵀΣ′⁻¹d</code>，于是高斯足迹 G=exp(power)，有效 α=min(0.99,oᵢG)。这里 opacity 是逐点可学习值，G 则随像素而变；二者不能混为同一个 α。透射率从 1 起按 T←T(1−α) 更新，T 太小时停止后方遍历。语义梯度的直接项 αT 因而依赖前方所有点，改变几何会改变每点特征所接受的监督位置。</p>
+</section>
+
+<section class="doc-block" id="cuda-backward">
+  <h2>6. 反向传播：数学共享路径与固定代码开关必须分开</h2>
+  <p>若对式(1)完整求导，语义损失不只更新 f。单点特征梯度为 ∂L/∂fᵢ=Σpixels(∂L/∂F)·αᵢTᵢ；而 α 同时决定当前贡献和后方透射率，因此还会把 feature residual 汇入 ∂L/∂α，再沿 opacity、投影与协方差回传几何。论文等权联合优化的动机正是这种共享属性耦合，而非两个完全隔离的 renderer。</p>
+  <div class="code-block"><span class="code-label">官方 CUDA 节选 · <a class="file-ref" href="https://github.com/ShijieZhou-UCLA/feature-3dgs/blob/6c570d6e7e4375129e57a588a206e6f629be2ff1/submodules/diff-gaussian-rasterization-feature/cuda_rasterizer/backward.cu#L532-L617">backward.cu:532–617</a> · 固定提交实际禁用 feature→alpha</span><pre><code>T = T / (1.f - alpha);
+const float dchannel_dsemantic_feature = alpha * T;
+float dL_dalpha = 0.0f;
+// RGB 循环先执行：dL_dalpha += (c - accum_rec[ch]) * dL_dchannel;
+for (int ch = 0; ch &lt; NUM_SEMANTIC_CHANNELS; ch++) {
+    const float f = collected_semantic_feature[ch * BLOCK_SIZE + j];
+    accum_semantic_feature_rec[ch] =
+        last_alpha * last_semantic_feature[ch]
+        + (1.f - last_alpha) * accum_semantic_feature_rec[ch];
+    last_semantic_feature[ch] = f;
+    // 原码注释：Only works for semantic-meaning feature；
+    // Disable this line for general features. 下行实际未执行：
+    // dL_dalpha += (f - accum_semantic_feature_rec[ch]) * dL_dfeaturechannel;
+    atomicAdd(&amp;dL_dsemantic_feature[global_id * NUM_SEMANTIC_CHANNELS + ch],
+              dchannel_dsemantic_feature * dL_dfeaturechannel);
+}
+// 后续 dL_dalpha 仍进入 mean2D、conic 和 opacity，但此处不含 feature 项。</code></pre></div>
+  <p>因此应严格表述为：<strong>公式与同一次前向存在共同 alpha/T；固定提交只把 dL/dfeaturepixels 直接累加到语义参数，feature→alpha 的直接梯度被注释。</strong>不能冒称当前 CUDA 的 feature loss 已通过这条路径更新 xyz/scale/q/opacity。RGB/depth 梯度仍可更新这些几何属性；语义与几何也仍共享点数、可见性和密度控制的数据结构。若自行取消注释，那是另一个实现，需要重新验证数值与结果。</p>
+</section>
+
+<section class="doc-block" id="speedup-decoder">
+  <h2>7. speedup 的真相：先空间插值，再做逐位置通道混合</h2>
+  <p><code>CNN_decoder</code> 只有一个 <code>Conv2d(input_dim,output_dim,kernel_size=1)</code>，无 ReLU、无邻域卷积、无 pixel shuffle。对位置 (y,x)，y<sub>yx</sub>=Wv<sub>yx</sub>+b，W∈R<sup>M×D</sup>；同一 W,b 应用于所有位置。它改变的是通道坐标系，不是空间超分。空间映射在前一行 <code>F.interpolate(..., mode='bilinear', align_corners=True)</code> 已完成。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/ShijieZhou-UCLA/feature-3dgs/blob/6c570d6e7e4375129e57a588a206e6f629be2ff1/models/networks.py#L107-L120">models/networks.py:107–120</a>、<a class="file-ref" href="https://github.com/ShijieZhou-UCLA/feature-3dgs/blob/6c570d6e7e4375129e57a588a206e6f629be2ff1/train.py#L42-L54">train.py:42–54</a>、<a class="file-ref" href="https://github.com/ShijieZhou-UCLA/feature-3dgs/blob/6c570d6e7e4375129e57a588a206e6f629be2ff1/train.py#L97-L107">97–107</a></span><pre><code>class CNN_decoder(nn.Module):
+    def __init__(self, input_dim, output_dim):
+        super().__init__()
+        self.conv = nn.Conv2d(input_dim, output_dim, kernel_size=1).cuda()
+    def forward(self, x):
+        return self.conv(x)
+
+feature_map = F.interpolate(feature_map.unsqueeze(0),
+    size=(gt_feature_map.shape[1], gt_feature_map.shape[2]),
+    mode='bilinear', align_corners=True).squeeze(0)
+if dataset.speedup:
+    feature_map = cnn_decoder(feature_map)
+Ll1_feature = l1_loss(feature_map, gt_feature_map)
+# 注意 decoder 输入是 [D,h,w]，PyTorch 接受无 batch 的 3D 输入。</code></pre></div>
+  <p>速度收益来自 CUDA 每点读取、每像素保存的通道由 M 降为 D，register/shared/global memory 与合成工作量随之下降；decoder 的 h·w·M·D 乘加是<strong>另加成本</strong>，不能把它说成零开销。以上述 LSeg 例，光栅化输出标量数从 512HW 降到 128HW；在 teacher 网格上，1×1 头每位置有 65,536 次权重乘加，172,800 个位置约 113 亿次乘加（未计 bias），最终仍要写 88,473,600 个 float 标量。它减少的是高维通道在 splat 循环中的搬运与累积，不是后续所有计算。</p>
+  <p>替代方案包括直接 M 维蒸馏（无额外头、保真空间大但更慢）、固定 PCA 投影（可复用但要预拟合且线性不可逆）或更深的卷积（能空间修复，却更昂贵并可能模糊点级语义）。作者选择最小可学习通道头，正是为了让优化目标而不是人工瓶颈决定低维基。</p>
+  <div class="doc-note"><p><strong>align_corners=True 的检查。</strong>输入输出端点对齐，内部像素映射不是简单“中心对中心”。它和 SAM teacher 预处理中的其他插值、padding/crop 不是同一操作；混用 align_corners 或交换 h,w 会产生边界漂移，即使形状合法也会降低 L1 与 mask 质量。</p></div>
+</section>
+
+<section class="doc-block" id="training-loop">
+  <h2>8. 完整训练循环：随机相机、两套 Adam、密度状态与恢复</h2>
+  <p>每轮从 viewpoint stack 无放回随机取相机，栈空后重建；每 1000 步提高一次 RGB SH degree。总损失为 <code>0.8L1_rgb + 0.2(1−SSIM) + 1.0L1_feature</code>，对应 γ=1。GaussianModel 的一个 Adam 管全部高斯参数，语义 lr=1e−3；speedup decoder 另有 Adam(lr=1e−4)。teacher 无 optimizer。默认 30K 迭代，500–15000 步每 100 次增密/剪枝，opacity 每 3000 次 reset；论文 Replica 表是 5K 设置，不可当默认 30K。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/ShijieZhou-UCLA/feature-3dgs/blob/6c570d6e7e4375129e57a588a206e6f629be2ff1/train.py#L121-L153">train.py:121–153</a> 与 <a class="file-ref" href="https://github.com/ShijieZhou-UCLA/feature-3dgs/blob/6c570d6e7e4375129e57a588a206e6f629be2ff1/scene/gaussian_model.py#L335-L418">scene/gaussian_model.py:335–418</a></span><pre><code>scene.save(iteration)
+if dataset.speedup:
+    torch.save(cnn_decoder.state_dict(),
+        scene.model_path + "/decoder_chkpnt" + str(iteration) + ".pth")
+# ... densify_and_prune / reset_opacity ...
+gaussians.optimizer.step()
+if dataset.speedup:
+    cnn_decoder_optimizer.step()
+# 普通训练 checkpoint：
+torch.save((gaussians.capture(), iteration),
+           scene.model_path + "/chkpnt" + str(iteration) + ".pth")
+
+# clone/split 的新增语义；split 的 N=2 表示每个父点复制两份
+new_semantic_feature = self._semantic_feature[selected_pts_mask]
+# split 实际：... [selected_pts_mask].repeat(N,1,1)
+# cat_tensors_to_optimizer 对每组参数拼接，同时给 exp_avg / exp_avg_sq 新行补零。</code></pre></div>
+  <p>clone 继承原点语义，split 先复制两份再删父点；prune 对语义参数与 Adam 动量应用同一 keep mask。<code>xyz_gradient_accum</code>、<code>denom</code> 和 <code>max_radii2D</code> 也必须同步。只增密 xyz 而漏掉 [N,1,D] 会造成通道/点数错配，保留旧动量则会把一行的历史安到另一对象上。</p>
+  <p><code>capture()</code> 包含 _semantic_feature、Gaussian Adam state 和 densify 统计，但 <strong>不含 cnn_decoder 与其独立 Adam</strong>。后者仅在 saving_iterations 另存 decoder_chkpnt。故普通 chkpnt 不等于完整联合恢复；speedup 精确续训还需自行保存 decoder optimizer、随机状态等，不能仅加载 PLY 就宣称断点等价。</p>
+  <p>训练顺序也有细节：反向之后先在 no_grad 中更新半径/梯度统计、保存文件、增密剪枝或 reset，再执行两套 optimizer.step。新增的语义行会继承父点，但其动量为零；decoder 参数始终按二维网格共享，不与 N 同步增密。opacity reset 不是把浮点 sigmoid 直接改成 0.01，而是对现有 opacity 与 0.01 的逐点最小值再取 inverse_sigmoid，并清零对应 Adam 动量。</p>
+</section>
+
+<section class="doc-block" id="standard-render">
+  <h2>9. 普通推理与序列化：PLY 存点，decoder 另存，PCA 不是标签</h2>
+  <p><code>render.py</code> 在 no_grad 中通过 Scene.load_ply 恢复 PLY。加载器数出 semantic_0…semantic_{D−1}，先堆 [N,D,1]，再 transpose 成 [N,1,D]；保存则反向 flatten，构成布局往返。speedup 时从首个视图的 teacher channel M 推导 D=M/4，并加载 <code>decoder_chkpnt{iteration}.pth</code>，因此推理仍依赖训练 teacher 数据来确定通道数。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/ShijieZhou-UCLA/feature-3dgs/blob/6c570d6e7e4375129e57a588a206e6f629be2ff1/render.py#L109-L180">render.py:109–180</a>、<a class="file-ref" href="https://github.com/ShijieZhou-UCLA/feature-3dgs/blob/6c570d6e7e4375129e57a588a206e6f629be2ff1/scene/gaussian_model.py#L192-L280">gaussian_model.py:192–280</a></span><pre><code>if speedup:
+    feature_out_dim = views[0].semantic_feature.shape[0]
+    feature_in_dim = int(feature_out_dim / 4)
+    cnn_decoder = CNN_decoder(feature_in_dim, feature_out_dim)
+    cnn_decoder.load_state_dict(torch.load(decoder_ckpt_path))
+feature_map = F.interpolate(render_pkg["feature_map"].unsqueeze(0),
+    size=(gt_feature_map.shape[1], gt_feature_map.shape[2]),
+    mode='bilinear', align_corners=True).squeeze(0)
+if speedup:
+    feature_map = cnn_decoder(feature_map)
+feature_map_vis = feature_visualize_saving(feature_map)
+# 真正给后续 LSeg/SAM 的缓存是 decoder 后 M 通道、float16：
+torch.save(torch.tensor(feature_map.cpu().numpy().astype(np.float16)).half(),
+           saved_feature_path + "/00000_fmap_CxHxW.pt")
+# PLY 保存字段：semantic_0 ... semantic_{D-1}。</code></pre></div>
+  <p>PCA 可视化先沿通道 normalize，每三个像素采样拟合 PCA(3)，以 1/99 分位缩放后 clamp 到 RGB。三个主成分是投影坐标，<strong>不是三个类别，更没有文本名称</strong>；同色不必同类，异色也可能只是同一对象内特征变化。普通 3DGS viewer 即使能读几何与 SH，也会忽略 semantic_*，不会自动得到 LSeg/SAM 功能。</p>
+</section>
+
+<section class="doc-block" id="lseg-inference">
+  <h2>10. LSeg 分割：文本是查询，不是训练时的 K 类标签</h2>
+  <p>训练只看连续 teacher feature，并未使用 ADE20K 的 150 维 one-hot。推理时，render 输出并保存 [512,360,480]，文本编码器给 [C,512]；把图像展成 [360·480,512]，两边沿特征维 L2 归一化，矩阵乘得 [172800,C]，再 reshape 为 [C,360,480] 并 argmax。文本集合可以在训练后更改，这是开放词汇的关键，而不是训练 CE 的另一种写法。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/ShijieZhou-UCLA/feature-3dgs/blob/6c570d6e7e4375129e57a588a206e6f629be2ff1/encoders/lseg_encoder/segmentation.py#L497-L541">encoders/lseg_encoder/segmentation.py:497–541</a> 与 <a class="file-ref" href="https://github.com/ShijieZhou-UCLA/feature-3dgs/blob/6c570d6e7e4375129e57a588a206e6f629be2ff1/encoders/lseg_encoder/modules/models/lseg_net.py#L199-L220">lseg_net.py:199–220</a></span><pre><code>feashape = feature.shape                 # [512,360,480]
+image_feature = feature.permute(1,2,0).reshape(-1, feashape[0])
+image_feature = image_feature / image_feature.norm(dim=-1, keepdim=True)
+text_feature = text_feature / text_feature.norm(dim=-1, keepdim=True)
+logits_per_image = image_feature @ text_feature.t()  # [172800,C]
+logits_per_image = logits_per_image.view(
+    feashape[1], feashape[2], -1).permute(2,0,1)
+predict = torch.max(logits_per_image[None], 1)[1]
+
+# LSeg 原始 forward 还定义 logit_scale 与 output_conv 空间规则；
+# 上述学生入口实际直接 argmax 点积，未调用 evaluator.parallel_forward。</code></pre></div>
+  <p>教学 trace：C=3 时一个像素的归一化文本点积为 [0.72,0.31,−0.05]，argmax 选类 0；换文本顺序为 [wall,car,tree] 后，同一数值列的含义也随顺序改变。本文学生 segmentation.py 创建了 logit_scale 与 MultiEvalModule，但实际矩阵乘没有乘 logit_scale，也没有走其空间 regularization。论文附录称使用 LSeg spatial regularization；源码 LSeg.forward 确实有 output_conv，固定学生入口却绕过了它，复现须说明采用哪条路径。</p>
+  <p>要理解“空间 regularization”不是什么：它不是高斯之间的三维邻域 KL，也不是 1×1 decoder。LSeg 的 output_conv 对 [C,h,w] logits 做空间上采样/卷积，利用邻域平滑类别响应；固定学生脚本的 predict 已经来自归一化点积。Replica metric 又分别对学生与 teacher 做同类文本 argmax，并映射近义类、nearest resize 后比较，评价的是与教师/重标协议的一致，而非一套独立于教师的人工语义真值。</p>
+  <p>LSeg 语言编辑则用另一个 CLIP ViT-B/32 文本 encoder。两者最终都依赖语言—图像兼容空间，但“LSeg 分割入口”和“CLIPEditor 逐点选择”不是同一段代码；不要把编辑阈值当成 2D softmax 分类结果。</p>
+</section>
+
+<section class="doc-block" id="sam-prompt">
+  <h2>11. SAM prompt：省掉新视图 image encoder，但没有把 3D 点当 prompt</h2>
+  <p>官方 <code>segment_prompt.py</code> 先构造 <code>SamOnnxModel(sam, return_single_mask=True)</code> 并实际调用 <code>torch.onnx.export</code>，随后以 onnxruntime 运行。默认特征路径从 render.py 的 saved_feature 读取 [1,256,h,64]，在底部补零至 [1,256,64,64]；<code>--image</code> 则是对照路径，仍执行 predictor.set_image/get_image_embedding，即重新跑 SAM image encoder。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/ShijieZhou-UCLA/feature-3dgs/blob/6c570d6e7e4375129e57a588a206e6f629be2ff1/encoders/sam_encoder/segment_prompt.py#L212-L286">encoders/sam_encoder/segment_prompt.py:212–286</a> · 两条特征路径和二维坐标变换</span><pre><code>input_point = np.array([args.point])       # 当前图像 [x,y]，非 xyz
+input_label = np.array([1])
+onnx_coord = np.concatenate([input_point, [[0.0,0.0]]], axis=0)[None]
+onnx_label = np.concatenate([input_label, [-1]], axis=0)[None].astype(np.float32)
+onnx_coord = predictor.transform.apply_coords(onnx_coord, img.shape[:2])
+# box 为 [x1,y1,x2,y2]，labels=[2,3]；point+box 分支 point label=0。
+if args.image:
+    embedding = predictor.get_image_embedding().cpu().numpy()
+else:
+    embedding = torch.load(features[i])[None]       # [1,256,h,64]
+    _, _, fea_h, fea_w = embedding.shape
+    embedding = F.pad(embedding, (0,0,0,fea_w-fea_h)) # 下方补到 64
+    embedding = embedding.cpu().numpy().astype(np.float32)
+ort_inputs = {"image_embeddings":embedding, "point_coords":onnx_coord,
+    "point_labels":onnx_label, "mask_input":onnx_mask_input,
+    "has_mask_input":onnx_has_mask_input,
+    "orig_im_size":np.array(image.shape[:2],dtype=np.float32)}
+masks, _, low_res_logits = ort_session.run(None, ort_inputs)</code></pre></div>
+  <p>坐标先按原图最长边到 1024 的比例变换；ONNX 内 <code>_embed_points</code> 再加 0.5 并除以 1024，prompt encoder 与 mask decoder 结合 rendered embedding。mask postprocessing 插值回 1024²、裁 padding，再回原图大小。例子：原图 H×W=360×480，point=(240,180) 会变为 (512,384)，不是 3D 高斯索引，也不是鼠标射线选点。box 的 [x1,y1,x2,y2] 同样按此比例缩放，并用 label 2/3 区分两个角；point 与 box 同给时，该公开分支把点标为 negative label 0，而不是默认正点 1。</p>
+  <p>代码对 train/test/novel_views 共用一份根据 images[0] 算出的 prompt 坐标。若各渲染图尺寸一致，这个二维 prompt 会施加在每张新视图的相同像素位置；它不随相机自动跟踪一个三维物体。因此“从任意视图 segment 同一物体”仍需要为相应视图提供合适的 2D prompt，或另写投影/交互层；公开脚本没有由一次 3D 点击产生所有视图 prompt 的逻辑。</p>
+  <p>当前裁剪/补 padding 写法假设横向较宽、fea_w=64、底部补齐。竖图、非等比或非 64 的情况不能无条件套用；padding 区域只是形状恢复，不是从低维 decoder 重新发明了被裁掉的语义。新视图省掉的是 image encoder，仍有 splat、插值、1×1 decoder、prompt/ONNX decoder 和磁盘 IO。</p>
+</section>
+
+<section class="doc-block" id="language-editing">
+  <h2>12. 语言编辑：直接查每点特征，原位改 opacity 或 DC SH</h2>
+  <p>render.py 解析 YAML objects/targets/threshold，CLIPEditor 用 ViT-B/32 编码全部 objects；targets 通过 <code>objects.index</code> 得 positive_ids。选择函数输入的是 <code>_semantic_feature[:,0,:]</code> 即 [N,D]，<strong>不是渲染后的每视图 CNN_decoder 输出</strong>。这与论文语言编辑文字（每点 512 维）对应，README 也要求 editing 使用 LSeg no-speedup D=512；若把 speedup D=128 直接配 512 维文本会维度不匹配。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/ShijieZhou-UCLA/feature-3dgs/blob/6c570d6e7e4375129e57a588a206e6f629be2ff1/gaussian_renderer/__init__.py#L21-L55">gaussian_renderer/__init__.py:21–55</a>、<a class="file-ref" href="https://github.com/ShijieZhou-UCLA/feature-3dgs/blob/6c570d6e7e4375129e57a588a206e6f629be2ff1/gaussian_renderer/__init__.py#L125-L161">125–161</a> 与 <a class="file-ref" href="https://github.com/ShijieZhou-UCLA/feature-3dgs/blob/6c570d6e7e4375129e57a588a206e6f629be2ff1/render.py#L56-L82">render.py:56–82</a></span><pre><code>features /= features.norm(dim=-1, keepdim=True)       # 原位 normalize
+query_features /= query_features.norm(dim=-1, keepdim=True)
+scores = features.half() @ query_features.T.half()    # [N,C]
+if scores.shape[-1] == 1:
+    scores = (scores[:,0] &gt;= score_threshold).float()
+else:
+    scores = torch.nn.functional.softmax(scores, dim=-1)
+    if score_threshold is not None:
+        scores = (scores[:,positive_ids].sum(-1) &gt;= score_threshold).float()
+    else:
+        # 把多类 positive 概率和写进第一正类，再 argmax 并 isin 全部正类
+        scores[:,positive_ids[0]] = scores[:,positive_ids].sum(-1)
+        scores = torch.isin(torch.argmax(scores,dim=-1),
+                            torch.tensor(positive_ids).cuda()).float()
+# deletion 另把 argmax mask 与 positive-sum 阈值 mask 做 bitwise OR。
+if "deletion" in op_dict:
+    opacity.masked_fill_(scores[:,None] &gt;= 0.5, 0)
+if "extraction" in op_dict:
+    opacity.masked_fill_(scores[:,None] &lt;= 0.5, 0)
+if "color_func" in op_dict:
+    shs[:,0,:] = shs[:,0,:]*(1-scores[:,None]) + \
+        op_dict["color_func"](shs[:,0,:])*scores[:,None]
+# parse config：op_dict["color_func"] = eval(edit_config["edit"]["colorFunc"])</code></pre></div>
+  <p>单 query 用 cosine≥threshold；多 query 有阈值时对 positive 概率求和再阈值，无阈值时把 positive 总和写入第一正类再 argmax，并以 isin 合并所有正类。deletion 的 hybrid 是 argmax mask 与阈值 mask 的 OR，倾向扩大删除范围；extraction 则把非目标 opacity=0，deletion 把目标 opacity=0，color_func 只改 SH[:,0,:] 即 DC，高阶视角相关颜色保持不变。</p>
+  <p>例如 objects=[car,tree,building]、targets=[car,tree]，代码先取 positive_ids=[0,1]，并把 p(car)+p(tree) 写回第 0 列。若其他类概率是 0.4，合并正类概率是 0.6，则第一正类会胜过其他类，最后 isin 同时接受 0、1。它不是逐类分别渲染两张 mask 再平均；多目标共享一个 Gaussian 选择集合。softmax 没有乘温度或 CLIP logit_scale，所以阈值直接依赖这个实现的概率尺度。</p>
+  <div class="doc-warning"><strong>原位和安全边界。</strong>render_edit 在 no_grad 流程中对 get_opacity 返回值和 shs 做 masked_fill_/赋值，会改变当前内存中的 GaussianModel；多视图、多操作不会自动恢复原模型，应重新加载或显式备份。删除没有 LaMa 补背景，被遮挡处可能留下洞。<code>eval(colorFunc)</code> 可执行任意 Python，<strong>仅可信配置可用；本文不执行任何不可信 YAML</strong>。normalize 的 /= 与 scores 的原位写也要求调用方避免复用受影响张量。</div>
+</section>
+
+<section class="doc-block" id="grouping-comparison">
+  <h2>13. 与 Gaussian Grouping 对照：连续语言场不是另一种 ID 分类器</h2>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>维度</th><th>Feature 3DGS</th><th>Gaussian Grouping</th></tr></thead><tbody>
+    <tr><td>逐点监督对象</td><td>LSeg/SAM 的连续基础模型 embedding</td><td>16 维场景内 identity；Conv2d(16,K) 映射到关联 ID</td></tr>
+    <tr><td>二维训练损失</td><td>插值与可选 decoder 后 feature L1</td><td>K 类交叉熵；另有 KNN 概率 KL</td></tr>
+    <tr><td>通用知识</td><td>继承 teacher 的语义或 prompt 能力</td><td>ID 自身无通用语义；文本另由 Grounding DINO 等定位</td></tr>
+    <tr><td>推理</td><td>LSeg 文本点积，或 SAM feature+2D prompt decoder</td><td>身份 argmax；DEVA 预处理负责跨视图身份关联</td></tr>
+    <tr><td>编辑</td><td>文本直接选高斯，opacity 置零或 DC SH 修改</td><td>选 ID 后真删行/凸包；新点与 LaMa 补全</td></tr>
+  </tbody></table></div>
+  <p>两者都不是把整数标签直接泼溅：Feature 3DGS 混合连续向量后再查询，Grouping 混合 identity 后再分类。真正的区别是语义参照系：Feature 3DGS 的余弦相似度可跨场景借 CLIP 文本解释，Grouping 的 ID 7 离开该场景分类器就没有意义。SAM prompt 也不能与 DEVA 关联混为一谈：前者在一张新视图内把像素/框变成 mask，后者在训练前把不同视图 masks 关联为编号。</p>
+  <p>编辑上，opacity=0 并不减少 PLY 点数，重新加载原模型可恢复；Grouping removal 则物理筛行并管理 Adam。Feature 3DGS 没有配套的未见背景生成步骤，不能把“删除后车底仍有清晰真实纹理”当普遍保证。两种表示各有用场：语言查询与 prompt decoder 选前者，稳定场景实例分组及真正删除/补全流程选后者。</p>
+</section>
+
+<section class="doc-block" id="experiments">
+  <h2>14. 实验与消融：数字要绑定任务、维度、迭代和计时路径</h2>
+  <p>以下都是 v3 作者报告，非本地实测。Replica 选 room_0、room_1、office_3、office_4，每场景 80 张轨迹图，索引 2 起每 8 张作测试，10 张测试图，5000 iterations；人工重标 rugs/floor 等近义类，mIoU 用 7 类，room_1 排除不足 7 类的最后两张。它衡量指定 LSeg/Replica 协议，不是任意开放世界准确率。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>设置</th><th>PSNR / SSIM / LPIPS</th><th>mIoU / accuracy / FPS</th></tr></thead><tbody>
+    <tr><td>Feature 3DGS，speedup D=128</td><td>37.012 / 0.971 / 0.023</td><td>0.782 / 0.943 / 14.55</td></tr>
+    <tr><td>Feature 3DGS，无 speedup</td><td>36.915 / 0.970 / 0.024</td><td>0.787 / 0.943 / 6.84</td></tr>
+    <tr><td>Base 3DGS</td><td>36.133 / 0.965 / 0.033</td><td>不适用</td></tr>
+    <tr><td>NeRF-DFF</td><td>未在该表列 RGB</td><td>0.636 / 0.864 / 5.38</td></tr>
+  </tbody></table></div>
+  <p>表 2 的 speedup/无 speedup 为 14.55/6.84≈<strong>2.13×</strong>，而图 3 正文写 1.66×，两处不一致；不能强行统一。摘要“最高 2.7×”是跨 NeRF-based 方法蒸馏与渲染的概括，图 4 的“最高 1.7×”又指包含渲染与 SAM 分割的总推理路径。它们的分母、是否含 encoder/decoder、设备和迭代设置不同，不应混写成一个加速比。</p>
+  <p>LSeg 维度消融 D=8/16/32/64/128/256/512 的 mIoU 为 .354/.493/.709/.774/.783/.791/.790，训练时间从 6:40 增至 1:29:42；128 相对 256 约快 2.4×，256 的 mIoU 略高。128 的 PSNR 37.012 优于无 speedup 512 的 36.915，但这只是该 Replica 配置的结果，<strong>不能证明低维 decoder 无损，也不能证明加 feature 在所有场景都提高 RGB</strong>。SAM Table C 的 FPS 从 D=8 的 64.7 降至 D=256 的 8.3，同时 PSNR 非单调，体现通道成本与拟合误差的折中。</p>
+  <p>这里的 mIoU 改善既可能来自更丰富监督对几何的间接帮助，也可能受训练步数、场景和评估映射影响；没有跨数据集的统计证明。D=512 行并不表示 decoder 仍把 512 映到 512 就是“speedup”，README 对编辑明确用 no-speedup。复现表格应记录 CUDA 编译常量、点数、图像大小、teacher 类型、训练迭代与 FPS 是否含后处理，而不是只写“Feature 3DGS 比 3DGS 快”。</p>
+</section>
+
+<section class="doc-block" id="failure-debugging">
+  <h2>15. 失败与调试：从教师、坐标、CUDA 到选择阈值逐层隔离</h2>
+  <p>论文附录 G 明确展示两类失败：SAM 点 prompt mask 出现粗边界和小洞，作者归因于复杂相邻汽车下蒸馏特征质量；语言“Delete the cup”能定位小杯却删不净，因为细小高斯未被 Gaussian mask 完整选中。另有 teacher 上限、3DGS floaters、位姿配准和遮挡混合；这些不是调大 decoder 就必然解决。</p>
+  <ul>
+    <li><strong>feature 与 RGB 错位：</strong>先保存同名 RGB、teacher、学生 PCA 与角点 trace，核验 [M,h,w]、H/W 顺序、align_corners=True。SAM 再单独检查 longest-side 缩放、裁剪高度和底部 F.pad；不要把裁掉的区域当可学习信息。</li>
+    <li><strong>通道/编译异常：</strong>NUM_SEMANTIC_CHANNELS 必须等于实际 D，feature_out_dim=M 且 speedup D=M/4；改 config.h 后需清理 build 重编译。decoder 输入/输出、PLY semantic 字段数与渲染输出必须一致。当前 backward 的语义 alpha 行禁用，调试几何时不要误查一条不存在的梯度。</li>
+    <li><strong>训练与恢复：</strong>确认语义 Adam lr=1e−3 而非 RGB feature_lr，decoder Adam=1e−4。clone/split/prune 后断言所有逐点参数、动量与统计第一维 N 相同。PLY+iteration 与 decoder_chkpnt 配套；普通 Gaussian chkpnt 不含 decoder 优化器。</li>
+    <li><strong>语言与 prompt：</strong>相似度前归一化，固定 objects 顺序与 positive_ids；分别可视化单 query、多 query positive-sum 和 deletion OR mask。检查编辑原位污染、extraction/delete 的反向 mask 与阈值。SAM 输入是当前新视图 2D 像素/框，必须 apply_coords；不要传 xyz。</li>
+    <li><strong>性能归因：</strong>分层计时 teacher 预计算、CUDA splat、空间插值、1×1 decoder、PCA/保存 half、文本分割或 ONNX decoder。透明混合、低 D 信息瓶颈、decoder/PLY 不匹配都可能“形状正常但语义差”，单一 FPS 或 PSNR 无法定位。</li>
+  </ul>
+</section>
+
+<section class="doc-block" id="teaching-tests">
+  <h2>16. 教学实现与单测：用不变量抓住静默错误</h2>
+  <p>下面是与官方不同的<strong>非官方教学实现</strong>，用于理解张量语义，不是 CUDA 替代品。本环境无 PyTorch，故涉及 autograd 的代码未执行；独立验证只以 NumPy/标准库测试数学等价值。尤其 selection 教学版不原位修改输入，避免复刻官方编辑的副作用。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码 · PyTorch 部分未执行</span><pre><code>import torch
+import torch.nn.functional as F
+
+def blend_features(f, alpha):
+    # f:[N,D]，alpha:[N] 已按从前到后排序；不含背景项。
+    t = torch.cat([alpha.new_ones(1), torch.cumprod(1-alpha[:-1],0)])
+    return (f * (alpha*t)[:,None]).sum(0), t[-1]*(1-alpha[-1])
+
+def decode_feature(x, teacher_hw, decoder):
+    # x:[D,H,W] → [M,h,w]；先空间，后通道。
+    y = F.interpolate(x[None], size=teacher_hw,
+                      mode="bilinear", align_corners=True)
+    return decoder(y)[0]
+
+def text_masks(feature, text, positive_ids, threshold=None):
+    # 非原位；单类返回 cosine 阈值，多类展示 positive 概率和。
+    z = F.normalize(feature,dim=-1) @ F.normalize(text,dim=-1).T
+    if z.shape[1] == 1:
+        return z[:,0] &gt;= threshold
+    p = z.softmax(-1)
+    return p[:,positive_ids].sum(-1) &gt;= threshold</code></pre></div>
+  <p>建议测试：① N 通道 alpha 合成以两点手算 [0.5,0.125]，改 RGB/语义值而共享权重不变；② interpolate→1×1 conv 输出 [M,h,w]，对输入和 W 都有梯度，单像素冲击不传播到邻像素；③随机高秩 teacher 经 D&lt;M 线性解码一般有非零误差，反驳“无损”；④ SAM 横图 crop→pad 后有效区逐位相等，竖图应显式拒绝或另行处理；⑤单/多文本、positive 合并与 deletion OR 用手算 mask 对照；⑥ PLY [N,1,D]→[N,D]→[N,1,D] 往返；⑦ densify/prune 后参数和 Adam 行不变量。</p>
+  <p>插值测试不应只检查 shape：可令输入除一个像素外都为零，确认 decoder 前后非零支撑位置完全相同；把 W 设为单位阵并 D=M，验证通道映射成为 identity。梯度测试应选非对称 teacher 与不同空间权重，使空间插值和通道矩阵的误差不会互相抵消。SAM 测试还应检查 prompt 坐标 (x,y) 而非 (row,column)，以及 ONNX 输出的 orig_im_size 去除 padding 后是否回到原图。</p>
+  <div class="code-block"><span class="code-label">教学测试 · 非官方源码 · NumPy 数学断言已独立执行；未运行 PyTorch/CUDA</span><pre><code>import numpy as np
+
+def test_blend_and_layout():
+    f = np.array([[1.,0.],[0.,1.]])
+    a = np.array([.5,.25])
+    t = np.r_[1., np.cumprod(1-a[:-1])]
+    np.testing.assert_allclose((f*(a*t)[:,None]).sum(0), [.5,.125])
+    runtime = np.arange(6,dtype=np.float32).reshape(2,1,3)
+    saved = runtime.transpose(0,2,1).reshape(2,3)
+    restored = saved[:,:,None].transpose(0,2,1)
+    np.testing.assert_array_equal(restored,runtime)
+
+def test_rank_bottleneck_and_sam_padding():
+    rng = np.random.default_rng(0)
+    teacher = rng.normal(size=(5,8))       # rank 可大于 2
+    low_rank = rng.normal(size=(5,2)) @ rng.normal(size=(2,8))
+    assert np.linalg.norm(teacher-low_rank) &gt; 0  # 非拟合最优，仅证非普遍相等
+    crop = np.arange(3*48*64).reshape(1,3,48,64)
+    padded = np.pad(crop,((0,0),(0,0),(0,16),(0,0)))
+    assert padded.shape == (1,3,64,64)
+    np.testing.assert_array_equal(padded[:,:,:48,:],crop)
+
+# 另需 PyTorch 梯度测试、densify Adam 行测试与真实 ONNX 集成测试；
+# 本文未安装相应依赖，不能把这些设计写成模型测试通过。</code></pre></div>
+</section>
+
+<section class="doc-block" id="sources-and-checklist">
+  <h2>17. 复现清单与证据分层：哪些结论来自哪里</h2>
+  <p>实际复现顺序应是：固定提交和 CUDA 通道 → 校验 COLMAP/RGB/teacher 同名与轴 → 先测普通 RGB 3DGS → 接入 feature fork 并做有限差分/梯度检查 → 明确 D、M、speedup 与 decoder → 检查增密 Adam 行 → 配套保存 PLY/decoder → 分别验证 LSeg、SAM padding/prompt 和可信编辑配置。本文未做安装、训练、模型推理或基准测试。</p>
+  <ol class="source-list doc-sources">
+    <li><a href="https://arxiv.org/html/2312.03203v3">原论文 arXiv:2312.03203v3</a>：方法 3.1–3.3、实验 4.1–4.3、附录 A–G。Σ、联合损失、teacher 配置、Replica 协议、维度消融、失败案例与性能数字均以此为准；1.66×、2.7×、1.7×保留各自语境。</li>
+    <li><a href="https://github.com/ShijieZhou-UCLA/feature-3dgs/tree/6c570d6e7e4375129e57a588a206e6f629be2ff1">固定官方源码 6c570d6</a>：实际核读 train.py、scene/{dataset_readers,gaussian_model,cameras}.py、utils/camera_utils.py、gaussian_renderer/__init__.py、models/networks.py、render.py、arguments 与 configs。语义布局、优化器、文件恢复、选择规则和原位风险属于源码事实。</li>
+    <li><a href="https://github.com/ShijieZhou-UCLA/feature-3dgs/blob/6c570d6e7e4375129e57a588a206e6f629be2ff1/submodules/diff-gaussian-rasterization-feature/cuda_rasterizer/forward.cu">官方 feature rasterizer forward.cu</a>、<a href="https://github.com/ShijieZhou-UCLA/feature-3dgs/blob/6c570d6e7e4375129e57a588a206e6f629be2ff1/submodules/diff-gaussian-rasterization-feature/cuda_rasterizer/backward.cu">backward.cu</a>、config.h、rasterize_points.cu 与 autograd binding：证明共享 alpha/T、无 feature 背景、编译常量及固定代码禁用 feature→alpha 的边界。</li>
+    <li><a href="https://github.com/ShijieZhou-UCLA/feature-3dgs/blob/6c570d6e7e4375129e57a588a206e6f629be2ff1/encoders/sam_encoder/segment_prompt.py">segment_prompt.py</a>、export_image_embeddings.py 与内嵌 SAM ONNX/ResizeLongestSide；LSeg encode/segmentation/metric 和 lseg_net；utils/clip_utils.py：支撑 teacher 缓存、点积、补 padding、二维 prompt 与 CLIPEditor 的具体路径。内嵌 SAM/LSeg 属外部依赖，不是作者重新训练基础模型。</li>
+    <li><a href="https://github.com/ShijieZhou-UCLA/feature-3dgs/blob/6c570d6e7e4375129e57a588a206e6f629be2ff1/README.md">官方 README</a>：Python 3.8、PyTorch 2.4.0/CUDA 11.8、COLMAP 结构、SAM64/LSeg128 speedup 配置、重编译要求及推理命令。README 与论文 SAM128 示例不统一时按版本陈述，不擅自消除差异。</li>
+    <li><a href="gaussian-grouping.html">站内 Gaussian Grouping 源码精读</a>：用于对照 16 维 identity、DEVA 关联、K 类 CE、真删行与 LaMa 补全；不反向替代本文 Feature 3DGS 证据。</li>
+  </ol>
+  <div class="doc-note"><p><strong>最终可带走的结论：</strong>Feature 3DGS 的核心是“逐点连续向量＋共享遮挡的 N 维合成＋分辨率/通道分步对齐”，下游能力由所选 teacher 决定。固定实现有编译期通道、独立 decoder 文件、SAM 裁剪约定、原位编辑和被禁用的 feature→alpha 梯度；这些细节比“蒸馏后更快”这句摘要更决定复现是否正确。</p></div>
+</section>
+</main>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const nav = document.querySelector('.toc-rail');
+  const targets = [...document.querySelectorAll('section[id]')].filter(
+    section => !section.classList.contains('no-toc') && section.querySelector(':scope > h2')
+  );
+  const title = document.createElement('div');
+  title.className = 'toc-title';
+  title.textContent = document.body.dataset.toc || '本文目录';
+  const links = targets.map(target => {
+    const a = document.createElement('a');
+    a.href = '#' + target.id;
+    a.dataset.target = target.id;
+    a.textContent = target.querySelector(':scope > h2').textContent.trim();
+    a.title = a.textContent;
+    a.setAttribute('aria-label', a.textContent);
+    return a;
+  });
+  if (nav) nav.replaceChildren(title, ...links);
+  const setActive = id => links.forEach(a => a.classList.toggle('active', a.dataset.target === id));
+  if (targets[0]) setActive(targets[0].id);
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries.filter(e => e.isIntersecting).sort(
+        (a,b) => Math.abs(a.boundingClientRect.top)-Math.abs(b.boundingClientRect.top))[0];
+      if (visible) setActive(visible.target.id);
+    }, {rootMargin:'-12% 0px -68% 0px',threshold:.01});
+    targets.forEach(t => observer.observe(t));
+  }
+  const fallback = text => {
+    const area = document.createElement('textarea');
+    area.value = text; area.style.position='fixed'; area.style.opacity='0';
+    document.body.appendChild(area); area.select(); document.execCommand('copy'); area.remove();
+  };
+  document.querySelectorAll('.code-block').forEach(block => {
+    const code = block.querySelector('pre code'); if (!code) return;
+    const button = document.createElement('button');
+    button.type='button'; button.className='copy-code'; button.textContent='复制';
+    block.appendChild(button);
+    button.addEventListener('click', async () => {
+      try {
+        if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(code.innerText);
+        else fallback(code.innerText);
+        button.textContent='已复制';
+      } catch (_) {
+        try { fallback(code.innerText); button.textContent='已复制'; }
+        catch (_) { button.textContent='复制失败'; }
+      }
+      setTimeout(() => button.textContent='复制',1600);
+    });
+  });
+});
+</script>
+</body></html>
