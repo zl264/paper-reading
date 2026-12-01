@@ -1,0 +1,1182 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Compact 3D Gaussian Representation：学习掩码、码本与颜色场｜深度精读</title><style>
+:root {
+  --page: #ffffff;
+  --ink: #2f302d;
+  --muted: #6b7280;
+  --faint: #9aa1ad;
+  --line: #e6e8ec;
+  --line-strong: #d4d8df;
+  --soft: #f7f8fa;
+  --soft-2: #f1f4f7;
+  --accent: #2563eb;
+  --teal: #0f766e;
+  --rose: #b83f58;
+  --gold: #b7791f;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--page);
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.72;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+.doc-page {
+  width: calc(100% - 284px);
+  max-width: none;
+  margin: 0 0 0 284px;
+  padding: 56px 56px 80px;
+}
+
+.doc-title {
+  margin-bottom: 32px;
+}
+
+.doc-title h1 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 36px;
+  line-height: 1.18;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+
+.doc-subtitle {
+  margin: 18px 0 0;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1.7;
+}
+
+.doc-block {
+  margin: 36px 0;
+  scroll-margin-top: 28px;
+}
+
+.doc-block h2,
+.doc-chart h2,
+.doc-table h2,
+.doc-diagram h2 {
+  margin: 0 0 12px;
+  color: var(--ink);
+  font-size: 23px;
+  line-height: 1.35;
+  font-weight: 620;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+
+.doc-block p,
+.doc-chart p,
+.doc-table p,
+.doc-diagram p {
+  margin: 10px 0 16px;
+  color: #4b5059;
+  text-wrap: pretty;
+}
+
+.doc-block ul,
+.doc-block ol {
+  margin: 10px 0 0;
+  padding-left: 24px;
+}
+
+.doc-block li {
+  margin: 8px 0;
+}
+
+.doc-block strong,
+.doc-callout strong,
+.doc-note strong {
+  color: var(--ink);
+  font-weight: 620;
+}
+
+.doc-callout {
+  margin: 28px 0 34px;
+  padding: 16px 18px;
+  border: 1px solid #dfe5e2;
+  border-radius: 16px;
+  background: #f7faf8;
+}
+
+.doc-callout p {
+  margin: 6px 0 0;
+  color: #46534f;
+}
+
+.doc-note {
+  margin: 22px 0;
+  padding: 13px 15px;
+  border-left: 3px solid var(--line-strong);
+  border-radius: 0 16px 16px 0;
+  background: var(--soft);
+  color: #535a66;
+}
+
+.doc-note p {
+  margin: 0;
+}
+
+.doc-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 30px 0 42px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.doc-metric {
+  min-width: 0;
+  padding: 16px 17px;
+}
+
+.doc-metric + .doc-metric {
+  border-left: 1px solid var(--line);
+}
+
+.doc-metric span {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.doc-metric strong {
+  display: block;
+  margin: 6px 0 3px;
+  color: var(--ink);
+  font-size: 23px;
+  line-height: 1.18;
+  font-weight: 640;
+}
+
+.doc-metric small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.doc-chart,
+.doc-table,
+.doc-diagram {
+  margin: 46px 0;
+  scroll-margin-top: 28px;
+}
+
+.chart-frame,
+.table-frame,
+.diagram-frame {
+  position: relative;
+  margin-top: 18px;
+}
+
+.mermaid-frame {
+  width: fit-content;
+  max-width: 100%;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.mermaid {
+  margin: 0;
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+
+.mermaid svg {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+}
+
+.diagram-zoom-trigger {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 1px 2px rgba(32, 33, 36, 0.04);
+  opacity: 0;
+  transition: opacity 140ms ease, color 140ms ease, background 140ms ease;
+}
+
+.lucide-icon {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  pointer-events: none;
+}
+
+.mermaid-frame:hover .diagram-zoom-trigger,
+.mermaid-frame:focus-within .diagram-zoom-trigger {
+  opacity: 1;
+}
+
+.diagram-zoom-trigger:hover,
+.diagram-zoom-trigger:focus-visible {
+  background: #fff;
+  color: var(--ink);
+  outline: none;
+}
+
+.diagram-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: none;
+  padding: 34px;
+  background: rgba(25, 28, 34, 0.62);
+}
+
+.diagram-lightbox.open {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.diagram-lightbox-panel {
+  position: relative;
+  width: min(1120px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 22px 60px rgba(15, 23, 42, 0.28);
+  padding: 28px;
+}
+
+.diagram-lightbox-content {
+  min-width: 880px;
+  padding-top: 6px;
+}
+
+.diagram-lightbox-content svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.diagram-lightbox-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+}
+
+.diagram-lightbox-close:hover,
+.diagram-lightbox-close:focus-visible {
+  background: var(--soft);
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-menu {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.chart-frame:hover .chart-menu,
+.chart-frame:focus-within .chart-menu {
+  opacity: 1;
+}
+
+.chart-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 1px 2px rgba(32, 33, 36, 0.04);
+}
+
+.chart-menu-trigger span {
+  display: block;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.chart-menu-trigger:hover,
+.chart-menu-trigger:focus-visible {
+  background: #fff;
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-menu-popover {
+  display: none;
+  position: absolute;
+  right: 0;
+  top: 34px;
+  width: 156px;
+  padding: 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 8px 18px rgba(32, 33, 36, 0.12);
+}
+
+.chart-menu:hover .chart-menu-popover,
+.chart-menu:focus-within .chart-menu-popover {
+  display: block;
+}
+
+.chart-menu-popover button {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+
+.chart-menu-popover button.active,
+.chart-menu-popover button:hover,
+.chart-menu-popover button:focus-visible {
+  background: var(--soft-2);
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-canvas {
+  width: 100%;
+  height: 390px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.figure-caption {
+  margin-top: 9px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.48;
+}
+
+.figure-caption strong {
+  display: block;
+  color: #343941;
+  font-weight: 620;
+}
+
+.figure-caption span {
+  display: block;
+  margin-top: 2px;
+}
+
+.table-scroll {
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.doc-data-table {
+  width: auto;
+  min-width: 0;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.doc-data-table th,
+.doc-data-table td {
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.doc-data-table th {
+  background: var(--soft);
+  color: #566173;
+  font-weight: 620;
+}
+
+.doc-data-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.doc-data-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.diagram-flow {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto 1fr;
+  gap: 10px;
+  align-items: stretch;
+  min-width: 640px;
+}
+
+.diagram-node {
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.diagram-node strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--ink);
+  font-weight: 620;
+}
+
+.diagram-node span {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.diagram-arrow {
+  display: flex;
+  align-items: center;
+  color: var(--faint);
+  font-size: 22px;
+}
+
+.doc-sources {
+  margin-top: 48px;
+  padding-top: 4px;
+}
+
+.source-links {
+  margin: 16px 0 0;
+  padding-left: 22px;
+  color: #535a66;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.source-links li {
+  margin: 7px 0;
+}
+
+.toc-rail {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 10;
+  width: 284px;
+  padding: 28px 18px 40px;
+  overflow-y: auto;
+  border-right: 1px solid #e3e4ec;
+  background: #ffffff;
+}
+
+.toc-title {
+  padding: 0 10px 14px;
+  color: #4636c4;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: .5px;
+}
+
+.toc-rail a {
+  display: block;
+  margin: 1px 0;
+  padding: 5px 10px;
+  border-left: 3px solid transparent;
+  border-radius: 7px;
+  color: #5a6070;
+  font-size: 13.5px;
+  line-height: 1.45;
+  text-decoration: none;
+  transition: all .15s ease;
+}
+
+.toc-rail a:hover {
+  background: #eeecfc;
+  color: #5845e6;
+  text-decoration: none;
+}
+
+.toc-rail a.active {
+  border-left-color: #5845e6;
+  background: #eeecfc;
+  color: #4636c4;
+  font-weight: 600;
+}
+
+@media (max-width: 1180px) {
+  .toc-rail {
+    display: none;
+  }
+
+  .doc-page {
+    width: 100%;
+    margin-left: 0;
+    padding: 40px 22px 60px;
+  }
+}
+
+@media (max-width: 820px) {
+  .doc-page {
+    width: 100%;
+    padding-top: 44px;
+  }
+
+  .doc-title h1 {
+    font-size: 30px;
+  }
+
+  .doc-subtitle {
+    font-size: 16px;
+  }
+
+  .doc-metrics {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .doc-metric:nth-child(odd) {
+    border-left: 0;
+  }
+
+  .doc-metric:nth-child(n + 3) {
+    border-top: 1px solid var(--line);
+  }
+
+  .chart-canvas {
+    height: 360px;
+  }
+
+  .diagram-lightbox {
+    padding: 18px;
+  }
+
+  .diagram-lightbox-panel {
+    width: calc(100vw - 24px);
+    max-height: calc(100vh - 24px);
+    padding: 22px;
+  }
+
+  .diagram-lightbox-content {
+    min-width: 760px;
+  }
+}
+
+@media (max-width: 560px) {
+  .doc-page {
+    width: 100%;
+  }
+
+  .doc-title h1 {
+    font-size: 27px;
+  }
+
+  .doc-block h2,
+  .doc-chart h2,
+  .doc-table h2,
+  .doc-diagram h2 {
+    font-size: 21px;
+  }
+
+  .doc-metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .doc-metric,
+  .doc-metric + .doc-metric {
+    border-left: 0;
+  }
+
+  .doc-metric + .doc-metric {
+    border-top: 1px solid var(--line);
+  }
+
+  .chart-canvas {
+    height: 320px;
+  }
+}
+
+  
+
+    .doc-page { --code-bg: #151922; }
+    .doc-block h3 { margin: 32px 0 10px; color: var(--ink); font-size: 19px; line-height: 1.45; }
+    .doc-block h4 { margin: 23px 0 8px; color: var(--ink); font-size: 16px; }
+    .doc-block li { color: #4b5059; }
+    .lead { font-size: 17px; line-height: 1.85; }
+    .reading-note { margin-top: 22px; color: var(--muted); font-size: 14px; }
+    .math-scroll { width: fit-content; max-width: 100%; margin: 15px 0 20px; overflow-x: auto; border-left: 3px solid #dce5f3; background: #f8fafc; border-radius: 0 10px 10px 0; }
+    .math { width: max-content; min-width: 0; padding: 13px 16px; color: #27364a; font-family: "Cambria Math", "STIX Two Math", Cambria, serif; font-size: 17px; line-height: 1.75; white-space: nowrap; }
+    .mi { font-family: "Cambria Math", "STIX Two Math", Cambria, serif; white-space: nowrap; }
+    .math small { color: var(--muted); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; white-space: normal; }
+    .code-block { position: relative; width: fit-content; max-width: 100%; margin: 18px 0 24px; overflow: hidden; border: 1px solid #242b38; border-radius: 14px; background: var(--code-bg); }
+    .code-block pre { max-width: 100%; margin: 0; padding: 48px 20px 20px; overflow: auto; color: #e5e7eb; font-size: 13px; line-height: 1.65; tab-size: 4; }
+    .code-block code { font-family: "Cascadia Code", "SFMono-Regular", Consolas, "Liberation Mono", monospace; }
+    .code-label { position: absolute; top: 12px; left: 18px; z-index: 1; max-width: calc(100% - 100px); overflow: hidden; color: #9aa4b2; font-size: 12px; letter-spacing: .025em; text-overflow: ellipsis; white-space: nowrap; }
+    .copy-code { position: absolute; top: 8px; right: 9px; z-index: 2; padding: 4px 9px; border: 1px solid #3a4352; border-radius: 7px; background: #202633; color: #cbd5e1; font: inherit; font-size: 12px; cursor: pointer; }
+    .copy-code:hover, .copy-code:focus-visible { background: #2a3343; color: #fff; outline: none; }
+    .algorithm { width: fit-content; max-width: 100%; margin: 18px 0; padding: 16px 18px; border: 1px solid var(--line); border-radius: 14px; background: #fbfcfd; }
+    .algorithm ol { margin: 8px 0 0; padding-left: 22px; }
+    .algorithm li { margin: 7px 0; color: #4b5059; }
+    .doc-data-table code, .doc-block p code, .doc-block li code, .doc-note code, .doc-callout code, .doc-sources code { padding: 2px 5px; border-radius: 5px; background: #f1f4f7; color: #334155; font-family: "Cascadia Code", Consolas, monospace; font-size: .88em; overflow-wrap: anywhere; }
+    .code-block code { padding: 0; background: transparent; color: inherit; }
+    .file-ref { display: inline-block; margin: -8px 0 20px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+    .file-ref a { color: #526d8c; }
+    .checklist { list-style: none; padding-left: 0 !important; }
+    .checklist li { position: relative; padding-left: 25px; }
+    .checklist li::before { content: "✓"; position: absolute; left: 0; color: var(--teal); font-weight: 700; }
+    .doc-sources li { margin: 10px 0; overflow-wrap: anywhere; }
+    .source-scope { color: var(--muted); font-size: 14px; }
+    .equation-number { float: right; color: var(--faint); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+    .no-toc { scroll-margin-top: 28px; }
+    .tree { white-space: pre; }
+    @media (max-width: 560px) {
+      .doc-block h3 { font-size: 17px; }
+      .math { font-size: 15px; padding: 12px 13px; }
+      .code-block pre { font-size: 12px; padding-left: 15px; padding-right: 15px; }
+      .lead { font-size: 16px; }
+    }
+    @media print {
+      .copy-code, .toc-rail { display: none !important; }
+      .code-block { break-inside: avoid; }
+      .math-scroll { overflow: visible; }
+    }
+  
+.doc-page{max-width:1520px}.doc-block h3{margin:30px 0 10px;color:var(--ink);font-size:19px;line-height:1.45}.lead{font-size:17px;line-height:1.85}.reading-note{margin-top:20px;color:var(--muted);font-size:14px;overflow-wrap:anywhere}.paper-nav,.paper-meta{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px;font-size:13px}.paper-nav a,.paper-meta a,.paper-meta span{padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:#526071}.paper-meta a{color:var(--accent)}.math-scroll{width:fit-content;max-width:100%;margin:15px 0 20px;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;border-radius:0 10px 10px 0}.math{width:max-content;padding:13px 16px;color:#27364a;font-family:"Cambria Math","STIX Two Math",Cambria,serif;font-size:17px;line-height:1.75;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0 24px;overflow:hidden;border:1px solid #242b38;border-radius:14px;background:#151922}.code-block pre{max-width:100%;max-height:680px;margin:0;padding:48px 20px 20px;overflow:auto;color:#e5e7eb;font-size:13px;line-height:1.65;tab-size:4}.code-block code{font-family:"Cascadia Code",Consolas,monospace}.code-label{position:absolute;top:12px;left:18px;max-width:calc(100% - 100px);overflow:hidden;color:#9aa4b2;font-size:12px;text-overflow:ellipsis;white-space:nowrap}.copy-code{position:absolute;top:8px;right:9px;padding:4px 9px;border:1px solid #3a4352;border-radius:7px;background:#202633;color:#cbd5e1;font:inherit;font-size:12px;cursor:pointer}.doc-warning{margin:22px 0;padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;color:#5b4b2f}.table-frame,.table-scroll{width:100%;max-width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:#fff}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.45}.doc-data-table th,.doc-data-table td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.doc-data-table th{background:var(--soft);color:#566173}.diagram-frame{padding:18px}.figure-svg{display:block;width:100%;height:auto;min-width:620px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}.svg-title{fill:#2f302d;font-size:16px;font-weight:600}.svg-small{fill:#5c6470;font-size:12px}.figure-caption{margin-top:9px;color:var(--muted);font-size:14px}.figure-caption strong,.figure-caption span{display:block}.file-ref{display:inline-block;margin:-8px 0 20px;color:#526d8c;font-size:13px;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0!important}.checklist li{position:relative;padding-left:25px;margin:8px 0}.checklist li::before{content:"✓";position:absolute;left:0;color:#0f766e}.doc-sources li{margin:10px 0;overflow-wrap:anywhere}.toc-rail{padding:28px 16px 36px;scrollbar-width:thin;scrollbar-color:#d5d9e1 transparent}.toc-title{padding:0 12px 16px;margin-bottom:8px;border-bottom:1px solid var(--line);font-size:14px;line-height:1.45}.toc-rail a{display:block;padding:8px 11px 8px 15px;border-left:2px solid transparent;border-radius:0 7px 7px 0;font-size:12.5px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:1180px){.doc-page{width:100%;margin-left:0;padding:40px 22px 60px}.toc-rail{display:none}}
+@media print{.toc-rail,.copy-code{display:none!important}.doc-page{width:100%;margin:0;padding:24px;max-width:none}.code-block,.table-frame,.diagram-frame{break-inside:avoid}}
+</style></head><body data-toc="Compact 3D Gaussian Representation：学习掩码、码本与颜色场"><nav class="toc-rail"></nav><main class="doc-page"><header class="doc-title" id="top">
+  <h1>Compact 3D Gaussian Representation：用学习掩码删点，用共享码本与颜色场压缩属性</h1>
+  <p class="doc-subtitle">从可微光栅化出发，逐步推导 STE 体积掩码、旋转/尺度 R-VQ、收缩坐标与哈希颜色场；逐行追踪官方训练、序列化、缓存推理、后处理，以及那些只有读源码才能发现的边界。</p>
+  <p class="reading-note"><strong>版本、证据与未实测声明：</strong>本文以 Joo Chan Lee、Daniel Rho、Xiangyu Sun、Jong Hwan Ko、Eunbyung Park 的 <a href="https://arxiv.org/abs/2311.13681v2">Compact 3D Gaussian Representation for Radiance Field，arXiv:2311.13681v2</a>（2024-02-15，含附录）为准；官方 README 标注其为 CVPR 2024 Highlight，页码 21719–21728。官方代码固定为 <a href="https://github.com/maincold2/Compact-3DGS/tree/c5d761fe30d306627a8a432204e8309bd0456732">maincold2/Compact-3DGS@c5d761f</a>（2024-09-27），源码 ZIP SHA-256 为 <code>f8bdb02462da80183eb6d0e06727bc101163d7ca5196e694716f8991fbc13e2d</code>，完整性与路径安全检查通过。另静态核对了环境锁定的 <code>vector-quantize-pytorch==1.8.1</code> PyPI wheel。<strong>该固定提交含 2024 年 8 月 Morton 排序等晚于 v2 的更新，本文会与论文默认结果分开。</strong>本文未安装 CUDA 依赖、未运行模型、未训练、未推理、未做性能实测；所有 PSNR、SSIM、LPIPS、FPS、训练时间与大小均为论文作者报告，不是本地复现。教学代码均明确标为非官方。</p>
+  <div class="paper-nav"><a href="../index.html">← 论文精读首页</a><a href="../categories/3dgs.html">所属分类：3D Gaussian Splatting</a></div>
+</header>
+
+<section class="doc-block" id="problem-and-evidence">
+  <h2>1. 先弄清压缩对象：不是把渲染网络简单换小</h2>
+  <p>给定同一场景的多视图 RGB 图像及相机参数，3D Gaussian Splatting（3DGS）用 N 个各向异性三维高斯表示场景，并通过投影、按深度排序和 alpha 混合生成新视图。与 NeRF 沿光线密集采样不同，3DGS 将离散高斯直接光栅化；但高质量场景仍可能使用数百万个点。原论文指出，每个最高三阶球谐（spherical harmonics，SH）高斯共有 59 个参数，其中 48 个用于高阶颜色，其余对应位置、不透明度、三维尺度与四元数旋转。大场景文件可超过 1GB，因此“能快速光栅化”不等于“容易下载、部署或装入显存”。</p>
+  <p>Compact 3D Gaussian（本文简称 C3DGS，避免与其他同缩写工作混淆）保留 3DGS 的渲染器，同时处理三个不同来源的冗余。<strong>第一，点的数量：</strong>标准增密会克隆/分裂高斯，但只靠定期重置不透明度与低透明度删除，仍留下许多贡献很小的点。<strong>第二，逐点颜色：</strong>邻近空间位置往往共享颜色规律，逐点保存高阶 SH 很浪费。<strong>第三，逐点几何：</strong>大量尺度和旋转虽不要求空间相邻，却可能落在相似形状族中，可由共享码字加残差表示。这三者分别对应学习式掩码、网格神经颜色场和残差向量量化，不是把一个通用自动编码器接到点云上。</p>
+  <p>一个便于入门的类比是“把道具库改成资产管理系统”：不值得保留的小道具直接下架；许多椭圆道具共享有限的基础模具和逐级修正；表面颜色不再给每个道具各写厚厚一本角度—颜色表，而是让一个共享颜色工场按位置和观察方向即时生成。类比到这里必须停止：mask 不是人工按体积排序后一刀裁掉，码本也不是无损 ZIP；它们通过可微渲染共同影响图像，码本量化还有真实重建误差。</p>
+  <div class="doc-warning"><strong>先给出结论边界。</strong>论文标题里的 Compact 指场景表示的文件和显存效率，不是新提出的 Transformer 压缩；颜色仍由共享神经场逐点求值。推理提速也不是“每个组件都变快”：附录明确说颜色表示会增加训练/渲染开销，掩码减少点数才足以抵消这部分成本。不要把平均 FPS、某个场景的 PSNR 提升或后处理压缩率泛化成所有设备上的保证。</div>
+</section>
+
+<section class="doc-block" id="gaussian-renderer">
+  <h2>2. 3DGS 基线：59 个参数如何变成一张 RGB 图</h2>
+  <p>第 n 个高斯有中心 p<sub>n</sub>∈R³、对数尺度参数 ℓ<sub>n</sub>∈R³、四元数 q<sub>n</sub>∈R⁴、不透明度 logit 以及颜色。官方实现用 s<sub>n</sub>=exp(ℓ<sub>n</sub>) 保持尺度非负，用归一化四元数构造旋转 O<sub>n</sub>，令 A=O diag(s)，协方差 Σ=AAᵀ=O diag(s²)Oᵀ。对数尺度是对存储与优化参数的约束，不是把几何分布改为对数正态；真正的尺度仍由 exp 得到。</p>
+  <div class="math-scroll"><div class="math">G<sub>n</sub>(x)=exp[−½(x−p<sub>n</sub>)ᵀΣ<sub>n</sub><sup>−1</sup>(x−p<sub>n</sub>)]，Σ<sub>n</sub>=O<sub>n</sub>diag(s<sub>n</sub><sup>2</sup>)O<sub>n</sub>ᵀ<span class="equation-number">(1)</span></div></div>
+  <p>相机把三维点变换到视图坐标，再用局部投影 Jacobian J 将协方差近似为二维椭圆。落在像素 x 上、按从前到后排序的高斯，通过颜色 c<sub>n</sub>(d) 与有效 alpha 合成最终 RGB：</p>
+  <div class="math-scroll"><div class="math">C(x)=Σ<sub>n</sub>c<sub>n</sub>(d)·a<sub>n</sub>(x)·Π<sub>j&lt;n</sub>[1−a<sub>j</sub>(x)] + T<sub>final</sub>·bg<span class="equation-number">(2)</span></div></div>
+  <p>a<sub>n</sub>由二维高斯求值与 ô<sub>n</sub>相乘得到；连乘项是此前高斯留下的透射率，bg 为背景颜色。由此可以准确理解 mask：把 ô<sub>n</sub>置零确实让该点不贡献颜色；把 ŝ<sub>n</sub>置零又让它在空间上退化为零体积，配合渲染器的半径/透明度条件避免“零尺度却仍像无限尖峰”的伪影。源码没有发明另一套体积渲染公式，压缩后的属性仍进入 <code>GaussianRasterizer</code>。</p>
+  <p>原 3DGS 用 COLMAP 等 Structure-from-Motion（SfM）稀疏点初始化中心；相邻点距离决定初始 log-scale，四元数初始化为 [1,0,0,0]，不透明度 sigmoid 后为 0.1。C3DGS 在此基础上多一个 <code>_mask</code>，初值全 1，故 σ(m)≈0.731，显著高于阈值 0.01。若初始化成 0，σ(m)=0.5 虽仍保留，但 mask loss 对每点产生的推动力不同；复现时不应随意更换初值。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/maincold2/Compact-3DGS/blob/c5d761fe30d306627a8a432204e8309bd0456732/scene/gaussian_model.py#L156-L178">scene/gaussian_model.py:156–178</a> · 初始化与新增 mask</span><pre><code>dist2 = torch.clamp_min(distCUDA2(points), 0.0000001)
+scales = torch.log(torch.sqrt(dist2))[..., None].repeat(1, 3)
+rots = torch.zeros((points.shape[0], 4), device="cuda")
+rots[:, 0] = 1
+opacities = inverse_sigmoid(0.1 * torch.ones((points.shape[0], 1))).cuda()
+self._xyz = nn.Parameter(points.requires_grad_(True))
+self._scaling = nn.Parameter(scales.requires_grad_(True))
+self._rotation = nn.Parameter(rots.requires_grad_(True))
+self._opacity = nn.Parameter(opacities.requires_grad_(True))
+self._mask = nn.Parameter(torch.ones((points.shape[0], 1), device="cuda"))</code></pre></div>
+</section>
+
+<section class="doc-block" id="architecture-and-tensors">
+  <h2>3. 总体架构与张量合同：哪些量随视角变化，哪些量可共享</h2>
+  <p>训练时，一个批次是一台随机训练相机，不是 B 张相机组成的大 batch。N 个高斯的属性先经过 mask/R-VQ/颜色场，再交给同一套 CUDA 光栅化器，输出 [3,H,W]。位置只用于颜色网格时经过 <code>clone().detach()</code>，因此颜色场的梯度不会另开一条支路直接更新中心；中心仍通过投影光栅化正常学习。这个细节对理解端到端训练很重要：端到端不意味着每条数学路径都对所有参数有梯度。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>对象</th><th>训练输入/中间形状</th><th>参数化或计算</th><th>推理持久化/缓存语义</th></tr></thead><tbody>
+    <tr><td>中心 p / <code>_xyz</code></td><td>[N,3]</td><td>世界坐标，直接优化</td><td>float16 保存；加载回 float32</td></tr>
+    <tr><td>尺度 s</td><td>[N,3]</td><td>exp(log s)；R-VQ 前向后再乘 M</td><td>六级索引 [N,6] + 共享码本</td></tr>
+    <tr><td>旋转 q</td><td>[N,4]</td><td>normalize 后量化</td><td>六级索引 [N,6] + 独立共享码本</td></tr>
+    <tr><td>不透明度 o</td><td>[N,1]</td><td>sigmoid(logit o)，再乘 M</td><td>Ours 半精度；PP 为 8bit+Huffman</td></tr>
+    <tr><td>掩码 logit m</td><td>[N,1]</td><td>σ(m)，STE 二值化为 M[N,1]</td><td>物理删除点后不导出</td></tr>
+    <tr><td>收缩位置</td><td>[N,3] → [N,3]</td><td>单位球外压缩；再映射到 [0,1]</td><td>由 p 重算，不需另存</td></tr>
+    <tr><td>哈希特征 F</td><td>[N,32]</td><td>16 分辨率层，每层 2 通道</td><td><code>_feature</code> 一次性缓存</td></tr>
+    <tr><td>观察方向 d</td><td>[N,3]</td><td>(p−camera_center)/||·||₂</td><td>随每帧相机改变，不能全局缓存</td></tr>
+    <tr><td>方向 SH 编码</td><td>[N,16]</td><td>官方 tiny-cuda-nn degree=3</td><td>每帧重算</td></tr>
+    <tr><td>颜色 MLP 输出</td><td>concat [N,48] → [N,3]</td><td>2 隐层、64 通道、ReLU、输出无激活</td><td>unsqueeze 成 [N,1,3] 送 rasterizer</td></tr>
+    <tr><td>图像 Î 与 GT</td><td>各 [3,H,W]</td><td>可微光栅化与真实训练视图</td><td>推理只生成 Î</td></tr>
+  </tbody></table></div>
+  <p>以 N=1,000,000、H=W=800 为例，一次渲染输出有 3×800×800=1,920,000 个标量；颜色分支的拼接输入为 [1,000,000,48]，而不是 [48,H,W]。每个三维点计算一次颜色，随后被多个像素共享其 splat 足迹，这才是与“每像素跑一次神经场”的本质区别。预计算缓存则含 32,000,000 个标量：若 float32 约 128MB，若 half 约 64MB；这是按形状的算术推演，不是论文报告的显存实测。实际分配、对齐、临时 buffer 和光栅化 tile 都需另外计入。</p>
+  <div class="table-scroll diagram-frame"><svg class="figure-svg" viewBox="0 0 1200 410" role="img" aria-label="C3DGS 三路压缩后进入同一光栅化器"><title>C3DGS 三个压缩分支</title><desc>mask 同时控制尺度和不透明度，R-VQ 共享几何，哈希网格和 MLP 共享颜色，输出三通道图像。</desc><defs><style>.h{font:600 17px Arial,'Microsoft YaHei',sans-serif;fill:#20364a}.s{font:14px Arial,'Microsoft YaHei',sans-serif;fill:#4b6173}.w{fill:none;stroke:#657c91;stroke-width:2}</style></defs>
+    <rect x="20" y="35" width="230" height="128" rx="12" fill="#f4f0ff" stroke="#7964ad"/><text x="135" y="67" text-anchor="middle" class="h">N 个可优化高斯</text><text x="135" y="95" text-anchor="middle" class="s">p[N,3]、s[N,3]、q[N,4]</text><text x="135" y="120" text-anchor="middle" class="s">o[N,1]、m[N,1]</text><text x="135" y="145" text-anchor="middle" class="s">N 随增密与剪枝改变</text>
+    <rect x="315" y="20" width="254" height="102" rx="12" fill="#fff5e9" stroke="#c4712d"/><text x="442" y="51" text-anchor="middle" class="h">STE 学习掩码 M[N,1]</text><text x="442" y="79" text-anchor="middle" class="s">ŝ=M·s；ô=M·o</text><text x="442" y="104" text-anchor="middle" class="s">物理删除后不保存 m</text>
+    <rect x="315" y="153" width="254" height="102" rx="12" fill="#eef5ff" stroke="#337caf"/><text x="442" y="184" text-anchor="middle" class="h">几何 R-VQ</text><text x="442" y="212" text-anchor="middle" class="s">s:3 维，q:4 维；L=6,C=64</text><text x="442" y="238" text-anchor="middle" class="s">每点只存 6 个索引/属性</text>
+    <rect x="315" y="286" width="254" height="102" rx="12" fill="#eefaf6" stroke="#16876a"/><text x="442" y="317" text-anchor="middle" class="h">哈希颜色场 + 小 MLP</text><text x="442" y="345" text-anchor="middle" class="s">p→32 维；d→16 维</text><text x="442" y="371" text-anchor="middle" class="s">[N,48]→[N,3]</text>
+    <path d="M250 99H315M250 99H282V204H315M250 99H282V337H315" class="w"/>
+    <rect x="650" y="105" width="226" height="151" rx="12" fill="#fff5e9" stroke="#c4712d"/><text x="763" y="140" text-anchor="middle" class="h">可微高斯光栅化</text><text x="763" y="170" text-anchor="middle" class="s">投影、tile、深度排序</text><text x="763" y="197" text-anchor="middle" class="s">alpha 混合</text><text x="763" y="225" text-anchor="middle" class="s">输出 Î[3,H,W]</text>
+    <path d="M569 71H615V180H650M569 204H650M569 337H615V180" class="w"/>
+    <rect x="952" y="105" width="226" height="151" rx="12" fill="#f4f0ff" stroke="#7964ad"/><text x="1065" y="140" text-anchor="middle" class="h">训练闭环</text><text x="1065" y="170" text-anchor="middle" class="s">0.8L1+0.2(1−SSIM)</text><text x="1065" y="197" text-anchor="middle" class="s">+λm mean σ(m)</text><text x="1065" y="225" text-anchor="middle" class="s">梯度回传到高斯与颜色场</text><path d="M876 180H952" class="w"/>
+    <text x="600" y="398" text-anchor="middle" class="s">独立且更完整的原创 SVG：parallel_diagrams/compact-3dgs.html；此图为正文简化版。</text>
+  </svg></div>
+</section>
+
+<section class="doc-block" id="mask-derivation">
+  <h2>4. 学习式体积掩码：STE 怎样让不可导的删点决策可训练</h2>
+  <p>直接定义 M=1[σ(m)&gt;ε] 会遇到两个问题：指示函数几乎处处导数为零，阈值处又不可导；只根据初始透明度硬删也无法在训练过程中恢复误删点。论文引入直通估计器（straight-through estimator，STE）：前向使用真正的二值选择，反向把 M 对 m 的局部导数近似为 sigmoid 的导数。式中 sg 是 stop-gradient，ε 是阈值，官方实现取 0.01。</p>
+  <div class="math-scroll"><div class="math">a<sub>n</sub>=σ(m<sub>n</sub>)，M<sub>n</sub>=sg(1[a<sub>n</sub>&gt;ε]−a<sub>n</sub>)+a<sub>n</sub><br>ŝ<sub>n</sub>=M<sub>n</sub>s<sub>n</sub>，ô<sub>n</sub>=M<sub>n</sub>o<sub>n</sub><span class="equation-number">(3)</span></div></div>
+  <p>为什么这个式子前向恰好是 0/1？sg(x) 的数值等于 x，但梯度为零。因此 a≤ε 时，数值为 sg(0−a)+a=0；a&gt;ε 时为 sg(1−a)+a=1。反向时把被 sg 包围的部分视为常数，得到 ∂M/∂m≈σ′(m)=a(1−a)。这不是二值函数的严格导数，而是有意选择的梯度替代。它让“本训练视图需要该点”的渲染损失能提高 m，同时稀疏损失又推动 m 下降。</p>
+  <p>仅 shrink opacity 会让小而透明的点在某些视角仍可能留下痕迹，仅把 scale 乘零又没有直接控制透明度；论文同时将同一 M 作用于二者，所以称为 volume-based masking，而不是普通的 opacity threshold。注意它不是用三维体积 V=4πs₁s₂s₂/3 直接构造 mask，也没有在 mask logit 中输入体积；<strong>“基于体积”指二值掩码作用在决定体积的 scale 上，同时作用在 opacity 上。</strong>这一点很容易被标题式摘要写错。</p>
+  <p>稀疏损失为平均保留概率：</p>
+  <div class="math-scroll"><div class="math">L<sub>m</sub>=(1/N)Σ<sub>n=1</sub><sup>N</sup>σ(m<sub>n</sub>)，∂(λ<sub>m</sub>L<sub>m</sub>)/∂m<sub>n</sub>=λ<sub>m</sub>a<sub>n</sub>(1−a<sub>n</sub>)/N<span class="equation-number">(4)</span></div></div>
+  <p>它衡量的是 soft mask 均值，不是实际 0/1 码率，也不含熵模型。mask 初始 a≈0.731 时，单点梯度含 0.731×0.269≈0.197；随 a 接近 0，梯度也会变小。增大 λm 会强化删除倾向，但 N 增密时平均值的分母随之改变，不能把它理解为每个点固定 L0 预算。真实结果是 learned pruning 与渲染目标之间的折中。</p>
+  <p>数值例：m=logit(0.005)≈−5.293，故前向 M=0，尺度和不透明度都变零；m=0 时 a=0.5，前向 M=1。对第一点，若仅看渲染损失得到 ∂L/∂M=2，STE 给出的梯度约为 2×0.005×0.995≈0.00995；再叠加负向稀疏梯度。这里只是局部导数演算，不表示一步就能跨过阈值，更不保证可恢复已经物理删除的点。</p>
+</section>
+
+<section class="doc-block" id="mask-source-and-schedule">
+  <h2>5. 官方 mask 调用链：前向软梯度、周期性硬删除与优化器同步</h2>
+  <p>文件 → 函数 → 入口的完整链路是：<code>train.py:training</code> 每个 iteration 调 <code>gaussian_renderer.render(..., itr=iteration)</code>；后者构造 <code>mask=((sigmoid(_mask)&gt;0.01).float()−sigmoid(_mask)).detach()+sigmoid(_mask)</code>，再将有效尺度/不透明度交给 <code>GaussianRasterizer</code>。这正是论文式(3)，并不是 Gumbel 采样或随机 drop。训练期间的验证调用若沿用默认 <code>itr=-1</code>，会进入另一条已量化的推理路径，下文单列讨论。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/maincold2/Compact-3DGS/blob/c5d761fe30d306627a8a432204e8309bd0456732/gaussian_renderer/__init__.py#L57-L94">gaussian_renderer/__init__.py:57–94</a> · 训练与 R-VQ 分叉</span><pre><code>mask = ((torch.sigmoid(pc._mask) &gt; 0.01).float()
+        - torch.sigmoid(pc._mask)).detach() + torch.sigmoid(pc._mask)
+if rvq_iter:
+    scales = pc.vq_scale(pc.get_scaling.unsqueeze(0))[0]
+    rotations = pc.vq_rot(pc.get_rotation.unsqueeze(0))[0]
+    scales = scales.squeeze() * mask
+    rotations = rotations.squeeze()
+    opacity = pc.get_opacity * mask
+else:
+    scales = pc.get_scaling * mask
+    rotations = pc.get_rotation
+    opacity = pc.get_opacity * mask
+rendered_image, radii = rasterizer(
+    means3D=means3D.float(), means2D=means2D, shs=shs.float(),
+    colors_precomp=None, opacities=opacity,
+    scales=scales, rotations=rotations, cov3D_precomp=None)</code></pre></div>
+  <p>论文说“每次 densification 删除，且后续持续 mask”，官方时序更具体：默认第 500–15000 步之间每 100 步 <code>densify_and_prune</code>；prune mask 是 σ(m)≤0.01、o&lt;0.005，以及可选过大屏幕/世界尺度点的并集。15000 步后不再 densify，但每 1000 步 <code>mask_prune</code>，最后 <code>final_prune</code> 再清一次。并不是每个 iteration 都改变张量行数，这避免频繁重建优化器。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/maincold2/Compact-3DGS/blob/c5d761fe30d306627a8a432204e8309bd0456732/scene/gaussian_model.py#L418-L431">scene/gaussian_model.py:418–431</a> 与 <a class="file-ref" href="https://github.com/maincold2/Compact-3DGS/blob/c5d761fe30d306627a8a432204e8309bd0456732/train.py#L118-L140">train.py:118–140</a> · 删除不是只改 render mask</span><pre><code>def prune_points(self, mask):
+    valid_points_mask = ~mask
+    optimizable_tensors = self._prune_optimizer(valid_points_mask)
+    self._xyz = optimizable_tensors["xyz"]
+    self._opacity = optimizable_tensors["opacity"]
+    self._scaling = optimizable_tensors["scaling"]
+    self._rotation = optimizable_tensors["rotation"]
+    self._mask = optimizable_tensors["mask"]
+    self.xyz_gradient_accum = self.xyz_gradient_accum[valid_points_mask]
+    self.denom = self.denom[valid_points_mask]
+    self.max_radii2D = self.max_radii2D[valid_points_mask]
+
+# 15000 步之后仍执行：
+if iteration % opt.mask_prune_iter == 0:
+    gaussians.mask_prune()</code></pre></div>
+  <p><code>_prune_optimizer</code> 对 Adam 的 exp_avg 与 exp_avg_sq 使用同一布尔索引，再替换 nn.Parameter；densify 时 clone/split 也复制新点的 mask，并把新增 Adam 动量置零。若只筛 _xyz 而忘记 mask 或 optimizer state，下一次渲染的形状就会错位，或动量对应到别的点。这是复现学习式 prune 时最重要的数据结构不变量之一。</p>
+  <p>论文附录 Bonsai 消融显示：只控制 opacity 在 λm=0.0005 时剩 311,786 点、PSNR 31.50；λm=0.0001 时剩 629,837 点、PSNR 31.86。只控制 scale 时分别剩 508,762 点、PSNR 31.89 与 596,449 点、PSNR 31.97；二者联合为 601,048 点、PSNR 32.08。它们不是相同 N 下的严格 iso-count 对比，却支持“联合 mask 更有效”的作者结论；不能把不同点数下的 PSNR 简单相减当作纯粹模块收益。</p>
+</section>
+
+<section class="doc-block" id="rvq-derivation">
+  <h2>6. 几何码本与参数共享：R-VQ 为何不是一张普通查找表</h2>
+  <p>朴素 VQ 把每个 D 维几何向量分配给最近码字。若希望表达 K 种组合，单级码本需 K 个码字；R-VQ 将误差分层，每级只存 C 个码字，并把各级所选向量相加。尺度和旋转分别训练码本，二者不共享同一组数值：scale 的 D=3，rotation 的 D=4，默认级数 L=6、每级 C=64。</p>
+  <div class="math-scroll"><div class="math">r̂<sub>n</sub><sup>0</sup>=0，e<sub>n</sub><sup>l</sup>=r<sub>n</sub>−r̂<sub>n</sub><sup>l−1</sup><br>i<sub>n</sub><sup>l</sup>=argmin<sub>k∈{0,…,C−1}</sub>||Z<sup>l</sup>[k]−e<sub>n</sub><sup>l</sup>||₂²<br>r̂<sub>n</sub><sup>l</sup>=Σ<sub>k=1</sub><sup>l</sup>Z<sup>k</sup>[i<sub>n</sub><sup>k</sup>]<span class="equation-number">(5)</span></div></div>
+  <p>以旋转 r∈R<sup>N×4</sup> 为例，第 l 个码本 Z<sup>l</sup>∈R<sup>C×4</sup>，索引 i<sup>l</sup>∈{0,…,C−1}<sup>N</sup>，最终 r̂∈R<sup>N×4</sup>。尺度 s 同样在 mask 之前做 R-VQ；渲染顺序是 exp 得到正尺度 → R-VQ 近似 → mask 乘零。旋转则先归一化再量化；R-VQ 输出并没有再显式 normalize 才传给 rasterizer。量化后四元数长度可能偏离 1，不能假设输出严格落在单位四元数流形上。</p>
+  <p><strong>两级数值例：</strong>设某点旋转输入 r=[0.92,0.12,−0.08,0.03]，第一级选择 Z¹[i¹]=[0.9,0.1,0,0]，残差 e²=[0.02,0.02,−0.08,0.03]；第二级选 Z²[i²]=[0.01,0.03,−0.07,0.02]，所以 r̂²=[0.91,0.13,−0.07,0.02]。下一级量化的是 r−r̂²=[0.01,−0.01,−0.01,0.01]，不是重新对原始 r 找最近码字。六级结果全部相加，文件只保留每层索引。</p>
+  <p>论文的码本目标以旋转为例：</p>
+  <div class="math-scroll"><div class="math">L<sub>r</sub>=(1/(NC))Σ<sub>k=1</sub><sup>L</sup>Σ<sub>n=1</sub><sup>N</sup>||sg[r<sub>n</sub>−r̂<sub>n</sub><sup>k−1</sup>]−Z<sup>k</sup>[i<sub>n</sub><sup>k</sup>]||₂²<span class="equation-number">(6)</span></div></div>
+  <p>sg 阻止码字损失直接拉扯输入几何，码字向当前残差靠拢。论文写成 1/(NC)，而双重求和的上标是 L、N；从量纲和常见归一化看，分母是否应为 NL 需要谨慎对待，本文不擅自“修正原文”。代码侧则应读实际包：固定环境使用 <code>learnable_codebook=True</code>、<code>ema_update=False</code>、<code>kmeans_init=True</code>、<code>kmeans_iters=1</code>，每级有独立 Adam(lr=1e−4) 的就地更新器。</p>
+  <div class="code-block"><span class="code-label">官方配置源码节选 · <a class="file-ref" href="https://github.com/maincold2/Compact-3DGS/blob/c5d761fe30d306627a8a432204e8309bd0456732/scene/gaussian_model.py#L69-L72">scene/gaussian_model.py:69–72</a> · 两套独立 R-VQ</span><pre><code>self.vq_scale = ResidualVQ(
+    dim=3, codebook_size=model.rvq_size, num_quantizers=model.rvq_num,
+    commitment_weight=0., kmeans_init=True, kmeans_iters=1,
+    ema_update=False, learnable_codebook=True,
+    in_place_codebook_optimizer=lambda *args, **kwargs:
+        torch.optim.Adam(*args, **kwargs, lr=0.0001)).cuda()
+self.vq_rot = ResidualVQ(
+    dim=4, codebook_size=model.rvq_size, num_quantizers=model.rvq_num,
+    commitment_weight=0., kmeans_init=True, kmeans_iters=1,
+    ema_update=False, learnable_codebook=True,
+    in_place_codebook_optimizer=lambda *args, **kwargs:
+        torch.optim.Adam(*args, **kwargs, lr=0.0001)).cuda()</code></pre></div>
+</section>
+
+<section class="doc-block" id="rvq-source-and-bits">
+  <h2>7. R-VQ 真实调用与位预算：码本损失藏在哪里，省了多少位</h2>
+  <p>官方在 iteration≤29000 时不量化，>29000 才启用 R-VQ，对应 30000 总步数的最后 1000 步。首次调用各层用当前残差执行一次 K-means 初始化。官方历史里 2024-04-11 的提交 <a href="https://github.com/maincold2/Compact-3DGS/commit/f47d1d545d9d8abbe18d451b6aa40955d621fe8b">f47d1d5 “Fix vqloss bug”</a> 删除了主训练循环里显式相加的 vqloss，改用包内就地 Adam；因此固定版本不能按论文总式简单寻找一个 <code>loss += Lr + Ls</code>。</p>
+  <p>为把这条隐式路径读实，本文还检查了 <a href="https://pypi.org/project/vector-quantize-pytorch/1.8.1/">vector-quantize-pytorch 1.8.1</a> 的发布 wheel：<code>ResidualVQ.forward</code> 每层量化后用 <code>residual = residual − quantized.detach()</code> 更新残差；<code>VectorQuantize.forward</code> 对码字与 detach 输入计算 MSE，调用内部 <code>loss.backward(); optimizer.step()</code>，然后重新量化。之后 <code>quantize = x + (quantize − x).detach()</code> 给输入提供直通梯度。这里不是作者仓库自写函数，故单独标为依赖实现。</p>
+  <div class="code-block"><span class="code-label">官方锁定依赖的源码节选 · vector_quantize_pytorch/residual_vq.py 与 vector_quantize_pytorch.py · PyPI 1.8.1 · 非 C3DGS 作者自写</span><pre><code># ResidualVQ.forward：残差不能保留量化输出的梯度
+quantized, *rest = layer(residual)
+residual = residual - quantized.detach()
+quantized_out = quantized_out + quantized
+
+# VectorQuantize.forward：内部更新码本，再给主渲染损失做 STE
+loss = F.mse_loss(quantize, x.detach())
+loss.backward()
+self.in_place_codebook_optimizer.step()
+self.in_place_codebook_optimizer.zero_grad()
+quantize, embed_ind, distances = self._codebook(x)  # 用新码本重算
+if self.training:
+    quantize = x + (quantize - x).detach()</code></pre></div>
+  <p>每条几何属性的原始 float32 需要 32DN bit。R-VQ 索引需要 NL log₂C bit，码本另需 LCD·32 bit；默认 log₂64=6，因此每个尺度或旋转的索引均为 36N bit=4.5N bytes。两个属性合计 72N bit=9N bytes。以 N=1,000,000 为例，索引约 9MB（十进制），码本为 6×64×(3+4)×32 bit=86,016 bit≈0.010752MB。相比之下，未压缩 float32 的 scale+rotation 为 7N×4=28MB。索引位打包与码本常数都计入后才约 9.01MB；这不是 Huffman 后的结果。</p>
+  <p>论文表 5 的 Mip-NeRF 360 平均分解中，Ours 的 position=8.3MB、opacity=2.8MB、scale=6.3MB、rotation=6.3MB、hash=25.2MB、MLP=0.016MB，总 48.8MB。加 PP 后 opacity=1.2MB、scale=5.9MB、rotation=6.2MB、hash=7.4MB，MLP 仍 0.016MB，总 29.1MB。可见：<strong>R-VQ 并未把几何变成零成本，颜色 hash 反而成为默认模型最大项；后处理的主要额外收益来自 hash 剪枝和熵编码。</strong>表中的 scale/rotation 是实测作者估算，不等于上面 N=1M 的演示值。</p>
+  <p>设计替代也很清楚。单级 VQ 若想达到 64⁶ 的理论组合数，不可能直接建表；R-VQ 用 6×64 个码字换取受限的加性组合空间，但不保证任意向量都能低误差分解。K-means 一次性拟合虽快，却未必与最终 RGB 目标一致，因此保留最后 1000 步可学习微调。共享码本表达的是“全场景重复形状”，不是“邻居一定相似”；论文附录明确用这一区别解释为什么几何用 VQ、颜色用空间神经场。</p>
+</section>
+
+<section class="doc-block" id="color-derivation">
+  <h2>8. 紧凑视角相关颜色：为什么用位置网格，而不是把 SH 再做一次量化</h2>
+  <p>颜色既随空间位置变化，也随观察方向变化。若仅用一个全局 MLP，容量与收敛可能不足；若保留每点 SH，则每点 48 个高阶系数占据原 59 参数的大部分。作者选择 Instant-NGP 式多分辨率哈希网格：位置查询局部空间特征，再与方向编码一起通过小 MLP，让大量高斯共享网格与 MLP 参数。空间相邻点可复用相似特征，但视角效果仍由逐点方向分支控制。</p>
+  <div class="math-scroll"><div class="math">c<sub>n</sub>(d)=f(contract(p<sub>n</sub>),d;θ)<br>contract(p)=p，若 ||p||≤1；否则 (2−1/||p||)·p/||p||<span class="equation-number">(7)</span></div></div>
+  <p>这个收缩来自 mip-NeRF 360 的有界化思想。单位球内不变；球外方向不变，半径 ρ 映射为 2−1/ρ。因此 ρ=1 时映射到 1，ρ=2 时为 1.5，ρ→∞ 时趋近 2。它把无限远处压入有限壳层，避免哈希网格需要覆盖无界坐标；固定代码假设 L2 范数且原点为零。注意这不是可学习的场景归一化；官方函数虽然暴露 <code>ord</code> 参数，默认 ord=2，且调用时没有从场景数据自动学习 AABB，而是固定 [-1,1]³。</p>
+  <p>官方 <code>contract_to_unisphere</code> 先将坐标从 AABB 映射到 [-1,1]，收缩后再执行 <code>x/4+0.5</code>，把理论 [-2,2]³ 映入 [0,1]³。举例 p=[2,0,0]，ρ=2，收缩为 [1.5,0,0]，最终 tiny-cuda-nn 输入为 [0.875,0.5,0.5]。p=[0.5,0,0] 不变，再映射为 [0.625,0.5,0.5]。若忘记最后一次 /4+0.5，哈希输入范围和训练记录会不一致。</p>
+  <p>方向不是论文式子里抽象的 d 直接喂 MLP，而是官方代码的 SH degree=3 编码，输出 16 维；哈希网格 16 层×2 通道输出 32 维，concat 后 48 维。MLP 有两个 64 通道隐层，ReLU，三通道输出且无激活。论文说使用零阶 SH 分量再转换 RGB 比直接表示 RGB 略好；代码把输出 <code>unsqueeze(1)</code> 成 [N,1,3]，rasterizer 的 active_sh_degree=0。零阶 SH 与 RGB 的常量变换由底层 3DGS 路径承担，不应画成普通 sigmoid RGB head。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/maincold2/Compact-3DGS/blob/c5d761fe30d306627a8a432204e8309bd0456732/scene/gaussian_model.py#L73-L101">scene/gaussian_model.py:73–101</a> · 真正的网络配置</span><pre><code>self.recolor = tcnn.Encoding(n_input_dims=3, encoding_config={
+    "otype": "HashGrid", "n_levels": 16,
+    "n_features_per_level": 2,
+    "log2_hashmap_size": model.max_hashmap,
+    "base_resolution": 16, "per_level_scale": 1.447})
+self.direction_encoding = tcnn.Encoding(n_input_dims=3, encoding_config={
+    "otype": "SphericalHarmonics", "degree": 3})
+self.mlp_head = tcnn.Network(
+    n_input_dims=self.direction_encoding.n_output_dims + self.recolor.n_output_dims,
+    n_output_dims=3,
+    network_config={"otype": "FullyFusedMLP", "activation": "ReLU",
+                    "output_activation": "None",
+                    "n_neurons": 64, "n_hidden_layers": 2})</code></pre></div>
+</section>
+
+<section class="doc-block" id="color-source-and-cache">
+  <h2>9. 颜色前向与快速推理：缓存视角无关项，不要每帧重跑哈希网格</h2>
+  <p>训练渲染先计算 d=(p−t)/||p−t||，其中 t 是当前相机中心；随后 <code>cat([recolor(contract(p.detach())), direction_encoding(d)])</code> 进入 MLP。位置的 detach 使 hash/MLP 的渲染梯度只更新网络参数，而 p 仍从光栅化位置梯度学习。方向分支没有 detach，理论上 d 对 p 的导数也可从 MLP 路径回传；这与位置查询路径被截断是两件事。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/maincold2/Compact-3DGS/blob/c5d761fe30d306627a8a432204e8309bd0456732/gaussian_renderer/__init__.py#L62-L83">gaussian_renderer/__init__.py:62–83</a> 与 <a class="file-ref" href="https://github.com/maincold2/Compact-3DGS/blob/c5d761fe30d306627a8a432204e8309bd0456732/scene/gaussian_model.py#L604-L636">gaussian_model.py:604–636</a> · 缓存键与归一化方向</span><pre><code># 推理：pc._feature 已缓存，只重算方向部分
+dir_pp = means3D - viewpoint_camera.camera_center.repeat(means3D.shape[0], 1)
+dir_pp = dir_pp / dir_pp.norm(dim=1, keepdim=True)
+shs = pc.mlp_head(torch.cat([
+    pc._feature, pc.direction_encoding(dir_pp)], dim=-1)).unsqueeze(1)
+
+# 一次性 precompute：位置与 hash 均不依赖当前视角
+xyz = self.contract_to_unisphere(
+    self.get_xyz.half(), torch.tensor([-1.,-1.,-1., 1.,1.,1.]).cuda())
+self._feature = self.recolor(xyz)  # [N,32]
+
+# contract_to_unisphere 返回前：球外收缩后映射到 [0,1] 输入域
+x[mask] = (2 - 1 / mag[mask]) * (x[mask] / mag[mask])
+return x / 4 + 0.5</code></pre></div>
+  <p>附录第 7 节把快速推理解释为三点：点更少，光栅化工作更少；哈希特征与视角无关，可以预先计算；R-VQ 最近码字搜索可在测试前替换为索引读取。固定代码确实在 <code>render.py:render_sets</code> 里加载模型后调用 <code>gaussians.precompute()</code>，训练结束 final_prune 后也会 precompute。推理入口 <code>render</code> 使用默认 itr=−1，直接使用 _scaling/_rotation/_opacity 与 _feature；不再调用 <code>vq_scale(...)</code> 搜索。</p>
+  <p>但“precompute 后仍读取索引”与“已展开为几何张量”须按路径区别。<code>load_model</code> 在 NPZ 加载时用 <code>get_codes_from_indices</code>、对 L 维求和，再赋给 _scaling/_rotation，已经展开；<code>final_prune</code> 也把量化后的 _scaling/_rotation 写回。因此固定代码每帧没有 argmin，也不需要每帧 gather。压缩文件中的索引是存储格式，不是每次渲染必须保留的唯一运行时格式。</p>
+  <p>缓存本身有成本：F[N,32] 会随 N 线性增加，若部署目标追求最低常驻显存，可以每帧重算 hash，以时间换空间。原始 SIBR viewer 不支持这个神经颜色路径。官方 README 给出的临时办法是只用 mask+geometry codebook 绕过颜色场，或训练不输入方向的神经场来生成 SH 后保存 PLY；两者都可能降低质量，不能把普通 PLY 查看器显示成功当作完整 C3DGS 已兼容。</p>
+</section>
+
+<section class="doc-block" id="training-loss-and-loop">
+  <h2>10. 完整训练算法：三种学习时钟与两/三类优化器</h2>
+  <p>训练数据为 Mip-NeRF 360、Tanks&amp;Temples、Deep Blending 的真实场景和 NeRF-Synthetic 的合成场景。真实场景从 COLMAP 稀疏点与相机开始；合成数据通过 transforms_train.json 读入。默认 30000 步，每步随机取一台训练相机，用对应 [3,H,W] GT 监督。渲染损失是 L1 与 SSIM 的加权和：</p>
+  <div class="math-scroll"><div class="math">L<sub>ren</sub>=(1−λ<sub>d</sub>)||Î−I||₁+λ<sub>d</sub>(1−SSIM(Î,I))，官方 λ<sub>d</sub>=0.2<br>L=L<sub>ren</sub>+λ<sub>m</sub>L<sub>m</sub>+L<sub>r</sub>+L<sub>s</sub>（论文式 9）<span class="equation-number">(8)</span></div></div>
+  <p>论文在前 29000 步把 Lr、Ls 置零，最后 1000 步开启 R-VQ；固定代码主循环直接相加的是 Lren+λm mean σ(m)，码本 MSE 在依赖模块内反传。两类机制共同构成实际训练：主 Adam 更新 xyz/opacity/scaling/rotation/mask，<code>optimizer_net</code> 更新 recolor+mlp_head，R-VQ 每层的 in-place Adam 更新 codebook。主 xyz 学习率按场景范围缩放并指数衰减；网络学习率先 100 步线性 warmup（start_factor=0.01），再在里程碑乘 0.33。</p>
+  <p>真实场景默认 max_hashmap=19（即每层哈希表大小上界 2¹⁹）、λm=5e−4，mask/net lr=1e−2，net 在 5K/15K/25K 衰减。合成场景 max_hashmap=16、λm=4e−3、mask/net lr=1e−3，只在 25K 衰减。论文补充中真实场景合成差异很明确；README 的 λm 默认说明却误写 0.01，应以 <code>arguments/__init__.py</code> 的 0.0005 和论文为准。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/maincold2/Compact-3DGS/blob/c5d761fe30d306627a8a432204e8309bd0456732/train.py#L75-L93">train.py:75–93</a> 与 <a class="file-ref" href="https://github.com/maincold2/Compact-3DGS/blob/c5d761fe30d306627a8a432204e8309bd0456732/scene/gaussian_model.py#L191-L212">gaussian_model.py:191–212</a> · 主损失和优化器边界</span><pre><code>viewpoint_cam = viewpoint_stack.pop(randint(0, len(viewpoint_stack)-1))
+render_pkg = render(viewpoint_cam, gaussians, pipe, background,
+                    itr=iteration, rvq_iter=(iteration &gt; opt.rvq_iter))
+Ll1 = l1_loss(image, viewpoint_cam.original_image.cuda())
+loss = ((1.0 - opt.lambda_dssim) * Ll1
+        + opt.lambda_dssim * (1.0 - ssim(image, gt_image))
+        + opt.lambda_mask * torch.mean(torch.sigmoid(gaussians._mask)))
+loss.backward()
+
+# 主 Adam 不含 hash/MLP/codebook；网络单独更新
+self.optimizer = torch.optim.Adam([
+    {"params":[self._xyz], "lr":xyz_lr, "name":"xyz"},
+    {"params":[self._opacity], "lr":opt.opacity_lr, "name":"opacity"},
+    {"params":[self._scaling], "lr":opt.scaling_lr, "name":"scaling"},
+    {"params":[self._rotation], "lr":opt.rotation_lr, "name":"rotation"},
+    {"params":[self._mask], "lr":opt.mask_lr, "name":"mask"}], lr=0.0)
+self.optimizer_net = torch.optim.Adam(hash_and_mlp_params, lr=opt.net_lr)</code></pre></div>
+  <p>完整算法顺序是：初始化共享网络/码本与 SfM 高斯 → 随机相机 → 用当前 mask（及最后 1K 的 R-VQ）生成属性 → 哈希位置+方向 MLP 生成颜色 → 光栅化 → 主损失 backward；先由 R-VQ 内部优化器更新码本，再主/网络优化器 step → 周期性 densify/prune、透明度 reset 和网络 lr scheduler → 最终 mask 物理删除、几何量化索引化、位置/不透明度半精度化、可选 PP → 缓存颜色特征。注意官方代码的 optimizer step 位于 densify/prune 之后，改变优化器张量再更新，不是先 step 再剪枝。</p>
+  <div class="doc-note"><p><strong>没有蒸馏教师、没有 GAN、没有可学习熵模型。</strong>位置、尺度、旋转、不透明度、mask、hash 和 MLP 都由当前场景光度监督训练；K-means 是码本初始化而非外部教师。后处理 Huffman 编码依据符号频率构建，不是端到端学习码率—失真拉格朗日目标。论文中的 rate-distortion 曲线是扫 λm、hashmap 上限、R-VQ 级数得到，不是一个网络直接输出连续码率条件。</p></div>
+</section>
+
+<section class="doc-block" id="inference-and-serialization">
+  <h2>11. 推理、NPZ 与后处理：文件格式不等于 PLY 点云</h2>
+  <p>官方 README 的复现命令是：真实场景 <code>python train.py -s &lt;COLMAP目录&gt; --eval</code>；合成场景额外传 <code>--max_hashmap 16 --lambda_mask 4e-3 --mask_lr 1e-3 --net_lr 1e-3 --net_lr_step 25000</code>。评估是 <code>python render.py -m &lt;模型目录&gt; --max_hashmap &lt;训练值&gt;</code>，再用 <code>metrics.py</code>。要保存能反映实际存储的文件，应加 <code>--store_npz</code>，配合 <code>--comp</code> 得到 point_cloud_pp.npz；默认 PLY+PTH 并不保存 R-VQ 索引，不能拿它代表论文的压缩大小。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/maincold2/Compact-3DGS/blob/c5d761fe30d306627a8a432204e8309bd0456732/scene/gaussian_model.py#L252-L290">scene/gaussian_model.py:252–290</a> · 默认 NPZ 与 PP NPZ 的内容</span><pre><code># Ours：scale/rotation 将每点六级 6bit 索引打包
+save_dict["xyz"] = self._xyz.detach().cpu().half().numpy()
+save_dict["opacity"] = self._opacity.detach().cpu().half().numpy()
+save_dict["scale"] = np.packbits(np.unpackbits(
+    self.sca_idx.unsqueeze(-1).cpu().numpy().astype(np.uint8),
+    axis=-1, count=int(self.rvq_bit), bitorder='little').flatten(), axis=None)
+save_dict["rotation"] = np.packbits(np.unpackbits(
+    self.rot_idx.unsqueeze(-1).cpu().numpy().astype(np.uint8),
+    axis=-1, count=int(self.rvq_bit), bitorder='little').flatten(), axis=None)
+save_dict["hash"] = self.recolor.params.cpu().half().numpy()
+save_dict["mlp"] = self.mlp_head.params.cpu().half().numpy()
+save_dict["codebook_scale"] = self.vq_scale.cpu().state_dict()
+save_dict["codebook_rotation"] = self.vq_rot.cpu().state_dict()
+np.savez(path, **save_dict)
+
+# Ours+PP： Huffman 码流还必须带对应码表与量化 min/max
+save_dict["opacity"] = np.frombuffer(self.huf_opa, dtype=np.uint8)
+save_dict["hash"] = np.frombuffer(self.huf_hash, dtype=np.uint8)
+save_dict["huftable_opacity"] = self.tab_opa
+save_dict["huftable_hash"] = self.tab_hash
+save_dict["minmax_opacity"] = self.minmax_opa.numpy()
+save_dict["minmax_hash"] = self.minmax_hash.numpy()
+np.savez_compressed(path + "_pp", **save_dict)</code></pre></div>
+  <p>PP 先将 |hash|≤0.1 的参数置零，再对整个张量做统一 min-max 8bit 量化：q=round(255(x−min)/(max−min))。opacity 使用 sigmoid 后的值量化，hash 用原参数量化；两者分别存 min/max。Huffman 编码作用于量化 opacity/hash 和 R-VQ 索引，码表是解码必需元数据，所以严谨文件比较必须包含码表、码本、min/max、NPZ 容器开销，而不是只打印熵编码 payload。</p>
+  <p>固定提交另有 <code>--comp</code> 时 Morton 排序。它按位置量化到 21bit/轴，交错成 Morton code 后排序，让相邻高斯的索引/属性更利于压缩。但源码 <code>sort_morton</code> 只重排 _xyz/_opacity/_scaling/_rotation，没有直接重排稍后生成的 sca_idx/rot_idx；这里应保持源码事实，不把 README 的“进一步 10%”直接写成普适结果，也不要把这项 2024 年 8 月更新混入 v2 的原始实验。</p>
+  <p>逐步推理解码为：识别 point_cloud_pp.npz 或 point_cloud.npz → 读取 rvq_info、码本 state_dict → PP 先用 PrefixCodec 解码 Huffman，再 min-max 反量化 opacity/hash；普通 NPZ 则按 N×L×6 bit 解包索引 → 每层 gather 码字并沿 L 求和，得到 scale/rotation → xyz 从 half 转 float、网络参数加载为 half → precompute 位置特征 → 对每个目标相机计算方向 SH、MLP 颜色、光栅化。NPZ 使用 <code>allow_pickle=True</code> 读取码本对象，因此只能加载可信模型文件；公开部署不应把任意上传 NPZ 当无风险数据。</p>
+</section>
+
+<section class="doc-block" id="experiments-and-tradeoff">
+  <h2>12. 质量—大小—速度权衡：论文数字该怎样读，哪些地方并非全面占优</h2>
+  <p>以下均为 v2 作者报告。Mip-NeRF 360 上，重评 3DGS* 为 PSNR 27.46、SSIM 0.812、LPIPS 0.222、训练 24m07s、120 FPS、746MB；Ours 为 27.08、0.798、0.247、33m06s、128 FPS、48.8MB；Ours+PP 为 27.03、0.797、0.247、29.1MB。也就是默认压缩约 15.3 倍，PP 约 25.6 倍，但 PSNR 低 0.38/0.43dB，LPIPS 更高，训练更慢，FPS 仅略高。摘要的“保持质量”不能解读为三项图像指标全部不低于基线。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>数据集/方法</th><th>PSNR↑</th><th>SSIM↑</th><th>LPIPS↓</th><th>训练</th><th>FPS↑</th><th>Storage↓</th></tr></thead><tbody>
+    <tr><td>Mip-NeRF 360 · 3DGS*</td><td>27.46</td><td>0.812</td><td>0.222</td><td>24m07s</td><td>120</td><td>746MB</td></tr>
+    <tr><td>Mip-NeRF 360 · Ours</td><td>27.08</td><td>0.798</td><td>0.247</td><td>33m06s</td><td>128</td><td>48.8MB</td></tr>
+    <tr><td>Mip-NeRF 360 · Ours+PP</td><td>27.03</td><td>0.797</td><td>0.247</td><td>—</td><td>—</td><td>29.1MB</td></tr>
+    <tr><td>Tanks&amp;Temples · 3DGS*</td><td>23.71</td><td>0.845</td><td>0.178</td><td>13m51s</td><td>160</td><td>432MB</td></tr>
+    <tr><td>Tanks&amp;Temples · Ours</td><td>23.32</td><td>0.831</td><td>0.201</td><td>18m20s</td><td>185</td><td>39.4MB</td></tr>
+    <tr><td>Deep Blending · 3DGS*</td><td>29.46</td><td>0.900</td><td>0.247</td><td>21m52s</td><td>132</td><td>663MB</td></tr>
+    <tr><td>Deep Blending · Ours</td><td>29.79</td><td>0.901</td><td>0.258</td><td>27m33s</td><td>181</td><td>43.2MB</td></tr>
+    <tr><td>Deep Blending · Ours+PP</td><td>29.73</td><td>0.900</td><td>0.258</td><td>—</td><td>—</td><td>23.8MB</td></tr>
+    <tr><td>NeRF-Synthetic · 3DGS（原报告）</td><td>33.32</td><td>—</td><td>—</td><td>6m14s</td><td>359</td><td>68.1MB</td></tr>
+    <tr><td>NeRF-Synthetic · Ours</td><td>33.33</td><td>0.968</td><td>0.034</td><td>8m04s</td><td>545</td><td>5.55MB</td></tr>
+    <tr><td>NeRF-Synthetic · Ours+PP</td><td>32.88</td><td>0.968</td><td>0.034</td><td>—</td><td>—</td><td>2.67MB</td></tr>
+  </tbody></table></div>
+  <p>Deep Blending 是质量上更有利的情况：Ours PSNR 高 0.33dB、FPS 约高 37%，文件缩小约 15.4 倍，PP 约 27.9 倍；但 LPIPS 仍略差。Tanks&amp;Temples 的 Ours 比 3DGS* PSNR 低 0.39dB，FPS 高 25。合成场景的 PSNR 几乎不变、FPS 高约 52%，但 PP 平均 PSNR 再降 0.45dB，materials 场景 PP 从 29.97 降到 29.04，是明显的有损后处理例子。论文宣称的“超过 25×”主要来自 PP，不要与 Ours 默认 10–15×混为一谈。</p>
+  <p>消融进一步拆解了收益：Playroom 上 3DGS 2.34M 点、553MB、154 FPS；仅 mask 后 967K 点、228MB、254 FPS，PSNR 29.91 对 29.87；mask+颜色场为 770K 点、59MB、210 FPS、PSNR 30.33；再加几何码本为 761K、44MB、204 FPS、PSNR 30.33；最后 half position/opacity 为 778K、38MB、206 FPS、PSNR 30.32。颜色场大幅省存储却降低 FPS，码本主要再省约 30%，half 继续省空间。最终点数与中间行不完全单调，说明联合优化中的动态增密不能被当成严格控制变量。</p>
+  <p>附录 rate-distortion 扫参显示：极度限制码本多样性时性能差，缩小神经颜色场在低码率下反而更稳健。因此资源极紧时优先减 hashmap 比极端减 R-VQ 更符合作者实验。推理显存也不是与文件大小等比下降：bicycle 3DGS 文件 1.4GB/显存 9.4GB，Ours 63MB/7.6GB；bonsai 295MB/8.7GB 对 35MB/8.3GB。说明光栅化缓冲、图像、中间激活等仍占显著空间。</p>
+</section>
+
+<section class="doc-block" id="failure-debugging">
+  <h2>13. 失败调试：从“点没了”到“压缩包能存却不能渲染”</h2>
+  <p><strong>症状 A：mask 损失下降，但物体被整片删掉或 PSNR 崩。</strong>先记录 N、mean σ(m)、M 的 0/1 比例、render loss 和实际 prune 数量，区分 soft mask 低与硬删除是否同步。若 1000 步一次大量删除后不可恢复，可降低 λm、mask lr 或延长 densify 阶段；不要在每次迭代永久删除。检查初始 m=1、阈值是否误写成 0.5、是否把 M 同时乘了 scale 与 opacity。还要留意 loss 的 1/N 归一化：只对比 λm 而不记录 N，不能解释稀疏力度。</p>
+  <p><strong>症状 B：第 29000 步出现显存尖峰、NaN 或形状错误。</strong>这是 K-means/R-VQ 初次开启点，不是普通后半程稳定性问题。逐层检查输入 [1,N,D]、索引 [N,L]、码本 [L,C,D]，以及码本 in-place backward 后主计算图是否仍可用于渲染 backward。固定代码刻意在内部更新后重新量化；若换成别的 vector-quantize-pytorch 版本，initializer、返回形状与损失语义都可能不同，应锁 1.8.1。尺度需先 exp、旋转先 normalize，不要误对 log-scale 直接做论文所说的 scale 量化。</p>
+  <p><strong>症状 C：训练图正常，render.py 输出全黑、报 _feature 不存在或全 NaN。</strong>确认推理是否走 itr=−1 且调用 precompute；_feature 与当前 _xyz 行数必须相同。方向归一化在 p==camera_center 时分母为 0，普通 3DGS 中很少见但合成数据可能出现，可在自己的加固实现里加 eps，并记录这会偏离官方精确行为。加载 PP 时还要检查 Huffman 表、min/max、rvq_info 是否完整，不能单独复制压缩 payload。</p>
+  <p><strong>症状 D：保存后体积反而很大，或普通 SIBR 查看器颜色错误。</strong>如果保存的是 PLY+PTH，它保存的是展开几何与网络参数，不是打包索引 NPZ；应用 <code>--store_npz</code>，需要 PP 时再加 <code>--comp</code>。报告大小要用实际文件字节并包含所有码表/码本。普通查看器无法执行 recolor+MLP，只能绕过颜色场或改用可生成 SH 的兼容导出。不要用静态背景色或零阶默认色误声称复现了视角相关效果。</p>
+  <p><strong>症状 E：官方训练验证路径出现异常。</strong>固定代码 <code>training_report</code> 调 <code>renderFunc(...)</code> 时没有传 itr，默认进入 itr=−1，直接读 _feature 和内部属性；_feature 通常只在最终 precompute 才创建。若把 test_iterations 提前到 30000 之前，这可能不是论文方法失败，而是该固定版本的控制流限制。调试时先打印 itr/rvq_iter 分支和缓存是否建立，不要盲目调低学习率。恢复 checkpoint 也应检查 <code>capture/restore</code> 未包含 _mask、hash/MLP 与 R-VQ 状态这一事实；固定代码的断点恢复并不等价于完整可恢复训练。</p>
+  <div class="doc-warning"><p><strong>源码静态审阅发现的这些风险不是本地运行观察。</strong>本文未执行 CUDA，因此不把“可能出现”写成已复现 bug。建议先在小 N、固定相机、CPU 可测的纯张量函数上验证，再接入 CUDA renderer；保存/加载往返测试必须比较实际渲染，而不是只看 np.load 没报错。</p></div>
+</section>
+
+<section class="doc-block" id="teaching-implementation">
+  <h2>14. 教学实现：把掩码、R-VQ、颜色缓存和位预算写成可测模块</h2>
+  <p>以下代码是帮助理解的教学实现，不是官方源码，也不替代 tiny-cuda-nn、vector-quantize-pytorch 和 CUDA rasterizer。目标是把核心数学与数据合同写成最小可测试函数。尤其是 R-VQ：最近索引无梯度，<code>z + (qz−z).detach()</code> 给输入直通梯度，<code>commit_loss</code> 只更新码本；官方固定版本还有内部立即 Adam step，这里为清晰分离成返回值，不能声称逐字节复刻。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码 · PyTorch 核心张量语义</span><pre><code>import torch
+import torch.nn.functional as F
+
+def ste_mask(logits, eps=0.01):
+    prob = torch.sigmoid(logits)                    # [N,1]
+    hard = (prob &gt; eps).to(prob.dtype)
+    return hard + (prob - prob.detach()), prob      # 前向 hard，反向 sigmoid
+
+def contract_l2(p, eps=1e-12):
+    rho = p.norm(dim=-1, keepdim=True).clamp_min(eps)
+    outside = rho &gt; 1
+    contracted = torch.where(outside, (2 - 1/rho) * p/rho, p)
+    return contracted / 4 + 0.5                    # tiny-cuda-nn 输入域
+
+class ResidualVQ(torch.nn.Module):
+    def __init__(self, dim, stages=6, codes=64):
+        super().__init__()
+        self.books = torch.nn.Parameter(torch.randn(stages, codes, dim) * 0.02)
+    def forward(self, x):                           # x:[N,D]
+        residual, quantized, indices, commit = x, 0, [], x.new_zeros(())
+        for book in self.books:                     # book:[C,D]
+            dist = ((residual[:,None,:] - book[None,:,:])**2).sum(-1)
+            index = dist.argmin(dim=-1)             # [N]
+            q = book[index]                         # [N,D]
+            commit = commit + F.mse_loss(q, residual.detach())
+            quantized = quantized + q
+            residual = residual - q.detach()
+            indices.append(index)
+        indices = torch.stack(indices, dim=-1)       # [N,L]
+        quantized_st = x + (quantized - x).detach()
+        return quantized_st, indices, commit / len(self.books)</code></pre></div>
+  <p>颜色部分只需把 F=HashGrid(contract(p)) 与 SH(d) concat 后过 MLP；推理缓存的关键不是 Python 字典技巧，而是缓存依赖关系。如果 p 改变、网格重载、模型导出后 N 改变，旧缓存必须失效。下面的接口显式带 version，避免拿别一场景的 [N,32] 特征渲染当前点。实际官方实现没有这种版本管理，属于加固建议。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码 · 缓存与量化的最小接口</span><pre><code>class PositionFeatureCache:
+    def __init__(self, hash_grid):
+        self.hash_grid = hash_grid
+        self.version, self.value = None, None
+    def get(self, xyz, version):
+        if self.version != version:
+            with torch.no_grad():
+                self.value = self.hash_grid(contract_l2(xyz))  # [N,32]
+            self.version = version
+        return self.value
+
+def minmax_u8(x, prune_hash=False, eps=1e-12):
+    if prune_hash:
+        x = x * (x.abs() &gt; 0.1)                   # 先剪枝，再求全局 min/max
+    lo, hi = x.min(), x.max()
+    q = torch.round((x-lo) / (hi-lo).clamp_min(eps) * 255).to(torch.uint8)
+    restored = lo + q.float() / 255 * (hi-lo)
+    return q, torch.stack([lo,hi]), restored
+
+def rvq_index_bytes(n, stages=6, codes=64):
+    assert codes &gt; 0 and codes &amp; (codes-1) == 0
+    bits = n * stages * (codes.bit_length()-1)
+    return (bits + 7) // 8</code></pre></div>
+  <p>这段位预算特意演示一个容易写错的地方：64 的 <code>bit_length()</code> 是 7，因为表示十进制 64 本身需要 7 位；但索引范围是 0…63，只需 6 位。生产代码直接用 <code>int(math.log2(codes))</code> 并验证 codes 是 2 的幂更清楚。码本、容器、 Huffman 表和补齐位另算，函数只返回索引 payload 下限。</p>
+</section>
+
+<section class="doc-block" id="unit-tests-and-checklist">
+  <h2>15. 单元测试、复现清单与来源：把公式不变量变成断言</h2>
+  <p>单元测试不应只检查“网络能 forward”。至少覆盖四组不变量：mask 的前向严格二值、反向符合 sigmoid STE；contract 的单位球内恒等、球外径向公式和 ρ→∞ 有界；R-VQ 索引可精确 gather 还原、量化前后的直通梯度以及残差递减的构造例；剪枝后所有逐点张量与 Adam state 的第一维一致。以下是可编写并实际执行的 pytest 例；<strong>本文尝试以隔离 Python 启动时发现环境未安装 PyTorch，因此这些教学测试未实际执行，未产生测试通过声明</strong>；已完成对应代码块的 Python 语法编译与文档结构检查。</p>
+  <div class="code-block"><span class="code-label">教学单元测试 · 非官方源码 · 用于实现后执行，未在本文环境运行</span><pre><code>import math
+import torch
+
+def test_mask_forward_backward():
+    m = torch.tensor([[-6.], [0.], [6.]], requires_grad=True)
+    mask, prob = ste_mask(m)
+    assert mask.detach().flatten().tolist() == [0., 1., 1.]
+    mask.sum().backward()
+    expected = prob.detach() * (1-prob.detach())
+    torch.testing.assert_close(m.grad, expected)
+
+def test_contract_examples_and_limit():
+    p = torch.tensor([[0.5,0.,0.], [2.,0.,0.], [1e6,0.,0.]])
+    y = contract_l2(p)
+    torch.testing.assert_close(y[0], torch.tensor([0.625,0.5,0.5]))
+    torch.testing.assert_close(y[1], torch.tensor([0.875,0.5,0.5]))
+    assert torch.all((y &gt;= 0) &amp; (y &lt;= 1))
+
+def test_rvq_index_roundtrip_and_straight_through():
+    torch.manual_seed(0)
+    vq = ResidualVQ(dim=4, stages=6, codes=64)
+    x = torch.randn(8,4, requires_grad=True)
+    out, indices, commit = vq(x)
+    manual = sum(vq.books[l][indices[:,l]] for l in range(6))
+    torch.testing.assert_close(out.detach(), manual)
+    assert indices.shape == (8,6)
+    out.sum().backward()                         # 不含 commit 时
+    torch.testing.assert_close(x.grad, torch.ones_like(x))
+    assert commit.requires_grad
+
+def test_prune_keeps_all_pointwise_rows_aligned():
+    keep = torch.tensor([True,False,True])
+    xyz = torch.randn(3,3, requires_grad=True)
+    mask_logit = torch.randn(3,1, requires_grad=True)
+    adam_m = torch.randn(3,1)
+    xyz = torch.nn.Parameter(xyz.detach()[keep])
+    mask_logit = torch.nn.Parameter(mask_logit.detach()[keep])
+    adam_m = adam_m[keep]
+    assert xyz.shape[0] == mask_logit.shape[0] == adam_m.shape[0] == 2</code></pre></div>
+  <p>还应增加集成测试：①同一点在不同相机下 F 不变而方向编码/颜色可变；②缓存版本不变时结果逐位一致，位置或 hash 改变后必须刷新；③保存—加载后 p/s/q/o、颜色参数和一张固定相机渲染在指定容差内一致；④Ours NPZ 与 PP NPZ 的文件大小按磁盘字节统计并包含码表；⑤PP 常量张量 max=min 时不会 NaN；⑥Morton 排序必须对所有逐点数组应用同一 order，并用点—颜色对应检测错位；⑦最后 1000 步前后分别检查码本是否冻结/更新；⑧颜色网络参数与主优化器参数集合不重叠。</p>
+  <p><strong>复现检查清单：</strong>固定 arXiv v2 和代码提交；准备 COLMAP 或 Blender 数据及 eval split；递归获取 diff-gaussian-rasterization/simple-knn 子模块；按 environment.yml 的 Python 3.7.13、PyTorch 1.12.1、CUDA 11.6、tiny-cuda-nn、dahuffman 0.4.1、vector-quantize-pytorch 1.8.1 配置兼容 GPU 环境；真实/合成场景分别传论文超参；记录实际 N 曲线和损失；30000 步后保存 NPZ；render.py 前 precompute；在同 GPU、同分辨率、同 eval 集上比较 3DGS* 与 Ours；Ours+PP 单独评估失真；训练时间、FPS、文件字节、加载后常驻/峰值显存分别报告。不要混用原 3DGS 论文 A6000 数字与作者 A100 重评数字，也不要把后处理压缩率当成渲染显存压缩率。</p>
+  <h3>15.1 主要原始来源与证据索引</h3>
+  <ol>
+    <li><a href="https://arxiv.org/abs/2311.13681v2">论文原文 arXiv:2311.13681v2</a>：第 3.1–3.4 节公式，附录第 6–10 节的网络配置、训练调度、快速推理、消融、显存与逐场景结果。本文表 1–11 的数字均以此核对。</li>
+    <li><a href="https://github.com/maincold2/Compact-3DGS/tree/c5d761fe30d306627a8a432204e8309bd0456732">官方仓库固定提交</a>：<a href="https://github.com/maincold2/Compact-3DGS/blob/c5d761fe30d306627a8a432204e8309bd0456732/scene/gaussian_model.py">scene/gaussian_model.py</a>、<a href="https://github.com/maincold2/Compact-3DGS/blob/c5d761fe30d306627a8a432204e8309bd0456732/gaussian_renderer/__init__.py">gaussian_renderer/__init__.py</a>、<a href="https://github.com/maincold2/Compact-3DGS/blob/c5d761fe30d306627a8a432204e8309bd0456732/train.py">train.py</a>、<a href="https://github.com/maincold2/Compact-3DGS/blob/c5d761fe30d306627a8a432204e8309bd0456732/render.py">render.py</a>、<a href="https://github.com/maincold2/Compact-3DGS/blob/c5d761fe30d306627a8a432204e8309bd0456732/arguments/__init__.py">arguments/__init__.py</a> 提供本文真实调用链。</li>
+    <li><a href="https://github.com/maincold2/Compact-3DGS/blob/c5d761fe30d306627a8a432204e8309bd0456732/README.md">官方 README</a> 与 <a href="https://maincold2.github.io/c3dgs/">官方项目页</a>：运行命令、NPZ 更新、SIBR viewer 限制及后续动态扩展的边界。动态场景扩展 arXiv:2408.03822 不在本文精读范围。</li>
+    <li><a href="https://pypi.org/project/vector-quantize-pytorch/1.8.1/">官方环境锁定的 VQ 依赖 1.8.1</a>：用于核实残差更新、STE、就地码本优化器；它属于第三方库，不被标为 C3DGS 作者源码。<a href="https://github.com/maincold2/Compact-3DGS/blob/c5d761fe30d306627a8a432204e8309bd0456732/environment.yml">environment.yml</a> 是版本证据。</li>
+    <li><a href="https://github.com/maincold2/Compact-3DGS/commit/f47d1d545d9d8abbe18d451b6aa40955d621fe8b">官方 vqloss 修复提交</a>：解释论文总损失与固定主训练循环的表面差异。本文所有“教学实现/加固建议”均不是官方行为，也未用来生成任何实验数值。</li>
+  </ol>
+  <div class="doc-note"><p><strong>最后归纳：</strong>C3DGS 的核心不是单个压缩技巧，而是将“点数、几何、视角颜色”分给适合其统计结构的机制。mask 让渲染损失决定冗余点去留；R-VQ 让全场景共享几何模式；位置哈希+方向 MLP 让空间相邻点共享颜色容量；半精度、8bit、剪枝、Huffman 再压缩序列化。理解这四层及其不同训练/推理路径，比只记住“25×”更能指导复现与部署。</p></div>
+</section>
+</main>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const nav = document.querySelector('.toc-rail');
+  const targets = [...document.querySelectorAll('section[id]')].filter(
+    section => !section.classList.contains('no-toc') && section.querySelector(':scope > h2')
+  );
+  const title = document.createElement('div');
+  title.className = 'toc-title';
+  title.textContent = document.body.dataset.toc || '本文目录';
+  const links = targets.map(target => {
+    const a = document.createElement('a');
+    a.href = '#' + target.id;
+    a.dataset.target = target.id;
+    a.textContent = target.querySelector(':scope > h2').textContent.trim();
+    a.title = a.textContent;
+    a.setAttribute('aria-label', a.textContent);
+    return a;
+  });
+  if (nav) nav.replaceChildren(title, ...links);
+  const setActive = id => links.forEach(a => a.classList.toggle('active', a.dataset.target === id));
+  if (targets[0]) setActive(targets[0].id);
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries.filter(e => e.isIntersecting).sort(
+        (a,b) => Math.abs(a.boundingClientRect.top)-Math.abs(b.boundingClientRect.top))[0];
+      if (visible) setActive(visible.target.id);
+    }, {rootMargin:'-12% 0px -68% 0px',threshold:.01});
+    targets.forEach(t => observer.observe(t));
+  }
+  const fallback = text => {
+    const area = document.createElement('textarea');
+    area.value = text; area.style.position='fixed'; area.style.opacity='0';
+    document.body.appendChild(area); area.select(); document.execCommand('copy'); area.remove();
+  };
+  document.querySelectorAll('.code-block').forEach(block => {
+    const code = block.querySelector('pre code'); if (!code) return;
+    const button = document.createElement('button');
+    button.type='button'; button.className='copy-code'; button.textContent='复制';
+    block.appendChild(button);
+    button.addEventListener('click', async () => {
+      try {
+        if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(code.innerText);
+        else fallback(code.innerText);
+        button.textContent='已复制';
+      } catch (_) {
+        try { fallback(code.innerText); button.textContent='已复制'; }
+        catch (_) { button.textContent='复制失败'; }
+      }
+      setTimeout(() => button.textContent='复制',1600);
+    });
+  });
+});
+</script>
+</body></html>
