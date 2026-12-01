@@ -1,0 +1,1147 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AnySplat：无位姿多视图前馈高斯重建｜深度精读</title><style>
+:root {
+  --page: #ffffff;
+  --ink: #2f302d;
+  --muted: #6b7280;
+  --faint: #9aa1ad;
+  --line: #e6e8ec;
+  --line-strong: #d4d8df;
+  --soft: #f7f8fa;
+  --soft-2: #f1f4f7;
+  --accent: #2563eb;
+  --teal: #0f766e;
+  --rose: #b83f58;
+  --gold: #b7791f;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--page);
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.72;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+.doc-page {
+  width: calc(100% - 284px);
+  max-width: none;
+  margin: 0 0 0 284px;
+  padding: 56px 56px 80px;
+}
+
+.doc-title {
+  margin-bottom: 32px;
+}
+
+.doc-title h1 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 36px;
+  line-height: 1.18;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+
+.doc-subtitle {
+  margin: 18px 0 0;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1.7;
+}
+
+.doc-block {
+  margin: 36px 0;
+  scroll-margin-top: 28px;
+}
+
+.doc-block h2,
+.doc-chart h2,
+.doc-table h2,
+.doc-diagram h2 {
+  margin: 0 0 12px;
+  color: var(--ink);
+  font-size: 23px;
+  line-height: 1.35;
+  font-weight: 620;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+
+.doc-block p,
+.doc-chart p,
+.doc-table p,
+.doc-diagram p {
+  margin: 10px 0 16px;
+  color: #4b5059;
+  text-wrap: pretty;
+}
+
+.doc-block ul,
+.doc-block ol {
+  margin: 10px 0 0;
+  padding-left: 24px;
+}
+
+.doc-block li {
+  margin: 8px 0;
+}
+
+.doc-block strong,
+.doc-callout strong,
+.doc-note strong {
+  color: var(--ink);
+  font-weight: 620;
+}
+
+.doc-callout {
+  margin: 28px 0 34px;
+  padding: 16px 18px;
+  border: 1px solid #dfe5e2;
+  border-radius: 16px;
+  background: #f7faf8;
+}
+
+.doc-callout p {
+  margin: 6px 0 0;
+  color: #46534f;
+}
+
+.doc-note {
+  margin: 22px 0;
+  padding: 13px 15px;
+  border-left: 3px solid var(--line-strong);
+  border-radius: 0 16px 16px 0;
+  background: var(--soft);
+  color: #535a66;
+}
+
+.doc-note p {
+  margin: 0;
+}
+
+.doc-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 30px 0 42px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.doc-metric {
+  min-width: 0;
+  padding: 16px 17px;
+}
+
+.doc-metric + .doc-metric {
+  border-left: 1px solid var(--line);
+}
+
+.doc-metric span {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.doc-metric strong {
+  display: block;
+  margin: 6px 0 3px;
+  color: var(--ink);
+  font-size: 23px;
+  line-height: 1.18;
+  font-weight: 640;
+}
+
+.doc-metric small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.doc-chart,
+.doc-table,
+.doc-diagram {
+  margin: 46px 0;
+  scroll-margin-top: 28px;
+}
+
+.chart-frame,
+.table-frame,
+.diagram-frame {
+  position: relative;
+  margin-top: 18px;
+}
+
+.mermaid-frame {
+  width: fit-content;
+  max-width: 100%;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.mermaid {
+  margin: 0;
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+
+.mermaid svg {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+}
+
+.diagram-zoom-trigger {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 1px 2px rgba(32, 33, 36, 0.04);
+  opacity: 0;
+  transition: opacity 140ms ease, color 140ms ease, background 140ms ease;
+}
+
+.lucide-icon {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  pointer-events: none;
+}
+
+.mermaid-frame:hover .diagram-zoom-trigger,
+.mermaid-frame:focus-within .diagram-zoom-trigger {
+  opacity: 1;
+}
+
+.diagram-zoom-trigger:hover,
+.diagram-zoom-trigger:focus-visible {
+  background: #fff;
+  color: var(--ink);
+  outline: none;
+}
+
+.diagram-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: none;
+  padding: 34px;
+  background: rgba(25, 28, 34, 0.62);
+}
+
+.diagram-lightbox.open {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.diagram-lightbox-panel {
+  position: relative;
+  width: min(1120px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 22px 60px rgba(15, 23, 42, 0.28);
+  padding: 28px;
+}
+
+.diagram-lightbox-content {
+  min-width: 880px;
+  padding-top: 6px;
+}
+
+.diagram-lightbox-content svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.diagram-lightbox-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+}
+
+.diagram-lightbox-close:hover,
+.diagram-lightbox-close:focus-visible {
+  background: var(--soft);
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-menu {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.chart-frame:hover .chart-menu,
+.chart-frame:focus-within .chart-menu {
+  opacity: 1;
+}
+
+.chart-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 1px 2px rgba(32, 33, 36, 0.04);
+}
+
+.chart-menu-trigger span {
+  display: block;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.chart-menu-trigger:hover,
+.chart-menu-trigger:focus-visible {
+  background: #fff;
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-menu-popover {
+  display: none;
+  position: absolute;
+  right: 0;
+  top: 34px;
+  width: 156px;
+  padding: 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 8px 18px rgba(32, 33, 36, 0.12);
+}
+
+.chart-menu:hover .chart-menu-popover,
+.chart-menu:focus-within .chart-menu-popover {
+  display: block;
+}
+
+.chart-menu-popover button {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+
+.chart-menu-popover button.active,
+.chart-menu-popover button:hover,
+.chart-menu-popover button:focus-visible {
+  background: var(--soft-2);
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-canvas {
+  width: 100%;
+  height: 390px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.figure-caption {
+  margin-top: 9px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.48;
+}
+
+.figure-caption strong {
+  display: block;
+  color: #343941;
+  font-weight: 620;
+}
+
+.figure-caption span {
+  display: block;
+  margin-top: 2px;
+}
+
+.table-scroll {
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.doc-data-table {
+  width: auto;
+  min-width: 0;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.doc-data-table th,
+.doc-data-table td {
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.doc-data-table th {
+  background: var(--soft);
+  color: #566173;
+  font-weight: 620;
+}
+
+.doc-data-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.doc-data-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.diagram-flow {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto 1fr;
+  gap: 10px;
+  align-items: stretch;
+  min-width: 640px;
+}
+
+.diagram-node {
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.diagram-node strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--ink);
+  font-weight: 620;
+}
+
+.diagram-node span {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.diagram-arrow {
+  display: flex;
+  align-items: center;
+  color: var(--faint);
+  font-size: 22px;
+}
+
+.doc-sources {
+  margin-top: 48px;
+  padding-top: 4px;
+}
+
+.source-links {
+  margin: 16px 0 0;
+  padding-left: 22px;
+  color: #535a66;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.source-links li {
+  margin: 7px 0;
+}
+
+.toc-rail {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 10;
+  width: 284px;
+  padding: 28px 18px 40px;
+  overflow-y: auto;
+  border-right: 1px solid #e3e4ec;
+  background: #ffffff;
+}
+
+.toc-title {
+  padding: 0 10px 14px;
+  color: #4636c4;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: .5px;
+}
+
+.toc-rail a {
+  display: block;
+  margin: 1px 0;
+  padding: 5px 10px;
+  border-left: 3px solid transparent;
+  border-radius: 7px;
+  color: #5a6070;
+  font-size: 13.5px;
+  line-height: 1.45;
+  text-decoration: none;
+  transition: all .15s ease;
+}
+
+.toc-rail a:hover {
+  background: #eeecfc;
+  color: #5845e6;
+  text-decoration: none;
+}
+
+.toc-rail a.active {
+  border-left-color: #5845e6;
+  background: #eeecfc;
+  color: #4636c4;
+  font-weight: 600;
+}
+
+@media (max-width: 1180px) {
+  .toc-rail {
+    display: none;
+  }
+
+  .doc-page {
+    width: 100%;
+    margin-left: 0;
+    padding: 40px 22px 60px;
+  }
+}
+
+@media (max-width: 820px) {
+  .doc-page {
+    width: 100%;
+    padding-top: 44px;
+  }
+
+  .doc-title h1 {
+    font-size: 30px;
+  }
+
+  .doc-subtitle {
+    font-size: 16px;
+  }
+
+  .doc-metrics {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .doc-metric:nth-child(odd) {
+    border-left: 0;
+  }
+
+  .doc-metric:nth-child(n + 3) {
+    border-top: 1px solid var(--line);
+  }
+
+  .chart-canvas {
+    height: 360px;
+  }
+
+  .diagram-lightbox {
+    padding: 18px;
+  }
+
+  .diagram-lightbox-panel {
+    width: calc(100vw - 24px);
+    max-height: calc(100vh - 24px);
+    padding: 22px;
+  }
+
+  .diagram-lightbox-content {
+    min-width: 760px;
+  }
+}
+
+@media (max-width: 560px) {
+  .doc-page {
+    width: 100%;
+  }
+
+  .doc-title h1 {
+    font-size: 27px;
+  }
+
+  .doc-block h2,
+  .doc-chart h2,
+  .doc-table h2,
+  .doc-diagram h2 {
+    font-size: 21px;
+  }
+
+  .doc-metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .doc-metric,
+  .doc-metric + .doc-metric {
+    border-left: 0;
+  }
+
+  .doc-metric + .doc-metric {
+    border-top: 1px solid var(--line);
+  }
+
+  .chart-canvas {
+    height: 320px;
+  }
+}
+
+
+
+    .doc-page { --code-bg: #151922; }
+    .doc-block h3 { margin: 32px 0 10px; color: var(--ink); font-size: 19px; line-height: 1.45; }
+    .doc-block h4 { margin: 23px 0 8px; color: var(--ink); font-size: 16px; }
+    .doc-block li { color: #4b5059; }
+    .lead { font-size: 17px; line-height: 1.85; }
+    .reading-note { margin-top: 22px; color: var(--muted); font-size: 14px; }
+    .math-scroll { width: fit-content; max-width: 100%; margin: 15px 0 20px; overflow-x: auto; border-left: 3px solid #dce5f3; background: #f8fafc; border-radius: 0 10px 10px 0; }
+    .math { width: max-content; min-width: 0; padding: 13px 16px; color: #27364a; font-family: "Cambria Math", "STIX Two Math", Cambria, serif; font-size: 17px; line-height: 1.75; white-space: nowrap; }
+    .mi { font-family: "Cambria Math", "STIX Two Math", Cambria, serif; white-space: nowrap; }
+    .math small { color: var(--muted); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; white-space: normal; }
+    .code-block { position: relative; width: fit-content; max-width: 100%; margin: 18px 0 24px; overflow: hidden; border: 1px solid #242b38; border-radius: 14px; background: var(--code-bg); }
+    .code-block pre { max-width: 100%; margin: 0; padding: 48px 20px 20px; overflow: auto; color: #e5e7eb; font-size: 13px; line-height: 1.65; tab-size: 4; }
+    .code-block code { font-family: "Cascadia Code", "SFMono-Regular", Consolas, "Liberation Mono", monospace; }
+    .code-label { position: absolute; top: 12px; left: 18px; z-index: 1; max-width: calc(100% - 100px); overflow: hidden; color: #9aa4b2; font-size: 12px; letter-spacing: .025em; text-overflow: ellipsis; white-space: nowrap; }
+    .copy-code { position: absolute; top: 8px; right: 9px; z-index: 2; padding: 4px 9px; border: 1px solid #3a4352; border-radius: 7px; background: #202633; color: #cbd5e1; font: inherit; font-size: 12px; cursor: pointer; }
+    .copy-code:hover, .copy-code:focus-visible { background: #2a3343; color: #fff; outline: none; }
+    .algorithm { width: fit-content; max-width: 100%; margin: 18px 0; padding: 16px 18px; border: 1px solid var(--line); border-radius: 14px; background: #fbfcfd; }
+    .algorithm ol { margin: 8px 0 0; padding-left: 22px; }
+    .algorithm li { margin: 7px 0; color: #4b5059; }
+    .doc-data-table code, .doc-block p code, .doc-block li code, .doc-note code, .doc-callout code, .doc-sources code { padding: 2px 5px; border-radius: 5px; background: #f1f4f7; color: #334155; font-family: "Cascadia Code", Consolas, monospace; font-size: .88em; overflow-wrap: anywhere; }
+    .code-block code { padding: 0; background: transparent; color: inherit; }
+    .file-ref { display: inline-block; margin: -8px 0 20px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+    .file-ref a { color: #526d8c; }
+    .checklist { list-style: none; padding-left: 0 !important; }
+    .checklist li { position: relative; padding-left: 25px; }
+    .checklist li::before { content: "✓"; position: absolute; left: 0; color: var(--teal); font-weight: 700; }
+    .doc-sources li { margin: 10px 0; overflow-wrap: anywhere; }
+    .source-scope { color: var(--muted); font-size: 14px; }
+    .equation-number { float: right; color: var(--faint); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+    .no-toc { scroll-margin-top: 28px; }
+    .tree { white-space: pre; }
+    @media (max-width: 560px) {
+      .doc-block h3 { font-size: 17px; }
+      .math { font-size: 15px; padding: 12px 13px; }
+      .code-block pre { font-size: 12px; padding-left: 15px; padding-right: 15px; }
+      .lead { font-size: 16px; }
+    }
+    @media print {
+      .copy-code, .toc-rail { display: none !important; }
+      .code-block { break-inside: avoid; }
+      .math-scroll { overflow: visible; }
+    }
+
+.doc-page{max-width:1520px}.doc-block h3{margin:30px 0 10px;color:var(--ink);font-size:19px;line-height:1.45}.lead{font-size:17px;line-height:1.85}.reading-note{margin-top:20px;color:var(--muted);font-size:14px}.paper-nav,.paper-meta{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px;font-size:13px}.paper-nav a,.paper-meta a,.paper-meta span{padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:#526071}.paper-meta a{color:var(--accent)}.math-scroll{width:fit-content;max-width:100%;margin:15px 0 20px;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;border-radius:0 10px 10px 0}.math{width:max-content;padding:13px 16px;color:#27364a;font-family:"Cambria Math","STIX Two Math",Cambria,serif;font-size:17px;line-height:1.75;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0 24px;overflow:hidden;border:1px solid #242b38;border-radius:14px;background:#151922}.code-block pre{max-width:100%;max-height:680px;margin:0;padding:48px 20px 20px;overflow:auto;color:#e5e7eb;font-size:13px;line-height:1.65;tab-size:4}.code-block code{font-family:"Cascadia Code",Consolas,monospace}.code-label{position:absolute;top:12px;left:18px;max-width:calc(100% - 100px);overflow:hidden;color:#9aa4b2;font-size:12px;text-overflow:ellipsis;white-space:nowrap}.copy-code{position:absolute;top:8px;right:9px;padding:4px 9px;border:1px solid #3a4352;border-radius:7px;background:#202633;color:#cbd5e1;font:inherit;font-size:12px;cursor:pointer}.doc-warning{margin:22px 0;padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;color:#5b4b2f}.table-frame,.table-scroll{width:100%;max-width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:#fff}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.45}.doc-data-table th,.doc-data-table td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.doc-data-table th{background:var(--soft);color:#566173}.diagram-frame{padding:18px}.figure-svg{display:block;width:100%;height:auto;min-width:620px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}.svg-title{fill:#2f302d;font-size:16px;font-weight:600}.svg-small{fill:#5c6470;font-size:12px}.figure-caption{margin-top:9px;color:var(--muted);font-size:14px}.figure-caption strong,.figure-caption span{display:block}.file-ref{display:inline-block;margin:-8px 0 20px;color:#526d8c;font-size:13px;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0!important}.checklist li{position:relative;padding-left:25px;margin:8px 0}.checklist li::before{content:"✓";position:absolute;left:0;color:#0f766e}.doc-sources li{margin:10px 0;overflow-wrap:anywhere}.toc-rail{padding:28px 16px 36px;scrollbar-width:thin;scrollbar-color:#d5d9e1 transparent}.toc-title{padding:0 12px 16px;margin-bottom:8px;border-bottom:1px solid var(--line);font-size:14px;line-height:1.45}.toc-rail a{display:block;padding:8px 11px 8px 15px;border-left:2px solid transparent;border-radius:0 7px 7px 0;font-size:12.5px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:1180px){.doc-page{width:100%;margin-left:0;padding:40px 22px 60px}.toc-rail{display:none}}
+@media print{.toc-rail,.copy-code{display:none!important}.doc-page{width:100%;margin:0;padding:24px;max-width:none}.code-block,.table-frame,.diagram-frame{break-inside:avoid}}
+</style></head><body data-toc="AnySplat：无位姿多视图前馈高斯重建"><nav class="toc-rail"></nav><main class="doc-page"><header class="doc-title" id="top">
+  <h1>AnySplat：无位姿多视图怎样一次前向成为可渲染 3D 高斯</h1>
+  <p class="doc-subtitle">从未标定图像、交替注意力与相机/深度联合预测出发，逐步追踪反投影、几何置信度、可微体素化、VGGT 蒸馏、训练与推理；再落到真实官方函数、对比方法、调试和单元测试。</p>
+  <p class="reading-note">精读对象为 Jiang 等作者的 <a href="https://arxiv.org/abs/2505.23716">AnySplat: Feed-forward 3D Gaussian Splatting from Unconstrained Views</a>，以本地保存的 <strong>arXiv:2505.23716v2（2025-09-15）</strong> 为准；原文同时标注 ACM TOG 44(6)，DOI 10.1145/3763326。官方源码为 <a href="https://github.com/Sage-PhysicalAI/AnySplat">Sage-PhysicalAI/AnySplat</a>（项目页所列 OpenRobotLab 与 InternRobotics 旧地址均重定向至此），本文固定静态审阅 <a href="https://github.com/Sage-PhysicalAI/AnySplat/tree/5f5e208a7dd57d52e43ea0d553a95eab526e8775">commit 5f5e208</a>（2025-12-22），它不是论文首发时的代码快照。<strong>本文只静态阅读原文和源码，未下载权重，未运行模型、训练、推理或性能测试；论文数字均不是本地实测。</strong>自行编写的几何、损失和测试代码明确标为教学实现。</p>
+  <div class="paper-nav"><a href="../index.html">← 论文精读首页</a><a href="../categories/3dgs.html">所属分类：3D 重建与 3D Gaussian Splatting</a></div>
+</header>
+
+<section class="doc-block" id="problem">
+  <h2>1. 先明确问题：“无位姿”不是没有几何约束</h2>
+  <p>给一组拍摄同一场景的图片，传统 3D Gaussian Splatting（3DGS）通常先由 COLMAP 等 SfM 工具求相机，再对这个场景优化许多高斯。前馈模型希望省掉逐场景优化；pixelSplat、MVSplat、GS-LRM 又通常仍把相机参数作为已知条件。AnySplat 问的是更严格的问题：<strong>只给 RGB，不告诉每张图的焦距、主点、旋转和平移，能否同时输出这些相机参数以及可以直接光栅化的高斯集合？</strong>它既要做重建，也要让重建结果能被新视角渲染，而不只是输出点云。</p>
+  <p>对第 i 张输入 I<sub>i</sub>∈R<sup>H×W×3</sup>，N 张图组成 I∈R<sup>B×N×3×H×W</sup>（这里补上实现中的 batch 维 B）。输出包含 G 个各向异性高斯与 N 个相机编码 p<sub>i</sub>∈R<sup>9</sup>：</p>
+  <div class="math-scroll"><div class="math">f<sub>θ</sub>:{I<sub>i</sub>}<sub>i=1…N</sub> ↦ {μ<sub>g</sub>,σ<sub>g</sub>,r<sub>g</sub>,s<sub>g</sub>,c<sub>g</sub>}<sub>g=1…G</sub> ∪ {p<sub>i</sub>}<sub>i=1…N</sub><span class="equation-number">(1)</span></div></div>
+  <p>其中 μ∈R<sup>3</sup> 是中心，σ&gt;0 是不透明度，r∈R<sup>4</sup> 是旋转四元数，s∈R<sup>3</sup> 是三个轴的尺度，c∈R<sup>3×(k+1)²</sup> 是 k 阶球谐（SH）系数。相机九维不是九个互不相关的物理量：真实源码明确为 p=[T(3),q_xyzw(4),fov_h,fov_w]，经 <code>pose_encoding_to_extri_intri</code> 得到 W2C 与 K，不能凭“9”擅自指定为 3×3 矩阵。</p>
+  <p>一个有用但不完全的类比是：多位摄影师只交来照片，没有交拍摄机位；系统先共同阅读照片恢复机位，再为每个像素贴上一颗有位置、形状、颜色和可信度的三维“光斑”。类比的失效处在于照片之间可能存在重复纹理、动态物体和曝光变化，网络并不会像人一样逻辑排查，而是依靠预训练统计先验与训练目标联合收敛。</p>
+  <div class="doc-note"><p><strong>三个否定必须保留：</strong>无位姿输入不等于训练完全无监督；论文使用预训练 VGGT 的伪深度和伪位姿。一次前向不等于可指定任意新视角而无需相机；渲染时仍需要目标 K、R、t。单视图到数百视图是论文能力范围表述，不等于任意 N 都无显存上限；全局注意力仍随 N 增长。</p></div>
+</section>
+
+<section class="doc-block" id="geometry-transformer">
+  <h2>2. 几何 Transformer：帧内看纹理，跨视图找共同坐标</h2>
+  <p>图像先由 DINOv2 patch embedding 切分，patch 边长 p=14，token 宽度 d=1024。每幅图有 l<sub>I</sub>=HW/p² 个图像 token，前置一个可学习 camera token 与四个 register token，得到长度 l=l<sub>I</sub>+5。register 是供注意力暂存全局信息的辅助槽位，camera token 则承担相机回归。原文特别说明，第一视图在这些特殊 token 上省略位置编码，用于建立参考系；不要简化成“所有视图完全相同的 token 拼接”。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>阶段</th><th>输入形状</th><th>输出形状</th><th>信息范围与条件</th></tr></thead><tbody>
+    <tr><td>patch embedding</td><td>[B,N,3,H,W]</td><td>每图 [l<sub>I</sub>,1024]</td><td>DINOv2；训练冻结 patch embedding</td></tr>
+    <tr><td>token 装配</td><td>图像、camera、register</td><td>[N,l<sub>I</sub>+5,1024]</td><td>camera/register 是独立槽位</td></tr>
+    <tr><td>每层 frame attention</td><td>[N,l,1024]</td><td>同形</td><td>只在同一图内自注意</td></tr>
+    <tr><td>每层 global attention</td><td>[1,Nl,1024]</td><td>还原为 [N,l,1024]</td><td>所有视图交换信息</td></tr>
+    <tr><td>24 层之后的分支</td><td>t̂<sup>I</sup> 与 t̂<sup>g</sup></td><td>密集特征与相机 token</td><td>F<sub>D</sub>/F<sub>G</sub>/F<sub>C</sub> 共享已上下文化表示</td></tr>
+  </tbody></table></div>
+  <p>为什么交替而不是只做全局注意力？帧内复杂度约为 O(Nl²d)，全局部分约为 O((Nl)²d)；后者让每张图都能读其他图，却成为多视图扩展瓶颈。帧内块先整理局部结构，全局块再交换跨视图证据，是对表达力与成本的折中，不会消除全局二次项。以 H=W=448 为例，l<sub>I</sub>=(448/14)²=1024，l=1029；N=4 时全局长度是 4116，N=24 时达到 24696，注意力分数矩阵的元素数约放大 (24/4)²=36 倍。</p>
+  <p>这个数值例只跟踪 token，不是模型实测：若每头 d<sub>h</sub>=64，则 d=1024 可组织成 16 个头；具体头数须由 VGGT 配置决定。官方 <code>Aggregator</code> 的实际 frame/global 形状为 [B,N,l,d] 与 [B,Nl,d]，每层两种输出 concat 为 2048 维供头部读取；论文为突出单场景写成 [1,Nl,d]，不可据此漏掉 B。输出 token 仍保持 N×l×d，而 F<sub>D</sub> 将图像 token 重组回多尺度空间特征，F<sub>C</sub> 则主要消费 camera token。这种“同一骨干、不同信息槽”的结构解释了为什么位姿与高斯不是事后拼接的两个独立网络。</p>
+  <div class="table-scroll diagram-frame"><svg class="figure-svg" viewBox="0 0 1220 720" role="img" aria-labelledby="anysplat-title anysplat-desc"><title id="anysplat-title">AnySplat 的无位姿图像到体素高斯与训练损失</title><desc id="anysplat-desc">N 张未标定 RGB 图像经过 DINOv2 patch 嵌入、相机和寄存器 token、24 层交替帧内与全局注意力。深度 DPT 头输出深度与深度置信度，相机头输出内外参，二者反投影得到高斯中心；高斯头融合 DPT 与浅层 CNN 特征，输出其他属性和高斯置信度。按体素分组并用置信度 softmax 加权后渲染。RGB 重建、几何一致性、VGGT 位姿与深度蒸馏构成训练目标。</desc><defs><pattern id="anysplat-grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#d9e4f1" stroke-width="1"/></pattern></defs><rect x="18" y="18" width="1184" height="684" rx="18" fill="#fcfdff" stroke="#ccd6e2"/><text x="45" y="54" class="svg-title">前向：相机、深度与高斯不是三个孤立结果，而是同一几何链上的耦合量</text><rect x="43" y="90" width="172" height="118" rx="12" fill="url(#anysplat-grid)" stroke="#367db5"/><text x="129" y="124" text-anchor="middle" class="svg-title">N 张未标定图像</text><text x="129" y="151" text-anchor="middle" class="svg-small">I：[B,N,3,H,W]</text><text x="129" y="175" text-anchor="middle" class="svg-small">无 K / R / t 输入</text><text x="129" y="195" text-anchor="middle" class="svg-small">N 可变，不要求已排序</text><path d="M215 149H267M257 141l10 8-10 8" fill="none" stroke="#677b90" stroke-width="2"/><rect x="267" y="90" width="218" height="118" rx="12" fill="#eef5ff" stroke="#367db5"/><text x="376" y="119" text-anchor="middle" class="svg-title">DINOv2 + token 装配</text><text x="376" y="145" text-anchor="middle" class="svg-small">p=14，d=1024</text><text x="376" y="168" text-anchor="middle" class="svg-small">每图 l=HW/196 个图像 token</text><text x="376" y="192" text-anchor="middle" class="svg-small">另加 1 camera + 4 register</text><path d="M485 149H537M527 141l10 8-10 8" fill="none" stroke="#677b90" stroke-width="2"/><rect x="537" y="90" width="248" height="118" rx="12" fill="#eefaf6" stroke="#15866f"/><text x="661" y="119" text-anchor="middle" class="svg-title">24 层 Alternating-Attention</text><text x="661" y="147" text-anchor="middle" class="svg-small">帧内：[N,l+5,d]</text><text x="661" y="171" text-anchor="middle" class="svg-small">全局：[1,N(l+5),d]</text><text x="661" y="194" text-anchor="middle" class="svg-small">图像 token 与 camera token 分工</text><rect x="834" y="76" width="346" height="61" rx="10" fill="#fff8ed" stroke="#ce7c28"/><text x="1007" y="102" text-anchor="middle" class="svg-title">F_C：4 层 self-attention + 线性头</text><text x="1007" y="125" text-anchor="middle" class="svg-small">每图 p∈R⁹ → 内参与相对外参；首帧作参考</text><rect x="834" y="158" width="346" height="65" rx="10" fill="#fff8ed" stroke="#ce7c28"/><text x="1007" y="185" text-anchor="middle" class="svg-title">F_D：DPT 深度头</text><text x="1007" y="210" text-anchor="middle" class="svg-small">D、Cᴰ：[B,N,H,W]；深度与置信度成对输出</text><path d="M785 149H834M824 141l10 8-10 8M785 188H834" fill="none" stroke="#677b90" stroke-width="2"/><rect x="350" y="275" width="277" height="92" rx="12" fill="#fff8ed" stroke="#ce7c28"/><text x="488" y="307" text-anchor="middle" class="svg-title">F_G：DPT + 浅层外观 CNN</text><text x="488" y="333" text-anchor="middle" class="svg-small">F_b(F_d²(t̂ᴵ)+F_a(I))</text><text x="488" y="354" text-anchor="middle" class="svg-small">σ、r、s、SH 颜色 c、高斯置信度 C</text><path d="M129 208V310H350M340 302l10 8-10 8M661 208V247H488V275" fill="none" stroke="#677b90" stroke-width="1.8"/><rect x="698" y="275" width="297" height="92" rx="12" fill="#f5efff" stroke="#8155ac"/><text x="846" y="305" text-anchor="middle" class="svg-title">反投影：像素 → 高斯中心</text><text x="846" y="330" text-anchor="middle" class="svg-small">X_c=D K⁻¹[u,v,1]ᵀ</text><text x="846" y="354" text-anchor="middle" class="svg-small">μ=R_c2w X_c+t_c2w</text><path d="M1007 223V250H846V275M836 242l10 8-10 8" fill="none" stroke="#677b90" stroke-width="1.8"/><rect x="394" y="415" width="424" height="101" rx="12" fill="#f5efff" stroke="#8155ac"/><text x="606" y="447" text-anchor="middle" class="svg-title">可微体素化：离散分组，连续聚合</text><text x="606" y="475" text-anchor="middle" class="svg-small">voxel=round(μ/ε)，论文默认 ε=0.002</text><text x="606" y="499" text-anchor="middle" class="svg-small">w=softmax(C | 同体素)，ā_s=Σ w_g a_g</text><path d="M488 367V415M846 367V397H606V415" fill="none" stroke="#677b90" stroke-width="1.8"/><path d="M818 446H915M905 438l10 8-10 8" fill="none" stroke="#677b90" stroke-width="2"/><rect x="915" y="405" width="250" height="121" rx="12" fill="#eefaf6" stroke="#15866f"/><text x="1040" y="437" text-anchor="middle" class="svg-title">体素高斯 → 可微光栅化</text><text x="1040" y="465" text-anchor="middle" class="svg-small">渲染 Î、D̂；同时保留 D、p</text><text x="1040" y="489" text-anchor="middle" class="svg-small">G=NHW → S≤G</text><text x="1040" y="512" text-anchor="middle" class="svg-small">无需逐场景优化即可输出</text><text x="45" y="572" class="svg-title">训练监督：无人工 3D 真值，不等于没有教师先验；推理时不需要 VGGT 教师或损失</text><rect x="44" y="594" width="248" height="73" rx="10" fill="#eef5ff" stroke="#367db5"/><text x="168" y="623" text-anchor="middle" class="svg-title">L_rgb = MSE + 0.05·感知</text><text x="168" y="650" text-anchor="middle" class="svg-small">输入上下文视图的 RGB 重建</text><rect x="325" y="594" width="248" height="73" rx="10" fill="#fff8ed" stroke="#ce7c28"/><text x="449" y="623" text-anchor="middle" class="svg-title">L_g：D 与 D̂ 一致</text><text x="449" y="650" text-anchor="middle" class="svg-small">Cᴰ 置信度前 30% 的 mask</text><rect x="606" y="594" width="248" height="73" rx="10" fill="#f5efff" stroke="#8155ac"/><text x="730" y="623" text-anchor="middle" class="svg-title">L_p、L_d：VGGT 蒸馏</text><text x="730" y="650" text-anchor="middle" class="svg-small">教师伪位姿 p̃、伪深度 D̃</text><rect x="887" y="594" width="278" height="73" rx="10" fill="#f2f4f7" stroke="#758296"/><text x="1026" y="623" text-anchor="middle" class="svg-title">λ₂=0.1，λ₃=10，λ₄=1</text><text x="1026" y="650" text-anchor="middle" class="svg-small">可反向到解码器、注意力与几何参数</text></svg></div><p class="figure-caption"><strong>图 1：AnySplat 的联合预测与监督闭环。</strong><span>本图为依据 arXiv:2505.23716v2 方法章节原创绘制，不复制论文图；实线表示前向数据流，底部四个框是训练期目标。注意 Cᴰ 用于深度几何监督筛选，C 用于同体素高斯加权，两者不能混用。</span></p>
+  <div class="doc-warning"><strong>图与实现的证据分层：</strong>底部 mask 按论文 Eq.8 画为“学生 Cᴰ 前 30%”。所读 commit 的 <code>EncoderAnySplat.forward</code> 却对教师置信度取 quantile=0.3，<code>LossDepthConsis.forward</code> 使用教师 mask，实际保留约 70%；公开 <code>multi-dataset.yaml</code> 还将深度与法向蒸馏权重设为 0。第 6、7、9 节分别给出论文公式和代码事实，本图不是公开配置逐行复刻。</div>
+</section>
+
+<section class="doc-block" id="camera-depth-joint">
+  <h2>3. 位姿、深度与高斯中心：联合预测的真正含义</h2>
+  <p>精化后的 camera token t̂<sub>i</sub><sup>g</sup> 进入 F<sub>C</sub>：源码是四个 AdaLN self-attention block 的迭代 trunk，每次预测 9 维增量并 detach 上一次预测，共四次。论文将所有相机表述为以第一张上下文图为参考、第一位姿固定为恒等变换；公开 encoder 中没有找到把第一外参硬改成单位阵的语句，实际依靠 VGGT 的特殊 token 与学习先验，必须区分论文叙述与代码硬约束。</p>
+  <p>先用针孔模型推导中心，而不是把深度当作一个已经位于世界系的 z 坐标。设像素齐次坐标 q=(u,v,1)ᵀ，K<sub>i</sub> 为内参，R<sub>i</sub>、t<sub>i</sub> 若表示 camera-to-world，则：</p>
+  <div class="math-scroll"><div class="math">x<sub>c</sub>=D<sub>i</sub>(u,v)K<sub>i</sub><sup>−1</sup>q，&nbsp; μ<sub>i,u,v</sub>=R<sub>i</sub>x<sub>c</sub>+t<sub>i</sub><span class="equation-number">(2)</span></div></div>
+  <p>若 API 存的是 world-to-camera，则 μ=R<sub>w2c</sub>ᵀ(x<sub>c</sub>−t<sub>w2c</sub>)，两者不可混用。D 决定沿射线走多远，K 决定射线方向，R/t 决定把这条射线放到哪一个共同坐标系。因此 D 与 p 的误差不是简单相加：焦距错误会同时缩放不同方向，位姿错误会让多张图的点无法对齐，最终出现论文所说的层状点云与重影。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：保留视维的反投影与坐标约定断言</span><pre><code>import torch
+
+def unproject(depth, K_c2w_pixel, T_c2w, pixel_xy=None):
+    # depth:[B,N,H,W]; K:[B,N,3,3]; T_c2w:[B,N,4,4]
+    B, N, H, W = depth.shape
+    yy, xx = torch.meshgrid(
+        torch.arange(H, device=depth.device),
+        torch.arange(W, device=depth.device), indexing="ij")
+    q = torch.stack((xx, yy, torch.ones_like(xx)), dim=-1)
+    if pixel_xy is not None:
+        # pixel_xy:[H,W,2]，用于测试非零主点/任意像素，不影响默认网格。
+        q = torch.cat((pixel_xy.to(depth.dtype),
+                       torch.ones(H, W, 1, dtype=depth.dtype,
+                                  device=depth.device)), dim=-1)
+        q = q.reshape(1, 1, H*W, 3)
+    else:
+        q = q.to(depth.dtype).reshape(1, 1, H*W, 3)
+    rays = q @ torch.linalg.inv(K_c2w_pixel).transpose(-1, -2)
+    xyz_c = rays.reshape(B, N, H, W, 3) * depth[..., None]
+    R, t = T_c2w[..., :3, :3], T_c2w[..., :3, 3]
+    mu = xyz_c @ R.transpose(-1, -2) + t[..., None, None, :]
+    assert mu.shape == (B, N, H, W, 3)
+    return mu
+
+# 若 T 是 w2c，必须改为 R.T @ (xyz_c-t)，不能直接复用此式。</code></pre></div>
+  <p>举一个可手算的例子：K=diag(f,f,1)，主点为 (0,0)，像素 (u,v)=(f,0)，D=2，则 K⁻¹q=(1,0,1)，x<sub>c</sub>=(2,0,2)。若 R=I、t=(1,0,0)，μ=(3,0,2)。如果错把 f 乘两次，就得到另一个位置；如果错用 w2c 当 c2w，所有输入视图的中心会转到错误参考系。这个测试比“输出看起来有云”更能定位几何 bug。</p>
+  <p>同时，F<sub>G</sub> 并不再预测 μ。它融合 DPT 特征 F<sub>d</sub>²(t̂<sup>I</sup>) 与浅层 CNN 外观特征 F<sub>a</sub>(I)，由回归 CNN F<sub>b</sub> 输出 σ、r、s、c 和每个高斯的置信度 C。也就是说，<strong>几何位置由深度头与相机头共同决定，外观与覆盖范围由高斯头决定</strong>；所谓联合预测是三条支路在共同骨干上共享信息，并由 μ=proj(p,D) 和渲染损失耦合，而不是一个头独立回归所有浮点数。</p>
+</section>
+
+<section class="doc-block" id="gaussian-rendering">
+  <h2>4. 从高斯参数到 RGB/深度：损失为什么能回到几何</h2>
+  <p>四元数先归一化为单位旋转 R(r)，尺度经正值映射得到 s，三维协方差为 Σ=RSSᵀRᵀ，其中 S=diag(s)。投影到目标视图后，光栅器计算屏幕空间足迹，按深度与透明度合成 RGB 和深度。用 α<sub>j</sub> 表示某个像素处第 j 个高斯的有效不透明度，T<sub>j</sub>=∏<sub>k&lt;j</sub>(1−α<sub>k</sub>) 表示前面高斯留下的透过率，则教学形式为：</p>
+  <div class="math-scroll"><div class="math">Î=Σ<sub>j</sub>T<sub>j</sub>α<sub>j</sub>color(c<sub>j</sub>,view)，&nbsp; D̂=Σ<sub>j</sub>T<sub>j</sub>α<sub>j</sub>z<sub>j</sub><span class="equation-number">(3)</span></div></div>
+  <p>实际 gsplat 光栅化还需处理排序、tile、视相关 SH、背景、相机近平面及深度归一化约定；上式用来解释数据流，不是声称官方只执行了这两个求和。尤其渲染深度是否除以累计 alpha、输出的是相机 z 还是射线距离，会影响和 D 的比较，必须以官方 render 调用和输出键为准。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>对象</th><th>论文概念形状</th><th>来源</th><th>容易混淆之处</th></tr></thead><tbody>
+    <tr><td>D、C<sup>D</sup></td><td>[B,N,H,W]</td><td>F<sub>D</sub>(t̂<sup>I</sup>)</td><td>C<sup>D</sup> 是深度可靠性，不是最终 opacity</td></tr>
+    <tr><td>μ</td><td>[B,N,H,W,3] 或展平 [B,G,3]</td><td>proj(p,D)</td><td>不由 F<sub>G</sub> 单独预测</td></tr>
+    <tr><td>σ</td><td>每高斯 1 个标量</td><td>F<sub>G</sub></td><td>正值与渲染 alpha 不是同一个概念</td></tr>
+    <tr><td>r、s</td><td>每高斯 4、3 个数</td><td>F<sub>G</sub></td><td>四元数需归一化，尺度需保持正值</td></tr>
+    <tr><td>c</td><td>每高斯 3(k+1)²</td><td>F<sub>G</sub></td><td>包含视角相关 SH，不只是 RGB 三通道</td></tr>
+    <tr><td>C</td><td>每高斯 1 个 logit/分数</td><td>F<sub>G</sub></td><td>用于体素内 softmax，不用于 top 30% 深度 mask</td></tr>
+  </tbody></table></div>
+  <p>梯度路径也值得写清：L<sub>rgb</sub>(Î,I) 对颜色、尺度和旋转有直接路径，也通过屏幕投影对 μ 反传；μ 又分别依赖 D 与 p，于是 RGB 误差可更新深度头、相机头及共享注意力。L<sub>g</sub> 更直接把 D̂ 与 D 拉近，但不能把它误读成 D 必须等于外部真实深度：两者都来自学生自身，前者是三维高斯渲染得到，后者是 DPT 的二维密集预测。</p>
+</section>
+
+<section class="doc-block" id="voxelization">
+  <h2>5. 可微体素化：离散分桶不变，属性聚合可导</h2>
+  <p>每像素一个高斯时，G=NHW。N 从 2 增到 64，原始图元数量约增 32 倍；即使骨干能承受，光栅化与反向也会承受大量重复表面。AnySplat 用体素边长 ε 对中心分桶，论文记为：</p>
+  <div class="math-scroll"><div class="math">V<sub>g</sub>=round(μ<sub>g</sub>/ε)，&nbsp; w<sub>g→s</sub>=exp(C<sub>g</sub>)/Σ<sub>h:V<sub>h</sub>=s</sub>exp(C<sub>h</sub>)，&nbsp; ā<sub>s</sub>=Σ<sub>g:V<sub>g</sub>=s</sub>w<sub>g→s</sub>a<sub>g</sub><span class="equation-number">(4)</span></div></div>
+  <p>这里 V 实际应是三维整数格坐标，论文将集合写成 S 个占用体素。对每个体素中的任意属性 a（包括 μ、opacity、rotation、scale、color）做置信度加权，输出 ā<sub>s</sub>。对属性的导数 ∂ā<sub>s</sub>/∂a<sub>g</sub>=w<sub>g→s</sub>；对置信度则为 w<sub>g</sub>(a<sub>g</sub>−ā<sub>s</sub>)，所以属性优于体素均值的高斯可提高权重。分组索引本身是不可导整数运算，不能把“可微”解释成 μ 能顺畅改变所属体素；跨桶边界仍是离散事件。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：同体素稳定 softmax 与加权聚合</span><pre><code>import torch
+
+def voxel_average(mu, attrs, confidence, eps=0.002):
+    # mu:[G,3]; attrs:[G,A]; confidence:[G]
+    key = torch.round(mu / eps).to(torch.int64)
+    _, inverse = torch.unique(key, dim=0, return_inverse=True)
+    S = int(inverse.max()) + 1
+    max_per = torch.full((S,), -torch.inf,
+                         device=mu.device, dtype=confidence.dtype)
+    max_per.scatter_reduce_(0, inverse, confidence, reduce="amax")
+    e = torch.exp(confidence - max_per[inverse])
+    denom = torch.zeros(S, device=mu.device, dtype=mu.dtype)
+    denom.scatter_add_(0, inverse, e)
+    w = e / denom[inverse]
+    out = torch.zeros(S, attrs.shape[1], device=mu.device,
+                      dtype=attrs.dtype)
+    out.index_add_(0, inverse, w[:, None] * attrs)
+    return out, inverse, w
+
+# 空体素不会出现在 unique 结果中；正式实现还要处理空 G、尺度和四元数。</code></pre></div>
+  <div class="code-block"><span class="code-label">官方源码节选 · src/model/encoder/anysplat.py · commit 5f5e208 · L289–326</span><pre><code>def voxelizaton_with_fusion(self, img_feat, pts3d, voxel_size, conf=None):
+    # 实际输入 img_feat:[B*V,83,H,W]，pts3d:[B*V,3,H,W]
+    pts3d_flatten = pts3d.permute(0,2,3,1).flatten(0,2)
+    voxel_indices = (pts3d_flatten / voxel_size).round().int()
+    unique_voxels, inverse_indices, counts = torch.unique(
+        voxel_indices, dim=0, return_inverse=True, return_counts=True)
+    conf_flat = conf.flatten()
+    anchor_feats_flat = img_feat.permute(0,2,3,1).flatten(0,2)
+    conf_voxel_max, _ = scatter_max(conf_flat, inverse_indices, dim=0)
+    conf_exp = torch.exp(conf_flat-conf_voxel_max[inverse_indices])
+    voxel_weights = scatter_add(conf_exp, inverse_indices, dim=0)
+    weights = (conf_exp/(voxel_weights[inverse_indices]+1e-6)).unsqueeze(-1)
+    voxel_pts = scatter_add(pts3d_flatten*weights, inverse_indices, dim=0)
+    voxel_feats = scatter_add(
+        anchor_feats_flat.squeeze(1)*weights, inverse_indices, dim=0)
+    return voxel_pts, voxel_feats</code></pre></div>
+  <p>注意公开实现先平均 83 个<strong>原始通道</strong>（含 opacity logit、raw scale、raw quaternion、75 个 SH 通道），再 sigmoid opacity、softplus scale、归一化 quaternion；并非把合法化后的正 opacity 直接做平均。每个 batch 独立体素化，随后 padding 到本 batch 最大 G，这与教学函数的单一集合不同。</p>
+  <p>例如两个高斯落入同一体素，C=(0,ln3)，则理想权重为 (0.25,0.75)；源码分母另有 1e−6，有限精度下只近似归一。若 μ₁=(0,0,1)、μ₂=(0,0,3)，合并中心为 (0,0,2.5)，而不是算数平均 (0,0,2)。若它们位于相邻桶，即使空间只差很小，也不会合并；这就是体素边界敏感性。四元数 q 与 −q 表示同一旋转，直接加权可能相互抵消，工程实现应做半球一致性处理或采用官方特定变换；不能把上段通用属性代码当成熟 3DGS 压缩器。</p>
+  <p>论文报告可去掉 30%–70% 冗余图元，且高斯数随视图增长呈次线性、最终趋于饱和；但 S≤NHW 只给出上限，实际减少取决于表面覆盖、深度精度、ε 与场景尺度。ε=0.002 是训练设置，不是米制通用常数。若尺度归一化改变而 ε 不变，等效几何分辨率也随之改变。</p>
+</section>
+
+<section class="doc-block" id="confidence-geometry">
+  <h2>6. 两种几何置信度：筛选监督与决定合并权重</h2>
+  <p>原文有两种容易混淆的置信度。深度头的 C<sub>i</sub><sup>D</sup> 对应每个像素 D<sub>i</sub> 的可靠性，用来构造几何一致性 mask；高斯头 C<sub>g</sub> 对应反投影后的一个三维图元，用来在同体素中 softmax。前者是二维深度监督的筛选器，后者是三维属性聚合的可学习权重。把它们都转成全局 [0,1] 概率再相互替代，会改变算法。</p>
+  <p>几何一致性损失希望 DPT 深度 D 与从同一场景高斯渲染的 D̂ 一致：</p>
+  <div class="math-scroll"><div class="math">L<sub>g</sub>=(1/N)Σ<sub>i=1…N</sub>(D<sub>i</sub>[M<sub>i</sub>]−D̂<sub>i</sub>[M<sub>i</sub>])²，&nbsp; M<sub>i</sub>=top30%(C<sub>i</sub><sup>D</sup>)<span class="equation-number">(5)</span></div></div>
+  <p>为什么论文只描述高置信区域？天空、反射、遮挡边缘的 D 可能不可靠，对所有像素强压平方误差会把错误表面写回高斯。可微 top-k mask 通常对索引选择本身不可导，但选中的 D 与 D̂ 都有梯度，C<sup>D</sup> 是否通过单独的 VGGT 置信度加权目标训练，要查真实 loss，而不是假定 top-k 会给排序分数一个光滑梯度。另一个细节是“1/N”与像素均值：若各图 mask 数量固定，先逐图均值再对 N 求均值合理；若按总像素直接 mean，权重也等价，若每图 k 不同则不同。</p>
+  <div class="doc-warning"><strong>关键源码差异：</strong>在固定 commit 5f5e208 中，教师 <code>distill_depth_conf</code> 的 quantile=0.3 是下阈值，条件为 <code>teacher_conf &gt; threshold</code>，因此约保留 70% 而不是 top 30%；<code>LossDepthConsis.forward</code> 使用教师 <code>conf_mask</code>，若数据自带 valid_mask 还会覆盖它。默认 <code>render_conf=false</code> 时学生 conf_valid_mask 全 1，返回 depth_dict 不含学生 depth_conf。所以下段教学函数只对应论文的 top-30% 语义，不对应公开实现的 mask。</div>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：每视图独立选取 top 30% 深度几何损失</span><pre><code>def geometry_loss(D, D_render, C_D, ratio=0.30):
+    # 三个张量均为 [B,N,H,W]；只在有效深度上选置信度。
+    B, N, H, W = D.shape
+    valid = torch.isfinite(D) & torch.isfinite(D_render) & (D > 0)
+    losses = []
+    for b in range(B):
+        for i in range(N):
+            scores = C_D[b, i][valid[b, i]]
+            if scores.numel() == 0:
+                continue
+            k = max(1, int(scores.numel() * ratio))
+            threshold = torch.topk(scores, k).values[-1]
+            m = valid[b, i] & (C_D[b, i] >= threshold)
+            losses.append((D[b, i][m] - D_render[b, i][m]).square().mean())
+    return torch.stack(losses).mean() if losses else D.sum() * 0.0
+
+# 这是可读的参考语义，不代表官方逐 Python 循环实现；
+# 并列阈值可能使实际像素数略多于 k，单元测试必须覆盖。</code></pre></div>
+  <p>这个损失提供“一个三维解释能否回到二维预测”的闭环，却不保证绝对尺度或真实几何。如果 D 与 p 以某种相容方式共同偏差，D̂ 仍可能接近 D；因此还需要 VGGT 的位姿/深度蒸馏与 RGB 证据。L<sub>d</sub> 的原文与源码都比较教师 D̃ 和渲染 D̂；公开实现先对 MSE 做 mask，再 <code>nan_to_num</code>，配置 <code>detach=false</code> 使 L<sub>g</sub> 同时回传到学生 D 与 D̂。</p>
+</section>
+
+<section class="doc-block" id="distillation-training">
+  <h2>7. 蒸馏与完整训练：没有人工 3D 标注，但有强教师</h2>
+  <p>训练只从图像集合出发，但 VGGT 教师给出伪位姿 p̃ 与伪深度 D̃。位姿使用 Huber，深度使用 mask 内平方误差：</p>
+  <div class="math-scroll"><div class="math">L<sub>p</sub>=(1/N)Σ<sub>i</sub>Huber(p̃<sub>i</sub>−p<sub>i</sub>)，&nbsp; L<sub>d</sub>=(1/N)Σ<sub>i</sub>(D̃<sub>i</sub>[M]−D̂<sub>i</sub>[M])²<span class="equation-number">(6)</span></div></div>
+  <div class="math-scroll"><div class="math">L=L<sub>rgb</sub>+0.1L<sub>g</sub>+10L<sub>p</sub>+1L<sub>d</sub>，&nbsp; L<sub>rgb</sub>=MSE(I,Î)+0.05Perceptual(I,Î)<span class="equation-number">(7)</span></div></div>
+  <p>权重 λ<sub>3</sub>=10 很大，说明位姿蒸馏不是可忽略装饰。若去掉 L<sub>p</sub>/L<sub>d</sub>，网络可能只把上下文图重建得看似合理，却用错误深度与相机补偿，遇到新视角就崩坏。Hypersim 消融中，无蒸馏的 PSNR 从完整模型 18.25 降到 7.28；这是论文在特定设置下的证据，不应外推为任意数据集的固定差值。</p>
+  <ol>
+    <li><strong>初始化：</strong>几何 Transformer 与深度 DPT 头从 VGGT 权重开始，约 886M 总参数；论文附录称高斯头按零均值、标准差 0.02 初始化且 bias 为 0，但公开路径未找到对这一新 GS 头统一执行 N(0,0.02) 的显式初始化，故不能写成已核实代码行为。配置冻结 patch embedding，VGGT 初始化层学习率乘 0.1，其余层正常训练。</li>
+    <li><strong>采样：</strong>每步从九个数据集中按权重抽一个，再抽 2–24 帧，保持每 GPU 总 24 帧。目标物体类随机选图；序列类先采样首尾时间间隔；无序场景按与参考相机的位姿距离采样。这里的位姿用于构造训练样本，不是网络输入，也不等于人工三维损失。</li>
+    <li><strong>增强与前向：</strong>最长边最大 448，宽高比 0.5–1.0，中心裁剪原图 77%–100%，随机翻转。裁剪必须同步 K 的主点和有效视场；翻转也要改变相机坐标约定，不能只变图像。RGB 经骨干与三个头，反投影、体素化并从预测相机渲染。</li>
+    <li><strong>教师与损失：</strong>预训练 VGGT 的深拷贝教师产生 p̃、D̃；按 mask 和公式计算四项损失。论文称无 novel-view 监督，公开 <code>ModelWrapper.training_step</code> 确实把 context RGB 同时作为模型输入和 RGB 目标，没有把 target batch 送入此次前向。这与 pixelSplat 式“源图到留出目标图”不是同一训练协议。</li>
+    <li><strong>优化：</strong>论文称 AdamW、15K 步、1K warmup 后 cosine、峰值 lr=2e−4；公开 multi-dataset 配置却为 30K 步，源码 AdamW 的 weight_decay=0.05、betas=(0.9,0.95)，并对新高斯头与其余参数设置不同学习率。FlashAttention、BF16、gradient checkpointing 是论文工程设置。1K 步后若总损失大于 0.2，公开 training_step 返回 loss×1e−10 来近似跳批，并非源码里直接的 optimizer.skip。论文正文称 16 张 A800 约两天，贡献处另写 8–16 GPU 一天以内，表述存在范围/口径差异。</li>
+  </ol>
+  <div class="code-block"><span class="code-label">官方源码节选（精简） · src/loss/loss_distill.py · commit 5f5e208 · L111–141</span><pre><code>def forward(self, distill_infos, pred_pose_enc_list, prediction, batch):
+    loss_pose = 0.0
+    if pred_pose_enc_list is not None:
+        num_predictions = len(pred_pose_enc_list)
+        pseudo = distill_infos['pred_pose_enc_list']  # 原变量名有 pesudo 拼写
+        for i in range(num_predictions):
+            i_weight = self.gamma ** (num_predictions-i-1)  # gamma=0.6
+            loss_pose += i_weight * huber_loss(
+                pred_pose_enc_list[i], pseudo[i]).mean()
+        loss_pose = loss_pose / num_predictions
+    pred_depth = prediction.depth.flatten(0, 1)     # 渲染深度 D_hat
+    teacher_depth = distill_infos['depth_map'].flatten(0, 1).squeeze(-1)
+    conf_mask = distill_infos['conf_mask'].flatten(0, 1)
+    if batch['context']['valid_mask'].sum() > 0:
+        conf_mask = batch['context']['valid_mask'].flatten(0, 1)
+    loss_depth = F.mse_loss(pred_depth[conf_mask],
+        teacher_depth[conf_mask], reduction='none').mean()
+    # 此处省略 get_normal_map 的计算，但保留总损失的第三项语义。
+    return (loss_pose * self.weight_pose + loss_depth * self.weight_depth
+            + loss_normal * self.weight_normal)</code></pre></div>
+  <p>完整实现的 mask、分布式累计、教师尺度对齐与损失 reduction 要服从源码。<strong>公开配置并不等于论文九数据配方：</strong>multi-dataset.yaml 只有 DL3DV、CO3D、ScanNet++，且 weight_pose=10、weight_depth=0、weight_normal=0；DL3DV 示例才开 weight_depth=1。因而公开多数据训练的有效总式为 MSE+0.05 LPIPS+0.1 L<sub>g</sub>+10 L<sub>p</sub>，不能因论文 Eq.11 列 λ<sub>d</sub>=1 就宣称这个配置也启用深度蒸馏。仓库没有九个论文数据集的完整 loader/config，本文不声称公开代码能一比一复现论文混合训练。</p>
+</section>
+
+<section class="doc-block" id="inference">
+  <h2>8. 完整推理、度量对齐与可选后优化</h2>
+  <p><strong>纯前馈推理：</strong>整理同一静态场景的 N 张 RGB，不输入内外参；官方 <code>process_image</code> 短边缩放后 center crop 到 448×448、转 [-1,1]，根目录 inference.py 再 stack 为 [1,N,3,448,448]、映射 [0,1]。<code>AnySplat.inference</code> 先令 encoder.distill=False，再输出 Gaussians 与 pred_context_pose，随后 decoder 可在插值相机上渲染，export_ply 默认只保存 SH DC。教师 VGGT、伪标签、四个 loss、梯度更新都不属于前馈推理。导出时除了高斯，还应保留参考系、预处理和相机约定，否则同一个模型文件在另一渲染器中可能水平翻转或尺度错误。</p>
+  <p><strong>测试时对齐只用于指标：</strong>论文为了和带真值相机的目标图计算 PSNR/SSIM/LPIPS，会将上下文图 I<sub>c</sub> 与目标图 I<sub>t</sub> 一起输入，使目标相机在同一参考系中被预测。两次前向分别是 I<sub>c</sub> 和 I<sub>c</sub>∪I<sub>t</sub>，且第一上下文帧相同；旋转共享参考，尺度用平均上下文尺度 s 与联合输入尺度 ŝ 的比 s/ŝ 校正。公开 eval_nvs.py 中 <strong>gaussians 只由 context encoder 生成</strong>；context+target 仅再过 aggregator/camera_head 估计目标相机。尺度实现为两次 C2W 平移所有分量的 <code>.mean()</code> 之比，不是相机中心范数或深度均值，可能受正负抵消影响。它不是拿目标 RGB 优化高斯，却确实让目标图参与度量所需相机定位，不能把这种评测结果说成“完全不接触目标图的前馈渲染”。</p>
+  <p><strong>可选后优化（论文描述）：</strong>先删 opacity&lt;0.01 的高斯，再以输入图和预测相机渲染，用 MSE+SSIM 同时优化高斯与相机。位置、尺度、旋转、不透明度、颜色、位姿学习率依次为 1.6e−4、5e−3、1e−3、5e−2、2.5e−3、5e−3。论文 200 视图示例比较 1000/3000 步，少于两分钟和约七分钟是论文报告而非本地实测。后优化有更高画质潜力，也重新引入逐场景成本与过拟合输入视角的风险，不应混入纯 feed-forward 时间。</p>
+  <div class="code-block"><span class="code-label">官方源码节选（含调用注释） · src/model/model/anysplat.py · commit 5f5e208 · L96–125</span><pre><code>@torch.no_grad()
+def inference(self, context_image: torch.Tensor):
+    self.encoder.distill = False       # 前馈推理不运行 VGGT 教师分支
+    encoder_output = self.encoder(
+        context_image, global_step=0, visualization_dump=None)
+    return (encoder_output.gaussians,
+            encoder_output.pred_context_pose)
+
+def forward(self, context_image, global_step=0,
+            visualization_dump=None, near=0.01, far=100.0):
+    b, v, c, h, w = context_image.shape
+    encoder_output = self.encoder(context_image, global_step,
+                                  visualization_dump=visualization_dump)
+    gaussians = encoder_output.gaussians
+    pose = encoder_output.pred_context_pose
+    output = self.decoder.forward(
+        gaussians, pose['extrinsic'], pose['intrinsic'],
+        torch.ones(1,v,device=context_image.device)*near,
+        torch.ones(1,v,device=context_image.device)*far,
+        (h,w), "depth")
+    return encoder_output, output</code></pre></div>
+  <p>建议把“重建耗时”“首次新视角渲染耗时”“后优化耗时”分开计时，并记录 N、分辨率、体素数和 GPU。模型能实时渲染已生成高斯，不代表从任意数百张高分辨率图到高斯的总过程始终实时；全局注意力、DPT 与体素化都在总延迟里。</p>
+</section>
+
+<section class="doc-block" id="official-code">
+  <h2>9. 官方源码调用链：从真实入口到具体函数</h2>
+  <p>本节依据官方 <a href="https://github.com/Sage-PhysicalAI/AnySplat/tree/5f5e208a7dd57d52e43ea0d553a95eab526e8775">Sage-PhysicalAI/AnySplat@5f5e208</a> 的真实文件，只读静态核查。入口 <code>src/main.py::train</code> 经 <code>get_model</code> 实例化模型；<code>ModelWrapper.training_step</code> → <code>AnySplat.forward</code> → <code>EncoderAnySplat.forward</code> → <code>DecoderSplattingCUDA.forward/rendering_fn</code>，再返回训练 step 计算损失。推理则从根目录 <code>inference.py::main</code> → <code>AnySplat.from_pretrained</code> → <code>AnySplat.inference</code>，没有相机张量输入。</p>
+  <h3>9.1 文件 → 函数 → 数据流</h3>
+  <ol>
+    <li><a class="file-ref" href="https://github.com/Sage-PhysicalAI/AnySplat/blob/5f5e208a7dd57d52e43ea0d553a95eab526e8775/src/model/encoder/anysplat.py#L131-L214"><code>src/model/encoder/anysplat.py::EncoderAnySplat.__init__</code></a> 调 <code>VGGT.from_pretrained("facebook/VGGT-1B")</code>，只取 aggregator、camera_head、depth_head（可选 point_head），并新建 <code>VGGT_DPT_GS_Head</code>。所以不是运行一个通用 VGGT.forward 后接任意外部头，而是直接复用其子模块。</li>
+    <li><a class="file-ref" href="https://github.com/Sage-PhysicalAI/AnySplat/blob/5f5e208a7dd57d52e43ea0d553a95eab526e8775/src/model/encoder/anysplat.py#L404-L450"><code>EncoderAnySplat.forward</code></a> 调 <code>Aggregator.forward</code>；后者 24 次 frame/global attention，特殊 token 后的序列是 [B,N,P+5,1024]，frame/global 输出 concat 为 [B,N,P+5,2048]。公开 depth 配置从第 [4,11,17,23] 层提取 DPT 特征。</li>
+    <li><a class="file-ref" href="https://github.com/Sage-PhysicalAI/AnySplat/blob/5f5e208a7dd57d52e43ea0d553a95eab526e8775/src/model/encoder/vggt/heads/camera_head.py#L83-L160"><code>CameraHead.forward/trunk_fn</code></a> 对 [B,N,2048] camera token 迭代四次；<a href="https://github.com/Sage-PhysicalAI/AnySplat/blob/5f5e208a7dd57d52e43ea0d553a95eab526e8775/src/model/encoder/vggt/utils/pose_enc.py#L65-L130"><code>pose_encoding_to_extri_intri</code></a> 把 [T,q_xyzw,fov_h,fov_w] 变成 W2C [B,N,3,4] 与像素 K [B,N,3,3]。encoder 再 inverse 为 C2W [B,N,4,4] 并将 K 的 x 行除 W、y 行除 H；主点保持 0.5，第三行不变。decoder 用同样行缩放反归一化，不是把主点再次除分辨率。</li>
+    <li><code>DPTHead.forward</code> 返回 D 和 C<sup>D</sup>，激活分别为 exp(raw) 与 1+exp(raw_conf)；<code>batchify_unproject_depth_map_to_point_map</code> 得 pts_all [B,N,H,W,3]。<a href="https://github.com/Sage-PhysicalAI/AnySplat/blob/5f5e208a7dd57d52e43ea0d553a95eab526e8775/src/model/encoder/heads/vggt_dpt_gs_head.py#L93-L141"><code>VGGT_DPT_GS_Head._forward_impl</code></a> 将 DPT 上采样特征与 7×7 RGB 卷积特征相加，输出 [B,N,84,H,W]。虽然 forward 接收 depths 参数，实际没有使用；中心来自前述 pts_all。</li>
+    <li><code>voxelizaton_with_fusion</code> 合并 83 个原始属性与一个 raw C，随后 <code>UnifiedGaussianAdapter.forward</code> 得到 scales、rotations、SH 和 covariance。degree=4，所以每高斯 SH 为 3×25，84=opacity 1+scale 3+quaternion 4+SH 75+voxel conf 1。最终 Gaussians 形状为 means [B,G,3]、covariances [B,G,3,3]、harmonics [B,G,3,25]、opacities [B,G]。</li>
+    <li><a class="file-ref" href="https://github.com/Sage-PhysicalAI/AnySplat/blob/5f5e208a7dd57d52e43ea0d553a95eab526e8775/src/model/decoder/decoder_splatting_cuda.py#L42-L110"><code>DecoderSplattingCUDA.rendering_fn</code></a> 将 C2W 再 inverse 为 W2C，K 反归一化，逐 batch/view 调 <code>gsplat.rasterization(...,render_mode="RGB+D")</code>，输出 color [B,V,3,H,W]、depth/alpha [B,V,H,W]。</li>
+  </ol>
+  <div class="code-block"><span class="code-label">官方源码节选 · decoder/decoder_splatting_cuda.py · commit 5f5e208 · L65–95</span><pre><code>opacity_i = opacitys[i].squeeze().float()
+test_w2c_i = extrinsics[i].float().inverse()
+test_intr_i = intrinsics[i].float().clone()
+test_intr_i[:,0] = test_intr_i[:,0] * W
+test_intr_i[:,1] = test_intr_i[:,1] * H
+sh_degree = int(sqrt(feature_i.shape[-2])) - 1
+for j in range(V):
+    rendering, alpha, _ = rasterization(
+        xyz_i, rotation_i, scale_i, opacity_i, feature_i,
+        test_w2c_i[j:j+1], test_intr_i[j:j+1], W, H,
+        sh_degree=sh_degree, render_mode="RGB+D", packed=False,
+        near_plane=1e-10, backgrounds=self.background_color[None],
+        radius_clip=0.1, covars=covar_i, rasterize_mode='classic')
+    rendering_img, rendering_depth = torch.split(rendering,[3,1],dim=-1)
+# 原实现随后 cat(...).squeeze()；V=1 或 H/W=1 可能丢维，测试需覆盖。</code></pre></div>
+  <h3>9.2 公开实现的训练与证据边界</h3>
+  <p>教师是在 encoder 内 deepcopy VGGT aggregator/camera/depth 得到的冻结分支，no_grad 计算后把参数搬回 CPU。公开 <code>multi-dataset.yaml</code> 设 distill=true、voxelize=true、voxel_size=0.002、patch_embed 冻结，但 depth/normal 蒸馏权重为 0；30K 步也与论文正文 15K 不同。仓库只公开 DL3DV/CO3D/ScanNet++ 数据配置，未覆盖论文九数据集完整训练。后优化与所有论文增强细节不能自动由这个 demo/config 推断。</p>
+  <div class="doc-warning"><strong>静态审阅发现的代码风险（未运行证实）：</strong>decoder 的 <code>.squeeze()</code> 会在单视图或单像素维度丢维；point 分支与 render_conf/opacity_conf 分支存在可能的未定义变量或 mask 形状问题；公开默认配置避开这些路径。源码还有 <code>depth_dict["depth_map"]</code> 的可疑旧键读取，但 cxt_depth_weight=0 时该分支不触发。它们不证明主分支不能运行，也不应被描述为已观察的运行错误。</div>
+</section>
+
+<section class="doc-block" id="comparison">
+  <h2>10. 与 GS-LRM、pixelSplat、MVSplat 的本质区别</h2>
+  <p>四种方法都可“前馈输出 3D 高斯”，但条件输入、几何来源、视图规模与输出坐标系不同。GS-LRM 是 patch-to-pixel 的 Transformer 大型重建模型，处理已知相机的稀疏多视图，直接以像素对齐方式回归高斯；pixelSplat 面向两张已知位姿图像，通过极线 Transformer 与概率深度分布解决尺度/深度歧义；MVSplat 面向已知相机的稀疏多视图，以平面扫描 cost volume 显式匹配多视图几何。AnySplat 则以 VGGT 式几何骨干从 RGB 同时恢复相机、深度和高斯，并用体素聚合支持稀疏到密集输入。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>方法</th><th>RGB 之外是否给相机</th><th>主要几何机制</th><th>高斯组织/典型范围</th><th>不能混同的结论</th></tr></thead><tbody>
+    <tr><td>GS-LRM</td><td>需要已知相机，使用相机射线/Plücker 条件</td><td>大型 patch Transformer 学习可泛化重建先验</td><td>像素对齐高斯，稀疏视角</td><td>不是无位姿相机估计器</td></tr>
+    <tr><td>pixelSplat</td><td>需要两视图相机内外参</td><td>极线 cross-attention；深度离散概率分布，采样/期望形成场景</td><td>像素高斯，图像对</td><td>概率深度不是 AnySplat 的单一 DPT 深度头</td></tr>
+    <tr><td>MVSplat</td><td>需要相机内外参</td><td>平面扫描多视图代价体与特征融合</td><td>高效稀疏视图高斯</td><td>cost volume 不是 AnySplat 的全局 attention</td></tr>
+    <tr><td>AnySplat</td><td>不需要；自行输出内外参</td><td>VGGT 初始化 AA Transformer，p/D 反投影，高斯渲染闭环</td><td>置信度加权体素高斯，单图到数百图的论文主张</td><td>无标定输入不代表无教师、无尺度歧义或无限显存</td></tr>
+  </tbody></table></div>
+  <p>替代设计的取舍如下。若已知 K/R/t，cost volume 能把对应搜索限制在合理的深度平面上，避免还要从数据里学相机回归；若无标定图像，AnySplat 省去外部 SfM，但承担教师错误与尺度不确定性。若直接逐像素保留全部高斯，几何不被体素平均平滑，却随 NHW 线性膨胀；体素化降低冗余，却可能损伤细杆、边界及跨桶结构。若用新的留出视图 RGB 训练，可以强化新视角插值；AnySplat 原文只用上下文重建，靠骨干容量与蒸馏泛化，因此需要单独核查其评测协议。</p>
+  <p>公平比较时，不应把 GS-LRM/pixelSplat/MVSplat 的“已知相机”写成缺陷或把 AnySplat 的“无位姿”直接等同为全面更高画质。前者解决了不同输入问题；AnySplat v2 的主 NVS 表实际对比的是 NoPoSplat、Flare 及优化式 3DGS/Mip-Splatting，而不是与这三者在同一表上直接横评。三者的机制比较用于架构理解，不是论文中的受控消融。</p>
+</section>
+
+<section class="doc-block" id="evidence-ablation">
+  <h2>11. 实验与消融：数字应该回答哪个设计问题</h2>
+  <p>主实验在 Mip-NeRF360 与 VR-NeRF 上零样本评测，稀疏设置含 3、6、16 视图，密集设置含 32、48、64 视图。评价不仅看 PSNR/SSIM/LPIPS，还记录重建时间；位姿任务用 5/10/20/30 度阈值 AUC，几何一致性用 AbsRel 与 δ<sub>1</sub>。这些指标回答不同问题：RGB 高 PSNR 不保证相机准，单帧深度看似合理也不保证跨视图表面一致。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>Hypersim 变体</th><th>PSNR↑</th><th>AbsRel↓</th><th>δ₁↑</th><th>#GS(M)</th><th>应得到的解释</th></tr></thead><tbody>
+    <tr><td>完整 AnySplat</td><td>18.25</td><td>5.9</td><td>96.3</td><td>3.45</td><td>联合目标的整体基线</td></tr>
+    <tr><td>去蒸馏</td><td>7.28</td><td>14.7</td><td>75.5</td><td>4.80</td><td>只重建上下文可能收敛到错误几何/位姿</td></tr>
+    <tr><td>去几何一致性</td><td>18.20</td><td>7.6</td><td>94.7</td><td>3.52</td><td>PSNR 变化小但跨视图几何变差</td></tr>
+    <tr><td>去可微体素</td><td>17.77</td><td>5.7</td><td>95.8</td><td>4.82</td><td>图元更多不必然更好，冗余也会伤害渲染</td></tr>
+    <tr><td>冻结全部 Transformer</td><td>17.84</td><td>6.6</td><td>95.3</td><td>3.40</td><td>适配共享注意力有帮助</td></tr>
+    <tr><td>冻结 AA 层</td><td>17.90</td><td>5.3</td><td>96.5</td><td>3.51</td><td>不同几何指标存在取舍，不只看 PSNR</td></tr>
+  </tbody></table></div>
+  <p>论文解释冻结视觉 tokenizer、微调 AA 层的方案 PSNR 比冻结全部和冻结 AA 分别高 0.41/0.35 dB，这与保留通用视觉特征、让跨视图关系适配渲染任务的设计理由一致。但表中 AbsRel 与 δ₁ 并非所有行都同步改善，说明“训练策略最好”要指定优化目标。去体素后的 AbsRel 数值还略优于完整模型，因此不能把体素化宣传为每个指标都提高；它的核心收益是图元数与显存随 N 的增长更温和。</p>
+  <p>此外，RealEstate10K 十位姿估计中 AnySplat 相对 VGGT 的 AUC@30 是 89.2 对 89.1，属于非常小的差别；CO3Dv2 的差距更大。不能泛化成所有场景位姿都显著超过教师。主表中优化式基线还以 VGGT 初始化和特定迭代数运行，密集视图的测试图选择也会影响结果，复现必须复用视图清单而不只复用 N。</p>
+</section>
+
+<section class="doc-block" id="debugging">
+  <h2>12. 失败调试：从层状重影、尺度漂移到显存爆炸</h2>
+  <h3>12.1 层状表面或同一物体多份重影</h3>
+  <p><strong>症状：</strong>点云看似有物体轮廓，换视角却出现几片平行表面，D 与 D̂ 误差大，渲染边缘重复。<strong>定位顺序：</strong>先固定一张图和已知简单相机做反投影测试，检查 K 的 fx/fy 与 cx/cy 是否随 crop/resize 同步；再检查 c2w/w2c、旋转乘法左右序、D 是 z 还是射线距离；然后分别将相机换成教师相机、将深度换成教师深度做受控替换。如果替换相机显著改善，优先检查 F<sub>C</sub> 与尺度对齐；如果替换深度改善，检查 DPT 激活、mask 和体素中心；两者单独都改善则检查共同参考系。</p>
+  <h3>12.2 输入视图重建好，新视角崩坏</h3>
+  <p>这对应论文蒸馏消融揭示的捷径：网络可用不合理 p/D 组合重建上下文，而不形成可泛化三维表面。检查是否漏乘 λ<sub>p</sub>=10、教师与学生是否在同一首帧参考系、深度 mask 是否误选了低置信区域、训练 dataloader 是否意外泄露/丢失视图。也要区分纯前向与测试时相机对齐：如果只对齐后指标好，问题可能是坐标尺度而不是高斯外观。</p>
+  <h3>12.3 体素化后细结构消失或显存仍线性增长</h3>
+  <p>细杆、反光、天空本来就是原文失败案例；体素平均会进一步抹掉薄结构。可视化桶内点云数量、opacity、尺度和 C 权重，检查是否把相隔前后表面的点错误合并；适当减小 ε 或保留高置信细结构作为工程实验，但不能声称这是原论文默认改进。若显存仍线性增长，先检查全局 attention 的 Nl 长度、是否实际绕过 voxelization、是否把所有视图的中间激活都保存到训练反向。去体素只改变高斯数量，不消除 Transformer 全局注意力成本。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码：几何 debug 的结构化探针</span><pre><code>def geometry_report(D, D_hat, C_D, means, cameras, eps=0.002):
+    with torch.no_grad():
+        finite = torch.isfinite(D) & torch.isfinite(D_hat) & (D > 0)
+        abs_rel = ((D[finite]-D_hat[finite]).abs()
+                   / D[finite].clamp_min(1e-6)).mean()
+        delta1 = (torch.maximum(D[finite]/D_hat[finite],
+                   D_hat[finite]/D[finite]) < 1.25).float().mean()
+        key = torch.round(means.reshape(-1,3)/eps).to(torch.int64)
+        occupied = torch.unique(key, dim=0).shape[0]
+    return {"abs_rel": abs_rel.item(), "delta1": delta1.item(),
+            "pixels_before": means.reshape(-1,3).shape[0],
+            "voxels_after": occupied,
+            "camera_count": cameras.shape[1],
+            "nonfinite_depth_fraction": 1.0-finite.float().mean().item()}
+# 报告只是诊断，不等同论文特定 benchmark 的尺度对齐与 mask 协议。</code></pre></div>
+  <p>对动态公交、变化照明、瞬时遮挡和镜面高光，不应只调 loss 权重。静态单场景假设被破坏时，教师也可能给出不一致标签；需要动态/曝光建模或数据筛选。论文明确指出这些问题没有显式建模。调小体素、加图或做更多后优化可能掩盖部分视觉伪影，却不解决时间一致性。</p>
+</section>
+
+<section class="doc-block" id="unit-tests">
+  <h2>13. 单元测试与实现验收：用不变量拦住几何错误</h2>
+  <p>以下测试针对可独立验证的数学性质，不需要下载 886M 模型。官方张量契约确定后，应把教学断言替换为真实函数签名；所有示例目前都是测试建议，未在本地运行 PyTorch。</p>
+  <div class="code-block"><span class="code-label">教学测试 · 非官方源码：反投影、体素权重与 mask 的可执行测试骨架</span><pre><code>import torch
+
+def test_unproject_known_pixel():
+    D = torch.tensor([[[[2.0]]]])
+    K = torch.tensor([[[[2.,0.,0.],[0.,2.,0.],[0.,0.,1.]]]])
+    T = torch.eye(4).reshape(1,1,4,4); T[...,0,3] = 1.0
+    mu = unproject(D, K, T, pixel_xy=torch.tensor([[[2.,0.]]]))
+    torch.testing.assert_close(mu[0,0,0,0], torch.tensor([3.,0.,2.]))
+
+def test_voxel_softmax_invariants():
+    mu = torch.tensor([[0.,0.,1.],[0.,0.,3.],[20.,0.,0.]])
+    attrs = torch.cat([mu, torch.ones(3,1)], dim=1)
+    C = torch.tensor([0., torch.log(torch.tensor(3.)), 99.])
+    out, inv, w = voxel_average(mu, attrs, C, eps=1.0)
+    assert inv.tolist() == [0,0,1]
+    torch.testing.assert_close(w[:2].sum(), torch.tensor(1.))
+    torch.testing.assert_close(out[0,:3], torch.tensor([0.,0.,2.5]))
+    torch.testing.assert_close(out[1,:3], mu[2])
+
+def test_confidence_softmax_shift_invariant():
+    a = torch.tensor([0.2, 1.1, -0.3])
+    p = torch.softmax(a, dim=0)
+    torch.testing.assert_close(p, torch.softmax(a+1000, dim=0))
+
+def test_geometry_mask_per_view():
+    D = torch.ones(1,2,2,2); D_hat = D.clone()
+    C = torch.tensor([[[[.9,.8],[.7,.6]], [[.1,.4],[.2,.3]]]])
+    # ratio=.25 时两视图各选一个，不允许跨视图共同取两个最大值。
+    loss = geometry_loss(D, D_hat, C, ratio=.25)
+    torch.testing.assert_close(loss, torch.tensor(0.))
+</code></pre></div>
+  <p>还应补齐以下验收，而不是只测代码能运行：</p>
+  <ul class="checklist">
+    <li><strong>坐标不变量：</strong>单位 R、t=0、K=I、D=2 时 μ=(2u,2v,2)；T_c2w 求逆后与 w2c 投影互逆。交换两张输入图时，允许参考系改变，不能错误断言逐相机输出完全置换等变。</li>
+    <li><strong>形状和范围：</strong>N=1、2、24 分别检查 D/C<sup>D</sup>=[B,N,H,W]、p=[B,N,9]、μ 最后维为 3；四元数范数为 1，尺度与 opacity 在合法范围，空场景或全无效 mask 不得产生 NaN。</li>
+    <li><strong>体素不变量：</strong>每桶权重和为 1；给 C 同加常数输出不变；属性全相同则合并后仍相同；S≤G；跨桶的点不能聚合。梯度应能流到 attrs 与 C，而 key 为整数无梯度。</li>
+    <li><strong>mask 语义：</strong>每图独立 top 30%，置信度并列、有效像素少于阈值、NaN 与 D≤0 都有定义；L<sub>g</sub> 比较 D/D̂，L<sub>d</sub> 比较教师 D̃/D̂，不能复制错变量。</li>
+    <li><strong>梯度与冻结：</strong>一次小图前向后检查 patch embedding 无梯度，AA 和高斯头按配置有梯度；伪教师始终 no_grad。跳过高 loss step 时参数、优化器状态和学习率调度是否推进须与官方实现一致。</li>
+    <li><strong>训练/推理隔离：</strong>推理不传 K/R/t、不调用教师、不反向；后优化必须在另一入口计时。度量时若联合输入目标视图，结果需明确标注，不能混入仅上下文推理。</li>
+  </ul>
+  <p>最后做端到端小场景烟雾测试：固定合成平面或立方体、已知相机和 RGB，先跳过网络验证 unproject→voxel→render；再用网络替代几何头，逐层比较中间结果。这样可把网络泛化失败与实现坐标错误拆开，比一开始就在大型真实数据上观察 PSNR 更有效。</p>
+</section>
+
+<section class="doc-block" id="limitations">
+  <h2>14. 适用边界、资源成本与常见误解</h2>
+  <p><strong>能做什么：</strong>从未标定图像一次前向得到相对相机和可渲染高斯；覆盖稀疏与较密集视图；副产物包括全局点图、逐图深度和置信度；可选择后优化进一步贴合输入。<strong>不能保证：</strong>恢复绝对米制尺度、补出从未观察区域的真实内容、正确处理动态场景或变化光照、以固定显存接受任意数量高分辨率输入。</p>
+  <p>资源上同时存在两条曲线：骨干 global attention 随 Nl 二次增长；高斯/光栅化原始数量随 NHW 线性增长，体素占用 S 可能饱和。体素化主要缓解第二条，不是把模型总复杂度变成常数。BF16、FlashAttention 与 checkpointing 都是训练期内存/吞吐手段，改变数值精度与重算开销，不改变算法目标。886M 参数也是总模型规模，不等于每步全部参数都训练，更不等于权重文件可在任意消费显卡直接加载。</p>
+  <div class="doc-warning"><strong>论文表述边界：</strong>论文摘要强调 under one day on 8–16 GPUs，实现细节则写 16 A800 约两天；本文按两段原文分别记录，无法从原文推断差异是否来自硬件、计时范围或修订。同样，“30–70% 图元减少”“几秒”均来自论文实验条件，不是本次静态阅读的实测。</div>
+  <p>对新数据，优先检查同一场景静态性、视图重叠、曝光一致性和分辨率；不要先追求更多帧。稀疏且基线过宽时，共享证据少；高度重叠的密集帧又会产生大量重复高斯，体素化才更有价值。图像顺序方面，模型不是依赖严格连续轨迹的 SLAM，但首帧有参考系特殊地位，改变首帧会改变输出坐标与数值结果，不能把任意 permutation 当数学不变量。</p>
+</section>
+
+<section class="doc-block doc-sources" id="sources">
+  <h2>15. 原始来源、证据范围与复现清单</h2>
+  <ul class="source-links">
+    <li><a href="https://arxiv.org/abs/2505.23716">AnySplat 原论文与版本记录</a>；<a href="https://arxiv.org/html/2505.23716v2">arXiv v2 HTML 全文</a>，重点为 Sec.3.1–3.3、Sec.4.1–4.4 与 Appendix A/B。</li>
+    <li><a href="https://city-super.github.io/anysplat/">作者项目页</a>；<a href="https://github.com/Sage-PhysicalAI/AnySplat">官方 AnySplat 仓库</a>（旧 InternRobotics 地址重定向）。真实固定提交与源码文件链接见第 9 节。</li>
+    <li><a href="https://arxiv.org/abs/2503.11651">VGGT</a>：几何骨干、深度头初始化和训练教师的来源；<a href="https://arxiv.org/abs/2308.04079">3D Gaussian Splatting</a>：显式高斯与可微光栅化；<a href="https://arxiv.org/abs/2501.12387">CUT3R</a> 等为训练视图采样背景，而非本文方法本身。</li>
+    <li>对比原始论文：<a href="https://arxiv.org/abs/2404.19702">GS-LRM</a>、<a href="https://arxiv.org/abs/2312.12337">pixelSplat</a>、<a href="https://arxiv.org/abs/2403.14627">MVSplat</a>；本站的 <a href="pixelsplat.html">pixelSplat 精读</a> 与 <a href="mvsplat.html">MVSplat 精读</a> 可辅助追溯，但事实以原论文为准。</li>
+  </ul>
+  <p><strong>复现记录至少包含：</strong>论文 v2、官方 commit、权重和 VGGT 版本；每场景图片清单与首帧、预处理/crop 后相机定义；N、H/W、ε、图元 G/S、是否后优化；纯上下文推理还是为度量联合目标视图；尺度/旋转对齐协议；硬件、精度、重建与渲染分项耗时。若训练，再记录九数据集采样、mask、教师生成方式、冻结/学习率组和跳步日志。</p>
+  <p>本文未执行官方仓库安装脚本、模型权重、训练或推理；教学代码是解释几何与损失语义的非官方实现，没有冒充已通过的官方测试。HTML 的语法与结构检查属于文档验证，不是 AnySplat 数值复现。</p>
+</section>
+</main>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const nav = document.querySelector('.toc-rail');
+  const targets = [...document.querySelectorAll('section[id]')].filter(
+    section => !section.classList.contains('no-toc') && section.querySelector(':scope > h2')
+  );
+  const title = document.createElement('div');
+  title.className = 'toc-title';
+  title.textContent = document.body.dataset.toc || '本文目录';
+  const links = targets.map(target => {
+    const a = document.createElement('a');
+    a.href = '#' + target.id;
+    a.dataset.target = target.id;
+    a.textContent = target.querySelector(':scope > h2').textContent.trim();
+    a.title = a.textContent;
+    a.setAttribute('aria-label', a.textContent);
+    return a;
+  });
+  if (nav) nav.replaceChildren(title, ...links);
+  const setActive = id => links.forEach(a => a.classList.toggle('active', a.dataset.target === id));
+  if (targets[0]) setActive(targets[0].id);
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries.filter(e => e.isIntersecting).sort(
+        (a,b) => Math.abs(a.boundingClientRect.top)-Math.abs(b.boundingClientRect.top))[0];
+      if (visible) setActive(visible.target.id);
+    }, {rootMargin:'-12% 0px -68% 0px',threshold:.01});
+    targets.forEach(t => observer.observe(t));
+  }
+  const fallback = text => {
+    const area = document.createElement('textarea');
+    area.value = text; area.style.position='fixed'; area.style.opacity='0';
+    document.body.appendChild(area); area.select(); document.execCommand('copy'); area.remove();
+  };
+  document.querySelectorAll('.code-block').forEach(block => {
+    const code = block.querySelector('pre code'); if (!code) return;
+    const button = document.createElement('button');
+    button.type='button'; button.className='copy-code'; button.textContent='复制';
+    block.appendChild(button);
+    button.addEventListener('click', async () => {
+      try {
+        if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(code.innerText);
+        else fallback(code.innerText);
+        button.textContent='已复制';
+      } catch (_) {
+        try { fallback(code.innerText); button.textContent='已复制'; }
+        catch (_) { button.textContent='复制失败'; }
+      }
+      setTimeout(() => button.textContent='复制',1600);
+    });
+  });
+});
+</script>
+</body></html>
