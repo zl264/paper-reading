@@ -9,6 +9,7 @@
 - `camera-pose/`：显式相机位姿可控视频生成专题，含 12 篇独立解读、综合导读与分类综述。
 - 根目录其他 HTML：已有论文精读与原论文阅读页，保持原文件路径不变。
 - `wan-architecture-atlas.html`：Wan 2.1 / 2.2 全型号交互式结构图谱，与两篇 Wan 原理精读互补，不替代原页面。
+- `minimax-h3-architecture.html`：MiniMax H3 全模态交互式结构图谱，与 H3 原理精读互补，不替代原页面。
 
 ## 当前分类
 
