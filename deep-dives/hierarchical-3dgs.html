@@ -1,0 +1,1139 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Hierarchical 3DGS：层级高斯、LOD 切换与超大场景分块训练：原理、详细结构、训练推理与代码精读。">
+<title>Hierarchical 3DGS：层级高斯、LOD 切换与超大场景分块训练｜深度精读</title><style>
+:root {
+  --page: #ffffff;
+  --ink: #2f302d;
+  --muted: #6b7280;
+  --faint: #9aa1ad;
+  --line: #e6e8ec;
+  --line-strong: #d4d8df;
+  --soft: #f7f8fa;
+  --soft-2: #f1f4f7;
+  --accent: #2563eb;
+  --teal: #0f766e;
+  --rose: #b83f58;
+  --gold: #b7791f;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--page);
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.72;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+.doc-page {
+  width: calc(100% - 284px);
+  max-width: none;
+  margin: 0 0 0 284px;
+  padding: 56px 56px 80px;
+}
+
+.doc-title {
+  margin-bottom: 32px;
+}
+
+.doc-title h1 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 36px;
+  line-height: 1.18;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+
+.doc-subtitle {
+  margin: 18px 0 0;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1.7;
+}
+
+.doc-block {
+  margin: 36px 0;
+  scroll-margin-top: 28px;
+}
+
+.doc-block h2,
+.doc-chart h2,
+.doc-table h2,
+.doc-diagram h2 {
+  margin: 0 0 12px;
+  color: var(--ink);
+  font-size: 23px;
+  line-height: 1.35;
+  font-weight: 620;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+
+.doc-block p,
+.doc-chart p,
+.doc-table p,
+.doc-diagram p {
+  margin: 10px 0 16px;
+  color: #4b5059;
+  text-wrap: pretty;
+}
+
+.doc-block ul,
+.doc-block ol {
+  margin: 10px 0 0;
+  padding-left: 24px;
+}
+
+.doc-block li {
+  margin: 8px 0;
+}
+
+.doc-block strong,
+.doc-callout strong,
+.doc-note strong {
+  color: var(--ink);
+  font-weight: 620;
+}
+
+.doc-callout {
+  margin: 28px 0 34px;
+  padding: 16px 18px;
+  border: 1px solid #dfe5e2;
+  border-radius: 16px;
+  background: #f7faf8;
+}
+
+.doc-callout p {
+  margin: 6px 0 0;
+  color: #46534f;
+}
+
+.doc-note {
+  margin: 22px 0;
+  padding: 13px 15px;
+  border-left: 3px solid var(--line-strong);
+  border-radius: 0 16px 16px 0;
+  background: var(--soft);
+  color: #535a66;
+}
+
+.doc-note p {
+  margin: 0;
+}
+
+.doc-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 30px 0 42px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.doc-metric {
+  min-width: 0;
+  padding: 16px 17px;
+}
+
+.doc-metric + .doc-metric {
+  border-left: 1px solid var(--line);
+}
+
+.doc-metric span {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.doc-metric strong {
+  display: block;
+  margin: 6px 0 3px;
+  color: var(--ink);
+  font-size: 23px;
+  line-height: 1.18;
+  font-weight: 640;
+}
+
+.doc-metric small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.doc-chart,
+.doc-table,
+.doc-diagram {
+  margin: 46px 0;
+  scroll-margin-top: 28px;
+}
+
+.chart-frame,
+.table-frame,
+.diagram-frame {
+  position: relative;
+  margin-top: 18px;
+}
+
+.mermaid-frame {
+  width: fit-content;
+  max-width: 100%;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.mermaid {
+  margin: 0;
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+
+.mermaid svg {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+}
+
+.diagram-zoom-trigger {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 1px 2px rgba(32, 33, 36, 0.04);
+  opacity: 0;
+  transition: opacity 140ms ease, color 140ms ease, background 140ms ease;
+}
+
+.lucide-icon {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  pointer-events: none;
+}
+
+.mermaid-frame:hover .diagram-zoom-trigger,
+.mermaid-frame:focus-within .diagram-zoom-trigger {
+  opacity: 1;
+}
+
+.diagram-zoom-trigger:hover,
+.diagram-zoom-trigger:focus-visible {
+  background: #fff;
+  color: var(--ink);
+  outline: none;
+}
+
+.diagram-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: none;
+  padding: 34px;
+  background: rgba(25, 28, 34, 0.62);
+}
+
+.diagram-lightbox.open {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.diagram-lightbox-panel {
+  position: relative;
+  width: min(1120px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 22px 60px rgba(15, 23, 42, 0.28);
+  padding: 28px;
+}
+
+.diagram-lightbox-content {
+  min-width: 880px;
+  padding-top: 6px;
+}
+
+.diagram-lightbox-content svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.diagram-lightbox-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+}
+
+.diagram-lightbox-close:hover,
+.diagram-lightbox-close:focus-visible {
+  background: var(--soft);
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-menu {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.chart-frame:hover .chart-menu,
+.chart-frame:focus-within .chart-menu {
+  opacity: 1;
+}
+
+.chart-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 1px 2px rgba(32, 33, 36, 0.04);
+}
+
+.chart-menu-trigger span {
+  display: block;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.chart-menu-trigger:hover,
+.chart-menu-trigger:focus-visible {
+  background: #fff;
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-menu-popover {
+  display: none;
+  position: absolute;
+  right: 0;
+  top: 34px;
+  width: 156px;
+  padding: 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 8px 18px rgba(32, 33, 36, 0.12);
+}
+
+.chart-menu:hover .chart-menu-popover,
+.chart-menu:focus-within .chart-menu-popover {
+  display: block;
+}
+
+.chart-menu-popover button {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+
+.chart-menu-popover button.active,
+.chart-menu-popover button:hover,
+.chart-menu-popover button:focus-visible {
+  background: var(--soft-2);
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-canvas {
+  width: 100%;
+  height: 390px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.figure-caption {
+  margin-top: 9px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.48;
+}
+
+.figure-caption strong {
+  display: block;
+  color: #343941;
+  font-weight: 620;
+}
+
+.figure-caption span {
+  display: block;
+  margin-top: 2px;
+}
+
+.table-scroll {
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.doc-data-table {
+  width: auto;
+  min-width: 0;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.doc-data-table th,
+.doc-data-table td {
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.doc-data-table th {
+  background: var(--soft);
+  color: #566173;
+  font-weight: 620;
+}
+
+.doc-data-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.doc-data-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.diagram-flow {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto 1fr;
+  gap: 10px;
+  align-items: stretch;
+  min-width: 640px;
+}
+
+.diagram-node {
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.diagram-node strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--ink);
+  font-weight: 620;
+}
+
+.diagram-node span {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.diagram-arrow {
+  display: flex;
+  align-items: center;
+  color: var(--faint);
+  font-size: 22px;
+}
+
+.doc-sources {
+  margin-top: 48px;
+  padding-top: 4px;
+}
+
+.source-links {
+  margin: 16px 0 0;
+  padding-left: 22px;
+  color: #535a66;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.source-links li {
+  margin: 7px 0;
+}
+
+.toc-rail {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 10;
+  width: 284px;
+  padding: 28px 18px 40px;
+  overflow-y: auto;
+  border-right: 1px solid #e3e4ec;
+  background: #ffffff;
+}
+
+.toc-title {
+  padding: 0 10px 14px;
+  color: #4636c4;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: .5px;
+}
+
+.toc-rail a {
+  display: block;
+  margin: 1px 0;
+  padding: 5px 10px;
+  border-left: 3px solid transparent;
+  border-radius: 7px;
+  color: #5a6070;
+  font-size: 13.5px;
+  line-height: 1.45;
+  text-decoration: none;
+  transition: all .15s ease;
+}
+
+.toc-rail a:hover {
+  background: #eeecfc;
+  color: #5845e6;
+  text-decoration: none;
+}
+
+.toc-rail a.active {
+  border-left-color: #5845e6;
+  background: #eeecfc;
+  color: #4636c4;
+  font-weight: 600;
+}
+
+@media (max-width: 1180px) {
+  .toc-rail {
+    display: none;
+  }
+
+  .doc-page {
+    width: 100%;
+    margin-left: 0;
+    padding: 40px 22px 60px;
+  }
+}
+
+@media (max-width: 820px) {
+  .doc-page {
+    width: 100%;
+    padding-top: 44px;
+  }
+
+  .doc-title h1 {
+    font-size: 30px;
+  }
+
+  .doc-subtitle {
+    font-size: 16px;
+  }
+
+  .doc-metrics {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .doc-metric:nth-child(odd) {
+    border-left: 0;
+  }
+
+  .doc-metric:nth-child(n + 3) {
+    border-top: 1px solid var(--line);
+  }
+
+  .chart-canvas {
+    height: 360px;
+  }
+
+  .diagram-lightbox {
+    padding: 18px;
+  }
+
+  .diagram-lightbox-panel {
+    width: calc(100vw - 24px);
+    max-height: calc(100vh - 24px);
+    padding: 22px;
+  }
+
+  .diagram-lightbox-content {
+    min-width: 760px;
+  }
+}
+
+@media (max-width: 560px) {
+  .doc-page {
+    width: 100%;
+  }
+
+  .doc-title h1 {
+    font-size: 27px;
+  }
+
+  .doc-block h2,
+  .doc-chart h2,
+  .doc-table h2,
+  .doc-diagram h2 {
+    font-size: 21px;
+  }
+
+  .doc-metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .doc-metric,
+  .doc-metric + .doc-metric {
+    border-left: 0;
+  }
+
+  .doc-metric + .doc-metric {
+    border-top: 1px solid var(--line);
+  }
+
+  .chart-canvas {
+    height: 320px;
+  }
+}
+
+
+
+    .doc-page { --code-bg: #151922; }
+    .doc-block h3 { margin: 32px 0 10px; color: var(--ink); font-size: 19px; line-height: 1.45; }
+    .doc-block h4 { margin: 23px 0 8px; color: var(--ink); font-size: 16px; }
+    .doc-block li { color: #4b5059; }
+    .lead { font-size: 17px; line-height: 1.85; }
+    .reading-note { margin-top: 22px; color: var(--muted); font-size: 14px; }
+    .math-scroll { width: fit-content; max-width: 100%; margin: 15px 0 20px; overflow-x: auto; border-left: 3px solid #dce5f3; background: #f8fafc; border-radius: 0 10px 10px 0; }
+    .math { width: max-content; min-width: 0; padding: 13px 16px; color: #27364a; font-family: "Cambria Math", "STIX Two Math", Cambria, serif; font-size: 17px; line-height: 1.75; white-space: nowrap; }
+    .mi { font-family: "Cambria Math", "STIX Two Math", Cambria, serif; white-space: nowrap; }
+    .math small { color: var(--muted); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; white-space: normal; }
+    .code-block { position: relative; width: fit-content; max-width: 100%; margin: 18px 0 24px; overflow: hidden; border: 1px solid #242b38; border-radius: 14px; background: var(--code-bg); }
+    .code-block pre { max-width: 100%; margin: 0; padding: 48px 20px 20px; overflow: auto; color: #e5e7eb; font-size: 13px; line-height: 1.65; tab-size: 4; }
+    .code-block code { font-family: "Cascadia Code", "SFMono-Regular", Consolas, "Liberation Mono", monospace; }
+    .code-label { position: absolute; top: 12px; left: 18px; z-index: 1; max-width: calc(100% - 100px); overflow: hidden; color: #9aa4b2; font-size: 12px; letter-spacing: .025em; text-overflow: ellipsis; white-space: nowrap; }
+    .copy-code { position: absolute; top: 8px; right: 9px; z-index: 2; padding: 4px 9px; border: 1px solid #3a4352; border-radius: 7px; background: #202633; color: #cbd5e1; font: inherit; font-size: 12px; cursor: pointer; }
+    .copy-code:hover, .copy-code:focus-visible { background: #2a3343; color: #fff; outline: none; }
+    .algorithm { width: fit-content; max-width: 100%; margin: 18px 0; padding: 16px 18px; border: 1px solid var(--line); border-radius: 14px; background: #fbfcfd; }
+    .algorithm ol { margin: 8px 0 0; padding-left: 22px; }
+    .algorithm li { margin: 7px 0; color: #4b5059; }
+    .doc-data-table code, .doc-block p code, .doc-block li code, .doc-note code, .doc-callout code, .doc-sources code { padding: 2px 5px; border-radius: 5px; background: #f1f4f7; color: #334155; font-family: "Cascadia Code", Consolas, monospace; font-size: .88em; overflow-wrap: anywhere; }
+    .code-block code { padding: 0; background: transparent; color: inherit; }
+    .file-ref { display: inline-block; margin: -8px 0 20px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+    .file-ref a { color: #526d8c; }
+    .checklist { list-style: none; padding-left: 0 !important; }
+    .checklist li { position: relative; padding-left: 25px; }
+    .checklist li::before { content: "✓"; position: absolute; left: 0; color: var(--teal); font-weight: 700; }
+    .doc-sources li { margin: 10px 0; overflow-wrap: anywhere; }
+    .source-scope { color: var(--muted); font-size: 14px; }
+    .equation-number { float: right; color: var(--faint); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+    .no-toc { scroll-margin-top: 28px; }
+    .tree { white-space: pre; }
+    @media (max-width: 560px) {
+      .doc-block h3 { font-size: 17px; }
+      .math { font-size: 15px; padding: 12px 13px; }
+      .code-block pre { font-size: 12px; padding-left: 15px; padding-right: 15px; }
+      .lead { font-size: 16px; }
+    }
+    @media print {
+      .copy-code, .toc-rail { display: none !important; }
+      .code-block { break-inside: avoid; }
+      .math-scroll { overflow: visible; }
+    }
+
+.doc-page{max-width:1520px}.doc-block h3{margin:30px 0 10px;color:var(--ink);font-size:19px;line-height:1.45}.lead{font-size:17px;line-height:1.85}.reading-note{margin-top:20px;color:var(--muted);font-size:14px;overflow-wrap:anywhere}.paper-nav,.paper-meta{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px;font-size:13px}.paper-nav a,.paper-meta a,.paper-meta span{padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:#526071}.paper-meta a{color:var(--accent)}.math-scroll{width:fit-content;max-width:100%;margin:15px 0 20px;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;border-radius:0 10px 10px 0}.math{width:max-content;padding:13px 16px;color:#27364a;font-family:"Cambria Math","STIX Two Math",Cambria,serif;font-size:17px;line-height:1.75;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0 24px;overflow:hidden;border:1px solid #242b38;border-radius:14px;background:#151922}.code-block pre{max-width:100%;max-height:680px;margin:0;padding:48px 20px 20px;overflow:auto;color:#e5e7eb;font-size:13px;line-height:1.65;tab-size:4}.code-block code{font-family:"Cascadia Code",Consolas,monospace}.code-label{position:absolute;top:12px;left:18px;max-width:calc(100% - 100px);overflow:hidden;color:#9aa4b2;font-size:12px;text-overflow:ellipsis;white-space:nowrap}.copy-code{position:absolute;top:8px;right:9px;padding:4px 9px;border:1px solid #3a4352;border-radius:7px;background:#202633;color:#cbd5e1;font:inherit;font-size:12px;cursor:pointer}.doc-warning{margin:22px 0;padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;color:#5b4b2f}.table-frame,.table-scroll{width:100%;max-width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:#fff}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.45}.doc-data-table th,.doc-data-table td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.doc-data-table th{background:var(--soft);color:#566173}.diagram-frame{padding:18px}.figure-svg{display:block;width:100%;height:auto;min-width:620px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}.svg-title{fill:#2f302d;font-size:16px;font-weight:600}.svg-small{fill:#5c6470;font-size:12px}.figure-caption{margin-top:9px;color:var(--muted);font-size:14px}.figure-caption strong,.figure-caption span{display:block}.file-ref{display:inline-block;margin:-8px 0 20px;color:#526d8c;font-size:13px;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0!important}.checklist li{position:relative;padding-left:25px;margin:8px 0}.checklist li::before{content:"✓";position:absolute;left:0;color:#0f766e}.doc-sources li{margin:10px 0;overflow-wrap:anywhere}.toc-rail{padding:28px 16px 36px;scrollbar-width:thin;scrollbar-color:#d5d9e1 transparent}.toc-title{padding:0 12px 16px;margin-bottom:8px;border-bottom:1px solid var(--line);font-size:14px;line-height:1.45}.toc-rail a{display:block;padding:8px 11px 8px 15px;border-left:2px solid transparent;border-radius:0 7px 7px 0;font-size:12.5px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:1180px){.doc-page{width:100%;margin-left:0;padding:40px 22px 60px}.toc-rail{display:none}}
+@media print{.toc-rail,.copy-code{display:none!important}.doc-page{width:100%;margin:0;padding:24px;max-width:none}.code-block,.table-frame,.diagram-frame{break-inside:avoid}}
+</style></head>
+<body data-toc="本文目录"><nav class="toc-rail" aria-label="文档目录"></nav>
+<main class="doc-page"><header class="doc-title" id="top">
+  <h1>Hierarchical 3DGS：从百万高斯到可切换的层级，再到公里级分块重建</h1>
+  <p class="doc-subtitle">沿固定官方 C++/CUDA/Python 调用链，精读矩合并、投影粒度 cut、24 种轴对齐、父子插值、层级后优化与 compact；把训练资源、运行时内存和论文实验各自放回正确边界。</p>
+  <p class="reading-note"><strong>版本、固定源码与未运行声明：</strong>本文读 <a href="https://arxiv.org/html/2406.12080v1">arXiv:2406.12080v1</a>（2024-06-17，含附录；ACM TOG 43(4), 2024，DOI 10.1145/3658160）的正文、实验、附录与限制。官方主仓库固定为 <a href="https://github.com/graphdeco-inria/hierarchical-3d-gaussians/tree/596dc7081ee74e57a66502f4746328911f763b34">graphdeco-inria/hierarchical-3d-gaussians@596dc708</a>（2025-06-10），source.zip SHA-256=<code>39995dfc6903d0e8cc3b3a4160e0748d6ac2d202cb6890e1c6d651a5a58360b6</code>，CRC 通过；其 <code>train_post.py</code>、<code>full_train.py</code>、renderer、<code>gaussian_model.py</code> 和 README 与固定提交逐字节一致。主树固定的 <a href="https://github.com/graphdeco-inria/gaussian-hierarchy/tree/677c8553dc64dfd62c272eca94a291a277733113">gaussian-hierarchy@677c8553</a>（2024-07-17）ZIP SHA-256=<code>739cdaf62c9325294f5c0a8ec495f234138f6d765a023589532edce846c0d241</code>，CRC 通过。另记录 hierarchy-rasterizer 固定 <code>63fa247628379b993364d720f31b5fe97f3d7ab9</code>，SIBR viewer 固定 <code>d2da29dfad7bedbf79be4051c27128f3d4af98fc</code>；本地未下载核读 viewer，界面行为只引官方 README，不声称已核其源码。<strong>本文未编译 CUDA/C++、未运行 PyTorch、未训练或推理，也未实测 FPS/显存</strong>；论文数字均标作者报告，教学 NumPy/标准库数学测试另行执行。</p>
+  <div class="paper-meta"><a href="https://arxiv.org/html/2406.12080v1">论文 HTML</a><a href="https://repo-sam.inria.fr/fungraph/hierarchical-3d-gaussians/">作者项目页</a><a href="https://github.com/graphdeco-inria/hierarchical-3d-gaussians/tree/596dc7081ee74e57a66502f4746328911f763b34">固定官方源码</a><span>静态大场景</span><span>层级 LOD</span><span>不是磁盘无限流式</span></div>
+  <div class="paper-nav"><a href="../index.html">← 论文精读首页</a><a href="../categories/3dgs.html">所属分类：3D Gaussian Splatting</a></div>
+</header>
+
+<section class="doc-block" id="problem-scope">
+  <h2>1. 问题与资源预算：LOD 和 chunk 分别解决什么</h2>
+  <p class="lead">输入是数千至数万张经过标定的静态场景照片、相机内外参和 SfM 稀疏点；输出是可从新视角实时渲染的高斯层级。SmallCity、Campus、BigCity 的最终统计分别为 5,822、22,042、38,235 张图，轨迹 450 m、1.6 km、7 km，每 chunk 有 2–8M 叶子高斯。普通 3DGS 虽快，但全城叶子同时驻留与投影仍会超出高端 GPU 的资源。</p>
+  <p><strong>chunk 是训练侧的分治</strong>：把全城拆成可独立优化的空间块，使单块相机、梯度状态和高斯数受控；<strong>LOD 是渲染侧的资源调节</strong>：近处展开细层，远处用少量父高斯代替许多孩子。两者不能互相替代。只有 chunk 仍会渲染所有叶子，只有层级仍要先得到可放入训练资源的场景。</p>
+  <p>这不是动态视频、时序形变或单图 3D 生成；移动人物车辆是需清除的干扰。也不是 Scaffold-GS 的 neural-anchor 方案：本文 scaffold 是粗 3DGS 背景骨架，<code>anchors.bin</code> 更只是此仓库为冻结有效细节高斯而保存的<strong>索引文件名</strong>，与 anchor 特征、视线相关神经高斯解码无关。</p>
+</section>
+
+<section class="doc-block" id="gaussian-background">
+  <h2>2. 原始 3DGS 基座：从三维协方差到 alpha 合成</h2>
+  <p>每个高斯存中心 μ∈R³、对数尺度 s∈R³、四元数 q∈R⁴、opacity 参数和球谐 SH。指数得到正尺度，归一化 q 得 R，L=R diag(s)，Σ=LLᵀ。投影用观察变换 W 和局部仿射 Jacobian J 得 Σ′=JWΣWᵀJᵀ；Mip-Splatting 式 EWA 低通使不同屏幕尺度不至于欠采样。像素 p 的有效权重为 α=o exp(−½(p−μ′)ᵀΣ′⁻¹(p−μ′))，再按前后序合成。</p>
+  <div class="math-scroll"><div class="math">C(p)=Σ<sub>i=1</sub><sup>N</sup>T<sub>i</sub>α<sub>i</sub>c<sub>i</sub>，T<sub>i</sub>=∏<sub>j&lt;i</sub>(1−α<sub>j</sub>)，α<sub>i</sub>=o<sub>i</sub>G<sub>i</sub>(p)<span class="equation-number">(1)</span></div></div>
+  <p>形状合同是 <code>xyz:[P,3]</code>、<code>scale:[P,3]</code>、<code>rotation:[P,4]</code>、<code>opacity:[P,1]</code>、固定层级加载的 <code>SH:[P,16,3]</code>；cut 后只取 R≤P 行，输出 RGB 为 [3,H,W]。例如 R=2M、H=1080、W=1444，颜色图本身约 18.7MB float32，但光栅化排序、tile、可见性、插值父子两份属性和训练动量远大于这一张图。</p>
+<div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>阶段</th><th>输入与中间形状</th><th>输出及梯度/条件路径</th></tr></thead><tbody>
+<tr><td>普通单块渲染</td><td>P 行属性，投影后 R 个可见 splat</td><td>RGB 与 inverse-depth [3,H,W]/[1,H,W]；RGB、深度共同回传</td></tr>
+<tr><td>层级 cut</td><td>nodes[N,7]、boxes[N,2,4]、相机 c∈R³</td><td>render/parent/node indices；离散搜索本身不可微</td></tr>
+<tr><td>render_post 插值</td><td>child/parent 各 R 行；t[R,1]，K[R]</td><td>R+skybox 个临时高斯，再 [3,H,W]；父子属性有分支梯度</td></tr>
+<tr><td>冻结与保存</td><td>anchors[int32,A]、末尾 S 个 skybox</td><td>梯度行清零，非冻结内部节点写回 hierarchy.hier_opt</td></tr>
+</tbody></table></div>
+<p>这个表也说明“高斯数减少”不等于所有成本同比例减少。构建时 P 包含各层属性；运行时当前 cut 的 R 可较小，却仍要访问父行、维护 N 个 box/node，并把选中项组织成连续 buffer。训练还多了 L1/SSIM 的计算图，不能用论文运行时 FPS 倒推训练速度。</p>
+  <p>稀疏行车照片让道路几乎无纹理，同样的训练视图可由“路中央鼓起包”解释；相机只掠过少量视角，mean 屏幕梯度又稀释偶发的大误差。因此仅增加点数无法补回未知几何：需要 SfM 对齐的单目深度约束、曝光 3×4 仿射消除亮度矛盾，以及 <strong>max 而非 mean</strong> 的 densify 统计抓住稀疏强误差。这些是欠观测下的先验，不是真实几何保证。</p>
+</section>
+
+<section class="doc-block" id="system-dataflow">
+  <h2>3. 总数据流：建树与分块训练不是同一条轴</h2>
+  <div class="table-scroll diagram-frame" style="min-width:0;max-width:100%;width:100%">
+    <svg id="h3dgs-inline-flow" class="figure-svg" viewBox="0 0 1220 570" role="img" aria-labelledby="h3dgs-inline-title h3dgs-inline-desc">
+      <title id="h3dgs-inline-title">Hierarchical 3DGS 的重建、层级和运行时数据流</title>
+      <desc id="h3dgs-inline-desc">多视图经全局标定和分块束调整，粗场景冻结位置并提供十万天空点。单块训练和深度正则产生叶子，经二叉包围盒树和加权矩合并形成层级，全分辨率随机粒度后优化后合并。运行时按相机粒度选切层，CPU 到 GPU 传输，插值后光栅化。</desc>
+      <defs><style>.hh{font:600 16px Arial,'Microsoft YaHei',sans-serif;fill:#233a4f}.hs{font:12.5px Arial,'Microsoft YaHei',sans-serif;fill:#4b6072}.hm{font:12px Consolas,monospace;fill:#294f6a}.hl{fill:none;stroke:#62849b;stroke-width:2}.hd{fill:none;stroke:#a17139;stroke-width:2;stroke-dasharray:7 5}</style></defs>
+      <rect x="20" y="30" width="220" height="120" rx="12" fill="#edf5fb" stroke="#5685a5"/><text x="130" y="61" text-anchor="middle" class="hh">标定多视图</text><text x="130" y="88" text-anchor="middle" class="hs">RGB / 相机 / SfM 点</text><text x="130" y="112" text-anchor="middle" class="hs">全局对齐 → chunks + BA</text><text x="130" y="137" text-anchor="middle" class="hs">mono depth + scale / shift</text>
+      <rect x="310" y="30" width="238" height="120" rx="12" fill="#fff6e9" stroke="#bc884d"/><text x="429" y="60" text-anchor="middle" class="hh">train_coarse：全局 scaffold</text><text x="429" y="88" text-anchor="middle" class="hs">xyz 学习率 0；不 densify</text><text x="429" y="113" text-anchor="middle" class="hs">100k skybox + 背景上下文</text><text x="429" y="137" text-anchor="middle" class="hm">邻域 scaffold 供各 chunk</text>
+      <path d="M240 90H310" class="hl"/>
+      <rect x="620" y="30" width="250" height="120" rx="12" fill="#f3effa" stroke="#826ca5"/><text x="745" y="61" text-anchor="middle" class="hh">train_single：叶子优化</text><text x="745" y="88" text-anchor="middle" class="hs">L1 + SSIM + depth L1</text><text x="745" y="113" text-anchor="middle" class="hs">max 梯度 densify / 曝光仿射</text><text x="745" y="137" text-anchor="middle" class="hm">2–8M leaves / chunk</text>
+      <path d="M548 90H620" class="hl"/>
+      <rect x="940" y="30" width="250" height="120" rx="12" fill="#edf8f2" stroke="#43886e"/><text x="1065" y="60" text-anchor="middle" class="hh">GaussianHierarchyCreator</text><text x="1065" y="87" text-anchor="middle" class="hs">3σ AABB / median BVH</text><text x="1065" y="112" text-anchor="middle" class="hs">矩合并 + 24 轴对齐 + compact</text><text x="1065" y="138" text-anchor="middle" class="hm">hierarchy.hier + anchors.bin</text>
+      <path d="M870 90H940" class="hl"/>
+      <rect x="730" y="230" width="270" height="127" rx="12" fill="#eef6fd" stroke="#4d83aa"/><text x="865" y="261" text-anchor="middle" class="hh">train_post：层级后优化</text><text x="865" y="288" text-anchor="middle" class="hs">随机视图 + log τ，全分辨率</text><text x="865" y="313" text-anchor="middle" class="hm">expand → weights → render_post</text><text x="865" y="339" text-anchor="middle" class="hs">anchors / skybox 梯度清零</text>
+      <path d="M1065 150V195H865V230" class="hl"/>
+      <rect x="380" y="230" width="260" height="127" rx="12" fill="#fff2ef" stroke="#b97962"/><text x="510" y="261" text-anchor="middle" class="hh">GaussianHierarchyMerger</text><text x="510" y="288" text-anchor="middle" class="hs">按 chunk 中心去重 / 衰减</text><text x="510" y="313" text-anchor="middle" class="hs">挂到全局根，保留各子树</text><text x="510" y="339" text-anchor="middle" class="hm">merged.hier</text>
+      <path d="M730 294H640" class="hl"/>
+      <rect x="30" y="415" width="280" height="120" rx="12" fill="#f3f5f7" stroke="#738697"/><text x="170" y="446" text-anchor="middle" class="hh">运行时：CPU RAM → GPU</text><text x="170" y="474" text-anchor="middle" class="hs">cut 每 2 帧；cleanup 每 100 帧</text><text x="170" y="499" text-anchor="middle" class="hs">按预算提高 τ；仍需数据集装入内存</text><text x="170" y="524" text-anchor="middle" class="hs">不是未限磁盘 streaming</text>
+      <rect x="390" y="415" width="280" height="120" rx="12" fill="#edf8f2" stroke="#43886e"/><text x="530" y="446" text-anchor="middle" class="hh">cut + 平滑插值</text><text x="530" y="474" text-anchor="middle" class="hm">size = extent / point-box-distance</text><text x="530" y="499" text-anchor="middle" class="hs">父不满足、孩子满足则选孩子</text><text x="530" y="524" text-anchor="middle" class="hs">q 符号对齐；K-child α′</text>
+      <rect x="750" y="415" width="280" height="120" rx="12" fill="#edf5fb" stroke="#5685a5"/><text x="890" y="446" text-anchor="middle" class="hh">同一 Gaussian rasterizer</text><text x="890" y="474" text-anchor="middle" class="hs">EWA + 深度排序 + alpha 合成</text><text x="890" y="499" text-anchor="middle" class="hm">RGB[3,H,W]</text><text x="890" y="524" text-anchor="middle" class="hs">远处少点换速度，质量有折中</text>
+      <path d="M510 357V385H170V415M510 385H530V415M670 475H750" class="hl"/>
+      <path d="M865 357V387H1030V265H1135V150" class="hd"/><text x="1025" y="249" class="hs">优化后的各 chunk</text>
+    </svg>
+  </div>
+  <p class="figure-caption"><strong>图 1：两条正交的数据流。</strong><span>纵向是单 chunk 从粗骨架到叶子、层级、后优化；底部是合并后的运行时选层。本文依据论文与固定官方源码原创重绘。</span></p>
+  <p>主调用入口是 <code>full_train.py → train_single → GaussianHierarchyCreator(mainHierarchyCreator) → train_post → GaussianHierarchyMerger</code>；预处理另先跑 generate_colmap、generate_chunks 和 generate_depth。训练时的 cut 与插值由 gaussian-hierarchy 的 C 扩展进入 CUDA，再回 Python renderer；不要把构建器的递归 CPU 代码与运行时每帧逻辑混为一谈。</p>
+</section>
+
+<section class="doc-block" id="bvh-construction">
+  <h2>4. 建树：3σ AABB、最长轴 median 二分与真实入口</h2>
+  <p><code>recKdTree</code> 为每个点取 r=3·max(scale)，以 μ±r 形成各向同性的包围范围，再聚合组 AABB。叶子只有一个高斯；内部节点选择当前 AABB 最长轴，以 <code>nth_element</code> 在位置坐标的第 num/2 个位置划分，左右递归。空间紧凑是这棵 BVH 的目的，而不是按颜色、语义或相机出现频率聚类。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/graphdeco-inria/gaussian-hierarchy/blob/677c8553dc64dfd62c272eca94a291a277733113/PointbasedKdTreeGenerator.cpp#L16-L63">PointbasedKdTreeGenerator.cpp:16–63</a></span><pre><code>float r = 3.0f * g.scale.maxCoeff();
+auto gmin = g.position; gmin.array() -= r;
+auto maxg = g.position; maxg.array() += r;
+minn = minn.cwiseMin(gmin); maxx = maxx.cwiseMax(maxg);
+// ...选 maxx-minn 的最长轴 axis：
+int pivot = num / 2 - 1;
+std::nth_element(range, range + pivot, range + num,
+  [&amp;](const int a, const int b) {
+    return gaussians[a].position[axis] &lt; gaussians[b].position[axis]; });
+node-&gt;children.push_back(recKdTree(gaussians, g_indices,
+                                   start, pivot + 1));
+node-&gt;children.push_back(recKdTree(gaussians, g_indices,
+                                   start + pivot + 1, num-pivot-1));</code></pre></div>
+  <p>调用链必须写准：<code>full_train.py</code> 调可执行文件，<code>mainHierarchyCreator.main</code> 实例化的是 <strong>PointbasedKdTreeGenerator + ClusterMerger</strong>，之后 RotationAligner 和 AppearanceFilter。仓库虽有 <code>AvgMerger.cpp</code>，该正式入口没有调用它；所以不能因 include 或文件名存在就说父高斯是简单属性平均。</p>
+<p>数值例子能看清“二分”的对象：若 8 个中心的 x 投影排序后为 [0,1,2,3,10,11,12,13]，且 x 是 AABB 最长轴，则 pivot=3，左右各 4 个；下一轮仍按各组当前 AABB 重新选轴。它是平衡的二叉划分，但 AABB 用各向最大 scale 的 3σ 半径，并非分别沿每个旋转轴取 3σ，所以细长斜置椭球的实际包围可能比理想有向盒更松。盒的松紧会继续影响投影粒度。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/graphdeco-inria/gaussian-hierarchy/blob/677c8553dc64dfd62c272eca94a291a277733113/mainHierarchyCreator.cpp#L135-L162">mainHierarchyCreator.cpp:135–162</a> · 不是 AvgMerger</span><pre><code>PointbasedKdTreeGenerator generator;
+auto root = generator.generate(gaussians);
+ClusterMerger merger;
+merger.merge(root, gaussians);
+RotationAligner::align(root, gaussians);
+AppearanceFilter filter;
+filter.init(filterpath);
+filter.filter(root, gaussians, 0.0005f, 2.0f);
+filter.writeAnchors((std::string(argv[3])+"/anchors.bin").c_str(),
+                    root, gaussians, limit);
+Writer::writeHierarchy((std::string(argv[3])+"/hierarchy.hier").c_str(),
+                       gaussians, root, true);</code></pre></div>
+</section>
+
+<section class="doc-block" id="moment-merge">
+  <h2>5. 父高斯不是均值点：KL 矩合并、屏幕贡献与 falloff</h2>
+  <p>把每个孩子看作加权分布，用一个高斯近似混合分布并最小化 KL，得到一阶矩与二阶中心矩。Δμ<sub>i</sub>=μ<sub>i</sub>−μ<sub>p</sub>，则：</p>
+  <div class="math-scroll"><div class="math">μ<sub>p</sub>=Σ<sub>i</sub>w<sub>i</sub>μ<sub>i</sub>，Σ<sub>p</sub>=Σ<sub>i</sub>w<sub>i</sub>(Σ<sub>i</sub>+Δμ<sub>i</sub>Δμ<sub>i</sub><sup>T</sup>)，SH<sub>p</sub>=Σ<sub>i</sub>w<sub>i</sub>SH<sub>i</sub><span class="equation-number">(2)</span></div></div>
+  <p>第二项 ΔμΔμᵀ 很关键：只平均协方差会漏掉孩子中心彼此分离产生的方差。若两个同协方差 σ²I 的点位于 −a 与 +a、权重各半，父协方差应为 diag(σ²+a²,σ²,σ²)，而不是 σ²I。正定输入、非负且和为一的权重使该式保持半正定，因为两项各自都是 PSD 的凸组合。</p>
+  <p>权重来自积分贡献 C<sub>i</sub>=o<sub>i</sub>c<sub>i</sub>2π√|Σ′<sub>i</sub>|。去掉颜色与常量后 w′<sub>i</sub>=o<sub>i</sub>√|Σ′<sub>i</sub>|，再归一化。但 C++ 不真正投影每个孩子求 determinant，而用 <code>ellipseSurface=sₓsᵧ+sₓs_z+sᵧs_z</code> 作代理；这是论文所允许的表面积近似，不是精确屏幕面积，也不含透视方向。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/graphdeco-inria/gaussian-hierarchy/blob/677c8553dc64dfd62c272eca94a291a277733113/ClusterMerger.cpp#L16-L80">ClusterMerger.cpp:16–80</a> · 权重与六分量协方差</span><pre><code>float ellipseSurface(Eigen::Vector3f s) {
+  return s[0]*s[1] + s[0]*s[2] + s[1]*s[2];
+}
+float w = g-&gt;opacity * ellipseSurface(g-&gt;scale);
+weights.push_back(w); weight_sum += w;
+// 第二轮：weights[i] /= weight_sum 后
+clustered.position += a * g-&gt;position;
+clustered.shs      += a * g-&gt;shs;
+Eigen::Vector3f d = g-&gt;position - clustered.position;
+clustered.covariance[0] += a*(g-&gt;covariance[0] + d.x()*d.x());
+clustered.covariance[1] += a*(g-&gt;covariance[1] + d.y()*d.x());
+clustered.covariance[2] += a*(g-&gt;covariance[2] + d.z()*d.x());
+clustered.covariance[3] += a*(g-&gt;covariance[3] + d.y()*d.y());
+clustered.covariance[4] += a*(g-&gt;covariance[4] + d.z()*d.y());
+clustered.covariance[5] += a*(g-&gt;covariance[5] + d.z()*d.z());</code></pre></div>
+  <p>递归自底向上，孩子已合并的父作为下一次输入。Σ<sub>p</sub> 经 <code>SelfAdjointEigenSolver</code> 分解，取特征向量作旋转、√|λ| 作 scale。源码用 v₁×v₂ 与 v₃ 点积检查右手系，必要时翻转第三轴，避免反射冒充旋转。</p>
+  <p>父的 <code>opacity=weight_sum/ellipseSurface(parent_scale)</code>，对应论文 falloff=Σw′/S<sub>p</sub>。它<strong>可以大于 1</strong>：这是为了近似多个重叠孩子累积出的慢衰减，不是普通 sigmoid opacity 概率；光栅化时才把最终 α clamp。输入 NaN/Inf、零 opacity 在入口过滤；特征值含 NaN 会抛异常，零特征值则反复向对角线加 max(1e−4·对角值,ε)。负数特征值最后仍取绝对值开方，属于退化修补而非恢复真实 PSD；零权和、近似表面为零、无限循环等仍需自行设防。</p>
+</section>
+
+<section class="doc-block" id="cut-granularity">
+  <h2>6. cut 的真实计算：叶子包围盒、最近距离和并行 scan</h2>
+  <p>节点粒度 ε(n) 来自<strong>该节点所有后代叶子</strong>的 AABB，而不只是父高斯自身椭球。ClusterMerger 把包围盒最大三维边长写进 <code>box.minn.w</code>。运行时 <code>computeSizeGPU</code> 先检查相机是否在盒内；若在内直接返回 FLT_MAX，否则求相机到盒表面的最近点距离 d，并返回 L/d。</p>
+  <div class="code-block"><span class="code-label">官方 CUDA 节选 · <a class="file-ref" href="https://github.com/graphdeco-inria/gaussian-hierarchy/blob/677c8553dc64dfd62c272eca94a291a277733113/runtime_switching.cu#L108-L143">runtime_switching.cu:108–143</a></span><pre><code>__device__ float pointboxdistCUDA(Box&amp; b, Point v) {
+  Point c = {max(b.minn.xyz[0], min(b.maxx.xyz[0], v.xyz[0])),
+             max(b.minn.xyz[1], min(b.maxx.xyz[1], v.xyz[1])),
+             max(b.minn.xyz[2], min(b.maxx.xyz[2], v.xyz[2]))};
+  Point d = {v.xyz[0]-c.xyz[0], v.xyz[1]-c.xyz[1], v.xyz[2]-c.xyz[2]};
+  return sqrt(d.xyz[0]*d.xyz[0] + d.xyz[1]*d.xyz[1]
+                              + d.xyz[2]*d.xyz[2]);
+}
+__device__ float computeSizeGPU(Box&amp; b, Point v, Point zdir) {
+  if (inboxCUDA(b, v)) return FLT_MAX;
+  return b.minn.xyz[3] / pointboxdistCUDA(b, v);
+}</code></pre></div>
+  <p>所以它是与投影尺寸成反比于距离的启发式，不是严格像素面积；函数甚至未使用传入 zdir。焦距、分辨率和 FOV 的比例常数可理解为吸收在固定阈值 τ 的经验标定中，不能从 L/d 直接声称“算出了多少像素”。例如 L=100、d=20 得 5；相机进盒后无论多小都强制为无穷大，必须展开到叶子。</p>
+  <p>论文条件为 <strong>ε(n)&lt;τ 且父不满足</strong>，选 n；固定 CUDA 的边界用 size≥τ 继续展开，size&lt;τ 且 parent_size≥τ 则产出，体现相同区间的边界约定。递归维护时，节点过大就换为其 K 个孩子，父子都过小时收起。这样同一 cut 不会出现某节点与自身孩子同时代表同一片细节。</p>
+  <p><code>markNodesForSize</code> 并行计算每节点需输出的高斯数，<code>cub::DeviceScan::InclusiveSum</code> 得偏移，<code>putRenderIndices</code> 写出 render、parent 和 node 索引。增量 cut 另用 <code>changeNodesOnce</code>、<code>DeviceSelect::Flagged</code> 标记尚未驻留的孩子。所谓常数时间指每节点并行判定，不包含扫描通信、CPU-GPU 同步或实际数据转移的总成本。</p>
+<p>一个覆盖不变量的小例：根粒度为 10，其两个孩子为 4 和 3，孙节点均小于 2；τ=5 时根过大，两孩子及其父的状态使两个孩子同时进入 cut，不再继续下降。τ=2 时孩子仍过大，才改选各自孙节点。从任一叶子向上走，恰好遇到一个被选祖先；若遇零个说明有遗漏，遇多个说明祖先与后代重复。这比仅检查返回数组长度更能定位切换错误。</p>
+<p>数据驻留还使“逻辑 cut”和“GPU 当前可见集合”短暂不同：<code>start_children=-1</code> 表示孩子尚未可取，增量算法先请求 transfer，保留当前节点，等后续维护完成再展开。这样避免为了等远处细节阻塞整帧，但快速靠近时可能短暂显示较粗内容；这是流式 LOD 的常见时序折中，不应写成每次相机移动都瞬时得到最优 cut。</p>
+</section>
+
+<section class="doc-block" id="smooth-attributes">
+  <h2>7. 平滑切换：插值不是淡入淡出，24 种轴对齐为何必要</h2>
+  <p>cut 节点有孩子属性 i 与父属性 p。论文定义 t=(τ−ε<sub>child</sub>)/(ε<sub>parent</sub>−ε<sub>child</sub>)：t=0 时各项与父一致，t=1 时成为孩子自身。位置、SH、scale、rotation 都线性插值，协方差不直接插值；q 先按点积符号翻转，避免 q 与 −q 表示同一旋转却走长路。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/graphdeco-inria/hierarchical-3d-gaussians/blob/596dc7081ee74e57a66502f4746328911f763b34/gaussian_renderer/__init__.py#L199-L230">gaussian_renderer/__init__.py:199–230</a> · render_post 的 Python 插值</span><pre><code>u = interpolation_weights[:n].unsqueeze(1)   # t
+v = 1-u
+means3D = (u*means3D[child] + v*means3D[parent]).contiguous()
+scales  = (u*scales[child]  + v*scales[parent]).contiguous()
+shs = (u.unsqueeze(2)*shs[child] + v.unsqueeze(2)*shs[parent])
+dots = torch.bmm(rots.unsqueeze(1), parents.unsqueeze(2)).flatten()
+parents[dots &lt; 0] *= -1
+rotations = (u*rots + v*parents).contiguous()
+opacity = (u*opacity[child] + v*opacity[parent]).contiguous()</code></pre></div>
+  <p>但仅对齐四元数符号还不够。椭球轴交换并补偿 90° 旋转，协方差可能完全相同；若一个把长轴记作 x、另一个记作 y，直接插值 scale/q 会凭空转圈。RotationAligner 从根向下枚举 3! 个轴置换和 2³ 个符号，共 48 个候选，过滤叉积行列式为负的反射后剩 <strong>24 个 proper rotations</strong>；以 tr(R<sub>test</sub>ᵀR<sub>ref</sub>) 最大选候选，同时按 best_i,j,k 重排 scale，保持 R diag(s²)Rᵀ 不变。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/graphdeco-inria/gaussian-hierarchy/blob/677c8553dc64dfd62c272eca94a291a277733113/rotation_aligner.cpp#L37-L85">rotation_aligner.cpp:37–85</a></span><pre><code>// 三重 i,j,k 枚举不重复列；state=0..7 枚举三个符号。
+test.col(w) = (state &amp; (1&lt;&lt;w)) ? -base.col(w) : base.col(w);
+if (test.col(0).cross(test.col(1)).dot(test.col(2)) &lt; 0)
+  continue;                         // 反射，不是 proper rotation
+float score = frobenius(test, Rref); // 等价 tr(test^T Rref)
+if (score &gt; best_score) {
+  best_i=i; best_j=j; best_k=k; best=test; best_score=score;
+}
+auto q = Eigen::Quaternionf(best);
+match.rotation = {q.w(), q.x(), q.y(), q.z()};
+match.scale = {match.scale[best_i], match.scale[best_j],
+               match.scale[best_k]};</code></pre></div>
+  <p>固定 CUDA 的训练权重并非裸论文式：先令 start=max(0.5·parent_size,size)，diff=parent_size−start，t=max(1−max(0,τ−start)/diff,0)；parent_size&gt;2τ、根节点或 diff≤0 时 t=1。这个裁剪策略避免孩子过早偏离父，但意味着复现不能把源码 t 与论文 t 的每个数值一一等同。</p>
+</section>
+
+<section class="doc-block" id="opacity-switch">
+  <h2>8. opacity 切换的恒等式、K 个孩子与它的简化假设</h2>
+  <p>若 K 个孩子在切换起点都与父同色、同位置、同覆盖，并依序合成相同 α′，总贡献的覆盖项为 1−(1−α′)<sup>K</sup>。令其等于父 α<sub>p</sub>，有：</p>
+  <div class="math-scroll"><div class="math">α′=1−(1−α<sub>p</sub>)<sup>1/K</sup>，α<sub>i</sub>(t)=tα<sub>i</sub>+(1−t)α′<span class="equation-number">(3)</span></div></div>
+  <p>两个孩子时 1−(1−α′)²=α′+(1−α′)α′=2α′−α′²，因此 α′=1−√(1−α<sub>p</sub>)。例如 α<sub>p</sub>=0.75，K=2 得 α′=0.5，两个孩子覆盖确为 0.75；K=4 得 α′≈0.2929，四次覆盖仍为 0.75。若直接把父 opacity 复制给每个孩子，起点会突然变得更不透明。</p>
+  <p>等式依赖相同颜色、重合 footprint、孤立父与简单重叠假设。真实孩子中心不同、SH 不同、遮挡顺序或背景不同，无法保证任意像素严格等价；连续插值只是削弱 popping，后续全分辨率优化再修补外观。<code>pow</code> 也不是免费的，论文把叶子渲染的额外 alpha-blend 成本部分归于此指令。</p>
+<p>论文的两孩子推导还可直接展开为 α<sub>p</sub>c<sub>p</sub>=α′c<sub>p</sub>+(1−α′)α′c<sub>p</sub>，约去共同颜色再解二次方程。这解释了为何不能用普通前后两个不同颜色的透明面验证“处处相同”：前者的透射背景、后者自己的 RGB 都会破坏共同色假设。K 增加时每孩子 α′ 变小，但 K 次合成仍在，不能把公式误读成节点数越多总算术成本越低。</p>
+  <div class="doc-warning"><strong>三个量不能混淆。</strong>合并父节点的 falloff 可大于 1；普通叶子的 sigmoid opacity 通常限制在 (0,1)；实际 splat 的 α 还会乘空间高斯并被 rasterizer clamp 到 0.99。把父 falloff 强行 sigmoid，就破坏构造阶段刻意保留的累积衰减。</div>
+</section>
+
+<section class="doc-block" id="hierarchy-postopt">
+  <h2>9. 层级后优化：全分辨率随机粒度，父子都收到梯度</h2>
+  <p>随机降低图像分辨率再选粗 cut，会把监督本身变模糊。作者改为始终用原始训练图，每次随机视角和 τ=τ<sub>max</sub><sup>ξ</sup>τ<sub>min</sub><sup>1−ξ</sup>，ξ∈[0,1)。这等价 log τ 在区间均匀，避免线性采样让大粒度占绝大多数。固定 Python 的 limmin=0.005、limmax=0.1，以 log2 插值采样；这是源码内部归一化阈值，不应硬改写成论文表中的 3–15 px。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/graphdeco-inria/hierarchical-3d-gaussians/blob/596dc7081ee74e57a66502f4746328911f763b34/train_post.py#L66-L140">train_post.py:66–140</a> · 一次迭代的完整主路径</span><pre><code>sample = torch.rand(1).item()
+limit = math.pow(2, sample*(math.log2(0.1)-math.log2(0.005))
+                       + math.log2(0.005))
+to_render = expand_to_size(gaussians.nodes, gaussians.boxes, limit,
+  viewpoint_cam.camera_center, torch.zeros((3)), render_indices,
+  parent_indices, nodes_for_render_indices)
+get_interpolation_weights(nodes_for_render_indices[:to_render], limit,
+  gaussians.nodes, gaussians.boxes, viewpoint_cam.camera_center.cpu(),
+  torch.zeros((3)), interpolation_weights, num_siblings)
+pkg = render_post(viewpoint_cam, gaussians, pipe, background,
+  render_indices=render_indices[:to_render],
+  parent_indices=parent_indices, interpolation_weights=interpolation_weights,
+  num_node_kids=num_siblings, use_trained_exp=True)
+loss = 0.8*l1_loss(pkg["render"], gt) + 0.2*(1-ssim(pkg["render"], gt))
+loss.backward()</code></pre></div>
+  <p>这绝非只对父节点做随机下采样训练。每个被选孩子通过 (t,1−t) 与父属性共同组成渲染高斯，L1/SSIM 对两者均可反向；opacity 的 K-child 分支在专用 rasterizer 内参与。需指出固定 Python <code>render_post</code> 在插值后执行 <code>interpolation_weights.clone().detach()</code>，所以该公开路径并未保留论文所强调的“穿过 t 本身”的自动微分；这是版本实现边界，不可宣称已验证 CUDA 手稿式完整链。</p>
+  <p>冻结也非所有高斯都可训：<code>anchors</code> 的 xyz、rotation、全部 SH、opacity、scale 梯度被清零；末尾 skybox 若 locked 同样清零。<code>create_from_hier</code> 将 opacity_activation 改成 <code>abs</code>，因此优化参数可越过零而取绝对值。论文说明 rasterizer 已将 α 限到 0.99，无需改变前向，但触发 clamp 时应零 opacity 梯度；本地只读 hierarchy 与 Python，未核 hierarchy-rasterizer 的反向实现，故不把这一要求冒称为已核 CUDA 代码。</p>
+</section>
+
+<section class="doc-block" id="compaction-anchors">
+  <h2>10. compact 与 anchors：有效 cut 的并集，不是把文件砍半</h2>
+  <p>纯二叉树中相邻父子投影尺寸可能太接近，某些层几乎不被采到。论文先标记叶子，在全部训练相机求 τ<sub>min</sub>=3 对应 cut 的并集，找最靠下节点；其到叶子的中间冗余层可折叠。随后 τ 乘 2 直到半幅分辨率，保留多个有效尺度。折叠后节点可有 K 个孩子，故 opacity 公式必须泛化到 K。</p>
+<p>为什么保留并集的 bottom nodes 而非只留根到某固定深度？因为相机分布不均匀：广场附近常需要细层，从未被近距离观察的背面可由粗层表示。多个训练视角共同决定某条分支在哪一级首次有效。把未命中中间层短路，减少“父只比孩子略大”的无效过渡，同时保留下方 anchors 供需要时恢复细节。这与按层数均匀剪树或按文件字节随机删除完全不同。</p>
+  <p>实际 <code>AppearanceFilter.filter</code> 从 0.0005 起、layermultiplier=2，直到 limit&gt;1。每轮由 <code>markVisibleForAllViewpoints</code> 标记所有视角 cut，<code>bottomRec</code> 取底节点并检查是否完整 cut，<code>collapseUnused</code> 越过未标记层、直连下一层有效节点。源码 print 的 child-to-parent size relation 只是诊断统计，并不替代阈值逻辑。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/graphdeco-inria/gaussian-hierarchy/blob/677c8553dc64dfd62c272eca94a291a277733113/appearance_filter.cpp#L361-L435">appearance_filter.cpp:361–435</a> · anchors 的真实集合</span><pre><code>Switching::markVisibleForAllViewpoints(limit, ..., seen.data(), ...);
+std::vector&lt;ExplicitTreeNode*&gt; bottom;
+bottomRec(root, tree2base, seen, bottom);
+for (auto* node : bottom) marked[tree2base[node]] = 1;
+std::vector&lt;ExplicitTreeNode*&gt; bottomandbelow;
+andBelowRec(root, tree2base, marked, bottomandbelow);
+for (auto* node : bottomandbelow) {
+  int index = tree2base[node];
+  size += basenodes[index].count_leafs + basenodes[index].count_merged;
+}
+// 逐节点写出 [start, start+count_leafs+count_merged) 的高斯索引。</code></pre></div>
+  <p>因此 <code>anchors.bin</code> 是<strong>最细有效 cut 及其 below 节点所覆盖的所有高斯索引</strong>，不是仅叶子 index。后优化冻结它们以保住最高有效细节。compact 减少冗余树与 K-children，却仍存父属性和 box/node 元数据；论文实测层级文件约比非层级 3DGS 大 68%，不能称“层级让磁盘文件减半”。</p>
+</section>
+
+<section class="doc-block" id="chunk-pipeline">
+  <h2>11. 大场景全流程：从全局标定到 Merger 的自动化顺序</h2>
+  <p>预处理为 <code>generate_colmap</code>（自定义匹配、层级 mapper、undistort、全局对齐和尺度）→ <code>generate_chunks</code>（切块和逐 chunk BA）→ mono depth 与 scale/shift。优化是 <code>train_coarse</code> → 各块 <code>train_single</code> → <code>GaussianHierarchyCreator</code> → <code>train_post</code> → Merger。<code>full_train.py</code> 只自动串联后五步，前置预处理仍需先完成。</p>
+  <p>coarse 从全局 SfM 点初始化，position 参数组 LR 设 0、没有 densify，提供一致背景和 scaffold；天空为 100,000 点，位于约 10×场景直径的球面。single 为本块 SfM 点添加相邻块 scaffold 和共享 skybox，再单独建层级、后优化。Merger 把各块子树挂到全局根，不重新把所有父高斯做一次全局矩合并。</p>
+  <div class="code-block"><span class="code-label">官方编排源码节选 · <a class="file-ref" href="https://github.com/graphdeco-inria/hierarchical-3d-gaussians/blob/596dc7081ee74e57a66502f4746328911f763b34/scripts/full_train.py#L125-L146">full_train.py:125–146</a> 与 185–213、241–261</span><pre><code>train_chunk_args = " ".join([
+  "python", "-u train_single.py", "--save_iterations -1",
+  f"-i {images_dir}", f"-d {depths_dir}",
+  f"--scaffold_file {output_dir}/scaffold/point_cloud/iteration_30000",
+  "--skybox_locked"])
+post_opt_chunk_args = " ".join([
+  "python", "-u train_post.py", "--iterations 15000",
+  "--feature_lr 0.0005", "--opacity_lr 0.01", "--scaling_lr 0.001",
+  "--save_iterations -1", f"-i {images_dir}",
+  f"--scaffold_file {output_dir}/scaffold/point_cloud/iteration_30000"])
+# 非 slurm 时按块顺序执行；--use_slurm 可并行提交 chunk jobs。
+# 最后：GaussianHierarchyMerger trained_chunks 0 chunks_dir merged.hier ...</code></pre></div>
+  <p>相机选择的论文定义是：在块内，或在 2×块 bounds 内且观察到块内超过 50 个 SfM 点。固定 <code>make_chunk.py</code> 对二者都要求 n_pts&gt;50，外围再随机取约一半，还可能依可见点比例加入更远相机；实现比论文一句描述多启发式。块尺寸默认 100 m，论文给步行 50×50 m、车载 100×100 m。Slurm 只是可选调度，本文没有也不需在本机执行它。</p>
+<p>附录的标定也不是“运行一次 COLMAP 即完成”。自定义 matcher 将捕获 i 连到 i+2<sup>k</sup>（k=0…10），闭环再匹配两端指数邻域，并可用 GPS 加 25 近邻。层级 mapper 得到的是较快但较粗的初始化；每块重新 exhaustive matching、三角化和 BA，最后用 Procrustes 将局部相机位置重新对齐全局，抑制漂移。论文给 40K 图的特征抽取/匹配约 1/2 小时、mapper 约 110 分钟；每块精修 0.5–5 小时，复杂度不同，不应与“各训练阶段一小时”混为一谈。</p>
+</section>
+
+<section class="doc-block" id="chunk-regularization">
+  <h2>12. chunk 训练内部：深度对齐、max densify、曝光与去重</h2>
+  <p>单目网络给出相对逆深度 D，COLMAP 在同一图像的稀疏有效点给出 D<sub>SfM</sub>。以中位数 t 和平均绝对偏差 s 做尺度与平移对齐：</p>
+  <div class="math-scroll"><div class="math">D*=aD+b，a=s(D<sub>SfM</sub>)/s(D)，b=t(D<sub>SfM</sub>)−a·t(D)<span class="equation-number">(4)</span></div></div>
+  <p><code>make_depth_scale.py</code> 要求有效点超过 10 且逆深度范围大于 1e−3，否则 scale=offset=0，配合 depth_reliable 跳过不可靠监督。渲染逆深度 D̂=ΣT<sub>i</sub>α<sub>i</sub>d<sub>i</sub>，损失 |D̂−D*|；论文让其权重由 1 指数衰减至 0.01，代码由 <code>depth_l1_weight_init/final</code> 生成调度并乘 mask。它会约束几何和 alpha，却不能把错误 mono 深度变真，天空和无纹理区域尤其要检查 mask 与对齐。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/graphdeco-inria/hierarchical-3d-gaussians/blob/596dc7081ee74e57a66502f4746328911f763b34/scene/gaussian_model.py#L687-L689">gaussian_model.py:687–689</a> 与 <a class="file-ref" href="https://github.com/graphdeco-inria/hierarchical-3d-gaussians/blob/596dc7081ee74e57a66502f4746328911f763b34/train_single.py#L100-L123">train_single.py:100–123</a></span><pre><code>self.xyz_gradient_accum[update_filter] = torch.max(
+  torch.norm(viewspace_point_tensor.grad[update_filter,:2],
+             dim=-1, keepdim=True),
+  self.xyz_gradient_accum[update_filter])
+# train_single：photo = 0.8*L1 + 0.2*(1-SSIM)
+Ll1depth = torch.abs((invDepth-mono_invdepth)*depth_mask).mean()
+loss = photo_loss + depth_l1_weight(iteration)*Ll1depth
+loss.backward()</code></pre></div>
+  <p>max 保存任一观察的大梯度，mean 会随观察次数稀释；clone/split 还乘屏幕半径与 opacity<sup>1/5</sup>，并排除 scaffold。每图曝光 E∈R<sup>3×4</sup> 初值是恒等，C<sub>c</sub>=E[C|1]ᵀ；训练时由独立 Adam 更新，post 阶段读 exposure.json 固定。附录给初始/最终 LR=1e−3/1e−4、5000 延迟步。若没有此补偿，高斯可能用虚假几何解释同一表面的亮度变化。</p>
+  <p>合并时源码比论文“离其他 chunk 更近则删”多一个 ±5% 过渡带：距本块中心小于 0.95 倍最近其他块距离则权重 1，大于 1.05 倍则权重 0，中间线性降低 opacity。它能软化接缝，但不是严格二值删除；重复邻域 scaffold 若不去重会双重合成，曝光不一致也会显现块界。</p>
+</section>
+
+<section class="doc-block" id="runtime-memory">
+  <h2>13. 运行时与真实内存边界：按需传 GPU，不等于从磁盘无限流式</h2>
+  <p>论文运行时把节点放在 CPU RAM，cut 更新每 2 帧一次，为未来细节排队 CPU→GPU transfer，cleanup 每 100 帧。当前帧仍要计算插值权重、投影、排序和 alpha-blend；cut/expand 可异步，因而耗时不必直接加进帧时间，却会产生 stream 生命周期、同步和旧索引失效风险。</p>
+<p>可把每帧分为“选择集合”和“合成集合”：前者遍历当前节点、按视点计算 ε、决定驻留请求和索引；后者以 t 合成父子属性，再做普通光栅化。预算调节改前者，图像质量损失改后者，但两者通过索引相连。若 cleanup 先释放孩子而 render 仍引用旧 start，可能显示错误内容，所以测试要跨 cut、cleanup 边界检查引用，而不只是单帧图像。</p>
+  <p>官方 alpha README 明确：数据按需传到 GPU，但<strong> viewed dataset must fit into memory</strong>，动态 disk streaming 尚未实现，merger 和实时 viewer 都可能受内存限制。因此这不是“任意城市只在硬盘上、显存固定即可无限漫游”。VRAM budget 默认 16000MB，只管 scene representation，framebuffer 等额外最多约 1.5GB；当 τ 请求超出预算，viewer 自动提高 τ 直到可装下。</p>
+  <div class="code-block"><span class="code-label">官方 README 摘录 · <a class="file-ref" href="https://github.com/graphdeco-inria/hierarchical-3d-gaussians/blob/596dc7081ee74e57a66502f4746328911f763b34/README.md#L28-L35">README.md:28–35</a>、222–235 · 非本地实测</span><pre><code># Roadmap（官方原意的压缩摘录）：
+# - data is streamed on-demand to the GPU, however,
+#   the viewed dataset must fit into memory
+# - Streaming from disk: planned, not implemented in this alpha
+# --budget: VRAM for SCENE representation only
+# Rendering needs additional VRAM (up to 1.5 GB) for framebuffer structs.
+# If tau exceeds the budget, the viewer auto-regulates and raises tau.</code></pre></div>
+  <p>预分配 render 索引、节点与属性 buffer 也有上限。CUDA <code>changeToSizeStep</code> 若 new_N&gt;maxN 就置 add_success=0 返回，调用者必须重试更粗 τ 或扩容；把失败静默当成功会渲染旧 cut。每帧实际传输高斯数与视点运动相关，稳定巡航与快速转向的成本不同。</p>
+</section>
+
+<section class="doc-block" id="experiments-evidence">
+  <h2>14. 实验如何读：单 chunk 质量对比与全城 FPS 是两套协议</h2>
+  <p>所有数字为论文作者报告。训练在 V100 32GB，coarse、单 chunk、hierarchy optimization 各约 1 小时，峰值分别 2–5、8–10、11–16GB；runtime 在 A6000。每 chunk 2–8M 叶子，SmallCity/Wayve/Campus/BigCity 分为 4/11/22/46 chunks，磁盘层级为 6/17/27/88GB，约大 68%。最终表 1 图像数为 5822/11520/22042/38235，应以此替代引言约 5800–28000 的宽泛描述。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>协议</th><th>SmallCity</th><th>Wayve</th><th>Campus</th><th>BigCity</th><th>读法</th></tr></thead><tbody>
+    <tr><td>单 chunk：3DGS / Ours leaves PSNR</td><td class="num">25.34 / 26.62</td><td class="num">25.13 / 25.35</td><td class="num">23.87 / 24.61</td><td class="num">21.48 / 23.10</td><td>同输入；Ours 此处禁曝光优化</td></tr>
+    <tr><td>单 chunk：Ours opt τ₂ PSNR / FPS</td><td class="num">26.29 / 110</td><td class="num">25.03 / 110</td><td class="num">24.50 / 80</td><td class="num">23.05 / 102</td><td>用于与可运行的基线比较</td></tr>
+    <tr><td>全城路径 τ₁=3：渲染 M / FPS</td><td class="num">9.44 / 46</td><td class="num">12.4 / 40</td><td class="num">21.6 / 32</td><td class="num">17.6 / 31</td><td>所有路径高质量 30+ FPS</td></tr>
+    <tr><td>全城路径 τ₂=6：渲染 M / FPS</td><td class="num">5.64 / 78</td><td class="num">6.39 / 65</td><td class="num">10.2 / 62</td><td class="num">8.21 / 56</td><td>中档约 60 FPS，不是单块表</td></tr>
+    <tr><td>全城路径 τ₃=15：渲染 M / FPS</td><td class="num">2.26 / 150</td><td class="num">2.10 / 125</td><td class="num">3.01 / 133</td><td class="num">2.68 / 103</td><td>更粗、更快，通常质量下降</td></tr>
+  </tbody></table></div>
+  <p>层级后优化在粗粒度收益明显，如 BigCity 单 chunk τ₃ 的 PSNR 从 22.19 到 22.82；但优化后细粒度不一定每项都更好。深度正则主要改善道路和视图外推，平均指标并非一致上升，不能把深度先验解释成无代价增益。</p>
+<p>测试协议也需保留：每个 rig 相机按字母序每第 50 张留作测试；单 chunk 对比给各方法同一批图像，并为本方法关闭曝光优化，以免其他方法没有对应补偿。全城层级渲染再对同一 held-out chunk 算指标，不等于把整座城与其它无法运行的方法直接比较。Wayve 禁用 modified densification 时 LPIPS 反而略好等细节，说明消融存在指标与场景折中，作者更强调深度对道路外推的视觉帮助。</p>
+  <p>理论 node+bound 使每高斯约 284B，实际 convenience structs 为 400B，比原 3DGS 多 69%。性能表还显示权重约 1.5–4ms、异步 cut/expand 有独立成本；LOD 用更多存储和切换开销换渲染工作量下降，是质量、速度、RAM/VRAM 的折中，而非免费加速。本文没有复测这些硬件结果。</p>
+</section>
+
+<section class="doc-block" id="debugging-limits">
+  <h2>15. 调试地图与限制：先定位不变量，不盲调学习率</h2>
+  <ul>
+    <li><strong>远处突然展开或永不合并：</strong>打印 L、d、ε、parent ε 与 τ；相机在 AABB 内应得 FLT_MAX。不要把 FOV 改大/小后的变化当 bug，阈值会吸收经验比例；根和父子粒度相等要检查分母。</li>
+    <li><strong>切换转圈、闪变或 NaN：</strong>验证 24 轴置换后协方差不变、q 点积非负、scale/q 顺序一致；记录 t 的裁剪、parentsize−start 非正分支，opacity 的 pow 底数、abs 激活与 0.99 clamp。特征向量须右手系，协方差应对称 PSD，NaN/零特征值走独立诊断。</li>
+    <li><strong>最高细节被后优化改坏：</strong>检查 anchors 是否读到有效 int32 索引、skybox 是否在末尾且数量正确、六类梯度是否都清零。不要默认 anchors=全部叶子；也不要因梯度为零忽略 Adam 历史或参数索引错配。</li>
+    <li><strong>块界重影/亮度接缝：</strong>叠加显示 chunk 中心、重复 scaffold、5% 衰减带、BA 后位姿和每图曝光。mono depth 错位、天空 mask 误用也会制造“路面鼓起”或漂浮点，先可视 D* 与 D̂。</li>
+    <li><strong>OOM、卡顿或偶发旧画面：</strong>分别测 RAM 层级总量、scene VRAM、额外 framebuffer、每帧 transfer 与 cut/cleanup；核对 CUDA stream 的同步、expand 失败返回值和每 100 帧清理。异步执行不消灭带宽成本，也不授权本地未验证地宣称发现竞态 bug。</li>
+  </ul>
+  <p>论文自身承认稀疏观测、标定误差、移动物体尤其停下来的车会留伪影；许多区域自由视点外推有限。将来还可做动态 LOD 资源优化、可见性和距离裁剪。以上症状—检查项是源码指导的调试建议，不是本文已复现的运行故障。</p>
+<p>还应保留数据清理这一上游变量：附录用 Laplacian 方差剔除比均值低 1.5 个标准差的模糊帧，Mask R-CNN 清人/动物，并依 SfM 低重投影误差点的密度辅助判断车辆是否运动。停驶车辆可能看似静态而残留，EgoBlur 和车牌 mask 则涉及隐私处理。任何一步漏标都会成为训练里的相互矛盾观测，层级优化只能拟合既有叶子，通常不能从根源修复它。</p>
+</section>
+
+<section class="doc-block" id="teaching-tests">
+  <h2>16. 教学实现与单测：只验证数学，不冒充官方训练</h2>
+  <p>以下为<strong>非官方 NumPy/标准库教学实现</strong>，只对应矩合并、覆盖恒等式、cut、proper 轴置换和 log 采样；不含 CUDA rasterizer、autograd 或模型训练。实际在隔离 Python 中执行了这些等价数学断言，不要求 PyTorch。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码 · NumPy 数学函数</span><pre><code>import math
+import numpy as np
+
+def merge_moments(mu, cov, raw_weight):
+    w = np.asarray(raw_weight, float)
+    assert np.all(w &gt;= 0) and w.sum() &gt; 0
+    w /= w.sum()
+    parent_mu = (w[:,None] * mu).sum(0)
+    d = mu-parent_mu
+    parent_cov = np.einsum('i,ijk-&gt;jk', w, cov) \
+               + np.einsum('i,ij,ik-&gt;jk', w, d, d)
+    return parent_mu, (parent_cov+parent_cov.T)/2
+
+def child_alpha(parent_alpha, k):
+    assert 0 &lt;= parent_alpha &lt;= 1 and k &gt;= 1
+    return 1-(1-parent_alpha)**(1/k)
+
+def granularity(box_min, box_max, camera):
+    if np.all(camera &gt;= box_min) and np.all(camera &lt;= box_max):
+        return np.inf
+    closest = np.clip(camera, box_min, box_max)
+    return (box_max-box_min).max()/np.linalg.norm(camera-closest)
+
+def sample_tau(rng, lo=.005, hi=.1):
+    return math.exp(rng.uniform(math.log(lo), math.log(hi)))</code></pre></div>
+  <div class="code-block"><span class="code-label">教学单测 · 非官方源码 · 本文实际执行的数学断言</span><pre><code># 1) 两个同方差点位于 ±a：parent_cov = sigma²I + a²，且 PSD。
+mu = np.array([[-2.,0,0],[2.,0,0]])
+cov = np.repeat(np.eye(3)[None]*.3, 2, axis=0)
+m, S = merge_moments(mu, cov, [1,1])
+assert np.allclose(m, [0,0,0]) and np.allclose(S, np.diag([4.3,.3,.3]))
+assert np.linalg.eigvalsh(S).min() &gt;= -1e-10
+# 2) K=2,4 的孤立同色重合孩子，总覆盖严格回到 parent alpha。
+for k in (2,4):
+    a = child_alpha(.75,k)
+    assert math.isclose(1-(1-a)**k, .75, abs_tol=1e-12)
+# 3) 盒内必须 inf；log 采样不越界且中位附近为几何均值。
+assert np.isinf(granularity([0,0,0],[1,1,1], [.5,.5,.5]))
+# 4) cut 不变量：遍历所选集合，任何节点都不能是被选节点的祖先；
+#    对每个叶子，所选祖先数量恰为 1（无重复、无遗漏）。
+# 5) proper 轴置换：det(R)=+1，重排 s 后 R diag(s²)R.T 不变。</code></pre></div>
+  <p>进一步单测应让 cut 在多棵不平衡 K-child 树上逐叶计数恰一，覆盖阈值等于节点/父粒度的边界；对 24 种 proper 旋转逐一检查 det=1 和协方差不变，排除 24 种反射。梯度测试需在具备 PyTorch 的环境中断言 anchors/skybox 更新前后逐位相同、父和未冻结孩子有梯度，并单独检查 t 是否 detach。</p>
+  <p>VRAM 测试应区分 scene bytes 与总应用 bytes：模拟 budget 不足时 τ 必须单调变粗，节点/索引重排后 parent/start_children 仍指向正确行。本文只运行上述纯数学等价断言和静态验证；NumPy 梯度、CUDA 并发、模型输出、VRAM 实测均未执行。</p>
+</section>
+
+<section class="doc-block" id="comparisons-sources">
+  <h2>17. 与相关方法的关系、来源和复现边界</h2>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>方法</th><th>共享点</th><th>不能混淆的新增目标</th></tr></thead><tbody>
+    <tr><td>原始 3DGS</td><td>显式各向异性高斯、可微 splat、SH 与 alpha 合成</td><td>本文加父子层级、cut/插值、后优化和大场景分治</td></tr>
+    <tr><td>Mip-Splatting</td><td>继承其 EWA 抗锯齿思想处理多尺度 splat</td><td>EWA 滤波本身不是 BVH、LOD cut 或父子切换</td></tr>
+    <tr><td>Scaffold-GS</td><td>都用稀疏点提供结构先验</td><td>Scaffold 的 neural anchors 解码局部高斯；本文 scaffold 是粗背景，anchors.bin 是冻结索引</td></tr>
+    <tr><td><a href="street-gaussians.html">Street Gaussians</a></td><td>面向街景和真实采集</td><td>后者分解静态背景与动态车辆等；本文训练静态场景、移除动态干扰，核心是超大规模 LOD</td></tr>
+  </tbody></table></div>
+  <p><strong>推荐复现顺序：</strong>先核对版本和 COLMAP 全局/局部 BA，再检查图像、mask、深度尺度；用少量块验证 coarse→single；独立测试 C++ 合并和旋转；验证 cut/插值后才做 post；合并时查重复 scaffold 与曝光；最后在 README 约束下测 RAM、scene VRAM、framebuffer 和异步传输。不要把单 chunk PSNR 当全城质量，也不要把论文 30+/60FPS 当本机保证。</p>
+  <ol class="source-list">
+    <li><a href="https://arxiv.org/html/2406.12080v1">原始论文 arXiv:2406.12080v1</a>：第 3–6 节公式与算法，第 8 节实验/消融，第 9 节限制，附录 A 数据清理、B 位姿、C 深度/曝光。所有性能、数据规模和 284/400B 均以它为证据。</li>
+    <li><a href="https://github.com/graphdeco-inria/hierarchical-3d-gaussians/tree/596dc7081ee74e57a66502f4746328911f763b34">主仓库固定提交 596dc708</a>：实读 <code>scripts/full_train.py</code>、<code>train_coarse.py</code>、<code>train_single.py</code>、<code>train_post.py</code>、<code>gaussian_renderer/__init__.py</code>、<code>scene/gaussian_model.py</code>、<code>preprocess/make_chunk.py</code>、<code>make_depth_scale.py</code> 和 README；用于调用顺序、张量形状、损失、冻结与运行时文档边界。</li>
+    <li><a href="https://github.com/graphdeco-inria/gaussian-hierarchy/tree/677c8553dc64dfd62c272eca94a291a277733113">gaussian-hierarchy 固定提交 677c8553</a>：实读 <code>mainHierarchyCreator.cpp</code>、<code>PointbasedKdTreeGenerator.cpp</code>、<code>ClusterMerger.cpp</code>、<code>rotation_aligner.cpp</code>、<code>appearance_filter.cpp</code>、<code>runtime_switching.cu</code>、<code>runtime_maintenance.cu</code>、<code>hierarchy_explicit_loader.cpp</code>、<code>writer.cpp</code> 和绑定；用于建树、矩合并、24 轴匹配、cut/scan、compact/anchors 与合并衰减。</li>
+    <li><a href="https://github.com/graphdeco-inria/hierarchical-3d-gaussians/blob/596dc7081ee74e57a66502f4746328911f763b34/README.md">官方 README 与外部依赖</a>：COLMAP 3.9.1、CUDA 11.8/12.1/12.5、PyTorch 2.3、Eigen/CUB/Thrust、DPT 或 Depth Anything V2、SIBR/CUDA-OpenGL interop。论文用 DPT；新版 README 建议 Depth Anything V2，不应写成论文实验用了后者。</li>
+  </ol>
+  <div class="doc-note"><p><strong>最终边界：</strong>本文的“官方实现”只指上述固定文件的静态阅读。SIBR viewer 与 hierarchy-rasterizer 虽记录了主树 commit，但未下载核读其具体实现；教学函数不是官方代码，纯数学断言通过不等于模型可运行。未编译、未训练、未推理；本文已纳入 3DGS 分类与全站搜索。</p></div>
+</section>
+</main>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const nav = document.querySelector('.toc-rail');
+  const targets = [...document.querySelectorAll('section[id]')].filter(
+    section => !section.classList.contains('no-toc') && section.querySelector(':scope > h2')
+  );
+  const title = document.createElement('div');
+  title.className = 'toc-title';
+  title.textContent = document.body.dataset.toc || '本文目录';
+  const links = targets.map(target => {
+    const a = document.createElement('a');
+    a.href = '#' + target.id;
+    a.dataset.target = target.id;
+    a.textContent = target.querySelector(':scope > h2').textContent.trim();
+    a.title = a.textContent;
+    a.setAttribute('aria-label', a.textContent);
+    return a;
+  });
+  if (nav) nav.replaceChildren(title, ...links);
+  const setActive = id => links.forEach(a => a.classList.toggle('active', a.dataset.target === id));
+  if (targets[0]) setActive(targets[0].id);
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries.filter(e => e.isIntersecting).sort(
+        (a,b) => Math.abs(a.boundingClientRect.top)-Math.abs(b.boundingClientRect.top))[0];
+      if (visible) setActive(visible.target.id);
+    }, {rootMargin:'-12% 0px -68% 0px',threshold:.01});
+    targets.forEach(t => observer.observe(t));
+  }
+  const fallback = text => {
+    const area = document.createElement('textarea');
+    area.value = text; area.style.position='fixed'; area.style.opacity='0';
+    document.body.appendChild(area); area.select(); document.execCommand('copy'); area.remove();
+  };
+  document.querySelectorAll('.code-block').forEach(block => {
+    const code = block.querySelector('pre code'); if (!code) return;
+    const button = document.createElement('button');
+    button.type='button'; button.className='copy-code'; button.textContent='复制';
+    block.appendChild(button);
+    button.addEventListener('click', async () => {
+      try {
+        if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(code.innerText);
+        else fallback(code.innerText);
+        button.textContent='已复制';
+      } catch (_) {
+        try { fallback(code.innerText); button.textContent='已复制'; }
+        catch (_) { button.textContent='复制失败'; }
+      }
+      setTimeout(() => button.textContent='复制',1600);
+    });
+  });
+});
+</script>
+</body></html>

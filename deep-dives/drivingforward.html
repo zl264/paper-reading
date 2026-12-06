@@ -1,0 +1,1209 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="DrivingForward：稀疏六路环视的前馈高斯重建：原理、详细结构、训练推理与代码精读。">
+<title>DrivingForward：稀疏六路环视的前馈高斯重建｜深度精读</title><style>
+:root {
+  --page: #ffffff;
+  --ink: #2f302d;
+  --muted: #6b7280;
+  --faint: #9aa1ad;
+  --line: #e6e8ec;
+  --line-strong: #d4d8df;
+  --soft: #f7f8fa;
+  --soft-2: #f1f4f7;
+  --accent: #2563eb;
+  --teal: #0f766e;
+  --rose: #b83f58;
+  --gold: #b7791f;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--page);
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.72;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+.doc-page {
+  width: calc(100% - 284px);
+  max-width: none;
+  margin: 0 0 0 284px;
+  padding: 56px 56px 80px;
+}
+
+.doc-title {
+  margin-bottom: 32px;
+}
+
+.doc-title h1 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 36px;
+  line-height: 1.18;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+
+.doc-subtitle {
+  margin: 18px 0 0;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1.7;
+}
+
+.doc-block {
+  margin: 36px 0;
+  scroll-margin-top: 28px;
+}
+
+.doc-block h2,
+.doc-chart h2,
+.doc-table h2,
+.doc-diagram h2 {
+  margin: 0 0 12px;
+  color: var(--ink);
+  font-size: 23px;
+  line-height: 1.35;
+  font-weight: 620;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+
+.doc-block p,
+.doc-chart p,
+.doc-table p,
+.doc-diagram p {
+  margin: 10px 0 16px;
+  color: #4b5059;
+  text-wrap: pretty;
+}
+
+.doc-block ul,
+.doc-block ol {
+  margin: 10px 0 0;
+  padding-left: 24px;
+}
+
+.doc-block li {
+  margin: 8px 0;
+}
+
+.doc-block strong,
+.doc-callout strong,
+.doc-note strong {
+  color: var(--ink);
+  font-weight: 620;
+}
+
+.doc-callout {
+  margin: 28px 0 34px;
+  padding: 16px 18px;
+  border: 1px solid #dfe5e2;
+  border-radius: 16px;
+  background: #f7faf8;
+}
+
+.doc-callout p {
+  margin: 6px 0 0;
+  color: #46534f;
+}
+
+.doc-note {
+  margin: 22px 0;
+  padding: 13px 15px;
+  border-left: 3px solid var(--line-strong);
+  border-radius: 0 16px 16px 0;
+  background: var(--soft);
+  color: #535a66;
+}
+
+.doc-note p {
+  margin: 0;
+}
+
+.doc-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 30px 0 42px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.doc-metric {
+  min-width: 0;
+  padding: 16px 17px;
+}
+
+.doc-metric + .doc-metric {
+  border-left: 1px solid var(--line);
+}
+
+.doc-metric span {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.doc-metric strong {
+  display: block;
+  margin: 6px 0 3px;
+  color: var(--ink);
+  font-size: 23px;
+  line-height: 1.18;
+  font-weight: 640;
+}
+
+.doc-metric small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.doc-chart,
+.doc-table,
+.doc-diagram {
+  margin: 46px 0;
+  scroll-margin-top: 28px;
+}
+
+.chart-frame,
+.table-frame,
+.diagram-frame {
+  position: relative;
+  margin-top: 18px;
+}
+
+.mermaid-frame {
+  width: fit-content;
+  max-width: 100%;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.mermaid {
+  margin: 0;
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+
+.mermaid svg {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+}
+
+.diagram-zoom-trigger {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 1px 2px rgba(32, 33, 36, 0.04);
+  opacity: 0;
+  transition: opacity 140ms ease, color 140ms ease, background 140ms ease;
+}
+
+.lucide-icon {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  pointer-events: none;
+}
+
+.mermaid-frame:hover .diagram-zoom-trigger,
+.mermaid-frame:focus-within .diagram-zoom-trigger {
+  opacity: 1;
+}
+
+.diagram-zoom-trigger:hover,
+.diagram-zoom-trigger:focus-visible {
+  background: #fff;
+  color: var(--ink);
+  outline: none;
+}
+
+.diagram-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: none;
+  padding: 34px;
+  background: rgba(25, 28, 34, 0.62);
+}
+
+.diagram-lightbox.open {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.diagram-lightbox-panel {
+  position: relative;
+  width: min(1120px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 22px 60px rgba(15, 23, 42, 0.28);
+  padding: 28px;
+}
+
+.diagram-lightbox-content {
+  min-width: 880px;
+  padding-top: 6px;
+}
+
+.diagram-lightbox-content svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.diagram-lightbox-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+}
+
+.diagram-lightbox-close:hover,
+.diagram-lightbox-close:focus-visible {
+  background: var(--soft);
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-menu {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.chart-frame:hover .chart-menu,
+.chart-frame:focus-within .chart-menu {
+  opacity: 1;
+}
+
+.chart-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 1px 2px rgba(32, 33, 36, 0.04);
+}
+
+.chart-menu-trigger span {
+  display: block;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.chart-menu-trigger:hover,
+.chart-menu-trigger:focus-visible {
+  background: #fff;
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-menu-popover {
+  display: none;
+  position: absolute;
+  right: 0;
+  top: 34px;
+  width: 156px;
+  padding: 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 8px 18px rgba(32, 33, 36, 0.12);
+}
+
+.chart-menu:hover .chart-menu-popover,
+.chart-menu:focus-within .chart-menu-popover {
+  display: block;
+}
+
+.chart-menu-popover button {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+
+.chart-menu-popover button.active,
+.chart-menu-popover button:hover,
+.chart-menu-popover button:focus-visible {
+  background: var(--soft-2);
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-canvas {
+  width: 100%;
+  height: 390px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.figure-caption {
+  margin-top: 9px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.48;
+}
+
+.figure-caption strong {
+  display: block;
+  color: #343941;
+  font-weight: 620;
+}
+
+.figure-caption span {
+  display: block;
+  margin-top: 2px;
+}
+
+.table-scroll {
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.doc-data-table {
+  width: auto;
+  min-width: 0;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.doc-data-table th,
+.doc-data-table td {
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.doc-data-table th {
+  background: var(--soft);
+  color: #566173;
+  font-weight: 620;
+}
+
+.doc-data-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.doc-data-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.diagram-flow {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto 1fr;
+  gap: 10px;
+  align-items: stretch;
+  min-width: 640px;
+}
+
+.diagram-node {
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.diagram-node strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--ink);
+  font-weight: 620;
+}
+
+.diagram-node span {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.diagram-arrow {
+  display: flex;
+  align-items: center;
+  color: var(--faint);
+  font-size: 22px;
+}
+
+.doc-sources {
+  margin-top: 48px;
+  padding-top: 4px;
+}
+
+.source-links {
+  margin: 16px 0 0;
+  padding-left: 22px;
+  color: #535a66;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.source-links li {
+  margin: 7px 0;
+}
+
+.toc-rail {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 10;
+  width: 284px;
+  padding: 28px 18px 40px;
+  overflow-y: auto;
+  border-right: 1px solid #e3e4ec;
+  background: #ffffff;
+}
+
+.toc-title {
+  padding: 0 10px 14px;
+  color: #4636c4;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: .5px;
+}
+
+.toc-rail a {
+  display: block;
+  margin: 1px 0;
+  padding: 5px 10px;
+  border-left: 3px solid transparent;
+  border-radius: 7px;
+  color: #5a6070;
+  font-size: 13.5px;
+  line-height: 1.45;
+  text-decoration: none;
+  transition: all .15s ease;
+}
+
+.toc-rail a:hover {
+  background: #eeecfc;
+  color: #5845e6;
+  text-decoration: none;
+}
+
+.toc-rail a.active {
+  border-left-color: #5845e6;
+  background: #eeecfc;
+  color: #4636c4;
+  font-weight: 600;
+}
+
+@media (max-width: 1180px) {
+  .toc-rail {
+    display: none;
+  }
+
+  .doc-page {
+    width: 100%;
+    margin-left: 0;
+    padding: 40px 22px 60px;
+  }
+}
+
+@media (max-width: 820px) {
+  .doc-page {
+    width: 100%;
+    padding-top: 44px;
+  }
+
+  .doc-title h1 {
+    font-size: 30px;
+  }
+
+  .doc-subtitle {
+    font-size: 16px;
+  }
+
+  .doc-metrics {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .doc-metric:nth-child(odd) {
+    border-left: 0;
+  }
+
+  .doc-metric:nth-child(n + 3) {
+    border-top: 1px solid var(--line);
+  }
+
+  .chart-canvas {
+    height: 360px;
+  }
+
+  .diagram-lightbox {
+    padding: 18px;
+  }
+
+  .diagram-lightbox-panel {
+    width: calc(100vw - 24px);
+    max-height: calc(100vh - 24px);
+    padding: 22px;
+  }
+
+  .diagram-lightbox-content {
+    min-width: 760px;
+  }
+}
+
+@media (max-width: 560px) {
+  .doc-page {
+    width: 100%;
+  }
+
+  .doc-title h1 {
+    font-size: 27px;
+  }
+
+  .doc-block h2,
+  .doc-chart h2,
+  .doc-table h2,
+  .doc-diagram h2 {
+    font-size: 21px;
+  }
+
+  .doc-metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .doc-metric,
+  .doc-metric + .doc-metric {
+    border-left: 0;
+  }
+
+  .doc-metric + .doc-metric {
+    border-top: 1px solid var(--line);
+  }
+
+  .chart-canvas {
+    height: 320px;
+  }
+}
+
+
+
+    .doc-page { --code-bg: #151922; }
+    .doc-block h3 { margin: 32px 0 10px; color: var(--ink); font-size: 19px; line-height: 1.45; }
+    .doc-block h4 { margin: 23px 0 8px; color: var(--ink); font-size: 16px; }
+    .doc-block li { color: #4b5059; }
+    .lead { font-size: 17px; line-height: 1.85; }
+    .reading-note { margin-top: 22px; color: var(--muted); font-size: 14px; }
+    .math-scroll { width: fit-content; max-width: 100%; margin: 15px 0 20px; overflow-x: auto; border-left: 3px solid #dce5f3; background: #f8fafc; border-radius: 0 10px 10px 0; }
+    .math { width: max-content; min-width: 0; padding: 13px 16px; color: #27364a; font-family: "Cambria Math", "STIX Two Math", Cambria, serif; font-size: 17px; line-height: 1.75; white-space: nowrap; }
+    .mi { font-family: "Cambria Math", "STIX Two Math", Cambria, serif; white-space: nowrap; }
+    .math small { color: var(--muted); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; white-space: normal; }
+    .code-block { position: relative; width: fit-content; max-width: 100%; margin: 18px 0 24px; overflow: hidden; border: 1px solid #242b38; border-radius: 14px; background: var(--code-bg); }
+    .code-block pre { max-width: 100%; margin: 0; padding: 48px 20px 20px; overflow: auto; color: #e5e7eb; font-size: 13px; line-height: 1.65; tab-size: 4; }
+    .code-block code { font-family: "Cascadia Code", "SFMono-Regular", Consolas, "Liberation Mono", monospace; }
+    .code-label { position: absolute; top: 12px; left: 18px; z-index: 1; max-width: calc(100% - 100px); overflow: hidden; color: #9aa4b2; font-size: 12px; letter-spacing: .025em; text-overflow: ellipsis; white-space: nowrap; }
+    .copy-code { position: absolute; top: 8px; right: 9px; z-index: 2; padding: 4px 9px; border: 1px solid #3a4352; border-radius: 7px; background: #202633; color: #cbd5e1; font: inherit; font-size: 12px; cursor: pointer; }
+    .copy-code:hover, .copy-code:focus-visible { background: #2a3343; color: #fff; outline: none; }
+    .algorithm { width: fit-content; max-width: 100%; margin: 18px 0; padding: 16px 18px; border: 1px solid var(--line); border-radius: 14px; background: #fbfcfd; }
+    .algorithm ol { margin: 8px 0 0; padding-left: 22px; }
+    .algorithm li { margin: 7px 0; color: #4b5059; }
+    .doc-data-table code, .doc-block p code, .doc-block li code, .doc-note code, .doc-callout code, .doc-sources code { padding: 2px 5px; border-radius: 5px; background: #f1f4f7; color: #334155; font-family: "Cascadia Code", Consolas, monospace; font-size: .88em; overflow-wrap: anywhere; }
+    .code-block code { padding: 0; background: transparent; color: inherit; }
+    .file-ref { display: inline-block; margin: -8px 0 20px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+    .file-ref a { color: #526d8c; }
+    .checklist { list-style: none; padding-left: 0 !important; }
+    .checklist li { position: relative; padding-left: 25px; }
+    .checklist li::before { content: "✓"; position: absolute; left: 0; color: var(--teal); font-weight: 700; }
+    .doc-sources li { margin: 10px 0; overflow-wrap: anywhere; }
+    .source-scope { color: var(--muted); font-size: 14px; }
+    .equation-number { float: right; color: var(--faint); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+    .no-toc { scroll-margin-top: 28px; }
+    .tree { white-space: pre; }
+    @media (max-width: 560px) {
+      .doc-block h3 { font-size: 17px; }
+      .math { font-size: 15px; padding: 12px 13px; }
+      .code-block pre { font-size: 12px; padding-left: 15px; padding-right: 15px; }
+      .lead { font-size: 16px; }
+    }
+    @media print {
+      .copy-code, .toc-rail { display: none !important; }
+      .code-block { break-inside: avoid; }
+      .math-scroll { overflow: visible; }
+    }
+
+.doc-page{max-width:1520px}.doc-block h3{margin:30px 0 10px;color:var(--ink);font-size:19px;line-height:1.45}.lead{font-size:17px;line-height:1.85}.reading-note{margin-top:20px;color:var(--muted);font-size:14px;overflow-wrap:anywhere}.paper-nav,.paper-meta{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px;font-size:13px}.paper-nav a,.paper-meta a,.paper-meta span{padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:#526071}.paper-meta a{color:var(--accent)}.math-scroll{width:fit-content;max-width:100%;margin:15px 0 20px;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;border-radius:0 10px 10px 0}.math{width:max-content;padding:13px 16px;color:#27364a;font-family:"Cambria Math","STIX Two Math",Cambria,serif;font-size:17px;line-height:1.75;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0 24px;overflow:hidden;border:1px solid #242b38;border-radius:14px;background:#151922}.code-block pre{max-width:100%;max-height:680px;margin:0;padding:48px 20px 20px;overflow:auto;color:#e5e7eb;font-size:13px;line-height:1.65;tab-size:4}.code-block code{font-family:"Cascadia Code",Consolas,monospace}.code-label{position:absolute;top:12px;left:18px;max-width:calc(100% - 100px);overflow:hidden;color:#9aa4b2;font-size:12px;text-overflow:ellipsis;white-space:nowrap}.copy-code{position:absolute;top:8px;right:9px;padding:4px 9px;border:1px solid #3a4352;border-radius:7px;background:#202633;color:#cbd5e1;font:inherit;font-size:12px;cursor:pointer}.doc-warning{margin:22px 0;padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;color:#5b4b2f}.table-frame,.table-scroll{width:100%;max-width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:#fff}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.45}.doc-data-table th,.doc-data-table td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.doc-data-table th{background:var(--soft);color:#566173}.diagram-frame{padding:18px}.figure-svg{display:block;width:100%;height:auto;min-width:620px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}.svg-title{fill:#2f302d;font-size:16px;font-weight:600}.svg-small{fill:#5c6470;font-size:12px}.figure-caption{margin-top:9px;color:var(--muted);font-size:14px}.figure-caption strong,.figure-caption span{display:block}.file-ref{display:inline-block;margin:-8px 0 20px;color:#526d8c;font-size:13px;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0!important}.checklist li{position:relative;padding-left:25px;margin:8px 0}.checklist li::before{content:"✓";position:absolute;left:0;color:#0f766e}.doc-sources li{margin:10px 0;overflow-wrap:anywhere}.toc-rail{padding:28px 16px 36px;scrollbar-width:thin;scrollbar-color:#d5d9e1 transparent}.toc-title{padding:0 12px 16px;margin-bottom:8px;border-bottom:1px solid var(--line);font-size:14px;line-height:1.45}.toc-rail a{display:block;padding:8px 11px 8px 15px;border-left:2px solid transparent;border-radius:0 7px 7px 0;font-size:12.5px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:1180px){.doc-page{width:100%;margin-left:0;padding:40px 22px 60px}.toc-rail{display:none}}
+@media print{.toc-rail,.copy-code{display:none!important}.doc-page{width:100%;margin:0;padding:24px;max-width:none}.code-block,.table-frame,.diagram-frame{break-inside:avoid}}
+</style></head>
+<body data-toc="本文目录"><nav class="toc-rail" aria-label="文档目录"></nav>
+<main class="doc-page"><header class="doc-title" id="top">
+  <style>@media(max-width:1180px){.doc-page{overflow-x:hidden}}</style>
+  <h1>DrivingForward：稀疏六路环视如何前馈定位百万高斯</h1>
+  <p class="doc-subtitle">从 nuScenes 小重叠与尺度歧义出发，追踪 PoseNet、DepthNet、GaussianNet，逐步推导相机矩阵、光度重投影、像素中心反投影、Wigner D 球谐旋转和 SF/MF 光栅化，再落到真实训练调用链、消融、失败排查与数学单测。</p>
+  <p class="reading-note"><strong>版本、固定证据与未运行声明：</strong>本文精读 Tian、Tan、Xie、Ma 的 <a href="https://arxiv.org/html/2409.12753v2">DrivingForward，arXiv:2409.12753v2</a>（2024-12-21，AAAI 2025，含附录），不是只读摘要。官方源码为论文所列 <a href="https://github.com/fangzhou2000/DrivingForward/tree/5d0a2c7d6a6358f55318faac80e351cf75dff032">fangzhou2000/DrivingForward@5d0a2c7</a>，固定 main 提交日期同为 2024-12-21；本地 source.zip SHA-256=<code>46a383fc2cac5a998e2bcdab22cc6e5edbe2ad3570ea670e41728ef5e82627b6</code>，CRC 通过。<strong>本文只静态读原文和源码，未安装 PyTorch/CUDA/e3nn，未下载权重或数据，未运行模型、训练、推理和 benchmark；性能均为作者报告。</strong>文末 NumPy 与形状检查均为非官方教学代码。</p>
+  <div class="paper-meta"><a href="https://arxiv.org/abs/2409.12753v2">论文 v2</a><a href="https://fangzhou2000.github.io/projects/drivingforward/">官方项目页</a><a href="https://github.com/fangzhou2000/DrivingForward/tree/5d0a2c7d6a6358f55318faac80e351cf75dff032">固定官方源码</a><span>六路约 10% 重叠</span><span>前馈重建</span><span>SF / MF</span></div>
+  <div class="paper-nav"><a href="../index.html">← 论文精读首页</a><a href="../categories/3dgs.html">所属分类：3D Gaussian Splatting</a></div>
+</header>
+
+<section class="doc-block" id="task-and-boundaries">
+  <h2>1. 任务边界：预测新时刻六路图，不是逐场景优化或视频生成</h2>
+  <p>输入是 nuScenes 的六台车载相机图像，每路在默认配置为 352×640；相邻相机视场重叠约 10%，远小于许多通用稀疏重建方法依赖的密集重叠。输出不是一段语言描述或控制信号，而是能在目标相机下光栅化的高斯集合及其新视角 RGB。训练一个跨场景通用模型后，测试输入直接一次前向，<strong>没有 test-time 逐场景优化、增密或高斯参数 Adam</strong>。</p>
+  <p>两种任务协议必须分清。单帧模式 SF 给当前 t 的六路图，重建 t+1 的六路图；固定评估还有 t−1 位置，但 SF 的指标只取 frame_id=1。多帧模式 MF 给 t−1、t+1 的环视输入，重建中间 t。论文把两帧“前后夹中间”称作 MF，不等于输入任意时长视频。它们都是依据已有观测恢复新时刻/新视角，<strong>不是文本生成、无条件视频扩散，也不是闭环驾驶模拟</strong>。</p>
+  <p>直觉上，每颗高斯像一枚有位置、椭球形状、透明度和观察方向颜色的半透明贴片。DrivingForward 让一张图的每个像素各发一枚贴片，用深度决定它离相机多远，再把六路贴片放到共同车体坐标。这个类比不能掩盖单目深度病态：同一幅图可以对应不同大小的场景与相机运动；若六路各自选择不同尺度，贴片在重叠边缘就拼不起来。</p>
+  <div class="doc-warning"><strong>与 Street Gaussians 的本质区别。</strong><a href="https://arxiv.org/abs/2401.01339">Street Gaussians 正文</a>研究带 ego pose、对象轨迹的逐场景动态高斯优化；DrivingForward 学跨场景前馈先验，不维护每个测试场景的独立高斯 Adam，也不以 tracked boxes 组织车辆。前者可对动态对象逐场景精修，后者重在从稀疏输入迅速重建；不能把“实时前馈”延伸成显式动态交通物理。</div>
+</section>
+
+<section class="doc-block" id="pipeline-and-tensors">
+  <h2>2. 三网络与端到端数据流：训练多一尺度教师，推理不做优化</h2>
+  <p>训练时 PoseNet 从时序图像估计车体相对运动，DepthNet 输出带尺度深度和多层图像特征，GaussianNet 再融合深度、图像特征和 RGB，预测旋转、正值尺度、不透明度与球谐颜色。深度经反投影成为高斯中心；光度 warp 监督深度/位姿，真实相邻帧的渲染监督则同时更新三个网络。概念推理保留 DepthNet 与 GaussianNet，官方配置的 <code>models_to_load=['depth_net','gs_net']</code> 是直接证据。</p>
+  <div class="table-scroll diagram-frame" style="min-width:0;max-width:100%;width:calc(100vw - 44px);display:block">
+      <svg id="df-inline-pipeline" class="figure-svg" style="min-width:620px;overflow:hidden" viewBox="0 0 1260 850" role="img" aria-labelledby="df-inline-title df-inline-desc">
+      <title id="df-inline-title">DrivingForward 三网络、尺度定位与高斯光栅化</title>
+      <desc id="df-inline-desc">六路环视 RGB、内参和固定相机到车体矩阵进入系统。训练时 PoseNet 利用时间图像产生 canonical 相对运动，DepthNet 用 ResNet18 和 VFDepth 体素融合产生多视图深度。空间、时间和时空上下文经矩阵链做光度重投影，overlap 和 auto mask 选择有效像素。GaussianNet 融合深度与三层图像特征，预测四元数、尺度、sigmoid 不透明度和四阶球谐。depth2pc 用像素中心产生共同车体坐标，Wigner D 旋转局部球谐，SF 聚合当前六路，MF 每个目标相机只聚合其前后两路，再由可微光栅器产生新视图。推理概念路径不含 PoseNet，但官方评估读取数据相对位姿。</desc>
+      <defs><style>.dfh{font:600 18px Arial,'Microsoft YaHei',sans-serif;fill:#19364b}.dfs{font:14px Arial,'Microsoft YaHei',sans-serif;fill:#405a6d}.dfm{font:13px Consolas,'Microsoft YaHei',monospace;fill:#284a61}.dfl{fill:none;stroke:#477890;stroke-width:2.1}.dfo{fill:none;stroke:#b56d2d;stroke-width:2.1;stroke-dasharray:7 5}</style></defs>
+      <rect x="16" y="18" width="230" height="144" rx="12" fill="#edf5fc" stroke="#337ea9"/><text x="131" y="48" text-anchor="middle" class="dfh">稀疏环视输入</text><text x="131" y="77" text-anchor="middle" class="dfm">I[B,V,T,3,352,640]</text><text x="131" y="102" text-anchor="middle" class="dfs">K、固定 E_i（cam→vehicle）</text><text x="131" y="126" text-anchor="middle" class="dfs">SF：T=1；MF：T=2</text><text x="131" y="150" text-anchor="middle" class="dfs">相邻相机仅约 10% overlap</text>
+      <rect x="308" y="18" width="304" height="144" rx="12" fill="#eef8f3" stroke="#31816a"/><text x="460" y="48" text-anchor="middle" class="dfh">DepthNet：共享几何骨干</text><text x="460" y="77" text-anchor="middle" class="dfm">ResNet18 + VFDepth / voxel fusion</text><text x="460" y="102" text-anchor="middle" class="dfm">sigmoid disparity → D[B,1,H,W]</text><text x="460" y="126" text-anchor="middle" class="dfm">img feats：64 / 64 / 128</text><text x="460" y="150" text-anchor="middle" class="dfs">训练时空上下文把尺度写入网络</text>
+      <rect x="690" y="18" width="258" height="144" rx="12" fill="#fff6e9" stroke="#b77a35"/><text x="819" y="48" text-anchor="middle" class="dfh">PoseNet：训练尺度来源</text><text x="819" y="77" text-anchor="middle" class="dfm">axisangle + translation</text><text x="819" y="102" text-anchor="middle" class="dfm">T_ref → T_i 的相似变换</text><text x="819" y="126" text-anchor="middle" class="dfs">空间 E_jE_i⁻¹；时空再右乘</text><text x="819" y="150" text-anchor="middle" class="dfs">概念推理不加载其权重</text>
+      <rect x="1010" y="18" width="232" height="144" rx="12" fill="#f4effa" stroke="#775ca0"/><text x="1126" y="48" text-anchor="middle" class="dfh">光度定位监督</text><text x="1126" y="77" text-anchor="middle" class="dfm">target depth → source sample</text><text x="1126" y="102" text-anchor="middle" class="dfm">0.85 SSIM + 0.15 L1</text><text x="1126" y="126" text-anchor="middle" class="dfs">temporal / spatial / spatiotemporal</text><text x="1126" y="150" text-anchor="middle" class="dfs">overlap mask + min reprojection</text>
+      <path d="M246 90H308M612 90H690M948 90H1010" class="dfl"/>
+      <rect x="26" y="242" width="354" height="162" rx="12" fill="#eef8f3" stroke="#31816a"/><text x="203" y="274" text-anchor="middle" class="dfh">中心：不由 GaussianNet 回归</text><text x="203" y="304" text-anchor="middle" class="dfm">x=(u−cx)z/fx；y=(v−cy)z/fy</text><text x="203" y="331" text-anchor="middle" class="dfm">u=0.5…W−0.5，v=0.5…H−0.5</text><text x="203" y="357" text-anchor="middle" class="dfm">μ=R(x_cam−b)，输入 E⁻¹=[R,b]</text><text x="203" y="384" text-anchor="middle" class="dfs">SF 六路全部有效点：1,351,680 / 帧</text>
+      <rect x="452" y="242" width="376" height="162" rx="12" fill="#f4effa" stroke="#775ca0"/><text x="640" y="274" text-anchor="middle" class="dfh">GaussianNet：逐图像属性</text><text x="640" y="304" text-anchor="middle" class="dfm">depth U-Net 32 / 48 / 96</text><text x="640" y="331" text-anchor="middle" class="dfm">decoder 96→64→48；52→32</text><text x="640" y="357" text-anchor="middle" class="dfm">q[4] · positive s[3] · sigmoid α[1]</text><text x="640" y="384" text-anchor="middle" class="dfm">SH degree 4：3×25=75；Wigner D</text>
+      <rect x="900" y="242" width="330" height="162" rx="12" fill="#fff6e9" stroke="#b77a35"/><text x="1065" y="274" text-anchor="middle" class="dfh">属性 concat + CUDA splat</text><text x="1065" y="304" text-anchor="middle" class="dfm">xyz / q / scale / α / SH</text><text x="1065" y="331" text-anchor="middle" class="dfs">目标 K / FoV / projection / camera center</text><text x="1065" y="357" text-anchor="middle" class="dfs">投影、深度排序、alpha 合成</text><text x="1065" y="384" text-anchor="middle" class="dfs">SF 当前六路；MF novel_cam 前后两帧</text>
+      <path d="M460 162V205H203V242M460 162V205H640V242M819 162V210H1110V242M380 323H452M828 323H900" class="dfl"/>
+      <rect x="26" y="490" width="562" height="130" rx="12" fill="#fff1f1" stroke="#b45c5c"/><text x="307" y="522" text-anchor="middle" class="dfh">联合训练：不是先训深度再永久冻结</text><text x="307" y="551" text-anchor="middle" class="dfm">L_loc = L_tm + .03L_sp + .1L_sptm + .001L_smooth</text><text x="307" y="579" text-anchor="middle" class="dfm">L_render = L2 + .05 LPIPS；gaussian_coeff=.01</text><text x="307" y="606" text-anchor="middle" class="dfs">渲染梯度回传 GaussianNet、DepthNet 与共享 img features</text>
+      <rect x="670" y="490" width="560" height="130" rx="12" fill="#edf5fc" stroke="#337ea9"/><text x="950" y="522" text-anchor="middle" class="dfh">官方 eval 的额外事实：不要用概念图覆盖代码</text><text x="950" y="551" text-anchor="middle" class="dfm">仍 predict_pose；eval 分支用 inputs cam_T_cam 覆盖</text><text x="950" y="579" text-anchor="middle" class="dfm">该 cam_T_cam 来自 nuScenes ego pose 链</text><text x="950" y="606" text-anchor="middle" class="dfs">因此公开 benchmark 不是完全不读相对位姿的端到端演示</text>
+      <path d="M1065 404V450H950V490M307 404V450H307V490M1065 404V450H307" class="dfo"/>
+      <rect x="212" y="712" width="836" height="94" rx="12" fill="#f2f5f7" stroke="#748797"/><text x="630" y="746" text-anchor="middle" class="dfh">输出：目标视角 RGB，不是经过测试场景迭代收敛的持久高斯资产</text><text x="630" y="775" text-anchor="middle" class="dfm">process_batch → estimate → get_gaussian_data → pts2render → metrics</text><text x="630" y="796" text-anchor="middle" class="dfs">本图为本文依据论文与固定源码原创重绘，不是运行结果</text>
+      <path d="M307 620V672H630V712M950 620V672H630" class="dfl"/>
+    </svg>
+  </div>
+  <p class="figure-caption"><strong>图 1：训练监督、推理路径与公开评估的真实边界。</strong><span>蓝色是输入/评估，绿色是深度，橙色是位姿与渲染，紫色是 GaussianNet，红色是联合损失；文字同时标出 MF 聚合限制和官方评估的相对位姿覆盖。</span></p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>阶段</th><th>一个样本的典型形状</th><th>条件、输出与梯度</th></tr></thead><tbody>
+    <tr><td>环视 RGB</td><td>打包前 [B,V,3,352,640]，V=6</td><td>当前帧与 t±1 上下文；数据维顺序须保持</td></tr>
+    <tr><td>DepthNet 特征</td><td>[BV,64,H/2,W/2]、[BV,64,H/4,W/4]、[BV,128,H/8,W/8]</td><td>VFDepth 用 K 与 E 把多机位特征投到体素再投回</td></tr>
+    <tr><td>深度 / 中心</td><td>D[B,1,352,640]；xyz[B,HW,3]</td><td>disparity 可导；中心随 D、K、E 改变</td></tr>
+    <tr><td>Gaussian 属性图</td><td>q[B,4,H,W]、s[B,3,H,W]、α[B,1,H,W]、SH[B,HW,1,1,3,25]</td><td>共享头输出 32 通道特征；RGB 和 D 在末端拼接</td></tr>
+    <tr><td>渲染与指标</td><td>每目标相机 RGB[B,3,H,W]</td><td>训练有 L2/LPIPS 梯度；评估 no_grad 下算 PSNR/SSIM/LPIPS</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="doc-block" id="calibration-boundary">
+  <h2>3. “无外参”的准确含义：省逐时刻世界位姿，不省标定几何</h2>
+  <p>论文所谓无需 camera extrinsics，具体指不需要每个时刻变化的 world-to-camera 外参作为训练监督。它仍必须知道每台相机的内参 K_i，以及固定 camera-to-vehicle 矩阵 E_i=[R_i,t_i]；后者把相机坐标变到车体坐标，并假定随时间不变。论文明确说 E_i 比逐时刻 world-to-camera 容易获得，而不是“完全无标定”。</p>
+  <p>训练可用图像相对运动自监督 PoseNet，不用人工提供每个样本的运动真值；DepthNet 也不用深度 GT。可是光度一致性需要 K、E 构造空间与时空 warp，VFDepth 同样把体素通过 E_i⁻¹ 投到相机。因此“无深度监督”不抹掉标定依赖，“学习位姿”也不等于任意相机布局可即插即用。固定相机若因震动、安装变化或时间同步而不再满足 E_i 不变，几何链就失真。</p>
+  <div class="doc-warning"><strong>公开 eval 不是无位姿演示。</strong><code>estimate</code> 在非 train 模式把 <code>inputs[('cam_T_cam',0,±1)]</code> 写入输出；<code>data_util.align_dataset</code> 从 <code>ego_pose</code> 取值，<code>nuscenes_dataset.get_cam_T_cam</code> 用 Ego/Camera 位姿计算相对变换。配置注释说 gt_ego_pose 仅用于可视化，但这条实际评估链与它不完全一致。正确表述是：方法设计推理只需 Depth/Gaussian；官方固定评估仍实例化/调用 PoseNet，并用数据相对位姿覆盖其输出构造目标相机。</div>
+  <p>这一区分也解释了为什么不能把 DrivingForward 与 AnySplat 的“RGB-only 未标定视图”混为一谈。若真实部署希望连相对目标位姿都不输入，就需另外把 PoseNet 预测接入非 train 路径、验证其坐标方向与尺度，而不能仅删加载列表就宣称得到同等结果。</p>
+</section>
+
+<section class="doc-block" id="depth-voxel-fusion">
+  <h2>4. DepthNet：ResNet18 与 VFDepth 如何把小重叠变成共享特征</h2>
+  <p>DepthNetwork 把六机位 RGB 打包为 [BV,3,H,W]，经 18 层 ResNet 编码。默认 <code>fusion_level=2</code>，将第 2 层及更深特征插值到 H/8×W/8，拼成 256 通道聚合特征。VFNet 在车辆坐标建立 100×100×20 个体素，单位尺寸 [1,1,1.5]，起点 [−50,−50,−15]；它不是预测三维占用真值，而是让各机位特征在共同几何位置相遇。</p>
+  <div class="code-block"><span class="code-label">官方源码节选（excerpt） · <a class="file-ref" href="https://github.com/fangzhou2000/DrivingForward/blob/5d0a2c7d6a6358f55318faac80e351cf75dff032/network/volumetric_fusionnet.py#L101-L145">network/volumetric_fusionnet.py:101–145</a> · 体素采样与 overlap 分支</span><pre><code>v_pts_local = torch.matmul(extrinsics_inv[:, cam, :3, :], self.voxel_pts)
+pix_coords = self.calculate_sample_pixel_coords(K_mat, v_pts_local, w_dim, h_dim)
+valid_mask = self.calculate_valid_mask(mask_img, pix_coords, v_pts_local)
+feat_warped = F.grid_sample(feats_img, pix_coords, mode='bilinear',
+                            padding_mode='zeros', align_corners=True)
+feat_warped = torch.cat([feat_warped.squeeze(-1),
+                         v_pts_local[:, 2:3, :] / self.voxel_size[0]], dim=1)
+voxel_mask_count = torch.sum(torch.cat(voxel_mask_list, dim=1), dim=1, keepdim=True)
+if self.model == 'depth':
+    voxel_non_overlap = self.preprocess_non_overlap(
+        voxel_feat_list, voxel_mask_list, voxel_mask_count)
+    voxel_overlap = self.preprocess_overlap(
+        voxel_feat_list, voxel_mask_list, voxel_mask_count)
+    voxel_feat = voxel_non_overlap + voxel_overlap</code></pre></div>
+  <p>每个体素通过 E_i⁻¹ 转到相机系，再乘 K 投到特征图，有效性要求 z&gt;0、落在图内且不在自遮挡 mask 中。采样特征拼一个相对深度通道；恰好一个相机覆盖走 non-overlap 1×1 卷积，恰好两个覆盖走 overlap 卷积。六机位 overlap 还按左右两组拼接，而非常泛的任意集合池化。随后把 50 个深度 bin（2 到 50）的像素射线投回体素采样，得到每视角融合图像特征。</p>
+  <p>所以论文“从单张图独立预测深度”是<strong>高斯位置不依赖成对 cost volume</strong>这一任务层面的概括，不应误读成 DepthNet 内部完全没有跨相机信息。固定实现确有 VFDepth 空间融合，也需要 E/K。其设计取舍是：不在两个输入视图间建立昂贵的稠密匹配代价体来决定每个高斯，而在训练/深度骨干中用体素共享统计先验，GaussianNet 仍逐图发属性。与纯单目 ResNet decoder 相比，它多了标定与融合成本；与 pixelSplat/MVSplat 的双视图配对相比，它不把六路几何压缩成固定相机对。</p>
+  <p>MF 时同一 encoder、fusion_net、decoder 分别处理 −1、0、+1 三路时刻，输出共享权重但不是把三个时刻拼成单个图像 batch 后就忽略身份。PoseNet 也有 ResNet18 和 VFNet：两张时序 RGB 在通道维拼成 6 通道，融合成 BEV 特征后由 PoseDecoder 产生 axis-angle 与 translation。GaussianNet 接收的则是 DepthNet 的图像特征，而非 PoseNet 特征。</p>
+</section>
+
+<section class="doc-block" id="scale-aware-depth">
+  <h2>5. 尺度机制：sigmoid disparity 不是无条件的绝对米制保证</h2>
+  <p>DepthDecoder 最后一层 sigmoid 给 a∈(0,1)。官方 <code>to_depth</code> 先插值到全分辨率，再定义 d_min=1/80、d_max=1/1.5，d=d_min+(d_max−d_min)a，最后 D=(1/d)·K_fx/300。因而当 a→0 时，未乘焦距项趋于 80，乘后趋于 80K_fx/300；a→1 时则趋于 1.5K_fx/300。论文常概括为 min_depth=1.5、max_depth=80，但代码输出还乘 focal ratio，不能把两个数直接当作所有相机的硬裁剪端点。</p>
+  <div class="math-scroll"><div class="math">a=σ(z)，disp=1/80+(1/1.5−1/80)a<br>D=(1/disp)·f_x/300，f_x=K[0,0]，300=focal_length_scale<span class="equation-number">(1)</span></div></div>
+  <div class="code-block"><span class="code-label">官方源码节选（excerpt） · <a class="file-ref" href="https://github.com/fangzhou2000/DrivingForward/blob/5d0a2c7d6a6358f55318faac80e351cf75dff032/models/drivingforward_model.py#L230-L257">models/drivingforward_model.py:230–257</a> · disparity 到深度</span><pre><code>min_disp = 1 / self.max_depth
+max_disp = 1 / self.min_depth
+disp_range = max_disp - min_disp
+disp_in = F.interpolate(disp_in, [self.height, self.width],
+                        mode='bilinear', align_corners=False)
+disp = min_disp + disp_range * disp_in
+depth = 1 / disp
+return depth * K_in[:, 0:1, 0:1].unsqueeze(2) / self.focal_length_scale</code></pre></div>
+  <p>举 f_x=600、a=0.5 的数例：disp≈(0.0125+0.666667)/2=0.339583，1/disp≈2.9448，D≈5.8895。若焦距换成 300 而网络输出相同，D 减半；反投影又会除 f_x，因此中心横向分量 (u−cx)D/f_x 的焦距因子会抵消，但 z=D 不会。也就是说，这个换算有明确代数效果，却不是可以忽略的显示归一化。</p>
+  <p>尺度从何处来？光度重投影中的平移必须与深度使用相容尺度，相机运动把单目“整体任意缩放”固定到跨时刻、跨相机共享的尺度；固定 E_i 中的平移也携带安装几何。训练后网络学习从图像先验回归这一共同尺度。它不是物理传感器测距：没有 GT depth 并不意味着数学上自动得到米制真值，训练域、标定、时间同步和 PoseNet 误差都能造成尺度漂移。</p>
+  <div class="doc-note"><p><strong>为什么用 disparity 而不是直接回归 D？</strong>倒数表示将近处映射到更大数值范围，便于 sigmoid 在固定区间内分配分辨率，平滑损失也作用在归一化 disparity 上；代价是 a 接近端点时深度对输出极敏感。替代设计可回归 log-depth 或显式 depth bins，但会改变近远分辨率与梯度分布，不能声称与本实现等价。</p></div>
+</section>
+
+<section class="doc-block" id="pose-matrix-chain">
+  <h2>6. PoseNet 与矩阵方向：canonical 运动怎样分发到六台相机</h2>
+  <p>PoseNetwork 对时序图像输出 axis-angle 旋转向量 ω∈R³ 与平移 t∈R³。<code>vec_to_matrix</code> 用 pytorch3d 的 <code>axis_angle_to_matrix</code> 得 R。正向构造 T=[R,t]；当 f_i=−1 时 invert=True，源码实际给 Rᵀ、−t，再乘 Rᵀ·Trans(−t)，即 [Rᵀ,−Rᵀt]，这是 [R,t] 的正确逆，不只是把平移取负。</p>
+  <div class="code-block"><span class="code-label">官方源码节选（excerpt） · <a class="file-ref" href="https://github.com/fangzhou2000/DrivingForward/blob/5d0a2c7d6a6358f55318faac80e351cf75dff032/models/geometry/pose.py#L27-L59">models/geometry/pose.py:27–59</a> 与 <a class="file-ref" href="https://github.com/fangzhou2000/DrivingForward/blob/5d0a2c7d6a6358f55318faac80e351cf75dff032/models/geometry/pose.py#L61-L92">61–92</a> · 分发和空间/时空链</span><pre><code>axisangle, translation = net(inputs, frame_ids, cam)
+output[('cam_T_cam', 0, f_i)] = vec_to_matrix(
+    axisangle[:, 0], translation[:, 0], invert=(f_i &lt; 0))
+# ref_ext=E_0，cur_ext=E_i；全部按列向量和左侧乘法理解。
+cur_T = cur_ext_inv @ ref_ext @ ref_T @ ref_ext_inv @ cur_ext
+# spatial：target camera i 坐标 -&gt; source camera j 坐标
+rel_pose_dict[(0, cur_index)] = cur_ext_inv @ ref_ext
+# spatiotemporal：先做相机 i 的时间运动，再换到相机 j
+rel_pose_dict[(frame_id, cur_index)] = torch.matmul(rel_ext, T)</code></pre></div>
+  <p>逐步读 canonical 分发。E_i 是 camera_i→vehicle，E_i⁻¹ 是 vehicle→camera_i；T_ref 是 canonical camera 0 的 t→t′。对 camera i 当前坐标点 p_i(t)：</p>
+  <div class="math-scroll"><div class="math">p_i(t) →E_i p_v(t) →E_0⁻¹ p_0(t) →T_ref p_0(t′) →E_0 p_v(t′) →E_i⁻¹ p_i(t′)<br>T_i=E_i⁻¹ E_0 T_ref E_0⁻¹ E_i<span class="equation-number">(2)</span></div></div>
+  <p>乘法最右先执行，这与用户指定的代码顺序完全一致。空间变换若 target=i、source=j，则 p_i→E_i→vehicle→E_j⁻¹→p_j，故 T_sp=E_j⁻¹E_i；论文式(6)写 E_jE_i⁻¹，但其文字同时称 E 为 camera-to-vehicle，固定实现才消除了这一记号冲突。时空链是 T_sptm=(E_j⁻¹E_i)T_i：先在 camera i 内运动，再换到 camera j。不能把左右乘交换，也不能照抄论文空间式而忽略源码。</p>
+  <p>验证直觉：若所有 E_i=I，则 T_i=T_ref；若只是相机安装平移不同而 R 相同，旋转块保持 R_ref，平移则经历相似变换而非原样复制。PoseNet 只预测一个 canonical 运动，再由固定安装几何产生六路运动，比六路各自回归更省参数且强制共享车体运动；但这也意味着 canonical 误差会同步污染所有相机。</p>
+</section>
+
+<section class="doc-block" id="photometric-reprojection">
+  <h2>7. 光度重投影：为什么小重叠仍需逐像素有效性</h2>
+  <p>对 target 像素齐次坐标 p_trg=(u,v,1)，用 <strong>target 自己预测的 D_trg</strong> 反投影，乘 target→source 的 T，再以 source K 投影。采样网格归一化到 [−1,1]，<code>grid_sample</code> 双线性读取 source RGB，越界填零。公式里的 p_trg 不能漏写，否则容易误认成 source 深度 warp：</p>
+  <div class="math-scroll"><div class="math">q_src=K_src T_trg→src [D_trg K_trg⁻¹ p_trg; 1]，p_src=q_src,xy/q_src,z<br>Î_trg(p_trg)=grid_sample(I_src,p_src)<span class="equation-number">(3)</span></div></div>
+  <div class="code-block"><span class="code-label">官方源码节选（excerpt） · <a class="file-ref" href="https://github.com/fangzhou2000/DrivingForward/blob/5d0a2c7d6a6358f55318faac80e351cf75dff032/models/geometry/geometry_util.py#L51-L81">models/geometry/geometry_util.py:51–81</a> 与 <a class="file-ref" href="https://github.com/fangzhou2000/DrivingForward/blob/5d0a2c7d6a6358f55318faac80e351cf75dff032/models/geometry/view_rendering.py#L60-L81">view_rendering.py:60–81</a> · 反投影、投影与 mask</span><pre><code>points3D = torch.matmul(invK[:, :3, :3], self.homo_points)
+points3D = depth * points3D
+points3D = torch.cat([points3D, self.to_homo], 1)
+points2D = (K @ T)[:, :3, :] @ points3D
+norm_points2D = points2D[:, :2, :] / (points2D[:, 2:, :] + 1e-7)
+# 省略 view/permute：x/(W−1)、y/(H−1)，再 (x−0.5)*2。
+img_warped = F.grid_sample(src_img, pix_coords, mode='bilinear',
+                           padding_mode='zeros', align_corners=True)
+mask_warped = F.grid_sample(src_mask, pix_coords, mode='nearest',
+                            padding_mode='zeros', align_corners=True)
+invalid_mask = torch.logical_or(pix_coords &gt; 1, pix_coords &lt; -1)
+return img_warped, (~invalid_mask).float() * mask_warped</code></pre></div>
+  <p>注意这一 Projection 网格用整数 0…W−1，与高斯中心的半像素网格不同；二者服务不同模块，不应为了“统一”擅改。SSIM/L1 在论文式(2)写作 η(1−SSIM)/2+(1−η)L1、η=.15，对应 0.15·SSIM 项+0.85·L1；但固定 <code>compute_photometric_loss</code> 实为 <strong>0.85·SSIM+0.15·L1</strong>，其注释也写 0.85/0.15。这是另一处必须标出的论文—代码差异，不应把 η=.15 错写成 SSIM 权重。</p>
+  <p>temporal 使用同相机 t±1；spatial 使用相邻相机同一时刻；spatiotemporal 使用相邻相机另一时刻。三类目标并非“六张图都相同”，而是同一三维静态点在不同图像中的一致颜色。10% 是相机视场的概括，不意味着每个 target 像素都有 source 对应：出界、车体自遮挡和深度遮挡都要 mask。</p>
+  <div class="code-block"><span class="code-label">官方源码节选（excerpt） · <a class="file-ref" href="https://github.com/fangzhou2000/DrivingForward/blob/5d0a2c7d6a6358f55318faac80e351cf75dff032/models/losses/single_cam_loss.py#L16-L54">models/losses/single_cam_loss.py:16–54</a> 与 <a class="file-ref" href="https://github.com/fangzhou2000/DrivingForward/blob/5d0a2c7d6a6358f55318faac80e351cf75dff032/models/losses/multi_cam_loss.py#L18-L61">multi_cam_loss.py:18–61</a> · 最小重投影与有效区域归一化</span><pre><code>reprojection_losses = torch.cat(reprojection_losses, 1)
+reprojection_loss, _ = torch.min(reprojection_losses, dim=1, keepdim=True)
+identity_reprojection_loss, _ = torch.min(identity_reprojection_losses, dim=1, keepdim=True)
+reprojection_auto_mask = compute_auto_masks(reprojection_loss, identity_reprojection_loss)
+reprojection_auto_mask *= ref_mask
+return compute_masked_loss(reprojection_loss, reprojection_auto_mask)
+# spatial：自遮挡 mask × overlap；spatiotemporal 再乘 reproj mask。
+spatio_mask = ref_mask * target_view[('overlap_mask', 0, scale)]
+spatio_tempo_loss, _ = torch.min(spatio_tempo_losses, dim=1, keepdim=True)
+spatio_tempo_mask, _ = torch.max(spatio_tempo_masks.float(), dim=1, keepdim=True)
+# masked_loss=(loss*mask).sum()/(mask.sum()+1e-8)，不是对全图无差别平均。</code></pre></div>
+  <p>auto-mask 比较“按几何 warp 的误差”和“把另一时刻原图直接当 target 的 identity 误差”：若后者更小，说明几何解释可能不如静态无运动假设，常对应动态物体或遮挡，就不使用该像素。min reprojection 在前后时刻取较小误差，也提供遮挡鲁棒性；它不是显式语义动态分割，可能同时删除困难但真实的静态像素。</p>
+</section>
+
+<section class="doc-block" id="gaussian-centers">
+  <h2>8. 高斯中心：半像素反投影与 E 的左右乘不能错</h2>
+  <p><code>depth2pc</code> 生成 x=0.5,1.5,…,W−0.5、y=0.5,…,H−0.5 的像素中心。它先把第三格设为 z，再将 x−cx、y−cy 乘 z，最后除 fx、fy，得到 x_cam=(u−cx)z/fx、y_cam=(v−cy)z/fy、z。这是标准针孔反投影，z 是光轴深度而不是欧式射线长度。</p>
+  <div class="code-block"><span class="code-label">官方源码节选（excerpt） · <a class="file-ref" href="https://github.com/fangzhou2000/DrivingForward/blob/5d0a2c7d6a6358f55318faac80e351cf75dff032/models/gaussian/utils.py#L10-L33">models/gaussian/utils.py:10–33</a> · depth2pc 的像素中心和 vehicle 坐标</span><pre><code>y, x = torch.meshgrid(
+    torch.linspace(0.5, H-0.5, H, device=depth.device),
+    torch.linspace(0.5, W-0.5, W, device=depth.device))
+pts_2d = torch.stack([x, y, torch.ones_like(x)], dim=-1)
+pts_2d = pts_2d.unsqueeze(0).repeat(B, 1, 1, 1)
+pts_2d[..., 2] = depth
+pts_2d[..., 0] -= intrinsic[:, None, None, 0, 2]
+pts_2d[..., 1] -= intrinsic[:, None, None, 1, 2]
+pts_2d_xy = pts_2d[..., :2] * pts_2d[..., 2:]
+pts_2d = torch.cat([pts_2d_xy, pts_2d[..., 2:]], dim=-1)
+pts_2d[..., 0] /= intrinsic[:, 0, 0][:, None, None]
+pts_2d[..., 1] /= intrinsic[:, 1, 1][:, None, None]
+pts_2d = pts_2d.view(B, -1, 3).permute(0, 2, 1)
+rot_t = rot.permute(0, 2, 1)       # extrinsic 是 extrinsics_inv=E^-1
+pts = torch.bmm(rot_t, pts_2d) - torch.bmm(rot_t, trans)
+return pts.permute(0, 2, 1)        # [B,H*W,3]</code></pre></div>
+  <p>这里传入的是 <code>extrinsics_inv</code>。把该输入的左上旋转块记为 A、平移列记为 b，代码逐字对应 <strong>μ=Aᵀ(x_cam−b)</strong>：rot_t=Aᵀ，trans=b，平移也先乘 Aᵀ 再减。它不能擅自写成 A x_cam+b；对任意非零 b 两者都不相同。若按上游数据层的 camera-to-vehicle E=[R,t] 求逆，则 A=Rᵀ、b=−Rᵀt，代码结果就是 μ=R(x_cam+Rᵀt)。这与通常把 x_cam 用 E 直接变到 vehicle 的 R x_cam+t 一般不相等；论文第 3.2 节的 Π⁻¹ 语义与固定 depth2pc 的旋转/平移组合因此需要单独复核。</p>
+  <div class="doc-warning"><strong>源码级坐标风险，尚未运行验证。</strong>固定实现读取 nuScenes calibrated_sensor 的 R/t 为 camera-to-vehicle E，在 estimate 中求 E⁻¹；depth2pc 对 E⁻¹ 的旋转再转置，并减 E⁻¹ 的平移。对刚体逆矩阵而言，这两项不会自动抵消：旋转块变回 R，但平移变成 −Rᵀt，整体仍是 R(x_cam+Rᵀt)，而非标准 E x_cam=Rx_cam+t。本文用 NumPy 验证了这层代数差异，但未运行官方模型，不能据此断言所有训练结果失效或擅自宣称已修复。</div>
+  <p>取 K 中 fx=600、cx=320，像素中心 u=320.5、z=6，则 x_cam=(320.5−320)×6/600=<strong>0.005</strong>，而不是用整数 u=320 得 0。若官方输入 A=I、b=[1,2,3]，则输出为 [0.005−1,y−2,6−3]；该函数的相机中心不变量是 x_cam=b 时 μ=0，不要误把标准 E 的 t 代进去。另一组测试取 fx=600、cx=320 和 H=W=2，则第一个像素中心给出 x_cam=(0.5−320)×6/600=−3.195、y_cam=(0.5−176)×6/600=−1.755。先由完整 E⁻¹ 得 A、b，再同时按张量运算和显式 Aᵀ(x−b) 计算；两条路径必须逐值一致，并与标准 Rx+t 不同。</p>
+  <p>每像素一个高斯，未筛选时 N=B·V·T·H·W。B=1、V=6、T=1、H=352、W=640，N=6×352×640=<strong>1,351,680</strong>，约 1.35M/当前帧。MF 虽为每个相机生成前后两帧属性，但实际 render path 在 novel_cam 只 concat frame −1 和 +1，所以每个目标相机至多 2×352×640=450,560 点，而非全部六路两帧的 2,703,360 点。论文“聚合所有图像”的概括与固定 MF 实现有粒度差异。</p>
+</section>
+
+<section class="doc-block" id="gaussian-network">
+  <h2>9. GaussianNet：四个头预测什么、明确不预测什么</h2>
+  <p>GaussianNetwork 的 depth encoder 是三层 UnetExtractor：输入 D[B,1,H,W]，经 stride-2 卷积后输出 32、48、96 通道，空间尺寸 H/2、H/4、H/8。DepthNet 图像特征对应 64、64、128 通道；最深层 concat 为 128+96=224，decoder3 输出 96。向上后与中层 64+48=112 以及上一层 96 拼成 208，decoder2 输出 64；再与浅层 64+32=96 和 64 拼成 160，decoder1 输出 48。</p>
+  <p>最后 up1 上采样至全分辨率，与 RGB 3 通道和 D 1 通道 concat，故 48+3+1=52，经 3×3 out_conv 得 32。每个 head 先用 3×3 卷积保持 32，再以 1×1 输出目标通道：rotation 4、scale 3、opacity 1、SH 75。位置 μ不在其中，始终由 DepthNet 和 depth2pc 决定；所以“每像素一个高斯”并不意味着网络一次输出 xyz+q+s+α+c 的完整向量。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>模块/输出</th><th>通道与空间形状（B 省略）</th><th>约束与作用</th></tr></thead><tbody>
+    <tr><td>depth feat 1/2/3</td><td>32×H/2×W/2；48×H/4×W/4；96×H/8×W/8</td><td>从估计深度提几何，而非外部深度 GT</td></tr>
+    <tr><td>decoder3/2/1</td><td>96×H/8；64×H/4；48×H/2</td><td>每级 ResidualBlock + 双线性上采样 + skip concat</td></tr>
+    <tr><td>共享 out</td><td>52×H×W → 32×H×W</td><td>把融合特征、RGB、D 同时送给四个属性头</td></tr>
+    <tr><td>rotation</td><td>[B,4,H,W]</td><td>沿 channel dim=1 L2 normalize；供协方差旋转</td></tr>
+    <tr><td>scale</td><td>[B,3,H,W]</td><td>Softplus(beta=100) 后 clamp_max(.01)，直接正值</td></tr>
+    <tr><td>opacity</td><td>[B,1,H,W]</td><td>sigmoid 到 (0,1)，不是跨像素归一化</td></tr>
+    <tr><td>SH</td><td>[B,HW,1,1,3,25]</td><td>degree=4，(4+1)²=25，每 RGB 通道 25 个系数</td></tr>
+  </tbody></table></div>
+  <div class="code-block"><span class="code-label">官方源码节选（excerpt） · <a class="file-ref" href="https://github.com/fangzhou2000/DrivingForward/blob/5d0a2c7d6a6358f55318faac80e351cf75dff032/models/gaussian/gaussian_network.py#L84-L125">models/gaussian/gaussian_network.py:84–125</a> · 融合、激活与 SH 重排</span><pre><code>up3 = self.up(self.decoder3(feat3))
+up2 = self.decoder2(torch.cat([up3, feat2], dim=1))
+up1 = self.decoder1(torch.cat([self.up(up2), feat1], dim=1))
+out = torch.cat([self.up(up1), img, depth], dim=1)
+out = self.out_relu(self.out_conv(out))
+rot_out = torch.nn.functional.normalize(self.rot_head(out), dim=1)
+scale_out = torch.clamp_max(self.scale_head(out), 0.01)
+opacity_out = self.opacity_head(out)  # head 最后是 nn.Sigmoid()
+sh_out = self.sh_head(out)            # [N,75,H,W]
+sh_out = rearrange(sh_out, 'n c h w -&gt; n (h w) c')
+sh_out = rearrange(sh_out, '... (srf c) -&gt; ... srf () c', srf=1)
+sh_out = rearrange(sh_out, '... (xyz d_sh) -&gt; ... xyz d_sh', xyz=3)
+sh_out = sh_out * self.sh_mask</code></pre></div>
+  <p><strong>纠正论文激活描述：</strong>正文称 opacity 使用 softmax，但固定实现明确是 sigmoid；softmax 若沿像素或通道归一化会让透明度和为 1，既不对应单高斯不透明度，也没有在此发生。scale 用 Softplus(beta=100) 且上限 .01，不是原始 3DGS 存 log-scale 再 exp。beta 很大时 softplus(x)=log(1+e^{100x})/100 更接近分段线性，能稳定输出非负小尺度；clamp_max 防过大高斯覆盖场景，也让大于阈值的区域梯度可能变零。</p>
+  <p><code>sh_mask</code> 零阶为 1，第 ℓ=1…4 阶为 0.1×0.25^ℓ：即 .025、.00625、.0015625、.000390625。高阶系数被强衰减，限制视角相关颜色幅度。它不是训练时逐步增加 SH degree 的 curriculum，也不是把高阶系数清零；degree=4 的预测与渲染器实际 sh_degree=3 的调用还存在配置差异，后文单列。</p>
+</section>
+
+<section class="doc-block" id="sh-and-covariance">
+  <h2>10. SH 与四元数是两种旋转：一个转颜色基，一个转椭球</h2>
+  <p>网络在每个相机局部坐标预测 SH。要把来自不同相机的高斯放到统一 vehicle 坐标，颜色函数也必须换基。<code>rotate_sh</code> 从 camera-to-vehicle 的旋转矩阵提取 Euler 角，用 e3nn 的 Wigner D 矩阵分别旋转每个 degree 的 2ℓ+1 个系数。对零阶只有一个系数，D⁰=[1]；一阶 3×3；四阶 9×9。它旋转的是<strong>球谐系数所表示的视角相关函数</strong>，不是把 RGB 三通道乘上一个 3×3 颜色矩阵。</p>
+  <div class="code-block"><span class="code-label">官方源码节选（excerpt） · <a class="file-ref" href="https://github.com/fangzhou2000/DrivingForward/blob/5d0a2c7d6a6358f55318faac80e351cf75dff032/models/gaussian/utils.py#L35-L54">models/gaussian/utils.py:35–54</a> · 逐阶 Wigner D</span><pre><code>alpha, beta, gamma = matrix_to_angles(rotations)
+result = []
+for degree in range(isqrt(n)):
+    sh_rotations = wigner_D(degree, alpha, beta, gamma).type(dtype)
+    sh_rotated = einsum(
+        sh_rotations,
+        sh_coefficients[..., degree**2 : (degree+1)**2],
+        '... i j, ... j -&gt; ... i')
+    result.append(sh_rotated)
+return torch.cat(result, dim=-1)</code></pre></div>
+  <p>在 <code>get_gaussian_data</code> 中，c2e_extr 对当前帧直接是 E_i；其旋转经 einops 扩为匹配 SH 的批次/像素维。<code>rotate_sh</code> 的 einsum 对最后 25 维逐阶作用，RGB 那一维保留在广播批维里。Wigner D 的具体实/复基、角度次序由 e3nn 0.4.0 决定，不能随意换 Euler 顺序或把角度当三轴颜色旋转。</p>
+  <p>四元数 q 则经归一化变为 R(q)，与正值尺度 s 共同定义协方差 Σ=R(q)diag(s)²R(q)ᵀ。它控制高斯椭球在空间怎样转向，并不直接旋转 SH 系数。固定实现把 q 和 scale 交给 CUDA rasterizer，由其构造投影协方差；不预测 center，也没有原 3DGS 的 log-scale 存储。训练时 SH 与 q 共享卷积特征但功能不同，单测必须分别验证。</p>
+  <div class="doc-warning"><strong>SH 阶数的实现边界。</strong>GaussianNet 预测 degree 4 的 25 系数/RGB；<code>gaussian_renderer.render</code> 却硬编码 <code>sh_degree=3</code>，普通 3DGS 通常只消费到 (3+1)²=16 系数/RGB。依赖扩展的完整内部不在当前快照文件列表中，本文不伪称已读 CUDA 源代码；至少不能把“预测四阶”写成“最终所有 25 系数均用于着色”。</div>
+</section>
+
+<section class="doc-block" id="render-sf-mf">
+  <h2>11. 光栅化与 SF/MF：相同高斯接口，不同聚合边界</h2>
+  <p><code>pts2render</code> 先按 pts_valid 过滤 xyz，再以相同布尔索引过滤 rotation、scale、opacity 和 SH。SH 从 [HW,1,1,3,25] 重排为 [N,25,3]，与其他属性 concat。随后把目标视角 FoV、world_view_transform、full_proj_transform、camera_center 一起交给 render。有效深度条件是 D≠0，而不是额外 learned confidence 或体素去重。</p>
+  <div class="code-block"><span class="code-label">官方源码节选（excerpt） · <a class="file-ref" href="https://github.com/fangzhou2000/DrivingForward/blob/5d0a2c7d6a6358f55318faac80e351cf75dff032/models/gaussian/GaussianRender.py#L25-L90">models/gaussian/GaussianRender.py:25–90</a> · SF 六路与 MF 单目标相机前后帧</span><pre><code>if mode == 'SF':
+    frame_id = 0
+    for cam in range(cam_num):
+        # 对六路逐一 append xyz/rot/scale/opacity/SH 的有效行。
+        valid_i = outputs[('cam', cam)][('pts_valid', 0, 0)][i, :]
+        xyz_i_valid.append(xyz_i[valid_i].view(-1, 3))
+elif mode == 'MF':
+    for frame_id in [-1, 1]:
+        cam = novel_cam
+        # 只读取目标 novel_cam 的前后帧，不遍历全部 cam_num。
+        valid_i = outputs[('cam', cam)][('pts_valid', frame_id, 0)][i, :]
+        xyz_i_valid.append(xyz_i[valid_i].view(-1, 3))
+pts_xyz = torch.concat(xyz_i_valid, dim=0)
+rendered = render(..., pts_xyz=pts_xyz, pts_rgb=None,
+                  rotations=rot_i, scales=scale_i,
+                  opacity=opacity_i, shs=sh_i, bg_color=bg_color)</code></pre></div>
+  <p>SF 输入当前六路、以同一个 novel_cam 的 t+1 或 t−1 相机渲染。MF 的六个目标相机各调用一次，但每次只有该相机的前后两帧点；这避免跨相机重叠区的重复，却也浪费其他相机可能提供的补全，不应泛化成“任意 V、任意 T 一起合并”。VFNet 的 overlap 分支甚至只对三或六相机实现，进一步限制即改任意 V。</p>
+  <p>相机链也需按行主序/列主序读。代码中 world_view_transform 是 E_i⁻¹ 或 T_i E_i⁻¹ 的转置，projection_matrix 也是转置；full_proj=world_view @ projection 相当于 (P·E_cam→vehicle)⁻¹ 的转置。camera_center 从 world_view_transform.inverse()[3,:3] 取出，相当于 c2w 平移。FoV=2atan(pixels/(2f))，projection 由 K、W/H、near=.01、far=80 构造，z_sign=1 表示相机前方正 z。</p>
+  <div class="code-block"><span class="code-label">官方源码节选（excerpt） · <a class="file-ref" href="https://github.com/fangzhou2000/DrivingForward/blob/5d0a2c7d6a6358f55318faac80e351cf75dff032/models/drivingforward_model.py#L331-L363">models/drivingforward_model.py:331–363</a> · SF 目标相机</span><pre><code>e2c = torch.matmul(outputs[('cam', cam)][('cam_T_cam', 0, frame_id)],
+                   inputs['extrinsics_inv'][:, cam, ...])
+c2e = torch.matmul(inputs['extrinsics'][:, cam, ...],
+                   torch.inverse(outputs[('cam', cam)][('cam_T_cam', 0, frame_id)]))
+world_view_transform = torch.matmul(T_i, torch.tensor(extr).cuda()).transpose(0, 1)
+full_proj_transform = world_view_transform.unsqueeze(0).bmm(
+    projection_matrix.unsqueeze(0)).squeeze(0)
+camera_center = world_view_transform.inverse()[3, :3]
+# FovX/Y 由当前输入 K 与目标宽高计算，再进入 rasterizer。</code></pre></div>
+  <p>CUDA rasterizer 接收这些矩阵、SH、q、scale 和 α，执行视锥剔除、投影、屏幕 tile、按深度排序与前后 alpha 合成。教学式 C=Σ_i T_i a_i c_i、T_i=∏_{j&lt;i}(1−a_j) 表示遮挡，实际有效 a_i 还含屏幕高斯核；白背景补剩余透射率。固定 <code>render</code> 返回 RGB，不返回深度或 alpha。由于本快照缺 gaussian-splatting 子模块正文，本文只把深度排序/alpha 合成作为所调用 3DGS 光栅器原理，不虚构其 CUDA 行级细节。</p>
+</section>
+
+<section class="doc-block" id="joint-training-losses">
+  <h2>12. 联合训练：定位损失、渲染损失与共享特征梯度</h2>
+  <p>训练一个 batch 时，先把数据送到 GPU，estimate 依次执行 Pose/Depth；再为六相机生成高斯、warp RGB 和 splat RGB。定位项 L_loc=L_tm+λspL_sp+λsptmL_sptm+λsmoothL_smooth，其中 .03、.1、.001 与配置一致。smooth 是图像边缘感知 disparity 平滑：|∂d̄|exp(−|∂I|)，d̄ 按每图均值归一化；图像边缘处允许深度不连续。</p>
+  <div class="math-scroll"><div class="math">L_render=βL2+γLPIPS，β=1，γ=.05<br>L_total=L_loc+λrenderL_render，λrender=.01<span class="equation-number">(4)</span></div></div>
+  <p>MultiCamLoss 在每个 scale 都累加 temporal、smooth/2^scale、spatial、spatiotemporal、gaussian，再除 scale 数；默认 scales=[0]，所以这里的平均不改变数值，但不能误写为“只有 scale 0 有损失”。六相机损失相加后再除 num_cams。SF 的 Gaussian render loss 对 frame −1、+1 各算 L2+.05LPIPS 再除 2；MF 只对中间 frame 0 计算一次。LPIPS 输入 normalize=True，与训练/评估 VGG 接口一致。</p>
+  <div class="code-block"><span class="code-label">官方源码节选（excerpt） · <a class="file-ref" href="https://github.com/fangzhou2000/DrivingForward/blob/5d0a2c7d6a6358f55318faac80e351cf75dff032/models/losses/multi_cam_loss.py#L96-L163">models/losses/multi_cam_loss.py:96–163</a> · 各 scale 的实际加权</span><pre><code>lpips_loss = self.lpips(pred, target_view, normalize=True).mean()
+l2_loss = ((pred - target_view)**2).mean()
+return 1 * l2_loss + 0.05 * lpips_loss
+# SF 分支：对 frame_ids[1:] 累加相同形式，return gaussian_loss / 2。
+for scale in self.scales:
+    cam_loss += reprojection_loss
+    cam_loss += self.disparity_smoothness * smooth_loss / (2 ** scale)
+    cam_loss += self.spatio_coeff * spatio_loss
+    cam_loss += self.spatio_tempo_coeff * spatio_tempo_loss
+    if self.gaussian:
+        cam_loss += self.gaussian_coeff * gaussian_loss
+    cam_loss += self.pose_loss_coeff * pose_loss  # 默认系数为 0
+cam_loss /= len(self.scales)</code></pre></div>
+  <p>Adam 的参数列表遍历 models 中 pose_net、depth_net、gs_net 的<strong>全部 parameters</strong>，没有先训 Depth/Pose 再冻住。渲染损失从 splat 回传 GaussianNet 属性，也经中心 xyz→depth2pc→D 回传 DepthNet；共享 img features 又把位置与其他属性耦合。PoseNet 则主要经光度定位损失和 eval/train 相机链参与。当前代码 <code>pose_loss_coeff=0</code>，所以 compute_pose_con_loss 虽有定义，未成为默认总损失。</p>
+  <p>训练命令只是 README 文档说明，本文未执行：</p>
+  <div class="code-block"><span class="code-label">官方 README 命令与配置（未执行） · <a class="file-ref" href="https://github.com/fangzhou2000/DrivingForward/blob/5d0a2c7d6a6358f55318faac80e351cf75dff032/README.md#L67-L94">README.md:67–94</a></span><pre><code>python -W ignore train.py --novel_view_mode SF
+python -W ignore train.py --novel_view_mode MF
+# 固定配置：Adam lr=1e-4，batch_size=1，num_epochs=10，
+# scheduler_step_size=15，StepLR gamma=.1；论文报告单张 A6000 48GB。
+# 10 epochs 内不会到第 15 epoch 的降学习率边界。</code></pre></div>
+  <p>每 epoch 调一次 StepLR，因此 10 epochs 下初始学习率不会因 step=15 实际衰减。训练目标是“一次联合优化”，不是论文消融中的分阶段版本。用渲染 LPIPS 而不是只依赖 warp，是因为 warp 只约束输入间光度一致，splat 还直接约束新视角生成的高斯形状、透明度与视相关颜色；两个目标互补，但都受静态场景与相机协议限制。</p>
+</section>
+
+<section class="doc-block" id="call-chains">
+  <h2>13. 从命令到张量：训练、评估与概念推理三条链</h2>
+  <p><strong>训练链：</strong><code>train.py → get_config(mode='train') → DrivingForwardModel → trainer.learn/train → process_batch → estimate → predict_pose/predict_depth/compute_depth_maps → compute_losses → get_gaussian_data → pred_cam_imgs → Pose.compute_relative_cam_poses/ViewRendering → pred_gaussian_imgs/pts2render → MultiCamLoss → backward/Adam</code>。数据先由 NuScenesdataset 读取 K/E、六路 RGB、context 与 mask，再对齐多尺度 K。</p>
+  <p><strong>官方评估链：</strong><code>eval.py → DrivingForwardModel(cfg,0) → DrivingForwardTrainer.evaluate → model.load_weights/set_eval → process_batch → estimate → predict_depth/get_gaussian_data → depth2pc/GaussianNet/rotate_sh → pts2render → render → compute_reconstruction_metrics</code>。load_weights 只加载 depth_net、gs_net；trainer.evaluate 在 no_grad 下运行。SF 指标取 frame=1，MF 取 frame=0，每相机 PSNR、SSIM、LPIPS 求均值，再跨数据 loader 平均。</p>
+  <div class="code-block"><span class="code-label">官方源码节选（excerpt） · <a class="file-ref" href="https://github.com/fangzhou2000/DrivingForward/blob/5d0a2c7d6a6358f55318faac80e351cf75dff032/models/drivingforward_model.py#L186-L210">models/drivingforward_model.py:186–210</a> 与 <a class="file-ref" href="https://github.com/fangzhou2000/DrivingForward/blob/5d0a2c7d6a6358f55318faac80e351cf75dff032/configs/nuscenes/main.yaml#L86-L89">main.yaml:86–89</a> · 评估覆盖位姿与加载列表</span><pre><code>inputs['extrinsics_inv'] = torch.inverse(inputs['extrinsics'])
+pose_pred = self.predict_pose(inputs)       # 固定 eval 仍调用
+depth_feats = self.predict_depth(inputs)
+for cam in range(self.num_cams):
+    if self.mode != 'train':
+        outputs[('cam', cam)].update({
+            ('cam_T_cam', 0, 1): inputs[('cam_T_cam', 0, 1)][:, cam, ...]})
+        outputs[('cam', cam)].update({
+            ('cam_T_cam', 0, -1): inputs[('cam_T_cam', 0, -1)][:, cam, ...]})
+    else:
+        outputs[('cam', cam)].update(pose_pred[('cam', cam)])
+# YAML: models_to_load: ['depth_net', 'gs_net']</code></pre></div>
+  <p>上面几行展示键的覆盖关系而非独立可运行脚本；真实文件继续使用同一 <code>estimate</code> 函数上下文。关键不是 PoseNet 权重是否加载，而是目标相机矩阵来自哪里。若要复现论文概念推理，必须明确替换非 train 的位姿来源，并重新验证结果；不能直接沿用官方 benchmark 数字。</p>
+  <p><strong>README 评估命令（仅文档、未下载权重、未运行）：</strong></p>
+  <div class="code-block"><span class="code-label">官方 README 命令（未执行） · 推理模式开关</span><pre><code>python -W ignore eval.py --weight_path ./weights_SF --novel_view_mode SF
+python -W ignore eval.py --weight_path ./weights_MF --novel_view_mode MF
+# 本文没有创建 conda、安装 cu113、编译 rasterizer 或下载 Google Drive 权重。</code></pre></div>
+  <p>指标计算还有具体协议：PSNR 前把预测和 GT clip 到 [0,1]，MSE 对每样本所有通道/像素求 mean；SSIM 用 skimage 的 win_size=11、gaussian_weights=True、data_range=1；LPIPS 仍用 VGG normalize=True。不能把别的实现默认窗口或输入归一化所得数字直接混入表。</p>
+</section>
+
+<section class="doc-block" id="experiments-and-ablation">
+  <h2>14. 实验与消融：数字有竞争力，比较条件同样重要</h2>
+  <p>nuScenes 有 1000 个驾驶场景，论文采用默认 700 train/150 validation；默认分辨率 352×640。作者用 PSNR、SSIM、LPIPS 衡量相邻新时刻环视图像。所有数字均为论文报告，本文无权重、数据、CUDA，未本地复测。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>协议/方法</th><th>PSNR↑</th><th>SSIM↑</th><th>LPIPS↓</th><th>阅读条件</th></tr></thead><tbody>
+    <tr><td>MF / MVSplat</td><td>22.83</td><td>.629</td><td>.317</td><td>352×640；前后相机对适配</td></tr>
+    <tr><td>MF / pixelSplat</td><td>25.00</td><td>.727</td><td>.298</td><td>作者按其公开代码重训</td></tr>
+    <tr><td>MF / DrivingForward</td><td><strong>26.06</strong></td><td><strong>.781</strong></td><td><strong>.215</strong></td><td>固定实现的每目标相机前后帧聚合需另注意</td></tr>
+    <tr><td>SF / DrivingForward</td><td>21.67</td><td>.727</td><td>.259</td><td>352×640</td></tr>
+    <tr><td>SF / DrivingForward 低分辨率</td><td>21.76</td><td>.767</td><td>.194</td><td>114×228，对齐 DistillNeRF 协议</td></tr>
+    <tr><td>SF / scene-optimized 3DGS</td><td>19.57</td><td>.599</td><td>.465</td><td>每场景约 9 min；仅前三场景</td></tr>
+    <tr><td>SF / DrivingForward</td><td>21.84</td><td>.758</td><td>.181</td><td>.29 s；同一三场景比较</td></tr>
+  </tbody></table></div>
+  <p>MF 比 pixelSplat 高 1.06 dB、比 MVSplat 高 3.23 dB，支持其在环视小重叠下的质量优势；但附录为基线选择 MF，正因为同相机前后帧重叠较大，SF 下 pixelSplat/MVSplat 只有 17.54/17.57。论文还把 3DGS 逐场景优化与 DrivingForward 前馈比较：SF .29s 对约 9min，MF .63s 对约 9min。<strong>scene-optimized 协议只选验证集前三场景</strong>，不能外推为全数据集、任意驾驶场景或闭环系统稳定加速。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>MF 方法</th><th>总训练时间</th><th>推理/场景</th><th>训练显存</th><th>推理显存</th></tr></thead><tbody>
+    <tr><td>MVSplat</td><td>约 4 天</td><td>1.39 s</td><td>35.3 GB</td><td>5.45 GB</td></tr>
+    <tr><td>pixelSplat</td><td>约 6 天</td><td>2.95 s</td><td>45.4 GB</td><td>11.3 GB</td></tr>
+    <tr><td>DrivingForward</td><td>约 3 天</td><td>.63 s</td><td>40.0 GB</td><td>7.58 GB</td></tr>
+  </tbody></table></div>
+  <p>资源比较不能只归因于网络层数：论文明确指出 DrivingForward 一批使用两帧环视图像，MVSplat/pixelSplat 只用两张图，输入量不同；其推理一“场景”又是六张 352×640 输出。MF 训练约三天、40GB，不等于可在普通显存显卡直接复现，也不是本文测得。</p>
+  <p>消融基于 SF Full Model 21.67。去掉 scale-aware localization、换成尺度歧义的单目深度，PSNR 降到 <strong>11.96</strong>、LPIPS .772，说明共享尺度是粘合六路高斯的核心。去掉 DepthNet image feature share、另建独立特征提取器，PSNR <strong>19.48</strong>，下降超过 2 dB，说明共享特征不只是省参数。w/o joint training 先训 Depth/Pose 再训 Gaussian，PSNR <strong>21.50</strong> 对 full 21.67，差距 .17 dB：支持联合训练略优并促进收敛，但远小于 scale 或 feature share 的影响，不能夸成唯一关键。</p>
+  <p>附录 MF 对 3DGS 三场景还报告 DrivingForward 26.66/.803/.188、.63s 对 3DGS 25.87/.682/.342、约 9min。附录与主表的 MF 26.06 属不同比较子集/协议，不能挑出更高数字替换主表。</p>
+</section>
+
+<section class="doc-block" id="failure-debugging">
+  <h2>15. 失败模式与排查顺序：先定位几何，再调颜色和渲染</h2>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>症状</th><th>最可能的机制</th><th>可执行检查</th></tr></thead><tbody>
+    <tr><td>车辆拖影、行人重影</td><td>动态物体违反静态 warp 与统一车体坐标；auto-mask 只抑制部分训练误差</td><td>输出 reproj_mask、identity 误差和相邻时刻 crop；比较静止背景/移动对象，勿只降损失</td></tr>
+    <tr><td>天空、薄杆、反光破碎</td><td>天空无有限稳定深度，薄结构低于像素分辨率，高光非简单固定 SH</td><td>查深度分位数和 .01 scale 上限；按天空/杆/反光区域分别看 mask 和点云，不统一提高尺度</td></tr>
+    <tr><td>相机接缝错位</td><td>约 10% 重叠不足、E 的逆/左右乘错、时间同步误差</td><td>先做固定点 E_i 与 E_i⁻¹ 往返；再可视化 overlap_mask、每邻接对误差，核对六相机时间戳</td></tr>
+    <tr><td>六路大小比例漂移</td><td>PoseNet canonical 运动误差、focal_length_scale 或标定尺度不一致</td><td>比较每路 z 中位数、平移范数和相同静态物的跨帧位置；先查 K_fx/300 再改网络</td></tr>
+    <tr><td>近远深度异常</td><td>sigmoid 端点敏感；min/max 只是倒数映射参数；clamp/焦距换算误读</td><td>记录 sigmoid a、disp、D 三层分布，按实际 fx 算端点；检查 resize 后 K 是否同步</td></tr>
+    <tr><td>显存溢出或训练极慢</td><td>SF 六路约 1.35M 高斯；深度特征、LPIPS、反向图和光栅排序叠加</td><td>先记录各次 concat 的 N，再缩小分辨率/输入；不要只降低 batch 而忽略每像素点数</td></tr>
+    <tr><td>视角变化时颜色闪烁</td><td>SH 的 e3nn 基/Euler 顺序与 camera-to-vehicle 旋转不一致；degree4/渲染 degree3 混用</td><td>先只开零阶检查基色，再逐阶开 SH；用已知 90° 旋转比较函数值，检查实际消费系数数</td></tr>
+    <tr><td>SF 与 MF 质量无法对齐</td><td>输入时刻、concat 范围、render loss 的除 2、评估 frame 均不同</td><td>打印 novel_view_mode、frame_ids、每次 N、目标 frame 和指标函数；不得共用 checkpoint 后直接比主表</td></tr>
+    <tr><td>公开评估很准，纯 PoseNet 推理失真</td><td>eval 用 inputs cam_T_cam 覆盖 PoseNet 预测</td><td>分别保存 pose_pred 与覆盖后的 T；改推理路径后重新跑完整指标，不沿用公开 PSNR</td></tr>
+  </tbody></table></div>
+  <p><strong>推荐排查顺序：</strong>① 固定一组小 tensor，验证 K resize、像素中心、E 互逆和相对位姿；② 仅看 D/xyz 及 overlap/reproj mask，排除尺度和遮挡；③ 固定 xyz，只检查 q/scale/opacity 的形状与值域；④ 关闭高阶 SH，先查 RGB 与渲染相机；⑤ 逐项恢复 Wigner D、LPIPS 和 SF/MF 全链；⑥ 最后才讨论速度。这样能区分标定、深度、高斯属性、颜色和评估协议，而非同时修改所有超参。</p>
+  <div class="doc-warning"><strong>能力上限。</strong>论文测的是已知数据协议下的新视角 RGB，不是闭环驾驶安全、真实传感器噪声、动力学或可交互物理模拟。新时刻重建中的移动物体只是统计先验和图像监督的结果；不能把清晰 PSNR 解读为可用于规划的无误差三维世界。</div>
+</section>
+
+<section class="doc-block" id="teaching-tests">
+  <h2>16. 非官方教学实现与单测：不用 PyTorch 也能抓住几何错误</h2>
+  <p>下面用 NumPy 写与官方公式同向的教学函数，验证相机中心反投影、pose 相似变换与互逆、焦距尺度、SF/MF concat 计数和 mask 归一化。它不是官方网络，不模拟卷积、CUDA 或 e3nn。本文已用本机 NumPy 实际执行同内容断言；<strong>未执行 PyTorch/CUDA GaussianNet，所以网络形状仍需静态检查和后续有依赖环境的参数化测试</strong>。</p>
+  <div class="code-block"><span class="code-label">教学实现与单元测试 · 非官方源码 · NumPy（本文实际执行）</span><pre><code>import numpy as np
+
+def depth2pc_teaching(depth, K, E_inv):
+    # depth:[H,W]；E_inv 与官方输入一致，为 vehicle-to-camera。
+    h, w = depth.shape
+    v, u = np.meshgrid(np.arange(h)+.5, np.arange(w)+.5, indexing='ij')
+    x = (u-K[0,2])*depth/K[0,0]
+    y = (v-K[1,2])*depth/K[1,1]
+    cam = np.stack([x,y,depth], -1).reshape(-1,3)
+    return (E_inv[:3,:3].T @ (cam-E_inv[:3,3]).T).T  # 对应官方 rot.permute，非二次转置
+
+def distribute(E_i, E_0, T_ref):
+    return np.linalg.inv(E_i) @ E_0 @ T_ref @ np.linalg.inv(E_0) @ E_i
+
+def to_depth(a, fx, min_depth=1.5, max_depth=80., focal_scale=300.):
+    disp = 1/max_depth + (1/min_depth-1/max_depth)*a
+    return (1/disp)*fx/focal_scale
+
+def masked_mean(loss, mask):
+    return (loss*mask).sum()/(mask.sum()+1e-8)
+
+def test_geometry():
+    K = np.array([[600.,0,320],[0,600,176],[0,0,1]])
+    E = np.eye(4)
+    E[:3,:3] = np.array([[0.,-1.,0.],[1.,0.,0.],[0.,0.,1.]])
+    E[:3,3] = [1.,2.,3.]  # 标准 camera-to-vehicle，旋转和平移均非平凡
+    E_inv = np.linalg.inv(E)
+    depth = np.full((2,2), 6.)
+    pc = depth2pc_teaching(depth,K,E_inv)
+    # 官方 rot_t=A.T，trans=b：两条独立路径逐项核对。
+    expected = E_inv[:3,:3].T @ (np.array([-3.195,-1.755,6.])-E_inv[:3,3])
+    np.testing.assert_allclose(pc[0],expected)
+    # 与论文 E=cam-to-vehicle 语义的标准期望 R@x+t 对照。
+    standard = E[:3,:3] @ np.array([.005,0.,6.]) + E[:3,3]
+    assert not np.allclose(pc[0],standard)  # 静态发现的异常，不宣称模型已修复。
+    # 官方 depth2pc 公式下，x_cam=b_inv 是映到 vehicle 原点的中心。
+    center = E_inv[:3,3]
+    np.testing.assert_allclose(E_inv[:3,:3]@(center-center),np.zeros(3))
+    Rz = np.array([[0.,-1.,0.],[1.,0.,0.],[0.,0.,1.]])
+    T = np.eye(4); T[:3,:3]=Rz; T[:3,3]=[2.,0.,0.]
+    Ei = np.eye(4); Ei[:3,3]=[.3,-.2,.1]
+    Ti = distribute(Ei,np.eye(4),T)
+    np.testing.assert_allclose(Ti@np.linalg.inv(Ti),np.eye(4),atol=1e-12)
+    p = np.array([.2,.4,1.,1.])
+    np.testing.assert_allclose(Ti@p,np.linalg.inv(Ei)@T@Ei@p)
+    Ti_with_ref = distribute(Ei,E,T)
+    expected_chain = np.linalg.inv(Ei)@E@T@np.linalg.inv(E)@Ei
+    np.testing.assert_allclose(Ti_with_ref,expected_chain)
+    assert np.isclose(to_depth(.5,600.),5.889570552,rtol=1e-6)
+    assert np.isclose(to_depth(.5,300.)*2,to_depth(.5,600.))
+    sf = np.concatenate([np.zeros((352*640,3)) for _ in range(6)])
+    mf = np.concatenate([np.zeros((352*640,3)) for _ in range(2)])
+    assert sf.shape[0] == 1_351_680 and mf.shape[0] == 450_560
+    loss = np.array([1.,9.,3.]); mask=np.array([1.,0.,1.])
+    assert np.isclose(masked_mean(loss,mask),2.)
+    # 空 mask 的返回是 0/eps=0；必须另外记录有效数，不能把 0 当完美。
+    assert masked_mean(loss,np.zeros(3)) == 0.
+    print('teaching geometry/mask assertions passed; official model not run')
+
+if __name__ == '__main__':
+    test_geometry()</code></pre></div>
+  <p><strong>正式复现还应补的 PyTorch 测试：</strong>用 B=2、H=352、W=640 验证 GaussianNet 的 q=[2,4,352,640]、s=[2,3,352,640]、α=[2,1,352,640]、SH=[2,225280,1,1,3,25]；‖q‖₂≈1、0&lt;α&lt;1、0≤s≤.01。注意软尺度是 clamp_max 而非 clamp_min，用户所说的“clamp .01”必须读作上限。还要断言末端 out_conv 输入为 52，skip 三层为 224/208/160，避免只验证最终 shape 而漏掉错连。</p>
+  <p>SH 单测需安装匹配 e3nn 才执行：取已知 R，旋转后的 SH 函数应满足 f'(Rd)=f(d)，而 RGB 维不能被 R 混合；q 则另测 R(q)R(q)ᵀ=I 和 Σ 特征值=s²。二者不要共用一个“颜色旋转正确”断言。render concat 测试对同一 valid mask 检查五属性首维相同，SF N=Σ_{V}HW、MF 当前实现 N=2HW；再检查目标 camera_center 和 full projection 的转置一致性。</p>
+  <p>损失测试用 [B,1,H,W] 的 per-pixel loss 与同形 mask，检查空 mask、全 mask、一部分 mask 三种归一化；temporal 的 min 和 auto-mask 要用一个“warp 误差大于 identity”的像素确认被删除。GaussianNet 形状测试若无 PyTorch/CUDA 就不能写成已通过；本文实际通过的是上面的 NumPy 数学组，而非模型前向。</p>
+</section>
+
+<section class="doc-block" id="comparisons-and-sources">
+  <h2>17. 方法坐标、证据索引与复现清单</h2>
+  <h3>17.1 与五类工作的差异</h3>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>方法</th><th>关键输入与定位</th><th>与 DrivingForward 的分界</th></tr></thead><tbody>
+    <tr><td>pixelSplat</td><td>成对视图、双视图 encoder 解尺度歧义</td><td>DrivingForward 面向六路小重叠，以时空自监督 Depth/Pose 定位；论文为其 MF 适配逐相机前后对</td></tr>
+    <tr><td>MVSplat</td><td>多视 cost volume，依赖更大重叠</td><td>DrivingForward 不用成对 cost volume 直接决定每个高斯；但 DepthNet 内仍有 VFDepth 体素融合，不是“纯单目无融合”</td></tr>
+    <tr><td><a href="anysplat.html">AnySplat</a></td><td>未标定多视图联合预测相机、深度和体素高斯</td><td>AnySplat 的 unconstrained 更彻底；DrivingForward 必须 K、固定 E，且公开 eval 还读相对位姿，二者不可同称无位姿</td></tr>
+    <tr><td><a href="street-gaussians.html">Street Gaussians</a></td><td>已知 ego pose、tracked objects、逐场景高斯优化</td><td>DrivingForward 是跨场景一次前向；不维护对象 canonical 高斯和逐场景优化器，也不等于动态物理建模</td></tr>
+    <tr><td><a href="panacea.html">Panacea</a></td><td>BEV 布局、文本、相机条件驱动全景视频扩散</td><td>Panacea 生成多机位视频，DrivingForward 从真实稀疏视图重建可 splat 高斯；跨类只留链接，不重复扩散公式</td></tr>
+  </tbody></table></div>
+  <h3>17.2 证据来源与最短验收路径</h3>
+  <p><strong>原论文：</strong><a href="https://arxiv.org/html/2409.12753v2">arXiv v2 全文和附录</a>支撑任务、式(1)–(13)、实验表 1–6、训练设置与消融。<strong>固定源码：</strong>本文实际阅读 <code>models/drivingforward_model.py</code>、geometry/pose.py、geometry_util.py、view_rendering.py、gaussian_network.py、utils.py、GaussianRender.py、gaussian_renderer/__init__.py、Depth/PoseNetwork、volumetric_fusionnet.py、losses、dataset、trainer、配置和 README；行号链接全部固定 5d0a2c7。<strong>官方 README：</strong>提供环境、权重和 SF/MF 命令，只作为文档证据。</p>
+  <p><strong>未展开依赖：</strong>ResnetEncoder/PoseDecoder 与 gaussian-splatting 子模块在该快照中未完整展开；本文没有声称读过其 CUDA kernel。e3nn、LPIPS、pytorch3d 是外部库，球谐、感知损失和 axis-angle 的内部实现不冒充作者原创。论文—代码差异已显式列出：空间 E 乘法记号、SSIM/L1 权重、opacity softmax/sigmoid、SH degree4/render degree3、MF 聚合范围、eval 位姿覆盖。</p>
+  <ul class="checklist"><li>固定 arXiv v2、commit 与 ZIP SHA/CRC；保存环境版本，不将当前 main 当论文复现。</li><li>先验证 K resize、E 互逆、T_ref 分发和 spatial/spatiotemporal 方向，再查深度尺度。</li><li>记录六路 D/xyz、valid/mask、SF/MF 每次 concat N，检查五属性首维同步。</li><li>检查 q 范数、scale 上限、opacity sigmoid、SH [N,25,3] 和实际 rasterizer degree。</li><li>严格区分 PoseNet 概念推理与官方 eval 的 cam_T_cam 覆盖，修改后必须重新评估。</li><li>对照论文相同分辨率、场景列表、frame 和指标实现；速度/显存必须实测且报告输入量。</li></ul>
+  <p><strong>本文交付边界：</strong>正文与 SVG 均为原创整理，所有官方代码块为带固定链接的节选，教学代码为非官方 NumPy。未安装依赖、未下载数据/权重、未执行训练、模型推理、CUDA 光栅化、论文 benchmark 或速度显存测试；本文已纳入 3DGS 分类与全站搜索。</p>
+</section>
+</main>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const nav = document.querySelector('.toc-rail');
+  const targets = [...document.querySelectorAll('section[id]')].filter(
+    section => !section.classList.contains('no-toc') && section.querySelector(':scope > h2')
+  );
+  const title = document.createElement('div');
+  title.className = 'toc-title';
+  title.textContent = document.body.dataset.toc || '本文目录';
+  const links = targets.map(target => {
+    const a = document.createElement('a');
+    a.href = '#' + target.id;
+    a.dataset.target = target.id;
+    a.textContent = target.querySelector(':scope > h2').textContent.trim();
+    a.title = a.textContent;
+    a.setAttribute('aria-label', a.textContent);
+    return a;
+  });
+  if (nav) nav.replaceChildren(title, ...links);
+  const setActive = id => links.forEach(a => a.classList.toggle('active', a.dataset.target === id));
+  if (targets[0]) setActive(targets[0].id);
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries.filter(e => e.isIntersecting).sort(
+        (a,b) => Math.abs(a.boundingClientRect.top)-Math.abs(b.boundingClientRect.top))[0];
+      if (visible) setActive(visible.target.id);
+    }, {rootMargin:'-12% 0px -68% 0px',threshold:.01});
+    targets.forEach(t => observer.observe(t));
+  }
+  const fallback = text => {
+    const area = document.createElement('textarea');
+    area.value = text; area.style.position='fixed'; area.style.opacity='0';
+    document.body.appendChild(area); area.select(); document.execCommand('copy'); area.remove();
+  };
+  document.querySelectorAll('.code-block').forEach(block => {
+    const code = block.querySelector('pre code'); if (!code) return;
+    const button = document.createElement('button');
+    button.type='button'; button.className='copy-code'; button.textContent='复制';
+    block.appendChild(button);
+    button.addEventListener('click', async () => {
+      try {
+        if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(code.innerText);
+        else fallback(code.innerText);
+        button.textContent='已复制';
+      } catch (_) {
+        try { fallback(code.innerText); button.textContent='已复制'; }
+        catch (_) { button.textContent='复制失败'; }
+      }
+      setTimeout(() => button.textContent='复制',1600);
+    });
+  });
+});
+</script>
+</body></html>

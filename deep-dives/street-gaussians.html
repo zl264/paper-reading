@@ -1,0 +1,1089 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Street Gaussians：动态街区的实例高斯与统一排序渲染：原理、详细结构、训练推理与代码精读。">
+<title>Street Gaussians：动态街区的实例高斯与统一排序渲染｜深度精读</title><style>
+:root {
+  --page: #ffffff;
+  --ink: #2f302d;
+  --muted: #6b7280;
+  --faint: #9aa1ad;
+  --line: #e6e8ec;
+  --line-strong: #d4d8df;
+  --soft: #f7f8fa;
+  --soft-2: #f1f4f7;
+  --accent: #2563eb;
+  --teal: #0f766e;
+  --rose: #b83f58;
+  --gold: #b7791f;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--page);
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.72;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+.doc-page {
+  width: calc(100% - 284px);
+  max-width: none;
+  margin: 0 0 0 284px;
+  padding: 56px 56px 80px;
+}
+
+.doc-title {
+  margin-bottom: 32px;
+}
+
+.doc-title h1 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 36px;
+  line-height: 1.18;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+
+.doc-subtitle {
+  margin: 18px 0 0;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1.7;
+}
+
+.doc-block {
+  margin: 36px 0;
+  scroll-margin-top: 28px;
+}
+
+.doc-block h2,
+.doc-chart h2,
+.doc-table h2,
+.doc-diagram h2 {
+  margin: 0 0 12px;
+  color: var(--ink);
+  font-size: 23px;
+  line-height: 1.35;
+  font-weight: 620;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+
+.doc-block p,
+.doc-chart p,
+.doc-table p,
+.doc-diagram p {
+  margin: 10px 0 16px;
+  color: #4b5059;
+  text-wrap: pretty;
+}
+
+.doc-block ul,
+.doc-block ol {
+  margin: 10px 0 0;
+  padding-left: 24px;
+}
+
+.doc-block li {
+  margin: 8px 0;
+}
+
+.doc-block strong,
+.doc-callout strong,
+.doc-note strong {
+  color: var(--ink);
+  font-weight: 620;
+}
+
+.doc-callout {
+  margin: 28px 0 34px;
+  padding: 16px 18px;
+  border: 1px solid #dfe5e2;
+  border-radius: 16px;
+  background: #f7faf8;
+}
+
+.doc-callout p {
+  margin: 6px 0 0;
+  color: #46534f;
+}
+
+.doc-note {
+  margin: 22px 0;
+  padding: 13px 15px;
+  border-left: 3px solid var(--line-strong);
+  border-radius: 0 16px 16px 0;
+  background: var(--soft);
+  color: #535a66;
+}
+
+.doc-note p {
+  margin: 0;
+}
+
+.doc-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 30px 0 42px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.doc-metric {
+  min-width: 0;
+  padding: 16px 17px;
+}
+
+.doc-metric + .doc-metric {
+  border-left: 1px solid var(--line);
+}
+
+.doc-metric span {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.doc-metric strong {
+  display: block;
+  margin: 6px 0 3px;
+  color: var(--ink);
+  font-size: 23px;
+  line-height: 1.18;
+  font-weight: 640;
+}
+
+.doc-metric small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.doc-chart,
+.doc-table,
+.doc-diagram {
+  margin: 46px 0;
+  scroll-margin-top: 28px;
+}
+
+.chart-frame,
+.table-frame,
+.diagram-frame {
+  position: relative;
+  margin-top: 18px;
+}
+
+.mermaid-frame {
+  width: fit-content;
+  max-width: 100%;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.mermaid {
+  margin: 0;
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+
+.mermaid svg {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+}
+
+.diagram-zoom-trigger {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 1px 2px rgba(32, 33, 36, 0.04);
+  opacity: 0;
+  transition: opacity 140ms ease, color 140ms ease, background 140ms ease;
+}
+
+.lucide-icon {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  pointer-events: none;
+}
+
+.mermaid-frame:hover .diagram-zoom-trigger,
+.mermaid-frame:focus-within .diagram-zoom-trigger {
+  opacity: 1;
+}
+
+.diagram-zoom-trigger:hover,
+.diagram-zoom-trigger:focus-visible {
+  background: #fff;
+  color: var(--ink);
+  outline: none;
+}
+
+.diagram-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: none;
+  padding: 34px;
+  background: rgba(25, 28, 34, 0.62);
+}
+
+.diagram-lightbox.open {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.diagram-lightbox-panel {
+  position: relative;
+  width: min(1120px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 22px 60px rgba(15, 23, 42, 0.28);
+  padding: 28px;
+}
+
+.diagram-lightbox-content {
+  min-width: 880px;
+  padding-top: 6px;
+}
+
+.diagram-lightbox-content svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.diagram-lightbox-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+}
+
+.diagram-lightbox-close:hover,
+.diagram-lightbox-close:focus-visible {
+  background: var(--soft);
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-menu {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.chart-frame:hover .chart-menu,
+.chart-frame:focus-within .chart-menu {
+  opacity: 1;
+}
+
+.chart-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 1px 2px rgba(32, 33, 36, 0.04);
+}
+
+.chart-menu-trigger span {
+  display: block;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.chart-menu-trigger:hover,
+.chart-menu-trigger:focus-visible {
+  background: #fff;
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-menu-popover {
+  display: none;
+  position: absolute;
+  right: 0;
+  top: 34px;
+  width: 156px;
+  padding: 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 8px 18px rgba(32, 33, 36, 0.12);
+}
+
+.chart-menu:hover .chart-menu-popover,
+.chart-menu:focus-within .chart-menu-popover {
+  display: block;
+}
+
+.chart-menu-popover button {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+
+.chart-menu-popover button.active,
+.chart-menu-popover button:hover,
+.chart-menu-popover button:focus-visible {
+  background: var(--soft-2);
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-canvas {
+  width: 100%;
+  height: 390px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.figure-caption {
+  margin-top: 9px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.48;
+}
+
+.figure-caption strong {
+  display: block;
+  color: #343941;
+  font-weight: 620;
+}
+
+.figure-caption span {
+  display: block;
+  margin-top: 2px;
+}
+
+.table-scroll {
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.doc-data-table {
+  width: auto;
+  min-width: 0;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.doc-data-table th,
+.doc-data-table td {
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.doc-data-table th {
+  background: var(--soft);
+  color: #566173;
+  font-weight: 620;
+}
+
+.doc-data-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.doc-data-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.diagram-flow {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto 1fr;
+  gap: 10px;
+  align-items: stretch;
+  min-width: 640px;
+}
+
+.diagram-node {
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.diagram-node strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--ink);
+  font-weight: 620;
+}
+
+.diagram-node span {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.diagram-arrow {
+  display: flex;
+  align-items: center;
+  color: var(--faint);
+  font-size: 22px;
+}
+
+.doc-sources {
+  margin-top: 48px;
+  padding-top: 4px;
+}
+
+.source-links {
+  margin: 16px 0 0;
+  padding-left: 22px;
+  color: #535a66;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.source-links li {
+  margin: 7px 0;
+}
+
+.toc-rail {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 10;
+  width: 284px;
+  padding: 28px 18px 40px;
+  overflow-y: auto;
+  border-right: 1px solid #e3e4ec;
+  background: #ffffff;
+}
+
+.toc-title {
+  padding: 0 10px 14px;
+  color: #4636c4;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: .5px;
+}
+
+.toc-rail a {
+  display: block;
+  margin: 1px 0;
+  padding: 5px 10px;
+  border-left: 3px solid transparent;
+  border-radius: 7px;
+  color: #5a6070;
+  font-size: 13.5px;
+  line-height: 1.45;
+  text-decoration: none;
+  transition: all .15s ease;
+}
+
+.toc-rail a:hover {
+  background: #eeecfc;
+  color: #5845e6;
+  text-decoration: none;
+}
+
+.toc-rail a.active {
+  border-left-color: #5845e6;
+  background: #eeecfc;
+  color: #4636c4;
+  font-weight: 600;
+}
+
+@media (max-width: 1180px) {
+  .toc-rail {
+    display: none;
+  }
+
+  .doc-page {
+    width: 100%;
+    margin-left: 0;
+    padding: 40px 22px 60px;
+  }
+}
+
+@media (max-width: 820px) {
+  .doc-page {
+    width: 100%;
+    padding-top: 44px;
+  }
+
+  .doc-title h1 {
+    font-size: 30px;
+  }
+
+  .doc-subtitle {
+    font-size: 16px;
+  }
+
+  .doc-metrics {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .doc-metric:nth-child(odd) {
+    border-left: 0;
+  }
+
+  .doc-metric:nth-child(n + 3) {
+    border-top: 1px solid var(--line);
+  }
+
+  .chart-canvas {
+    height: 360px;
+  }
+
+  .diagram-lightbox {
+    padding: 18px;
+  }
+
+  .diagram-lightbox-panel {
+    width: calc(100vw - 24px);
+    max-height: calc(100vh - 24px);
+    padding: 22px;
+  }
+
+  .diagram-lightbox-content {
+    min-width: 760px;
+  }
+}
+
+@media (max-width: 560px) {
+  .doc-page {
+    width: 100%;
+  }
+
+  .doc-title h1 {
+    font-size: 27px;
+  }
+
+  .doc-block h2,
+  .doc-chart h2,
+  .doc-table h2,
+  .doc-diagram h2 {
+    font-size: 21px;
+  }
+
+  .doc-metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .doc-metric,
+  .doc-metric + .doc-metric {
+    border-left: 0;
+  }
+
+  .doc-metric + .doc-metric {
+    border-top: 1px solid var(--line);
+  }
+
+  .chart-canvas {
+    height: 320px;
+  }
+}
+
+
+
+    .doc-page { --code-bg: #151922; }
+    .doc-block h3 { margin: 32px 0 10px; color: var(--ink); font-size: 19px; line-height: 1.45; }
+    .doc-block h4 { margin: 23px 0 8px; color: var(--ink); font-size: 16px; }
+    .doc-block li { color: #4b5059; }
+    .lead { font-size: 17px; line-height: 1.85; }
+    .reading-note { margin-top: 22px; color: var(--muted); font-size: 14px; }
+    .math-scroll { width: fit-content; max-width: 100%; margin: 15px 0 20px; overflow-x: auto; border-left: 3px solid #dce5f3; background: #f8fafc; border-radius: 0 10px 10px 0; }
+    .math { width: max-content; min-width: 0; padding: 13px 16px; color: #27364a; font-family: "Cambria Math", "STIX Two Math", Cambria, serif; font-size: 17px; line-height: 1.75; white-space: nowrap; }
+    .mi { font-family: "Cambria Math", "STIX Two Math", Cambria, serif; white-space: nowrap; }
+    .math small { color: var(--muted); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; white-space: normal; }
+    .code-block { position: relative; width: fit-content; max-width: 100%; margin: 18px 0 24px; overflow: hidden; border: 1px solid #242b38; border-radius: 14px; background: var(--code-bg); }
+    .code-block pre { max-width: 100%; margin: 0; padding: 48px 20px 20px; overflow: auto; color: #e5e7eb; font-size: 13px; line-height: 1.65; tab-size: 4; }
+    .code-block code { font-family: "Cascadia Code", "SFMono-Regular", Consolas, "Liberation Mono", monospace; }
+    .code-label { position: absolute; top: 12px; left: 18px; z-index: 1; max-width: calc(100% - 100px); overflow: hidden; color: #9aa4b2; font-size: 12px; letter-spacing: .025em; text-overflow: ellipsis; white-space: nowrap; }
+    .copy-code { position: absolute; top: 8px; right: 9px; z-index: 2; padding: 4px 9px; border: 1px solid #3a4352; border-radius: 7px; background: #202633; color: #cbd5e1; font: inherit; font-size: 12px; cursor: pointer; }
+    .copy-code:hover, .copy-code:focus-visible { background: #2a3343; color: #fff; outline: none; }
+    .algorithm { width: fit-content; max-width: 100%; margin: 18px 0; padding: 16px 18px; border: 1px solid var(--line); border-radius: 14px; background: #fbfcfd; }
+    .algorithm ol { margin: 8px 0 0; padding-left: 22px; }
+    .algorithm li { margin: 7px 0; color: #4b5059; }
+    .doc-data-table code, .doc-block p code, .doc-block li code, .doc-note code, .doc-callout code, .doc-sources code { padding: 2px 5px; border-radius: 5px; background: #f1f4f7; color: #334155; font-family: "Cascadia Code", Consolas, monospace; font-size: .88em; overflow-wrap: anywhere; }
+    .code-block code { padding: 0; background: transparent; color: inherit; }
+    .file-ref { display: inline-block; margin: -8px 0 20px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+    .file-ref a { color: #526d8c; }
+    .checklist { list-style: none; padding-left: 0 !important; }
+    .checklist li { position: relative; padding-left: 25px; }
+    .checklist li::before { content: "✓"; position: absolute; left: 0; color: var(--teal); font-weight: 700; }
+    .doc-sources li { margin: 10px 0; overflow-wrap: anywhere; }
+    .source-scope { color: var(--muted); font-size: 14px; }
+    .equation-number { float: right; color: var(--faint); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+    .no-toc { scroll-margin-top: 28px; }
+    .tree { white-space: pre; }
+    @media (max-width: 560px) {
+      .doc-block h3 { font-size: 17px; }
+      .math { font-size: 15px; padding: 12px 13px; }
+      .code-block pre { font-size: 12px; padding-left: 15px; padding-right: 15px; }
+      .lead { font-size: 16px; }
+    }
+    @media print {
+      .copy-code, .toc-rail { display: none !important; }
+      .code-block { break-inside: avoid; }
+      .math-scroll { overflow: visible; }
+    }
+
+.doc-page{max-width:1520px}.doc-block h3{margin:30px 0 10px;color:var(--ink);font-size:19px;line-height:1.45}.lead{font-size:17px;line-height:1.85}.reading-note{margin-top:20px;color:var(--muted);font-size:14px;overflow-wrap:anywhere}.paper-nav,.paper-meta{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px;font-size:13px}.paper-nav a,.paper-meta a,.paper-meta span{padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:#526071}.paper-meta a{color:var(--accent)}.math-scroll{width:fit-content;max-width:100%;margin:15px 0 20px;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;border-radius:0 10px 10px 0}.math{width:max-content;padding:13px 16px;color:#27364a;font-family:"Cambria Math","STIX Two Math",Cambria,serif;font-size:17px;line-height:1.75;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0 24px;overflow:hidden;border:1px solid #242b38;border-radius:14px;background:#151922}.code-block pre{max-width:100%;max-height:680px;margin:0;padding:48px 20px 20px;overflow:auto;color:#e5e7eb;font-size:13px;line-height:1.65;tab-size:4}.code-block code{font-family:"Cascadia Code",Consolas,monospace}.code-label{position:absolute;top:12px;left:18px;max-width:calc(100% - 100px);overflow:hidden;color:#9aa4b2;font-size:12px;text-overflow:ellipsis;white-space:nowrap}.copy-code{position:absolute;top:8px;right:9px;padding:4px 9px;border:1px solid #3a4352;border-radius:7px;background:#202633;color:#cbd5e1;font:inherit;font-size:12px;cursor:pointer}.doc-warning{margin:22px 0;padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;color:#5b4b2f}.table-frame,.table-scroll{width:100%;max-width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:#fff}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.45}.doc-data-table th,.doc-data-table td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.doc-data-table th{background:var(--soft);color:#566173}.diagram-frame{padding:18px}.figure-svg{display:block;width:100%;height:auto;min-width:620px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}.svg-title{fill:#2f302d;font-size:16px;font-weight:600}.svg-small{fill:#5c6470;font-size:12px}.figure-caption{margin-top:9px;color:var(--muted);font-size:14px}.figure-caption strong,.figure-caption span{display:block}.file-ref{display:inline-block;margin:-8px 0 20px;color:#526d8c;font-size:13px;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0!important}.checklist li{position:relative;padding-left:25px;margin:8px 0}.checklist li::before{content:"✓";position:absolute;left:0;color:#0f766e}.doc-sources li{margin:10px 0;overflow-wrap:anywhere}.toc-rail{padding:28px 16px 36px;scrollbar-width:thin;scrollbar-color:#d5d9e1 transparent}.toc-title{padding:0 12px 16px;margin-bottom:8px;border-bottom:1px solid var(--line);font-size:14px;line-height:1.45}.toc-rail a{display:block;padding:8px 11px 8px 15px;border-left:2px solid transparent;border-radius:0 7px 7px 0;font-size:12.5px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:1180px){.doc-page{width:100%;margin-left:0;padding:40px 22px 60px}.toc-rail{display:none}}
+@media print{.toc-rail,.copy-code{display:none!important}.doc-page{width:100%;margin:0;padding:24px;max-width:none}.code-block,.table-frame,.diagram-frame{break-inside:avoid}}
+</style></head>
+<body data-toc="本文目录"><nav class="toc-rail" aria-label="文档目录"></nav>
+<main class="doc-page"><header class="doc-title" id="top">
+  <h1>Street Gaussians：以 tracked pose 组装实例高斯，再统一排序渲染动态街区</h1>
+  <p class="doc-subtitle">从多相机驾驶数据、canonical 对象与 ego 坐标链，到逐帧 yaw/平移修正、五系数时变 SH、天空 cubemap、真实损失配置和 PLY 导出；逐段核对 ECCV 2024 论文 v3 与固定官方源码。</p>
+  <p class="reading-note"><strong>版本、证据与未运行声明：</strong>本文阅读 Yan、Lin、Zhou、Wang、Sun、Zhan、Lang、Zhou、Peng 的 <a href="https://arxiv.org/html/2401.01339v3">Street Gaussians，arXiv:2401.01339v3</a>（2024-08-18，ECCV 2024，含附录与限制）。官方代码固定为 <a href="https://github.com/zju3dv/street_gaussians/tree/c343613afadcb0006b1dfd1ffa8597132f662d26">zju3dv/street_gaussians@c343613</a>（2026-09-15，当前 main 的 license 更新，<strong>不是论文 2024 年版本日期</strong>）。本地 source.zip SHA-256=<code>75132a4b647e3f05f5a2d457e73f6f053328f5c53752d565334a0044c8786b27</code>，CRC 通过；五个核心文件及 README 已与该提交逐字节 MATCH。本文未安装 PyTorch/CUDA、未运行安装脚本、训练、模型、下载或推理，未复测指标；性能均为作者报告。源码事实来自静态阅读，教学 NumPy 不等同官方实现。</p>
+  <div class="paper-meta"><a href="https://arxiv.org/abs/2401.01339v3">论文 v3</a><a href="https://zju3dv.github.io/street_gaussians/">作者项目页</a><a href="https://github.com/zju3dv/street_gaussians/tree/c343613afadcb0006b1dfd1ffa8597132f662d26">固定官方源码</a><span>实例场景图</span><span>刚体 tracked pose</span><span>4D SH ≠ 4D 概率高斯</span></div>
+  <div class="paper-nav"><a href="../index.html">← 论文精读首页</a><a href="../categories/3dgs.html">所属分类：3D Gaussian Splatting</a></div>
+</header>
+
+<section class="doc-block" id="task-boundary">
+  <h2>1. 任务边界：重建已知轨迹的街区，不是无位姿世界生成</h2>
+  <p>输入是<strong>多相机、多个时刻的驾驶 RGB</strong>，每台相机的内参 K 与外参、随时间变化的 ego pose，以及带持续 track_id 的三维框/轨迹。初始化还可用聚合 LiDAR 与 SfM 点；动态、天空或语义 masks 是可选监督/预处理。输出是在给定时刻与新相机下的 RGB、depth、accumulated opacity，以及配置允许时的 semantic，而不是只回放逐张输入照片。</p>
+  <p>直觉上，道路与建筑是一座固定舞台，每辆车有一套 canonical（规范局部坐标）零件和一条可微调的舞台轨迹；拍照时先把车摆到世界，再从目标相机观看。类比不能掩盖高斯是半透明体积而非车身 mesh，tracked boxes 也不是模型自己发现的。</p>
+  <div class="doc-warning"><strong>不要扩大任务。</strong>它不是无位姿单图世界生成，不是对任意非刚体通用的单物体 4DGS，也不是闭环驾驶策略、碰撞动力学或相机/LiDAR 的真实物理模拟。附录明确只处理静态街道加刚体运动车辆，不能处理行走行人；tracker 漏检无法由姿态优化补回，而且每个场景仍需单独优化。</div>
+  <p>新视角“车道变换”只是平移观察相机，并非车辆按交通规则自动行动；场景编辑改变的是已有高斯实例的刚体姿态，不会生成可信的新传感器测量噪声。</p>
+  <p>数据协议还有一个容易忽略的非对称性：训练时目标 RGB、LiDAR/sky 等 guidance 与该相机 timestamp 一起可用；推理时只应从已学参数、track 表和目标相机求值，不能把测试 RGB 当成渲染条件。depth 与 semantic 都是共享 splat 权重的附加信号：前者可用于几何监督，后者输出的是软 logits 图而非自动实例跟踪结果。</p>
+</section>
+
+<section class="doc-block" id="pipeline-tensors">
+  <h2>2. 数据流与张量合同：每帧重构图，不把对象图像贴回去</h2>
+  <p>完整链路为 <code>Dataset → Waymo reader/点云生成 → Scene → StreetGaussianModel → parse_camera → concat/transform → make_rasterizer → loss/backward → densify/prune → optimizers → state_dict/PLY</code>。关键步骤发生在 <code>parse_camera</code>：按该对象的 start_frame/end_frame 筛选活跃轨迹，再求 ego 下的 tracked pose；对象局部点变换后才与背景属性拼接。</p>
+  <div class="table-scroll diagram-frame" style="min-width:0;max-width:100%;width:100%">
+    <svg id="sg-inline-flow" class="figure-svg" viewBox="0 0 1240 570" role="img" aria-labelledby="sg-inline-title sg-inline-desc">
+      <title id="sg-inline-title">Street Gaussians 的逐帧实例组装与统一光栅化</title>
+      <desc id="sg-inline-desc">多相机 RGB、相机参数、ego pose、轨迹框和点云进入数据层。背景保持世界坐标，活跃对象在 canonical 局部坐标存储。对象由平移和 yaw 修正、线性插值与四元数插值得到轨迹姿态，再左乘 ego pose；直流颜色使用五系数时间基。背景与所有对象拼接位置、旋转、尺度、不透明度和颜色后，一次统一深度排序和 alpha 合成，可选天空通过剩余透射率补色。</desc>
+      <defs><style>.sgih{font:600 18px Arial,'Microsoft YaHei',sans-serif;fill:#1d3b51}.sgis{font:14px Arial,'Microsoft YaHei',sans-serif;fill:#4b6171}.sgim{font:13px Consolas,monospace;fill:#304e65}.sgil{fill:none;stroke:#4d758d;stroke-width:2.2}.sgid{fill:none;stroke:#b27632;stroke-width:2.2;stroke-dasharray:7 5}</style></defs>
+      <rect x="16" y="22" width="246" height="130" rx="12" fill="#edf5fc" stroke="#397fa8"/><text x="139" y="51" text-anchor="middle" class="sgih">驾驶记录与外部先验</text><text x="139" y="80" text-anchor="middle" class="sgis">I[t,c]、K、c2w、ego_pose</text><text x="139" y="107" text-anchor="middle" class="sgis">track_id、3D boxes、时间戳</text><text x="139" y="134" text-anchor="middle" class="sgis">LiDAR+SfM；可选 masks</text>
+      <rect x="312" y="22" width="274" height="130" rx="12" fill="#eef8f2" stroke="#37866e"/><text x="449" y="51" text-anchor="middle" class="sgih">背景：世界坐标</text><text x="449" y="80" text-anchor="middle" class="sgim">μb[Nb,3]，SH[Nb,4,3]</text><text x="449" y="107" text-anchor="middle" class="sgim">log s / q / opacity logit</text><text x="449" y="134" text-anchor="middle" class="sgis">不随 frame 做刚体变换</text>
+      <rect x="636" y="22" width="280" height="130" rx="12" fill="#fff6eb" stroke="#b77a38"/><text x="776" y="51" text-anchor="middle" class="sgih">每个 track_id：局部点云</text><text x="776" y="80" text-anchor="middle" class="sgim">μo[No,3]，DC Fourier[No,5,3]</text><text x="776" y="107" text-anchor="middle" class="sgis">start≤frame≤end 才 active</text><text x="776" y="134" text-anchor="middle" class="sgis">ΔT、Δyaw；ego 再左乘</text>
+      <rect x="966" y="22" width="256" height="130" rx="12" fill="#f5f0fa" stroke="#795e9e"/><text x="1094" y="51" text-anchor="middle" class="sgih">时刻外观与几何</text><text x="1094" y="80" text-anchor="middle" class="sgim">μw=Rtμo+Tt</text><text x="1094" y="107" text-anchor="middle" class="sgim">IDFT → [No,1,3]</text><text x="1094" y="134" text-anchor="middle" class="sgis">rest 保持 [No,3,3]</text>
+      <path d="M262 87H312M262 87H286V87M586 87H636M916 87H966" class="sgil"/>
+      <rect x="215" y="222" width="810" height="122" rx="12" fill="#edf5fc" stroke="#397fa8"/><text x="620" y="253" text-anchor="middle" class="sgih">属性 concat：N=Nb+Σactive No，不是先渲染各层再覆盖</text><text x="620" y="284" text-anchor="middle" class="sgim">xyz / rotation / scale / opacity / SH / optional semantic</text><text x="620" y="316" text-anchor="middle" class="sgis">graph_gaussian_range 把 radii、可见性和屏幕梯度切回各模型</text>
+      <path d="M449 152V187H420V222M1094 152V187H820V222" class="sgil"/>
+      <rect x="26" y="412" width="342" height="123" rx="12" fill="#eef8f2" stroke="#37866e"/><text x="197" y="443" text-anchor="middle" class="sgih">同一 rasterizer</text><text x="197" y="474" text-anchor="middle" class="sgis">投影、跨实例深度排序、alpha 合成</text><text x="197" y="507" text-anchor="middle" class="sgim">RGB/depth/acc[/semantic]</text>
+      <rect x="462" y="412" width="302" height="123" rx="12" fill="#f5f0fa" stroke="#795e9e"/><text x="613" y="443" text-anchor="middle" class="sgih">可选 SkyCubeMap</text><text x="613" y="474" text-anchor="middle" class="sgim">C=Cg+(1−A)Csky</text><text x="613" y="507" text-anchor="middle" class="sgis">按 ray 查 cube，不是天空高斯球</text>
+      <rect x="858" y="412" width="350" height="123" rx="12" fill="#fff6eb" stroke="#b77a38"/><text x="1033" y="443" text-anchor="middle" class="sgih">训练后才保存</text><text x="1033" y="474" text-anchor="middle" class="sgis">RGB 等损失；分模型增密/剪枝</text><text x="1033" y="507" text-anchor="middle" class="sgis">多个 Adam；checkpoint + 分元素 PLY</text>
+      <path d="M620 344V378H197V412M368 473H462M764 473H858" class="sgil"/><path d="M1033 535V552H1240V170H1228V98H916" class="sgid"/>
+    </svg>
+  </div>
+  <p class="figure-caption"><strong>图 1：从 tracklet 到统一 splat 的主数据流。</strong><span>本文依据论文与固定官方源码原创重绘；图中显式标出活跃对象过滤、属性拼接、跨实例深度排序和可选天空合成。</span></p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>数据</th><th>形状/索引</th><th>流向</th></tr></thead><tbody><tr><td>背景与对象点</td><td>[Nb,3]、每个 [No,3]</td><td>背景直接进 concat；对象先局部到世界</td></tr><tr><td>活跃对象</td><td><code>graph_obj_list</code> 动态长度</td><td>按原始 frame 与 start/end 过滤</td></tr><tr><td>合成属性</td><td>第一维 N=Nb+ΣNo</td><td>同一次 rasterizer 调用</td></tr><tr><td>输出</td><td>RGB[3,H,W]、depth/acc[1,H,W]</td><td>semantic 为[M,H,W]，取决于配置</td></tr></tbody></table></div>
+</section>
+
+<section class="doc-block" id="gaussian-transforms">
+  <h2>3. 高斯与坐标链：尺度不旋转，旋转必须按顺序组合</h2>
+  <p>第 i 点存中心 μ、log-scale ℓ∈R³、raw quaternion q∈R⁴（w,x,y,z）与 opacity logit o；实际 s=exp(ℓ)、α=sigmoid(o)、q̂=q/‖q‖。令 S=diag(s)，则 Σ=RSSᵀRᵀ=RS²Rᵀ。正尺度与正交旋转使协方差对称正定，比直接回归九个矩阵元素更能维持合法参数域。</p>
+  <div class="math-scroll"><div class="math">μ<sub>w</sub>=R<sub>t</sub>μ<sub>o</sub>+T<sub>t</sub>，R<sub>w</sub>=R<sub>t</sub>R<sub>o</sub>，Σ<sub>w</sub>=R<sub>w</sub>S<sub>o</sub>²R<sub>w</sub>ᵀ<br>q<sub>ego,obj</sub>=normalize(q<sub>ego</sub>⊗q<sub>t</sub>)，T<sub>ego,obj</sub>=R<sub>ego</sub>T<sub>t</sub>+t<sub>ego</sub><span class="equation-number">(1)</span></div></div>
+  <p>刚体相似变换只有旋转作用于椭球轴方向，平移不改变协方差，尺度 S<sub>o</sub> 保持不变。固定源码先拼接局部四元数，再计算 <code>obj_rots ⊗ rotations_local</code> 并 normalize；位置用批量矩阵乘。ego pose 在 <code>parse_camera</code> 中再左乘对象姿态，所以错误地把 ego 写到右侧、先转 world 再当 vehicle pose 都会破坏一致性。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/zju3dv/street_gaussians/blob/c343613afadcb0006b1dfd1ffa8597132f662d26/lib/models/street_gaussian_model.py#L254-L274">street_gaussian_model.py:254–274</a>、<a class="file-ref" href="https://github.com/zju3dv/street_gaussians/blob/c343613afadcb0006b1dfd1ffa8597132f662d26/lib/models/street_gaussian_model.py#L315-L363">315–363</a> · ego 左乘与点变换</span><pre><code>obj_rot = actor_pose.get_tracking_rotation(track_id, camera)
+obj_trans = actor_pose.get_tracking_translation(track_id, camera)
+ego_pose = camera.ego_pose
+ego_rot = matrix_to_quaternion(ego_pose[:3, :3][None])[0]
+obj_rot = quaternion_raw_multiply(ego_rot[None], obj_rot[None])[0]
+obj_trans = ego_pose[:3, :3] @ obj_trans + ego_pose[:3, 3]
+# 扩展到该对象的 No 行，随后沿对象维 concat。
+rotations_obj = quaternion_raw_multiply(obj_rots, rotations_local)
+rotations_obj = torch.nn.functional.normalize(rotations_obj)
+xyzs_obj = torch.einsum('bij,bj->bi',
+    quaternion_to_matrix(obj_rots), xyzs_local) + obj_trans</code></pre></div>
+  <p>投影时 J 是局部投影 Jacobian，Σ²ᴰ=JWΣWᵀJᵀ。源码默认把 scale/normalize 后的 rotation 交给 CUDA rasterizer，而非每条训练路径都先构造 Σ。具体例子：μo=[1,0,0]、绕 z 转 90°、T=[4,2,0]，得 μw=[4,3,0]；若随后 ego 再平移 [1,0,0]，最终为 [5,3,0]，而非把 ego 平移留在 vehicle 系。</p>
+  <p>再跟踪协方差：若局部 S=diag(2,1,3)，车绕 z 转 90°，则主轴尺度平方仍是 [4,1,9]，只是前两根世界轴互换，Σw=diag(1,4,9)；T 无论多大都不进入 Σw。反向时图像损失经光栅器同时到 μo、Ro、So 和轨迹的 R/T，因而学习的是“局部形状如何摆放”，而不是只能平移一组冻结点。这里的尺度假设是世界与局部使用同一米制单位；若预处理偷偷缩放 track box 而未同步点云，数学成立仍会得到错误物理尺寸。</p>
+  <p>从椭球主轴看协方差更直观：局部标准正态方向 ε 经 x=RSε+μ 后，中心是 μ，协方差为 E[(RSε)(RSε)ᵀ]=RSSᵀRᵀ，因为 E[εεᵀ]=I。先缩放再旋转决定了乘法顺序；若误写成 SRSRᵀ，通常既不对应原轴长也不保证与代码一致。opacity 的 sigmoid 则把无界 logit 压进 (0,1)，与高斯空间核相乘后的有效 aᵢ才进入合成，不能把存储 o 当最终透明度。</p>
+</section>
+
+<section class="doc-block" id="scene-graph-composition">
+  <h2>4. 场景图的真实实现：concat 后统一遮挡，分段统计回写</h2>
+  <p><code>GaussianModelBkgd</code> 对应一个世界背景，<code>GaussianModelActor</code> 按 <code>obj_%03d</code> 对应每个 track_id，<code>SkyCubeMap</code> 是可选方向纹理。背景不依赖 active list，对象却只在寿命区间参与。若 Nb=1000，对象 A、B 各 200、100 点，则 range 为 background=[0,1000)、A=[1000,1200)、B=[1200,1300)；B 未活跃时 N=1200，A 的起点仍由当前背景行数决定。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/zju3dv/street_gaussians/blob/c343613afadcb0006b1dfd1ffa8597132f662d26/lib/models/street_gaussian_model.py#L219-L251">street_gaussian_model.py:219–251</a>、<a class="file-ref" href="https://github.com/zju3dv/street_gaussians/blob/c343613afadcb0006b1dfd1ffa8597132f662d26/lib/models/street_gaussian_model.py#L551-L571">551–571</a> · 活跃范围与统计切片</span><pre><code>self.graph_gaussian_range, self.graph_obj_list = {}, []
+idx = 0
+if self.get_visibility('background'):
+    n = self.background.get_xyz.shape[0]
+    self.graph_gaussian_range['background'] = [idx, idx+n]
+    idx += n
+for name in self.obj_list:
+    model = getattr(self, name)
+    if model.start_frame &lt;= self.frame &lt;= model.end_frame \
+            and self.get_visibility(name):
+        self.graph_obj_list.append(name)
+        n = model.get_xyz.shape[0]
+        self.graph_gaussian_range[name] = [idx, idx+n]
+        idx += n
+# radii/visibility/grad 都按同一 [start:end] 回写各模型。
+grad_model = viewspace_point_tensor.grad[start:end]
+model.xyz_gradient_accum[vis, 0:1] += grad_model[vis, :2].norm(dim=-1, keepdim=True)</code></pre></div>
+  <p>统一深度顺序意味着一辆车前的高斯能遮挡后方背景或另一辆车，透射率跨实例连乘：C=Σᵢcᵢaᵢ∏ⱼ&lt;ᵢ(1−aⱼ)。分别渲染对象 PNG 再按对象序号覆盖没有这种遮挡一致性。renderer 的 <code>render_all</code> 为诊断额外渲染 background/object 分支，但主图 <code>render</code> 始终是合并高斯的一次 splat；对象分支白底输出用于分解/正则，不是主合成步骤。</p>
+  <p>逐点参数实际各自留在所属模型及各自 Adam 中，concat 产生的是本次前向计算的张量视图/表达式，不是把所有点永久并到一个 Parameter。反向之后，<code>screenspace_points.grad[N,3]</code> 和 radii[N] 按 range 切给对应模型；对象随后增密改变 No，下一次 parse_camera 必须重新算范围。这也解释了为什么把拼接张量的某一行机械当成固定 track 永久 ID 是错误的：身份在模型成员关系，不在每次 concat 的全局行号。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/zju3dv/street_gaussians/blob/c343613afadcb0006b1dfd1ffa8597132f662d26/lib/models/street_gaussian_renderer.py#L153-L185">street_gaussian_renderer.py:153–185</a>、<a class="file-ref" href="https://github.com/zju3dv/street_gaussians/blob/c343613afadcb0006b1dfd1ffa8597132f662d26/lib/models/street_gaussian_renderer.py#L217-L240">217–240</a> · 同一份高斯集合进入一次 rasterizer</span><pre><code>rasterizer = make_rasterizer(camera, pc.max_sh_degree, bg, scaling_modifier)
+screenspace = torch.zeros((num_gaussians,3),requires_grad=True).cuda()
+opacity = pc.get_opacity                  # concat 后 [N,1]
+scales, rotations = pc.get_scaling, pc.get_rotation
+features = torch.cat([pc.get_semantic],dim=-1) if use_semantic else None
+rgb,radii,depth,acc,feature = rasterizer(
+    means3D=pc.get_xyz, means2D=screenspace, opacities=opacity,
+    shs=pc.get_features, scales=scales, rotations=rotations,
+    cov3D_precomp=None, semantics=features)
+visibility_filter = radii &gt; 0</code></pre></div>
+</section>
+
+<section class="doc-block" id="trajectory-optimization">
+  <h2>5. 轨迹优化与插值：每帧每对象四个偏移，val 多一层训练时间插值</h2>
+  <p><code>ActorPose</code> 将原始表存为 [F,Omax,8]：track_id、xyz、四元数。若 opt_track，创建同形状平移表 <code>opt_trans[F,Omax,3]</code> 和 <code>opt_rots[F,Omax,1]</code>；后者是 yaw 角偏移。每帧修正 T′=T+ΔT、R′=RΔR（源码辅助函数实际使用 cosθ、sinθ 构造四元数，不是常见的半角形式，故按实现记录，不擅自化简）。这比每点自由运动场更省参数，也把车辆运动约束成刚体。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/zju3dv/street_gaussians/blob/c343613afadcb0006b1dfd1ffa8597132f662d26/lib/models/actor_pose.py#L107-L156">actor_pose.py:107–156</a> · 最近邻、线性平移、四元数 slerp 与静态疑点</span><pre><code># 找与 timestamp 最近的两个该 track 观测。
+trans1 = input_trans[f1,c1] + opt_trans[f1,c1]
+trans2 = input_trans[f2,c2] + opt_trans[f2,c2]
+trans = (trans1*(t2-t) + trans2*(t-t1)) / (t2-t1)
+rots1 = input_rots[f1,c1]
+rots2 = input_rots[f2,c2]
+theta1 = opt_rots[f1,c1]
+theta2 = opt_rots[f1,c2]
+rots1 = quaternion_raw_multiply_theta(rots1, theta1)
+rots2 = quaternion_raw_multiply_theta(rots1, theta2)  # 原样摘录
+r = (t-t1)/(t2-t1)
+rots = quaternion_slerp(rots1, rots2, r)</code></pre></div>
+  <div class="doc-warning"><strong>静态审阅发现，未冒充运行 bug。</strong>上述 rots2 的第二个参数确实使用 theta2，但第一个四元数是<strong>已经修正过一次的 rots1</strong>，不是第二观测 input_rots[f2,c2]。这可能令第二端点混入第一端点旋转，偏离 T′/R′ 独立修正两端的直观语义。本文未安装依赖、未构造运行例，故称“疑似实现问题”；修复需另行数值/训练验证，不能断言一定损害所有场景。</div>
+  <p>当 opt_track 且 camera.is_val，先在该相机、该对象寿命内选最近两个<strong>训练时间戳</strong>，分别通过上述轨迹插值，再对平移线性插值、旋转 slerp。若不足两个训练时间则退回直接查询。最近邻不保证位于目标两侧，因此可能外插；t1=t2 会除零。它不会用 withheld 帧的姿态优化值直接训练，但时间和 track 数据边界仍必须检查。</p>
+  <p>例如训练时间为 0.0、0.1、0.3，测试为 0.2，最近两个是 0.1 与 0.3；先在原始 track 时间轴求修正后的 q(0.1)、q(0.3)，再以 r=.5 插一次 val。若直接对原始 0.1/0.2/0.3 三点逐次插值会重复修正路径。四元数表示满足 q 与 −q 同旋转，slerp 需处理点积符号以取短弧；平移则没有这种双覆盖，两者不能都用普通向量 lerp。</p>
+</section>
+
+<section class="doc-block" id="fourier-sh">
+  <h2>6. 4D SH：只让 DC 随时间变化，论文与代码的基函数不同</h2>
+  <p>固定实验把空间 SH degree 设为 1，共 (1+1)²=4 系数。对象 <code>_features_dc</code> 实际为 [No,5,3]，_features_rest 为 [No,3,3]。先把 frame 按对象寿命归一化为 u=(frame−start)/(end−start)，再乘 fourier_scale；IDFT 得到 [1,5] 权重，逐 RGB 加权 DC 得 [No,1,3]，与不变的 rest 拼成 [No,4,3]。背景仍是普通 [Nb,4,3]。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/zju3dv/street_gaussians/blob/c343613afadcb0006b1dfd1ffa8597132f662d26/lib/utils/sh_utils.py#L120-L130">sh_utils.py:120–130</a> 与 <a class="file-ref" href="https://github.com/zju3dv/street_gaussians/blob/c343613afadcb0006b1dfd1ffa8597132f662d26/lib/models/gaussian_model_actor.py#L71-L80">gaussian_model_actor.py:71–80</a> · even cos / odd sin</span><pre><code>indices = torch.arange(dim)               # dim=5
+idft[:, indices[::2]] = cos(pi*t[:,None]*indices[::2])
+idft[:, indices[1::2]] = sin(pi*t[:,None]*(indices[1::2]+1))
+normalized = (frame-start_frame)/(end_frame-start_frame)
+base = IDFT(fourier_scale*normalized, 5)[0]
+dc = (features_dc*base[...,None]).sum(dim=1, keepdim=True) # [N,1,3]
+return torch.cat([dc, features_rest], dim=1)               # [N,4,3]</code></pre></div>
+  <div class="math-scroll"><div class="math">论文：z<sub>m,l</sub>=Σ<sub>i=0…4</sub>f<sub>i</sub>cos(iπt/N<sub>t</sub>)<br>代码：b=[1,sin(πu),cos(2πu),sin(3πu),cos(4πu)]，u=fourier_scale·normalized_frame<span class="equation-number">(2)</span></div></div>
+  <p>论文五个都是 cos(iπt/Nt)，代码却是偶索引 cos(πt·i)、奇索引 sin(πt·(i+1))；除 i=0 外不能声称逐项数学等价。名字“4D SH”也只是时间条件外观：不是逐时刻存一套 SH，不是 HexPlane 空间形变场，更不是四维时空概率高斯。度为 1 时只有 DC 含五系数，三个一阶方向项不随时间展开，这是固定实现相对论文“每个 SH 系数”表述的重要收窄。</p>
+  <p>为何这样做？移动车在不同世界位置会接受不同照明与阴影；五个共享时间权重比 T×4×3 全表省存储，也提供平滑插值。但 start=end 会除零，寿命归一化让不同 track 的同一 u 不必对应相同物理时刻；它主要解释外观而非直接移动点。</p>
+  <p>以 No=2、fourier_scale=1 为例，u=.25 时 b≈[1,.7071,0,.7071,−1]。把 b 与 [2,5,3] 相乘再沿五维求和仍得 [2,1,3]；它与 [2,3,3] 拼接恰好 [2,4,3]，而不是 [2,8,3] 或 [2,15,3]。renderer 默认让 CUDA 再对这组四系数 SH 按观察方向求 RGB。若只看对象 DC 加权，会误以为所有视角相关项都随时间变化；若按论文的五个全 cos 来断言代码结果，又会在 u=.25 时得到不同基权重。</p>
+  <p>时间“周期”也不能随口写成 Nt：代码各基对 u 的角频率是 0、π、2π、3π、4π，混合后基本周期是 2，而对象正常寿命区间 u∈[0,1] 只覆盖其中一半；fourier_scale 改变这个观察窗。单测应分别检查 sin/cos 频率、u 与物理 timestamp 的映射，不能只检查张量尺寸。</p>
+</section>
+
+<section class="doc-block" id="initialization-symmetry">
+  <h2>7. 初始化与对称先验：LiDAR 补近处，SfM 补远处，8K 实为网格</h2>
+  <p>Waymo 预处理逐帧把 vehicle 系 LiDAR 点乘 ego 到 world，并取对应相机投影像素为 RGB。落在某轨迹 box 内的点由 vehicle→local 逆刚体变换归到对象；剩余点归入背景。背景以 0.15m voxel downsample，再做半径离群过滤，并拼接经范围/visibility 过滤的 SfM 点。附录的动机是近处路面靠 LiDAR，远树、路牌等 LiDAR 稀疏区靠 SfM。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/zju3dv/street_gaussians/blob/c343613afadcb0006b1dfd1ffa8597132f662d26/lib/models/gaussian_model_actor.py#L82-L125">gaussian_model_actor.py:82–125</a> · 不足 2000 点的实际初始化</span><pre><code>if point_count &lt; 2000: random_initialization = True
+if random_initialization:
+    x,y,z = np.meshgrid(*[np.linspace(-1.,1.,20)]*3)
+    xyz = np.stack([x.reshape(-1),y.reshape(-1),z.reshape(-1)],-1)
+    xyz = xyz * (self.bbox/2.)       # 20^3 = 8000 个规则格点
+    rgb = np.random.rand(*xyz.shape).astype(np.float32)
+# 若已有 ≥2000 点、非 deformable 且 flip_prob&gt;0：
+# 选择点较多的 y 半侧，镜像 y 后追加；训练时还按 flip_prob 随机翻当前点。</code></pre></div>
+  <p>论文写“不足 2K 时随机采 8K”，代码则用 [−1,1]³ 的 20³ <strong>均匀规则网格</strong>乘 box 半长，仅 RGB 随机，不是 random-uniform 位置采样。对象点多于 20000 时预处理还会无放回抽 20000。默认 YAML 的 flip_prob=.2：初始化可补 y 对称点，训练时对局部 xyz 的 y 取负并组合反射四元数；deformable 禁止 flip。车辆若不对称，镜像可能制造不存在的纹理/几何，不能视为真值。</p>
+  <p>所有点随后用 simple-knn 最近邻距离初始化 log scale，rotation=[1,0,0,0]，opacity=inverse_sigmoid(.1)。对象初始 RGB 经 RGB2SH 写进五系数 DC 的第 0 通道，其余四通道为 0；因此初始 b0=1 恰好只保留该颜色，其他时间系数从零开始学习。论文只描述 LiDAR/SfM 来源，真正参数布局要从这些初始化语句读出。</p>
+  <p>初始化质量也不是独立旋钮：Waymo reader 会根据轨迹世界位置去除静态对象，并按 box_scale 调整长宽；检测框偏移会把背景点切给车辆或把车点遗留给背景，后续 pose opt 只能整体纠正有限偏差，不能可靠修复这种逐点归属。这也说明“背景+前景分离”不是由高斯自己无监督发现的。</p>
+</section>
+
+<section class="doc-block" id="sky-cubemap">
+  <h2>8. 天空与相机颜色修正：剩余透射率查 cube，不是无限远高斯球</h2>
+  <p>可选天空参数是 <code>[6,1024,1024,3]</code>，float32 原始值约 75.5MB（6×1024²×3×4，仅参数，不计 Adam/梯度）。像素 ray 由 K 与 w2c 生成，<code>nvdiffrast.texture(..., boundary_mode='cube')</code> 查方向颜色；主合成 C=Cg+(1−A)Csky，其中 A=Σᵢaᵢ∏ⱼ&lt;ᵢ(1−aⱼ) 是高斯累计覆盖。这里不需要一个三维“天空中心”，更不是把天空高斯放无穷远球。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/zju3dv/street_gaussians/blob/c343613afadcb0006b1dfd1ffa8597132f662d26/lib/models/street_gaussian_renderer.py#L89-L118">street_gaussian_renderer.py:89–118</a>、<a class="file-ref" href="https://github.com/zju3dv/street_gaussians/blob/c343613afadcb0006b1dfd1ffa8597132f662d26/lib/models/sky_cubemap.py#L77-L121">sky_cubemap.py:77–121</a> · 合成与选择性纹理查询</span><pre><code>result = self.render_kernel(camera, pc)
+if pc.include_sky:
+    sky_color = pc.sky_cubemap(camera, result['acc'].detach())
+    result['rgb'] = result['rgb'] + sky_color*(1-result['acc'])
+if pc.use_color_correction:
+    result['rgb'] = pc.color_correction(camera, result['rgb'])
+# 训练且有 sky_mask：非天空像素直接使用固定背景色；
+# 只对 mask 选出的 ray 查询 cube。acc.detach 不给 mask 分支提供 alpha 梯度。</code></pre></div>
+  <p>训练用 GroundingDINO 文本“sky”检测框再经 SAM 得 sky_mask，BCE 让天空 A→0、非天空 A→1，从而推前景 acc；它不只是优化 cube 的像素颜色。当前 config 对 color/pose correction 标有“not fully tested”，默认关闭。可选 camera color correction 在天空合成之后调整 RGB，不应把 cube 当成曝光网络；waymo_val_006 更直接 include_sky=False，不能把所有表格复现默认成开天空。</p>
+  <p>数值例：若前两个高斯有效 α 为 .5、.25，则 A=.5+.5×.25=.625，天空只贡献 .375Csky。若错误把各通道先归一化再补天空，会改变 alpha 的物理含义。源码训练时还把 sky_mask 顶部 50 行强制为天空，并以 [1e−6,1−1e−6] clamp 防 log(0)；这既稳定 BCE，也说明伪 mask 存在人工假设。无 cube 时普通 rasterizer 使用白或黑 bg，与训练白黑配置、对象分支强制白底需分别检查。</p>
+</section>
+
+<section class="doc-block" id="training-losses">
+  <h2>9. 训练主循环：30000 步，RGB、深度、天空与分解正则各有条件</h2>
+  <p>每轮从训练相机栈无放回随机抽一张，RGB 项为 (1−.2)·λL1·L1+.2·(1−SSIM)，mask 参与图像损失。论文附录的 LiDAR 深度先以 <code>depth/(acc+1e−10)</code> 做 opacity 归一化，再仅在 lidar&gt;0 与 mask 内取绝对误差最小的 95%，防止错误投影拉坏几何。天空 BCE 如上；foreground reg 只有 iteration≥densify_until_iter 才另渲染对象，对框内 acc 算二元熵、框外加 −log(1−acc) 负项。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/zju3dv/street_gaussians/blob/c343613afadcb0006b1dfd1ffa8597132f662d26/train.py#L100-L142">train.py:100–142</a> · 当前公开训练的真实损失</span><pre><code>loss = (1-lambda_dssim)*lambda_l1*l1(image,gt,mask) \
+       + lambda_dssim*(1-ssim(image,gt,mask=mask))
+if lambda_sky&gt;0 and include_sky:
+    sky_loss = where(sky_mask, -log(1-acc), -log(acc)).mean()
+    loss += lambda_sky*sky_loss
+if lambda_reg&gt;0 and iteration&gt;=densify_until_iter:
+    obj = renderer.render_object(camera, model, parse_camera_again=False)
+    a = clamp(obj['acc'],1e-6,1-1e-6)
+    reg = where(obj_bound, -(a*log(a)+(1-a)*log(1-a)),
+                -log(1-a)).mean()
+    loss += lambda_reg*reg
+if lambda_depth_lidar&gt;0:
+    err = abs(depth/(acc+1e-10)-lidar)[lidar&gt;0]
+    loss += lambda_depth_lidar*topk(err,int(.95*err.numel()),largest=False).values.mean()
+loss.backward()</code></pre></div>
+  <p>论文附录给 depth/sky/sem/reg 权重 .01/.05/.1/.1，语义 CE <strong>只反传 logits</strong>以免伪语义改几何。但全仓 Python 搜索显示：公开 <code>train.py</code> 没有 lambda_semantic 的损失计算或 CE 接入，只有 config 权重字段；renderer 确实能 splat semantic、data config 支持 use_semantic。故论文语义监督与当前公开训练范围存在差异，不能写成“公开训练源码已完整实现语义损失”。</p>
+  <div class="algorithm"><strong>固定 train.py 的一次迭代：</strong><ol><li>更新所有学习率；每 1000 步提高 SH active degree，抽相机并准备 RGB/mask/depth/sky/obj_bound。</li><li>render → 拼上述实际启用的损失 → loss.backward；屏幕点 retain_grad 用于增密。</li><li>在 densify_until 前按当前 range 累计 radii 与梯度，间隔 clone/split/prune；opacity 每 3000 步 reset。</li><li>未到末步才逐个 optimizer.step/zero；到保存迭代写 PLY，到 checkpoint 迭代写 state_dict。</li></ol></div>
+  <p>为什么 depth 要除 acc？CUDA 返回的 depth 是与前景颜色类似的 alpha 加权和，除以累计覆盖得到已覆盖部分的期望深度，避免低覆盖率让深度趋零。但 acc≈0 时该比值对几何误差敏感，所以仍需 LiDAR 有效 mask。95% trim 也不是双边“去除 2.5% 头尾”，而是只删除最大 5% 的绝对残差；空 mask 时 topk(0) 后 mean 无有效监督，应在数据审计中预先排除。</p>
+</section>
+
+<section class="doc-block" id="configs-optimizers-pruning">
+  <h2>10. 配置、剪枝与多个 Adam：复现必须写文件名，而非一个“默认值”</h2>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>项目</th><th>论文</th><th>configs/default.yaml</th><th>experiments_waymo/waymo_val_006.yaml</th></tr></thead><tbody><tr><td>LiDAR depth / L1 权重</td><td>.01；RGB 按 3DGS</td><td>.1；lambda_l1 继承 1</td><td><strong>0</strong>；lambda_l1=3</td></tr><tr><td>轨迹平移 lr 初→末</td><td>5e−3→5e−5</td><td>5e−4→1e−4</td><td>5e−3→5e−5</td></tr><tr><td>轨迹 yaw lr 初→末</td><td>1e−3→1e−5</td><td>1e−5→5e−6</td><td>1e−3→1e−5</td></tr><tr><td>densify_until / sky</td><td>适应控制，reg 在其后</td><td>25000；True</td><td>15000；False</td></tr><tr><td>数据范围</td><td>Waymo 约 100 帧</td><td>由 YAML 占位指定</td><td>camera [0]；frames [0,85]</td></tr></tbody></table></div>
+  <p>所以默认 depth=.1、附录 .01、实验 0 是三个不同配置事实，不能混成一个数；默认轨迹 lr 也反而更小。train.py 每轮先更新所有 schedule，反向后累计 radii/梯度、按模型 densify/prune，再由 <code>update_optimizer</code> 分别 step/zero：每个背景/对象 Gaussian 一个 Adam，actor_pose、sky_cubemap、可选 color/pose correction 也各有 optimizer。漏掉任何一个都不会由“大模型 .step()”自动代做。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/zju3dv/street_gaussians/blob/c343613afadcb0006b1dfd1ffa8597132f662d26/lib/models/gaussian_model_actor.py#L222-L252">gaussian_model_actor.py:222–252</a> · box prune 的两个样本都必须入框</span><pre><code>repeat_num = 2
+samples = normal(mean=zeros[N,2,3], std=scaling[:,None,:])
+samples_xyz = (rotation[:,None] @ samples[...,None]).squeeze(-1) \
+              + xyz[:,None,:]
+inside = ((samples_xyz&gt;=min_xyz).all(-1) &amp;
+          (samples_xyz&lt;=max_xyz).all(-1))       # [N,2]
+points_outside_box = ~inside                     # 任一样本出界即 True
+prune_mask = (opacity&lt;min_opacity) | big_points_ws | points_outside_box
+self.prune_points(prune_mask)                    # 同步属性、统计、Adam 动量</code></pre></div>
+  <p>这里剪枝发生在局部空间，随机采样近似高斯概率质量；box 太小或尺度过大可能几乎删光。clone/split/prune 后 xyz、五系数 DC、rest、opacity、scale、rotation、semantic 与 Adam exp_avg/exp_avg_sq 必须同 mask/顺序；统计张量也随行变化。增密后的 reg 正好从 densify_until 开始，不要理解成在增密之前一直平滑。</p>
+  <p>对象初始框是 ±[length,width,height]/2，训练 prune 时使用这个局部轴对齐范围；不是把世界 frame 的 box 再旋转一次。两个随机样本都落框内才保留某高斯，相比“中心在框内即保留”更严格，也带 Monte Carlo 波动。它只控制概率分布的近似支撑，并不保证每个高斯所有概率质量都被框截断。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/zju3dv/street_gaussians/blob/c343613afadcb0006b1dfd1ffa8597132f662d26/lib/models/gaussian_model.py#L363-L431">gaussian_model.py:363–431</a> · prune 对参数、动量和统计使用同一 mask</span><pre><code>valid = ~mask
+for group in optimizer.param_groups:
+    stored_state['exp_avg'] = stored_state['exp_avg'][valid]
+    stored_state['exp_avg_sq'] = stored_state['exp_avg_sq'][valid]
+    group['params'][0] = nn.Parameter(group['params'][0][valid].requires_grad_(True))
+_xyz, _features_dc, _features_rest = tensors['xyz'],tensors['f_dc'],tensors['f_rest']
+_opacity,_scaling,_rotation,_semantic = (tensors[k] for k in
+    ['opacity','scaling','rotation','semantic'])
+xyz_gradient_accum = xyz_gradient_accum[valid]
+denom, max_radii2D = denom[valid], max_radii2D[valid]</code></pre></div>
+  <p>新增点则走 cat_optimizer：保留旧行的 exp_avg/exp_avg_sq，新行补零；clone 复制局部位置与全部属性，split 从高斯采样两个新位置、缩小尺度，再删父点。若只同步 xyz 而忘五系数 DC，下一轮 get_features_fourier 的首维即不一致。stat 中的 denom 防平均梯度除零依靠 NaN→0 兜底，而不是用极大 epsilon 隐藏所有坏统计。</p>
+</section>
+
+<section class="doc-block" id="inference-export-editing">
+  <h2>11. 推理、保存与编辑：动态 checkpoint 和单帧 viewer PLY 不是一回事</h2>
+  <p>训练保存分模型 <code>state_dict</code>（含 actor_pose、sky 和可选修正及非最终 Adam 状态），另 <code>Scene.save</code> 写多 element PLY，如 <code>vertex_background</code>、<code>vertex_obj_001</code>。推理 <code>render.py</code> 通过 Scene 必须加载 checkpoint；evaluate 渲染 train/test 并计时，trajectory 排序相机后 render_all、输出轨迹视频。新相机仍需目标 frame/timestamp、ego 和内外参，不能只传一张图。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · <a class="file-ref" href="https://github.com/zju3dv/street_gaussians/blob/c343613afadcb0006b1dfd1ffa8597132f662d26/make_ply.py#L15-L49">make_ply.py:15–49</a>、<a class="file-ref" href="https://github.com/zju3dv/street_gaussians/blob/c343613afadcb0006b1dfd1ffa8597132f662d26/README.md#L105-L123">README:105–123</a> · 某帧展开成普通 viewer 格式</span><pre><code># 文档命令（本文未执行）：
+# python render.py --config configs/xxxx.yaml mode {evaluate,trajectory}
+# python make_ply.py --config configs/xxxx.yaml viewer.frame_id N mode evaluate
+model.parse_camera(selected_frame_camera)
+xyz = model.get_xyz
+f = model.get_features.transpose(1,2)  # 该时刻已求值的对象 SH
+opacity = inverse_sigmoid(clamp(model.get_opacity,1e-6,1-1e-6))
+scale = log(model.get_scaling)
+write_standard_vertex_ply(xyz, f, opacity, scale, model.get_rotation)</code></pre></div>
+  <p>make_ply 把该帧世界中心、已还原的普通 SH 和激活前参数写成标准 PLY，方便 SIBR viewer；<strong>它丢弃时间基、轨迹表和场景图语义</strong>，普通 viewer 不能凭这一文件恢复动态。论文图 7 展示旋转、平移、交换，但当前公开 Python 搜索未找到完整的一键 scene-edit/style 入口；README 的 Prepare Custom Dataset 仍为 TODO。应把“表示允许编辑”与“发布完整编辑器”分开，不虚构脚本。</p>
+  <div class="algorithm"><strong>evaluate/trajectory 的共同推理顺序：</strong><ol><li>以原 YAML 创建 Dataset 和完整 StreetGaussianModel，Scene 在 eval 模式找到 iteration 并读取 checkpoint；不能只读分元素 PLY 期待恢复 pose。</li><li>目标相机准备 K、world_view_transform、ego_pose、timestamp/frame，render 调 parse_camera 得到该时刻活跃对象及 world 高斯。</li><li>对对象 DC 求时间基，再统一 splat；按需合成天空和颜色修正，eval 最终将 RGB clamp 到 [0,1]。trajectory 的 render_all 还会额外出背景/对象分解。</li></ol></div>
+  <p>这意味着“旋转一辆车”的原理入口是修改它的 R<sub>t</sub>/T<sub>t</sub>，再运行同一组合 renderer；“交换”还需处理 canonical 点云、bbox 与目标 track 的对应关系。显式表示确实让这些操作不必重训 NeRF，但公开代码未封装完整交互、碰撞检查或遮挡修复；读者若自行实现，应明确是扩展工作。</p>
+</section>
+
+<section class="doc-block" id="experiments-metrics">
+  <h2>12. 实验与消融：更快不等于最快，PSNR* 也不是安全指标</h2>
+  <p>作者在 RTX 4090 上训练 30K，Waymo 选 8 条约 100 帧、10Hz 的动态序列，每第 4 帧测试，图像 1066×1600；“半小时训练、135 FPS”均为作者报告，本文未复测。完整模型 PSNR 34.61、SSIM .938、LPIPS .079、PSNR*30.23、135 FPS；3DGS 为 29.64、.918、.117、21.25、205 FPS。结论应同时读出：<strong>3DGS 更快但无法正确表示移动物体</strong>，Street Gaussians 用显式实例换来质量而仍有很快渲染。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>Waymo 消融（作者报告）</th><th>PSNR</th><th>PSNR*</th><th>SSIM</th><th>LPIPS</th><th>相对完整模型的解释</th></tr></thead><tbody><tr><td>完整</td><td>34.61</td><td>30.23</td><td>.938</td><td>.079</td><td>基准行</td></tr><tr><td>w/o LiDAR（同时关 depth loss）</td><td>34.02</td><td>29.53</td><td>.934</td><td>.087</td><td>初始化与几何监督一起移除，不能归因只一个</td></tr><tr><td>w/o 4DSH</td><td>34.36</td><td>29.27</td><td>.937</td><td>.081</td><td>全局降幅小，动态区域更明显</td></tr><tr><td>w/o pose opt.</td><td>34.18</td><td>28.24</td><td>.935</td><td>.081</td><td>PSNR*下降 1.99dB，轨迹修正主要帮助运动物体</td></tr><tr><td>w/ GT pose</td><td>34.61</td><td>29.84</td><td>.937</td><td>.080</td><td>仍略逊完整优化；作者推测 GT 也有噪声</td></tr></tbody></table></div>
+  <p>PSNR* 将三维 tracked boxes 的长宽各扩 1.5 倍再投影，在 mask 内算 MSE 后转 PSNR，使用数据集 tracklets 以公平比较；它不是车身精确分割，也不是物理驾驶安全、碰撞率或规划指标。附录两场景还报告去 SfM 29.97 PSNR，低于去 LiDAR 30.72、完整 32.63；去天空为 31.12，说明远区点与天空分解不可忽略。</p>
+  <p>语义表中 Ours mIoU 58.81，Video K-Net 在 GT 图像 57.94、在本法渲染 RGB 上 53.81；Ours 是三维语义场渲染，Video K-Net 输入是二维 RGB，三者不是同一输入模态的同模型排行。训练语义来自 Video K-Net 预测，且公开训练缺 CE 接线，应把论文结果与代码可复现范围分别陈述。</p>
+</section>
+
+<section class="doc-block" id="method-comparison">
+  <h2>13. 与 Dynamic 3DGS、4DGS、DreamGaussian、Panacea 的本质差别</h2>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>方法</th><th>时间表示</th><th>输入/输出和适用结构</th></tr></thead><tbody><tr><td><a href="dynamic-3dgs.html">Dynamic 3D Gaussians</a></td><td>持久高斯行在每一时刻有位置/旋转状态，局部刚性约束</td><td>多视图动态新视角与逐点跟踪；不是按 track_id 存 canonical 车加外部轨迹</td></tr><tr><td><a href="4dgs.html">4D Gaussian Splatting</a></td><td>canonical 高斯 + HexPlane 时空形变 MLP</td><td>通用动态场，空间几何由网络形变；Street Gaussians 的 4D SH 不执行这种变形</td></tr><tr><td><a href="dreamgaussian.html">DreamGaussian</a></td><td>静态逐样本生成优化，扩散先验后转 textured mesh</td><td>单图/文本单物体生成；不是多相机时间重建或实例场景图</td></tr><tr><td><a href="panacea.html">Panacea</a></td><td>视频生成的时序扩散与相机条件</td><td>生成驾驶视频/可控视觉内容，不从 tracked boxes 优化可组合三维高斯资产</td></tr></tbody></table></div>
+  <p>Street Gaussians 的独有组合是<strong>持久 canonical 实例 + 可优化刚体 track pose + 统一 splat</strong>。它比逐点自由运动更容易编辑、交换和保持车辆形状，但依赖 tracker 与刚体假设；比通用 HexPlane 少一层几何生成能力，也更不适合行人关节。相机控制链接 Panacea 仅帮助区分“视频生成中的条件控制”与本文“重建后移动虚拟相机”，两者不能混称。<a href="hierarchical-3dgs.html">Hierarchical 3DGS</a> 则面向静态超大场景的层级 LOD 和分块训练，不处理这种逐车刚体时间轨迹。</p>
+  <p>与 NSG/MARS 等组合 NeRF 相比，显式点集合省去逐对象 raymarching，因此能一次排序；代价是高斯数量、属性与排序成本仍随场景增长，135 FPS 不是任意城市规模的保证。</p>
+</section>
+
+<section class="doc-block" id="failure-debugging">
+  <h2>14. 失败调试：先查坐标与时间，再查光栅化和优化器行</h2>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>症状</th><th>优先检查</th><th>定位方法</th></tr></thead><tbody><tr><td>车体重影、ID 切换、突然消失</td><td>tracker recall/ID switch；start/end；ego-object 系</td><td>画每条 track 的世界轨迹与相机可见性，逐帧打印 graph_obj_list；漏检不能靠 ΔT 补回</td></tr><tr><td>车随 ego 反向漂或整体转动</td><td>w2c/c2w、K 缩放、cam_to_ego、yaw 轴与四元数顺序</td><td>用已知 90° 点例检查 R、T、ego 左乘；比较局部框角与投影 mask，不只调 loss</td></tr><tr><td>NaN、插值异常、四元数跳变</td><td>重复 timestamp、不足两观测、零范数 q、slerp 半球</td><td>断言 t2≠t1、单位四元数；记录最近邻是否同侧外插和 val 两层插值</td></tr><tr><td>车穿过地面/相互覆盖错误</td><td>误把各对象图按序覆盖；range 过期</td><td>确认主 render 一次 concat；验证交叉对象深度顺序与 graph_gaussian_range 在 densify 后重算</td></tr><tr><td>深度 loss 无效或背景闪烁</td><td>LiDAR 标定、空 95% mask、acc 接近零；sky_mask/白黑背景</td><td>检查有效点数和 trim 后长度、expected_depth；看 A 与 cube 分开输出，核配置 include_sky/white_background</td></tr><tr><td>点数骤降、对象纹理不对称</td><td>box prune 两采样均入框、box_scale、flip=.2</td><td>统计 out-of-box 比例与尺度分位数；关 flip 做对照（属于修改实验，不是原配置）</td></tr><tr><td>增密后 shape 错或某模块不学习</td><td>Adam 行失配；独立 optimizer 漏 step</td><td>逐参数/动量/grad_accum 检查 N；在调用链审计每个 update_optimizer，而非只看 loss.backward</td></tr></tbody></table></div>
+  <p>普通 viewer 只显示单帧 PLY 不是动态失效；应回官方 renderer 加载 checkpoint。semantics 只有渲染字段没有公开 CE 训练，自定义数据 TODO，论文旋转/平移/交换不等于已有完整编辑器。限制上还要区分“未见新时间外观插值”与“任意拓扑变形”：前者是五个时间基的学习插值，后者不是刚体轨迹能表达的。</p>
+</section>
+
+<section class="doc-block" id="teaching-tests">
+  <h2>15. 非官方教学实现与单测：用几何、周期、形状和行同步抓住错误</h2>
+  <p>以下 NumPy 只验证数学不变量，<strong>不是官方代码、不是 CUDA 实现</strong>。本环境没有 PyTorch，故不执行 autograd/Adam；可以执行标准库与 NumPy 断言。重点不是复刻渲染画质，而是把论文最容易被“看起来能跑”掩盖的约定固定下来。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码 · 仅 NumPy 数学，不替代 PyTorch 官方路径</span><pre><code>import numpy as np
+
+def compose(R, t, x): return x @ R.T + t          # 行向量等价 R@x+t
+
+def idft5(u):
+    return np.array([1.,np.sin(np.pi*u),np.cos(2*np.pi*u),
+                     np.sin(3*np.pi*u),np.cos(4*np.pi*u)])
+
+def sky_blend(cg, alpha, sky): return cg+(1-alpha)*sky
+
+def trim95(error):
+    n = int(.95*len(error))
+    assert n &gt; 0
+    return np.sort(np.abs(error))[:n].mean()
+
+def assert_rows(params, moments, keep):
+    n = int(keep.sum())
+    assert all(p.shape[0]==n for p in [*params,*moments])
+
+def ranges(nb, sizes):
+    out, start = {'background':(0,nb)}, nb
+    for i,n in enumerate(sizes):
+        out[f'obj_{i:03d}'] = (start,start+n); start += n
+    return out</code></pre></div>
+  <p>建议测试：① 以 Rz(90°)、平移与 ego 非单位旋转组合 μo，核对 μw 与 R<sub>ego</sub>R<sub>t</sub>R<sub>o</sub>，并断言 Σ=RSSᵀRᵀ 对称且尺度不随 R/T 改变；② 四元数乘法用手算 q 交换顺序应不同，slerp 在 q 与 −q 时同旋转、半角插值范数为 1；③ IDFT 输出 [N,1,3]+[N,3,3]→[N,4,3]，u=0 和 u=1 的基数组符合上述具体公式，不能用论文全 cos 公式替代。</p>
+  <p>④ 两个高斯 alpha=.5、.25 时，前景权重 .5、.125，剩余透射率 .375，天空恰乘 .375；⑤ trim95 在 100 个误差中取最小 95，空输入和 n=0 要明确失败；⑥ 对 3 背景+2+1 对象断言 range 和 grad 切片，删除 obj_000 一行后统计、属性和两套 Adam moment 第一维同步；⑦ 对象不活跃时 concat 与 range 中都不存在该行。以上是可实现测试设计，并未声称官方 CUDA/模型通过。</p>
+  <div class="code-block"><span class="code-label">教学数学断言 · 非官方源码 · 隔离 Python + NumPy 已实际执行等价断言</span><pre><code>Rt = np.array([[0.,-1.,0.],[1.,0.,0.],[0.,0.,1.]])
+x = np.array([[1.,0.,0.]])
+np.testing.assert_allclose(compose(Rt,np.array([4.,2.,0.]),x),
+                           np.array([[4.,3.,0.]]))
+Rego = Rt
+np.testing.assert_allclose(compose(Rego,np.array([1.,0.,0.]),
+                           compose(Rt,np.array([4.,2.,0.]),x)),
+                           np.array([[-2.,4.,0.]]))
+np.testing.assert_allclose(idft5(.25),[1.,2**-.5,0.,2**-.5,-1.],atol=1e-8)
+weights = np.array([.5,.5*.25]); acc = weights.sum()
+assert np.isclose(acc,.625) and np.isclose(1-acc,.375)
+assert np.isclose(trim95(np.arange(1,101)),48.)
+assert ranges(3,[2,1]) == {'background':(0,3),'obj_000':(3,5),'obj_001':(5,6)}
+assert idft5(0).shape == (5,) and idft5(2).shape == (5,)</code></pre></div>
+  <p>第二个数值断言特意使用非平凡 ego 旋转：先车在 vehicle 系得 [4,3,0]，再左乘 ego 得 [−2,4,0]，证明不是只加平移。bbox prune 测试还应固定 RNG，对零尺度且中心入框的点断言保留，对至少一个出界样本断言删除；concat 统计切片则构造每段不同梯度，验证回写没有段偏移。官方 PyTorch 的梯度隔离、优化器 state 与 PLY 往返需要安装对应依赖后另测，本文没有运行它们。</p>
+</section>
+
+<section class="doc-block" id="sources-checklist">
+  <h2>16. 复现清单、依赖与来源：证据边界落到具体文件</h2>
+  <ol class="source-list doc-sources">
+    <li><a href="https://arxiv.org/html/2401.01339v3">原论文 arXiv:2401.01339v3</a>：第 3 节方法、第 4–5 节训练与实验、附录 0.A–0.C。本文据此核对场景表示、公式、初始化动机、损失权重、PSNR*、消融和刚体/tracker/逐场景限制。</li>
+    <li><a href="https://github.com/zju3dv/street_gaussians/tree/c343613afadcb0006b1dfd1ffa8597132f662d26">固定官方源码 c343613</a>：实际核读 <code>street_gaussian_model.py</code>、<code>actor_pose.py</code>、<code>gaussian_model_actor.py</code>、<code>gaussian_model.py</code>、<code>street_gaussian_renderer.py</code>、<code>sh_utils.py</code>、<code>sky_cubemap.py</code>、<code>train.py</code>、数据 reader 与 <code>waymo_utils.py</code>，因此能区分 concat、时间基、正则、优化器和保存细节。</li>
+    <li><a href="https://github.com/zju3dv/street_gaussians/blob/c343613afadcb0006b1dfd1ffa8597132f662d26/configs/default.yaml">default.yaml</a> 与 <a href="https://github.com/zju3dv/street_gaussians/blob/c343613afadcb0006b1dfd1ffa8597132f662d26/configs/experiments_waymo/waymo_val_006.yaml">waymo_val_006.yaml</a> 是实际超参数证据；<a href="https://github.com/zju3dv/street_gaussians/blob/c343613afadcb0006b1dfd1ffa8597132f662d26/README.md">README</a> 给出 evaluate/trajectory/make_ply 命令，并明示 custom dataset TODO。</li>
+    <li>外部依赖：论文 Waymo 检测使用 CASA、跟踪使用 prediction-confidence-guided data association；天空预处理使用 GroundingDINO/Grounded SAM 与 SAM，语义伪标签来自 Video K-Net；渲染依赖仓库携带的 diff-gaussian-rasterization、simple-knn、nvdiffrast、roma 等。这些不是本文训练或重新实现的模块。</li>
+  </ol>
+  <p>复现顺序应是：记录论文 v3、固定 commit 和具体 YAML；先可视化 K/c2w/ego/track boxes 与 LiDAR 投影，再核点云 local/world；保存实际 include_sky、depth/L1/lr/densify 设置；分别测试背景、对象与统一遮挡；每轮检查所有 optimizer；最后同时保存 checkpoint 和 PLY，并用 make_ply 明确只做某帧静态导出。本文没有执行这些模型步骤，所有调试与教学断言均不冒充复现实验。</p>
+  <div class="doc-note"><p><strong>一句话收束：</strong>Street Gaussians 的核心不是把 3DGS 加上“时间”标签，而是让每个 tracked 实例保有 canonical 高斯与可修正刚体姿态，在目标时刻重新组装到世界，再让背景和对象共享一次有真实跨实例遮挡的深度排序；时间傅里叶基只补充外观，源码差异和未发布入口则必须与论文叙述分开。</p></div>
+</section>
+</main>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const nav = document.querySelector('.toc-rail');
+  const targets = [...document.querySelectorAll('section[id]')].filter(
+    section => !section.classList.contains('no-toc') && section.querySelector(':scope > h2')
+  );
+  const title = document.createElement('div');
+  title.className = 'toc-title';
+  title.textContent = document.body.dataset.toc || '本文目录';
+  const links = targets.map(target => {
+    const a = document.createElement('a');
+    a.href = '#' + target.id;
+    a.dataset.target = target.id;
+    a.textContent = target.querySelector(':scope > h2').textContent.trim();
+    a.title = a.textContent;
+    a.setAttribute('aria-label', a.textContent);
+    return a;
+  });
+  if (nav) nav.replaceChildren(title, ...links);
+  const setActive = id => links.forEach(a => a.classList.toggle('active', a.dataset.target === id));
+  if (targets[0]) setActive(targets[0].id);
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries.filter(e => e.isIntersecting).sort(
+        (a,b) => Math.abs(a.boundingClientRect.top)-Math.abs(b.boundingClientRect.top))[0];
+      if (visible) setActive(visible.target.id);
+    }, {rootMargin:'-12% 0px -68% 0px',threshold:.01});
+    targets.forEach(t => observer.observe(t));
+  }
+  const fallback = text => {
+    const area = document.createElement('textarea');
+    area.value = text; area.style.position='fixed'; area.style.opacity='0';
+    document.body.appendChild(area); area.select(); document.execCommand('copy'); area.remove();
+  };
+  document.querySelectorAll('.code-block').forEach(block => {
+    const code = block.querySelector('pre code'); if (!code) return;
+    const button = document.createElement('button');
+    button.type='button'; button.className='copy-code'; button.textContent='复制';
+    block.appendChild(button);
+    button.addEventListener('click', async () => {
+      try {
+        if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(code.innerText);
+        else fallback(code.innerText);
+        button.textContent='已复制';
+      } catch (_) {
+        try { fallback(code.innerText); button.textContent='已复制'; }
+        catch (_) { button.textContent='复制失败'; }
+      }
+      setTimeout(() => button.textContent='复制',1600);
+    });
+  });
+});
+</script>
+</body></html>
