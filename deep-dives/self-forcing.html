@@ -1,0 +1,1350 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Self Forcing：让视频扩散模型在训练中承担自己的历史：原理、详细结构、训练推理与代码精读。">
+<title>Self Forcing：让视频扩散模型在训练中承担自己的历史｜深度精读</title><style>
+:root {
+  --page: #ffffff;
+  --ink: #2f302d;
+  --muted: #6b7280;
+  --faint: #9aa1ad;
+  --line: #e6e8ec;
+  --line-strong: #d4d8df;
+  --soft: #f7f8fa;
+  --soft-2: #f1f4f7;
+  --accent: #2563eb;
+  --teal: #0f766e;
+  --rose: #b83f58;
+  --gold: #b7791f;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--page);
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.72;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+.doc-page {
+  width: calc(100% - 284px);
+  max-width: none;
+  margin: 0 0 0 284px;
+  padding: 56px 56px 80px;
+}
+
+.doc-title {
+  margin-bottom: 32px;
+}
+
+.doc-title h1 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 36px;
+  line-height: 1.18;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+
+.doc-subtitle {
+  margin: 18px 0 0;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1.7;
+}
+
+.doc-block {
+  margin: 36px 0;
+  scroll-margin-top: 28px;
+}
+
+.doc-block h2,
+.doc-chart h2,
+.doc-table h2,
+.doc-diagram h2 {
+  margin: 0 0 12px;
+  color: var(--ink);
+  font-size: 23px;
+  line-height: 1.35;
+  font-weight: 620;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+
+.doc-block p,
+.doc-chart p,
+.doc-table p,
+.doc-diagram p {
+  margin: 10px 0 16px;
+  color: #4b5059;
+  text-wrap: pretty;
+}
+
+.doc-block ul,
+.doc-block ol {
+  margin: 10px 0 0;
+  padding-left: 24px;
+}
+
+.doc-block li {
+  margin: 8px 0;
+}
+
+.doc-block strong,
+.doc-callout strong,
+.doc-note strong {
+  color: var(--ink);
+  font-weight: 620;
+}
+
+.doc-callout {
+  margin: 28px 0 34px;
+  padding: 16px 18px;
+  border: 1px solid #dfe5e2;
+  border-radius: 16px;
+  background: #f7faf8;
+}
+
+.doc-callout p {
+  margin: 6px 0 0;
+  color: #46534f;
+}
+
+.doc-note {
+  margin: 22px 0;
+  padding: 13px 15px;
+  border-left: 3px solid var(--line-strong);
+  border-radius: 0 16px 16px 0;
+  background: var(--soft);
+  color: #535a66;
+}
+
+.doc-note p {
+  margin: 0;
+}
+
+.doc-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 30px 0 42px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.doc-metric {
+  min-width: 0;
+  padding: 16px 17px;
+}
+
+.doc-metric + .doc-metric {
+  border-left: 1px solid var(--line);
+}
+
+.doc-metric span {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.doc-metric strong {
+  display: block;
+  margin: 6px 0 3px;
+  color: var(--ink);
+  font-size: 23px;
+  line-height: 1.18;
+  font-weight: 640;
+}
+
+.doc-metric small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.doc-chart,
+.doc-table,
+.doc-diagram {
+  margin: 46px 0;
+  scroll-margin-top: 28px;
+}
+
+.chart-frame,
+.table-frame,
+.diagram-frame {
+  position: relative;
+  margin-top: 18px;
+}
+
+.mermaid-frame {
+  width: fit-content;
+  max-width: 100%;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.mermaid {
+  margin: 0;
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+
+.mermaid svg {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+}
+
+.diagram-zoom-trigger {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 1px 2px rgba(32, 33, 36, 0.04);
+  opacity: 0;
+  transition: opacity 140ms ease, color 140ms ease, background 140ms ease;
+}
+
+.lucide-icon {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  pointer-events: none;
+}
+
+.mermaid-frame:hover .diagram-zoom-trigger,
+.mermaid-frame:focus-within .diagram-zoom-trigger {
+  opacity: 1;
+}
+
+.diagram-zoom-trigger:hover,
+.diagram-zoom-trigger:focus-visible {
+  background: #fff;
+  color: var(--ink);
+  outline: none;
+}
+
+.diagram-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: none;
+  padding: 34px;
+  background: rgba(25, 28, 34, 0.62);
+}
+
+.diagram-lightbox.open {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.diagram-lightbox-panel {
+  position: relative;
+  width: min(1120px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 22px 60px rgba(15, 23, 42, 0.28);
+  padding: 28px;
+}
+
+.diagram-lightbox-content {
+  min-width: 880px;
+  padding-top: 6px;
+}
+
+.diagram-lightbox-content svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.diagram-lightbox-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+}
+
+.diagram-lightbox-close:hover,
+.diagram-lightbox-close:focus-visible {
+  background: var(--soft);
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-menu {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.chart-frame:hover .chart-menu,
+.chart-frame:focus-within .chart-menu {
+  opacity: 1;
+}
+
+.chart-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 1px 2px rgba(32, 33, 36, 0.04);
+}
+
+.chart-menu-trigger span {
+  display: block;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.chart-menu-trigger:hover,
+.chart-menu-trigger:focus-visible {
+  background: #fff;
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-menu-popover {
+  display: none;
+  position: absolute;
+  right: 0;
+  top: 34px;
+  width: 156px;
+  padding: 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 8px 18px rgba(32, 33, 36, 0.12);
+}
+
+.chart-menu:hover .chart-menu-popover,
+.chart-menu:focus-within .chart-menu-popover {
+  display: block;
+}
+
+.chart-menu-popover button {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+
+.chart-menu-popover button.active,
+.chart-menu-popover button:hover,
+.chart-menu-popover button:focus-visible {
+  background: var(--soft-2);
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-canvas {
+  width: 100%;
+  height: 390px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.figure-caption {
+  margin-top: 9px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.48;
+}
+
+.figure-caption strong {
+  display: block;
+  color: #343941;
+  font-weight: 620;
+}
+
+.figure-caption span {
+  display: block;
+  margin-top: 2px;
+}
+
+.table-scroll {
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.doc-data-table {
+  width: auto;
+  min-width: 0;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.doc-data-table th,
+.doc-data-table td {
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.doc-data-table th {
+  background: var(--soft);
+  color: #566173;
+  font-weight: 620;
+}
+
+.doc-data-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.doc-data-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.diagram-flow {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto 1fr;
+  gap: 10px;
+  align-items: stretch;
+  min-width: 640px;
+}
+
+.diagram-node {
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.diagram-node strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--ink);
+  font-weight: 620;
+}
+
+.diagram-node span {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.diagram-arrow {
+  display: flex;
+  align-items: center;
+  color: var(--faint);
+  font-size: 22px;
+}
+
+.doc-sources {
+  margin-top: 48px;
+  padding-top: 4px;
+}
+
+.source-links {
+  margin: 16px 0 0;
+  padding-left: 22px;
+  color: #535a66;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.source-links li {
+  margin: 7px 0;
+}
+
+.toc-rail {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 10;
+  width: 284px;
+  padding: 28px 18px 40px;
+  overflow-y: auto;
+  border-right: 1px solid #e3e4ec;
+  background: #ffffff;
+}
+
+.toc-title {
+  padding: 0 10px 14px;
+  color: #4636c4;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: .5px;
+}
+
+.toc-rail a {
+  display: block;
+  margin: 1px 0;
+  padding: 5px 10px;
+  border-left: 3px solid transparent;
+  border-radius: 7px;
+  color: #5a6070;
+  font-size: 13.5px;
+  line-height: 1.45;
+  text-decoration: none;
+  transition: all .15s ease;
+}
+
+.toc-rail a:hover {
+  background: #eeecfc;
+  color: #5845e6;
+  text-decoration: none;
+}
+
+.toc-rail a.active {
+  border-left-color: #5845e6;
+  background: #eeecfc;
+  color: #4636c4;
+  font-weight: 600;
+}
+
+@media (max-width: 1180px) {
+  .toc-rail {
+    display: none;
+  }
+
+  .doc-page {
+    width: 100%;
+    margin-left: 0;
+    padding: 40px 22px 60px;
+  }
+}
+
+@media (max-width: 820px) {
+  .doc-page {
+    width: 100%;
+    padding-top: 44px;
+  }
+
+  .doc-title h1 {
+    font-size: 30px;
+  }
+
+  .doc-subtitle {
+    font-size: 16px;
+  }
+
+  .doc-metrics {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .doc-metric:nth-child(odd) {
+    border-left: 0;
+  }
+
+  .doc-metric:nth-child(n + 3) {
+    border-top: 1px solid var(--line);
+  }
+
+  .chart-canvas {
+    height: 360px;
+  }
+
+  .diagram-lightbox {
+    padding: 18px;
+  }
+
+  .diagram-lightbox-panel {
+    width: calc(100vw - 24px);
+    max-height: calc(100vh - 24px);
+    padding: 22px;
+  }
+
+  .diagram-lightbox-content {
+    min-width: 760px;
+  }
+}
+
+@media (max-width: 560px) {
+  .doc-page {
+    width: 100%;
+  }
+
+  .doc-title h1 {
+    font-size: 27px;
+  }
+
+  .doc-block h2,
+  .doc-chart h2,
+  .doc-table h2,
+  .doc-diagram h2 {
+    font-size: 21px;
+  }
+
+  .doc-metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .doc-metric,
+  .doc-metric + .doc-metric {
+    border-left: 0;
+  }
+
+  .doc-metric + .doc-metric {
+    border-top: 1px solid var(--line);
+  }
+
+  .chart-canvas {
+    height: 320px;
+  }
+}
+
+
+
+    .doc-page { --code-bg: #151922; }
+    .doc-block h3 { margin: 32px 0 10px; color: var(--ink); font-size: 19px; line-height: 1.45; }
+    .doc-block h4 { margin: 23px 0 8px; color: var(--ink); font-size: 16px; }
+    .doc-block li { color: #4b5059; }
+    .lead { font-size: 17px; line-height: 1.85; }
+    .reading-note { margin-top: 22px; color: var(--muted); font-size: 14px; }
+    .math-scroll { width: fit-content; max-width: 100%; margin: 15px 0 20px; overflow-x: auto; border-left: 3px solid #dce5f3; background: #f8fafc; border-radius: 0 10px 10px 0; }
+    .math { width: max-content; min-width: 0; padding: 13px 16px; color: #27364a; font-family: "Cambria Math", "STIX Two Math", Cambria, serif; font-size: 17px; line-height: 1.75; white-space: nowrap; }
+    .mi { font-family: "Cambria Math", "STIX Two Math", Cambria, serif; white-space: nowrap; }
+    .math small { color: var(--muted); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; white-space: normal; }
+    .code-block { position: relative; width: fit-content; max-width: 100%; margin: 18px 0 24px; overflow: hidden; border: 1px solid #242b38; border-radius: 14px; background: var(--code-bg); }
+    .code-block pre { max-width: 100%; margin: 0; padding: 48px 20px 20px; overflow: auto; color: #e5e7eb; font-size: 13px; line-height: 1.65; tab-size: 4; }
+    .code-block code { font-family: "Cascadia Code", "SFMono-Regular", Consolas, "Liberation Mono", monospace; }
+    .code-label { position: absolute; top: 12px; left: 18px; z-index: 1; max-width: calc(100% - 100px); overflow: hidden; color: #9aa4b2; font-size: 12px; letter-spacing: .025em; text-overflow: ellipsis; white-space: nowrap; }
+    .copy-code { position: absolute; top: 8px; right: 9px; z-index: 2; padding: 4px 9px; border: 1px solid #3a4352; border-radius: 7px; background: #202633; color: #cbd5e1; font: inherit; font-size: 12px; cursor: pointer; }
+    .copy-code:hover, .copy-code:focus-visible { background: #2a3343; color: #fff; outline: none; }
+    .algorithm { width: fit-content; max-width: 100%; margin: 18px 0; padding: 16px 18px; border: 1px solid var(--line); border-radius: 14px; background: #fbfcfd; }
+    .algorithm ol { margin: 8px 0 0; padding-left: 22px; }
+    .algorithm li { margin: 7px 0; color: #4b5059; }
+    .doc-data-table code, .doc-block p code, .doc-block li code, .doc-note code, .doc-callout code, .doc-sources code { padding: 2px 5px; border-radius: 5px; background: #f1f4f7; color: #334155; font-family: "Cascadia Code", Consolas, monospace; font-size: .88em; overflow-wrap: anywhere; }
+    .code-block code { padding: 0; background: transparent; color: inherit; }
+    .file-ref { display: inline-block; margin: -8px 0 20px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+    .file-ref a { color: #526d8c; }
+    .checklist { list-style: none; padding-left: 0 !important; }
+    .checklist li { position: relative; padding-left: 25px; }
+    .checklist li::before { content: "✓"; position: absolute; left: 0; color: var(--teal); font-weight: 700; }
+    .doc-sources li { margin: 10px 0; overflow-wrap: anywhere; }
+    .source-scope { color: var(--muted); font-size: 14px; }
+    .equation-number { float: right; color: var(--faint); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+    .no-toc { scroll-margin-top: 28px; }
+    .tree { white-space: pre; }
+    @media (max-width: 560px) {
+      .doc-block h3 { font-size: 17px; }
+      .math { font-size: 15px; padding: 12px 13px; }
+      .code-block pre { font-size: 12px; padding-left: 15px; padding-right: 15px; }
+      .lead { font-size: 16px; }
+    }
+    @media print {
+      .copy-code, .toc-rail { display: none !important; }
+      .code-block { break-inside: avoid; }
+      .math-scroll { overflow: visible; }
+    }
+
+.doc-page{max-width:1520px}.doc-block h3{margin:30px 0 10px;color:var(--ink);font-size:19px;line-height:1.45}.lead{font-size:17px;line-height:1.85}.reading-note{margin-top:20px;color:var(--muted);font-size:14px;overflow-wrap:anywhere}.paper-nav,.paper-meta{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px;font-size:13px}.paper-nav a,.paper-meta a,.paper-meta span{padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:#526071}.paper-meta a{color:var(--accent)}.math-scroll{width:fit-content;max-width:100%;margin:15px 0 20px;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;border-radius:0 10px 10px 0}.math{width:max-content;padding:13px 16px;color:#27364a;font-family:"Cambria Math","STIX Two Math",Cambria,serif;font-size:17px;line-height:1.75;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0 24px;overflow:hidden;border:1px solid #242b38;border-radius:14px;background:#151922}.code-block pre{max-width:100%;max-height:680px;margin:0;padding:48px 20px 20px;overflow:auto;color:#e5e7eb;font-size:13px;line-height:1.65;tab-size:4}.code-block code{font-family:"Cascadia Code",Consolas,monospace}.code-label{position:absolute;top:12px;left:18px;max-width:calc(100% - 100px);overflow:hidden;color:#9aa4b2;font-size:12px;text-overflow:ellipsis;white-space:nowrap}.copy-code{position:absolute;top:8px;right:9px;padding:4px 9px;border:1px solid #3a4352;border-radius:7px;background:#202633;color:#cbd5e1;font:inherit;font-size:12px;cursor:pointer}.doc-warning{margin:22px 0;padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;color:#5b4b2f}.table-frame,.table-scroll{width:100%;max-width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:#fff}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.45}.doc-data-table th,.doc-data-table td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.doc-data-table th{background:var(--soft);color:#566173}.diagram-frame{padding:18px}.figure-svg{display:block;width:100%;height:auto;min-width:620px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}.svg-title{fill:#2f302d;font-size:16px;font-weight:600}.svg-small{fill:#5c6470;font-size:12px}.figure-caption{margin-top:9px;color:var(--muted);font-size:14px}.figure-caption strong,.figure-caption span{display:block}.file-ref{display:inline-block;margin:-8px 0 20px;color:#526d8c;font-size:13px;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0!important}.checklist li{position:relative;padding-left:25px;margin:8px 0}.checklist li::before{content:"✓";position:absolute;left:0;color:#0f766e}.doc-sources li{margin:10px 0;overflow-wrap:anywhere}.toc-rail{padding:28px 16px 36px;scrollbar-width:thin;scrollbar-color:#d5d9e1 transparent}.toc-title{padding:0 12px 16px;margin-bottom:8px;border-bottom:1px solid var(--line);font-size:14px;line-height:1.45}.toc-rail a{display:block;padding:8px 11px 8px 15px;border-left:2px solid transparent;border-radius:0 7px 7px 0;font-size:12.5px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:1180px){.doc-page{width:100%;margin-left:0;padding:40px 22px 60px}.toc-rail{display:none}}
+@media print{.toc-rail,.copy-code{display:none!important}.doc-page{width:100%;margin:0;padding:24px;max-width:none}.code-block,.table-frame,.diagram-frame{break-inside:avoid}}
+</style></head>
+<body data-toc="本文目录"><nav class="toc-rail" aria-label="文档目录"></nav>
+<main class="doc-page"><header class="doc-title" id="top">
+  <h1>Self Forcing：让视频扩散模型在训练中承担自己的历史</h1>
+  <p class="doc-subtitle">从 exposure bias、逐块 self-rollout 与随机截断，到视频级 DMD/SiD/GAN、真实 Wan2.1 调用链，以及滚动 KV cache 的梯度与索引边界。</p>
+  <div class="paper-meta"><span>arXiv:2506.08009v2 · 2025-11-10</span><span>Xun Huang、Zhengqi Li、Guande He、Mingyuan Zhou、Eli Shechtman</span><span>官方代码固定于 33593df3e81fa3ec10239271dd2c100facac6de1</span></div>
+  <div class="paper-nav"><a href="../index.html">← 论文精读首页</a><a href="../categories/world-models.html">所属分类：视频世界模型与长时生成</a><a href="https://arxiv.org/abs/2506.08009v2" target="_blank" rel="noopener">原论文 v2 ↗</a><a href="https://self-forcing.github.io/" target="_blank" rel="noopener">项目页 ↗</a><a href="https://github.com/guandeh17/Self-Forcing/tree/33593df3e81fa3ec10239271dd2c100facac6de1" target="_blank" rel="noopener">固定提交源码 ↗</a></div>
+  <p class="reading-note"><strong>证据边界：</strong>本文重新核读论文 §3、§4、§5 和附录 A–E，并静态核读上述提交的官方 PyTorch 源码。未下载权重，未安装 CUDA/FlashAttention，未运行官方训练或推理；凡 FPS、延迟、VBench 和训练时长均明确标为作者报告。文末“测试”指可独立运行的教学数学测试与静态检查，不是模型复现声明。</p>
+</header>
+
+<section class="doc-block" id="task-gap">
+  <h2>1. 任务与缺口：不是“少跑几步”就能解决自回归漂移</h2>
+  <p class="lead">Self Forcing 面向的是<strong>文本到视频、图像到视频及连续视频外推</strong>。输入通常是一条文本提示和一份高斯噪声；图像条件版本还输入初始图像的 VAE latent。模型并不直接回归像素，而是在因果 3D VAE 的潜空间中逐块生成连续 latent，最后解码为像素视频。它真正处理的问题是：训练时网络总在真实历史上作答，部署时却只能看着自己刚生成、可能已经有错的历史继续作答。</p>
+  <p>可以把 Teacher Forcing（TF，教师强制）想成“每道题都把标准上一步递给考生”；真实推理却像一场不能擦掉的连续考试，上一步的笔误会变成下一题的题干。<strong>Exposure bias（暴露偏差）</strong>就是这两种题干分布不同。Diffusion Forcing（DF，扩散强制）把历史帧也加上不同强度的噪声，扩大了训练时见过的条件范围，但历史仍来自数据前向加噪，而不是当前生成器真正会产生的联合输出。这个类比只能说明条件错配，不能替代后面的分布定义：DF 并非简单等于 TF，Self Forcing 也不是把标签换成模型输出后仍做逐帧 MSE。</p>
+  <div class="math-scroll"><div class="math">p(x<sup>1:N</sup>) = ∏<sub>i=1…N</sub> p(x<sup>i</sup> | x<sup>&lt;i</sup>)，　x<sup>i</sup><sub>t</sub> = Ψ(x<sup>i</sup>, ε<sup>i</sup>, t<sup>i</sup>) = α<sub>t</sub>x<sup>i</sup> + σ<sub>t</sub>ε<sup>i</sup> <span class="equation-number">(1)</span></div></div>
+  <p>式 (1) 中，<span class="mi">x<sup>i</sup></span> 表示第 <span class="mi">i</span> 个“自回归单位”，可以是一张 latent 帧，也可以是一个含多帧的 chunk；<span class="mi">x<sup>&lt;i</sup></span> 是它之前的全部历史。<span class="mi">ε<sup>i</sup> ~ N(0,I)</span>，<span class="mi">α<sub>t</sub>, σ<sub>t</sub></span> 是噪声调度。传统扩散训练对当前帧采样噪声，学习 <span class="mi">G<sub>θ</sub>(x<sup>i</sup><sub>t</sub>,t,c)</span>，优化带权重 <span class="mi">w<sub>t</sub></span> 的噪声预测均方误差。TF 的 <span class="mi">c</span> 是干净真实历史，DF 的 <span class="mi">c</span> 是不同噪声水平的真实历史；Self Forcing 则令 <span class="mi">c</span> 来自本次模型 rollout。</p>
+  <p>这个区别改变了训练对象。TF/DF 在<strong>数据历史</strong>上分别拟合每个条件分布；Self Forcing 从 <span class="mi">p<sub>θ</sub></span> 采出完整视频后，直接评价整段生成分布 <span class="mi">p<sub>θ</sub>(x<sup>1:N</sup>)</span>。因此“few-step diffusion”负责让闭环成本可承受，“holistic distribution matching”负责给整段输出纠错，“rolling KV cache”负责部署时保留有限且连续的历史，三者不能互相替代。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>训练范式</th><th>第 i 块看到的历史</th><th>主要监督对象</th><th>仍未解决的缺口</th></tr></thead><tbody>
+    <tr><td>Teacher Forcing</td><td>干净的真实数据 x<sup>&lt;i</sup></td><td>逐帧/逐块去噪误差</td><td>测试时历史含模型自身误差</td></tr>
+    <tr><td>Diffusion Forcing</td><td>不同噪声水平的数据历史</td><td>带噪声条件的逐帧去噪或 DMD</td><td>加噪数据分布不等于真实 self-rollout 分布</td></tr>
+    <tr><td>Self Forcing</td><td>当前生成器刚产生的 x<sub>θ</sub><sup>&lt;i</sup></td><td>整段视频的生成分布</td><td>截断梯度、教师偏差及超长外推仍存在</td></tr>
+  </tbody></table></div>
+  <p>论文把 CausVid 的问题精确地定位为“DF + DMD 所匹配的并非推理时的真实生成分布”，而不是否认 DMD 本身。这一点很重要：Self Forcing 的新意首先是<strong>在哪里采样待评价视频</strong>，其次才是选用哪一种散度。</p>
+</section>
+
+<section class="doc-block" id="shapes">
+  <h2>2. 数据合同与张量形状：先分清 RGB 帧、latent 帧和 attention token</h2>
+  <p>论文主模型以 Wan2.1-T2V-1.3B 初始化，生成分辨率为 832×480、16 FPS、约 5 秒。官方配置使用 latent 形状 <code>[B,F,C,H,W]=[1,21,16,60,104]</code>。VAE 时间 stride 为 4、空间 stride 为 8；Wan 的第一份 latent 只编码第一张图像，后续 latent 才做时间压缩，因此 21 份 latent 对应 1+4×20=81 张 RGB 帧，而不是 21×4=84 张。</p>
+  <p>Transformer 的 patch 为 <code>(1,2,2)</code>，故每份 latent 帧产生 <code>(60/2)×(104/2)=30×52=1560</code> 个 token。主配置 <code>num_frame_per_block=3</code>，一个普通块含 4680 token，21 帧被顺序拆成 7 块。1.3B Wan 配置为 30 层、隐藏维 1536、12 个注意力头、每头 128 维；这与官方 pipeline 中硬编码的 cache 形状一致。所有数字来自配置与源码，而不是本文运行后打印的形状。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>阶段</th><th>具体输入</th><th>具体输出/中间形状</th><th>条件与梯度</th></tr></thead><tbody>
+    <tr><td>文本编码</td><td>一条 prompt</td><td>UMT5 token 最长 512；embedding 输入维 4096</td><td>编码器冻结；经 cross-attention 注入每个 DiT 块</td></tr>
+    <tr><td>噪声初始化</td><td><code>[1,21,16,60,104]</code> BF16</td><td>每块切片 <code>[1,3,16,60,104]</code></td><td>随机数决定初始噪声与块间重加噪</td></tr>
+    <tr><td>Patchify</td><td>wrapper 转为 <code>[B,C,F,H,W]</code></td><td><code>[1,4680,1536]</code></td><td>Conv3d；时间 patch=1，空间 2×2</td></tr>
+    <tr><td>Q/K/V</td><td>当前块 token</td><td>各为 <code>[1,4680,12,128]</code></td><td>K 加带全局帧起点的 RoPE；V 不加 RoPE</td></tr>
+    <tr><td>历史 self-attention</td><td>当前 Q + 每层缓存 K/V</td><td>缓存每项 <code>[1,32760,12,128]</code></td><td>历史缓存无梯度；当前查询可读历史</td></tr>
+    <tr><td>生成器输出</td><td>noisy latent、timestep、prompt</td><td>flow prediction 与 clean prediction 均恢复为 <code>[B,F,16,60,104]</code></td><td>仅选中的 denoise 调用保留生成器图</td></tr>
+    <tr><td>VAE 解码</td><td>21 份 clean latent</td><td><code>[B,3,81,480,832]</code>，再重排供写视频</td><td>VAE 冻结；CLI 最后一次性解码</td></tr>
+  </tbody></table></div>
+  <h3>2.1 一个可手算的数据流例子</h3>
+  <p>设 batch=1，7 个块编号为 0…6，当前处理块 2，即 latent 帧 6、7、8。其 <code>current_start_frame=6</code>，<code>current_start=6×1560=9360</code>。若当前 denoising 调度经过 shift 后为 937.5，则 timestep 张量是 <code>[1,3]</code> 且三个值均为 937.5。网络读入 4680 个当前 token；在 30 层中，每层都查询当前 token，并读取相同全局时间范围内的历史 K/V。输出三块 clean latent 后，再以 context timestep 0 跑一次，把这 4680 个位置的干净 K/V 写入每层 cache；下一块从全局 latent 帧 9、token 14040 开始。</p>
+  <p>一份 21 帧 latent 共有 21×16×60×104=2,096,640 个元素，BF16 裸数据约 4.20 MB（十进制）。这<strong>不是训练显存</strong>：若 21 帧 cache 全占满，仅 30 层 K 和 V 就需 30×2×32760×12×128×2 字节，约 6.04 GB；还未算模型参数、FSDP 分片、激活、real/fake score 与 autograd 图。反过来，固定 21 帧 cache 的字节数不随外推总帧数增长，这是滚动设计的内存不变量。</p>
+  <div class="doc-note"><p><strong>符号约定：</strong>下文 F 始终指 latent 帧数，不是 RGB 帧数；L 在论文 §3.4 指以帧计的窗口容量，在 attention 代码里又常表示 token 序列长度，引用时会写全称以避免混淆。论文称 N 个“frame”时也允许一个单位实际为 chunk。</p></div>
+</section>
+
+<section class="doc-block" id="rollout-math">
+  <h2>3. Self-rollout 数学：少步生成器怎样定义条件分布</h2>
+  <p>从式 (1) 的链式分解出发，每个条件分布内部仍是一个扩散生成过程。取递减子序列 <span class="mi">{t<sub>0</sub>=0,t<sub>1</sub>,…,t<sub>T</sub>=1000}</span>，当前块从 <span class="mi">x<sup>i</sup><sub>tT</sub> ~ N(0,I)</span> 开始。网络在 <span class="mi">t<sub>j</sub></span> 时预测干净结果 <span class="mi">x̂<sup>i</sup><sub>0</sub></span>，若不退出，再重新加噪到更小的 <span class="mi">t<sub>j−1</sub></span>。这不是沿用上一时刻的旧噪声做一次 ODE <code>step</code>，而是官方实现中明确调用 <code>scheduler.add_noise</code> 并采新噪声。</p>
+  <div class="math-scroll"><div class="math">x̂<sup>i</sup><sub>0</sub> = G<sub>θ</sub>(x<sup>i</sup><sub>tj</sub>,t<sub>j</sub>,KV<sub>&lt;i</sub>)，　f<sub>θ,tj</sub>(x<sup>i</sup><sub>tj</sub>) = Ψ(x̂<sup>i</sup><sub>0</sub>,ε<sub>tj−1</sub>,t<sub>j−1</sub>) <span class="equation-number">(2)</span></div></div>
+  <div class="math-scroll"><div class="math">p<sub>θ</sub>(x<sup>i</sup>|x<sup>&lt;i</sup>) 由 f<sub>θ,t1</sub> ∘ f<sub>θ,t2</sub> ∘ … ∘ f<sub>θ,tT</sub>(x<sup>i</sup><sub>tT</sub>) 隐式定义 <span class="equation-number">(3)</span></div></div>
+  <p>式 (2) 的 <span class="mi">KV<sub>&lt;i</sub></span> 是前序干净生成块在各层留下的 key/value；它不是额外输入的一串像素，而是注意力的条件状态。式 (3) 中函数复合的顺序从右向左执行：先最大噪声 <span class="mi">t<sub>T</sub></span>，最后 <span class="mi">t<sub>1</sub></span>。如果一直执行到底，推理就严格按这条链生成；训练则随机选择 <span class="mi">s∈{1,…,T}</span>，在 <span class="mi">t<sub>s</sub></span> 提前输出 <span class="mi">x̂<sub>0</sub></span>。</p>
+  <h3>3.1 Flow Matching 参数化：从速度预测还原 clean latent</h3>
+  <p>Wan2.1 的附录采用时间移位 <span class="mi">t′(k,t)=1000·(kt/1000)/(1+(k−1)t/1000)</span>，主配置 k=5。附录原文把前向写作 <span class="mi">x<sub>t</sub>=t′x/1000+(1−t′/1000)ε</span>；而固定提交的 <code>FlowMatchScheduler.add_noise</code> 实际按 <span class="mi">x<sub>t</sub>=(1−σ)x<sub>0</sub>+σε</span> 计算，并用最近邻把请求 timestep 映射到 scheduler 表格。阅读时必须以具体函数为工程真值，不应把两种时间方向混成同一行公式。</p>
+  <div class="math-scroll"><div class="math">v = ε − x<sub>0</sub>，　x<sub>t</sub> = (1−σ<sub>t</sub>)x<sub>0</sub> + σ<sub>t</sub>ε = x<sub>0</sub> + σ<sub>t</sub>v ⇒ x̂<sub>0</sub> = x<sub>t</sub> − σ<sub>t</sub>v̂<sub>θ</sub> <span class="equation-number">(4)</span></div></div>
+  <p>例如取单个标量 <span class="mi">x<sub>0</sub>=2, ε=1, σ=0.25</span>，则 <span class="mi">x<sub>t</sub>=1.75</span>，真实 flow target 为 <span class="mi">−1</span>。若网络预测 <span class="mi">v̂=−0.8</span>，式 (4) 得 <span class="mi">x̂<sub>0</sub>=1.75−0.25×(−0.8)=1.95</span>；flow 回归目标是让 <span class="mi">v̂</span> 接近 −1。这解释了 wrapper 为什么先让 Wan 输出 flow，再统一转回 clean prediction，供 Self Forcing 拼接和 DMD 使用。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · utils/wan_wrapper.py:169-193,218-289 · 固定提交</span><pre><code>timestep_id = torch.argmin(
+    (timesteps.unsqueeze(0) - timestep.unsqueeze(1)).abs(), dim=1)
+sigma_t = sigmas[timestep_id].reshape(-1, 1, 1, 1)
+x0_pred = xt - sigma_t * flow_pred
+# forward() 中先按 Wan 布局运行 DiT，再统一返回 x0：
+pred_x0 = self._convert_flow_pred_to_x0(
+    flow_pred=flow_pred.flatten(0, 1),
+    xt=noisy_image_or_video.flatten(0, 1),
+    timestep=timestep.flatten(0, 1)
+).unflatten(0, flow_pred.shape[:2])
+return flow_pred, pred_x0</code></pre></div>
+  <p><a class="file-ref" href="https://github.com/guandeh17/Self-Forcing/blob/33593df3e81fa3ec10239271dd2c100facac6de1/utils/wan_wrapper.py#L169-L193" target="_blank" rel="noopener">源码定位：WanDiffusionWrapper._convert_flow_pred_to_x0，169–193 行</a>；<a class="file-ref" href="https://github.com/guandeh17/Self-Forcing/blob/33593df3e81fa3ec10239271dd2c100facac6de1/utils/scheduler.py#L159-L176" target="_blank" rel="noopener">FlowMatchScheduler.add_noise，159–176 行</a>。配置写入的原始四步是 [1000,750,500,250]；因 <code>warp_denoising_step=true</code>，实际 warp 后是 [1000,937.5,833.333…,625]。这些数已由本文用独立 Python 算术核对，不是通过模型 forward 得到。</p>
+</section>
+
+<section class="doc-block" id="exit-gradient">
+  <h2>4. 随机退出与梯度边界：论文算法和当前代码不是同一份伪代码</h2>
+  <p>朴素地把 N 个块、每块 T 次去噪和全部 KV 都留在计算图中，会同时付出长时间链与巨额激活显存。论文 Algorithm 1 的解法是：每条样本序列采一个 <span class="mi">s</span>；每块从最大噪声执行到 <span class="mi">s</span>，只在最后一次 <span class="mi">G<sub>θ</sub></span> 开启梯度，立即把 clean prediction 加入输出；随后关闭梯度，用 clean prediction 在 t=0 再跑一次以更新 KV。于是 loss 能监督不同 denoise 深度，却不会穿过同一块之前的重加噪链，也不会通过 cache 回到更早块。</p>
+  <div class="algorithm"><strong>论文 Algorithm 1 的严格步骤</strong><ol>
+    <li>清空整段输出列表和 KV；采退出步 s。</li><li>对每个块 i 采初始高斯噪声。</li><li>从 j=T 到 s：非退出步在 no-grad 下预测 x̂₀ 并重加噪；j=s 时保留图并输出 x̂₀。</li><li>关闭梯度，以 x̂₀ 和 t=0 计算本块 KV，追加到历史。</li><li>所有块完成后，对整段 X<sub>θ</sub> 施加分布匹配 loss，再更新 θ。</li>
+  </ol></div>
+  <div class="code-block"><span class="code-label">官方源码节选 · pipeline/self_forcing_training.py:41-58,131-194 · 固定提交</span><pre><code>indices = torch.randint(0, num_denoising_steps, (num_blocks,), device=device)
+if self.last_step_only:
+    indices = torch.ones_like(indices) * (num_denoising_steps - 1)
+dist.broadcast(indices, src=0)
+# 主循环：index 是四个去噪调用的下标，不是原始 timestep 数值。
+exit_flag = index == (exit_flags[0] if self.same_step_across_blocks
+                      else exit_flags[block_index])
+if not exit_flag:
+    with torch.no_grad():
+        _, denoised_pred = self.generator(noisy_image_or_video=noisy_input,
+            conditional_dict=conditional_dict, timestep=timestep,
+            kv_cache=self.kv_cache1, current_start=current_start_frame * 1560)
+        noisy_input = self.scheduler.add_noise(
+            denoised_pred.flatten(0, 1), torch.randn_like(denoised_pred.flatten(0, 1)),
+            next_timestep * torch.ones([batch_size * current_num_frames],
+                device=device, dtype=torch.long)).unflatten(0, denoised_pred.shape[:2])
+else:
+    # 当前实现还多一层 early-frame gradient window；见下节。
+    if current_start_frame &lt; start_gradient_frame_index:
+        with torch.no_grad():
+            _, denoised_pred = self.generator(...)
+    else:
+        _, denoised_pred = self.generator(...)
+    break</code></pre></div>
+  <p><a class="file-ref" href="https://github.com/guandeh17/Self-Forcing/blob/33593df3e81fa3ec10239271dd2c100facac6de1/pipeline/self_forcing_training.py#L41-L58" target="_blank" rel="noopener">退出索引生成与广播</a>；<a class="file-ref" href="https://github.com/guandeh17/Self-Forcing/blob/33593df3e81fa3ec10239271dd2c100facac6de1/pipeline/self_forcing_training.py#L131-L219" target="_blank" rel="noopener">逐块 denoise、退出和 cache 更新</a>。代码中的省略号是本文为突出控制流而省略的重复实参，不是可直接复制的官方完整程序。</p>
+  <h3>4.1 per-block exit、same_step 与 last_step_only</h3>
+  <p>论文写的是“每条样本序列采一个 s”。固定提交却先生成长度为 <code>num_blocks</code> 的索引数组，再广播到所有分布式 rank。<code>same_step_across_blocks=True</code> 时只读 <code>exit_flags[0]</code>，才恢复为全块共享同一个 s；若为 False，每块用自己的索引。公开 <code>default_config.yaml</code> 将 same_step 设为 True、<code>last_step_only=false</code>，所以默认 DMD 配置既共享退出步，又保留随机退出。若 last_step_only 为 True，所有索引固定为 3，此时四步链不再提前退出，只有最后 denoise 有图。</p>
+  <p>以默认 7 块为例，若共同退出 index=1，则每块先在 warped t=1000 下无图预测，重加噪至 937.5，再在 937.5 下有图输出，随即停止本块 denoise；不会再执行 833.33 和 625。若 per-block 模式采得 [0,3,1,2,0,2,1]，七个块分别执行 1、4、2、3、1、3、2 次 denoise，每个块都另有一次 cache forward。随机退出只意味着<strong>去噪深度可变</strong>，不意味着随机跳过时间块。</p>
+  <h3>4.2 梯度到底穿过哪里</h3>
+  <p>令当前块最终输出为 <span class="mi">x̂<sup>i</sup></span>，DMD 伪梯度为 <span class="mi">g<sup>i</sup></span>。选中 denoise 的 Jacobian 是 <span class="mi">J<sup>i</sup><sub>θ</sub></span>，缓存写入是 <span class="mi">KV<sup>i</sup>=H<sub>θ</sub>(x̂<sup>i</sup>)</span>。官方训练在 H 外包 <code>no_grad</code>，并把 cache 张量作为原地更新的状态；所以后续块当前查询对参数的直接梯度仍可通过<strong>各自选中的那次 G</strong> 回传，但不存在经 <span class="mi">KV<sup>j&lt;i</sup></span> 到旧块输出的路径。</p>
+  <div class="math-scroll"><div class="math">∂L/∂θ ≈ Σ<sub>i∈有效窗口</sub> g<sup>i</sup> · J<sup>i</sup><sub>θ</sub>；　KV 分支按常数处理，不重放完整 AR 链 <span class="equation-number">(5)</span></div></div>
+  <p>这不是完整的 <span class="mi">∂p<sub>θ</sub>(x<sup>1:N</sup>)/∂θ</span>：前面 denoise 的采样路径被截断，前面块对后续条件的影响也没有二阶式地展开。其收益是显存和图长受控；代价是长程信用分配较弱，论文 §5 也明确承认截断可能限制长程依赖学习。</p>
+  <div class="doc-warning"><strong>易误读点：</strong>在生成器更新中，DMD 的 real/fake score 查询位于 <code>no_grad</code> 区域，并不表示 fake critic 永远不能训练。critic 在另一轮、另一个 loss 中单独反传。类似地，KV cache 的 no-grad 不等于 denoise 全在 no-grad。</div>
+</section>
+
+<section class="doc-block" id="gradient-window">
+  <h2>5. 固定提交额外做了什么：早期块窗口与“最后 21 latent 帧”</h2>
+  <p>论文 Algorithm 1 的抽象算法没有写出全部工程细节。当前 <code>SelfForcingModel._run_generator</code> 会随机选择生成长度，范围从最短 21 到 <code>num_training_frames</code>，长度需符合每块 3 帧的整除约束；随后调用训练 pipeline。若配置 num_training_frames 大于 21，早期块就会遇到两层额外边界。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · model/base.py:131-180 · 固定提交</span><pre><code>num_generated_blocks = torch.randint(
+    min_num_blocks, max_num_blocks + 1, (1,), device=self.device)
+dist.broadcast(num_generated_blocks, src=0)
+# ... self-rollout 得到 pred_image_or_video ...
+if pred_image_or_video.shape[1] &gt; 21:
+    with torch.no_grad():
+        latent_to_decode = pred_image_or_video[:, :-20, ...]
+        pixels = self.vae.decode_to_pixel(latent_to_decode)
+        frame = pixels[:, -1:, ...].to(self.dtype)
+        frame = rearrange(frame, "b t c h w -&gt; b c t h w")
+        image_latent = self.vae.encode_to_latent(frame).to(self.dtype)
+    pred_image_or_video_last_21 = torch.cat(
+        [image_latent, pred_image_or_video[:, -20:, ...]], dim=1)
+else:
+    pred_image_or_video_last_21 = pred_image_or_video
+if num_generated_frames != min_num_frames:
+    gradient_mask = torch.ones_like(pred_image_or_video_last_21, dtype=torch.bool)
+    gradient_mask[:, :self.num_frame_per_block] = False  # 非独立首帧模式</code></pre></div>
+  <p><a class="file-ref" href="https://github.com/guandeh17/Self-Forcing/blob/33593df3e81fa3ec10239271dd2c100facac6de1/model/base.py#L131-L180" target="_blank" rel="noopener">源码定位：随机训练长度、末尾 21 帧重构与 gradient mask</a>。这里的“最后 21”不是“只生成最后 21 帧”：模型仍从噪声顺序 rollout 整段，再把提交给 score loss 的表示压成 21 帧。具体地，若总 F=42 且 independent_first_frame=False，代码将 <code>[:, :-20]</code>（前 22 帧）交给 VAE 解码，只取所得视频最后一帧重新编码为一份 image latent，再与原输出最后 20 帧拼接，得到 21 帧。前 22 帧的其余内容并未直接进入 DMD 张量。</p>
+  <p>另一条边界在训练 pipeline：<code>start_gradient_frame_index=num_output_frames−21</code>。若 F=42，起点为 21；由于块起点是 0,3,…,39，起点小于 21 的 7 个早期块即使到达退出步也仍在 no-grad 中，起点 21 及之后的 7 块才允许建图。对于 F=21，这个阈值为 0，每块都满足条件；但后处理 mask 在“不是最短长度”时又会屏蔽首块（或独立首帧）。因此不能笼统宣称“所有块每次都有梯度”，也不能把两层 mask 合并成一个。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>机制</th><th>论文 Algorithm 1</th><th>固定提交</th><th>实际影响</th></tr></thead><tbody>
+    <tr><td>退出步</td><td>每条序列一个 s</td><td>先为每块采索引；same_step=True 时共享</td><td>支持每块不同 denoise 深度，也支持论文式共享</td></tr>
+    <tr><td>梯度窗口</td><td>每块选中 denoise 有梯度</td><td>current_start_frame 还必须在末尾 21 帧窗口内</td><td>长训练序列早期块只参与 rollout/cache</td></tr>
+    <tr><td>score 输入</td><td>整段 X<sub>θ</sub></td><td>超过 21 帧时重构为 image latent + 最后 20 帧</td><td>DMD 实际看到的是重编码后的固定长度尾部</td></tr>
+    <tr><td>首块 mask</td><td>未写</td><td>非最短长度时屏蔽首块/独立首帧</td><td>避免特殊 image latent 或首块直接接收该 loss</td></tr>
+    <tr><td>公开默认长度</td><td>实验 5 秒</td><td>default 与 self_forcing_dmd.yaml 都是 21</td><td>长序列分支虽存在，但默认 DMD 配置不会触发 F&gt;21</td></tr>
+  </tbody></table></div>
+  <p>这张表是本文最重要的版本边界之一：<strong>论文概念图说明“整段视频级目标”，源码则揭示公开实现对超过 21 帧的训练采用固定尾部表示和窗口化梯度。</strong>这既不应被简化成“论文写错了”，也不应从文章中省略；它说明复现时需要按具体配置追踪实际监督路径。</p>
+</section>
+
+<section class="doc-block" id="architecture-code">
+  <h2>6. Wan 因果 DiT 内部：patch、时间调制、文本与 RoPE 在哪里进入</h2>
+  <p>Self Forcing 没有另造一个小型卷积视频网络，而是改造 Wan2.1 的因果注意力训练/推理路径。输入 latent 在 wrapper 中从 <code>[B,F,C,H,W]</code> 转成 Wan 的 <code>[B,C,F,H,W]</code>；<code>CausalWanModel</code> 用 stride 等于 patch 的 Conv3d 完成 patchify，再把空间时间网格展平。时间正弦嵌入经 MLP 生成六组逐帧调制量，用于 self-attention 前后的 scale/shift 和 FFN；文本 embedding 通过每层 cross-attention 进入，而非拼到 latent 时间轴。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · wan/modules/causal_model.py:283-335,750-841 · 固定提交</span><pre><code># 每个 CausalWanAttentionBlock：e 为 [B,F,6,C]，x 为 [B,L,C]
+e = (self.modulation.unsqueeze(1) + e).chunk(6, dim=2)
+y = self.self_attn(
+    (self.norm1(x).unflatten(dim=1, sizes=(num_frames, frame_seqlen))
+     * (1 + e[1]) + e[0]).flatten(1, 2),
+    seq_lens, grid_sizes, freqs, block_mask, kv_cache, current_start, cache_start)
+x = x + (y.unflatten(dim=1, sizes=(num_frames, frame_seqlen)) * e[2]).flatten(1, 2)
+x = x + self.cross_attn(self.norm3(x), context, context_lens,
+                        crossattn_cache=crossattn_cache)
+y = self.ffn((self.norm2(x).unflatten(dim=1, sizes=(num_frames, frame_seqlen))
+              * (1 + e[4]) + e[3]).flatten(1, 2))
+x = x + (y.unflatten(dim=1, sizes=(num_frames, frame_seqlen)) * e[5]).flatten(1, 2)
+# _forward_inference 按层传入独立 cache，最后 head + unpatchify：
+for block_index, block in enumerate(self.blocks):
+    x = block(x, e=e0, context=context, grid_sizes=grid_sizes,
+              kv_cache=kv_cache[block_index],
+              crossattn_cache=crossattn_cache[block_index],
+              current_start=current_start, cache_start=cache_start, ...)
+x = self.unpatchify(self.head(x, e.unflatten(dim=0, sizes=t.shape).unsqueeze(2)), grid_sizes)</code></pre></div>
+  <p><a class="file-ref" href="https://github.com/guandeh17/Self-Forcing/blob/33593df3e81fa3ec10239271dd2c100facac6de1/wan/modules/causal_model.py#L283-L335" target="_blank" rel="noopener">注意力块及条件注入</a>；<a class="file-ref" href="https://github.com/guandeh17/Self-Forcing/blob/33593df3e81fa3ec10239271dd2c100facac6de1/wan/modules/causal_model.py#L750-L841" target="_blank" rel="noopener">推理 forward 的完整层级路径</a>。上面把同文件两处逻辑按调用关系并置，属于源码节选而非连续原段。</p>
+  <p>RoPE 的关键不是“cache 里重新给旧 K 改位置”，而是<strong>新 K 在写入前按全局起点旋转</strong>。<code>current_start_frame=current_start/frame_seqlen</code>，<code>causal_rope_apply</code> 对当前帧使用 <code>freqs[0][start_frame:start_frame+f]</code>，空间两轴仍从各自 0 开始。历史 K 保存写入时已经旋转好的值，因此淘汰最老 token 后，不需要把幸存历史重新编号成 0。若误用局部 cache 下标做 RoPE，第二屏起就会与训练位置不一致。</p>
+  <h3>6.1 三种主要网络角色不是同一个模型副本的三种叫法</h3>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>角色</th><th>默认来源/规模</th><th>causal 与 KV</th><th>训练状态</th></tr></thead><tbody>
+    <tr><td>generator G<sub>θ</sub></td><td>ODE 初始化 Wan2.1-1.3B</td><td><code>is_causal=True</code>，self-rollout 时传 KV</td><td>可训练，AdamW，另维护 EMA</td></tr>
+    <tr><td>real score f<sub>φ</sub></td><td>DMD 配置 Wan2.1-14B；SiD 配置 1.3B</td><td>非因果 WanModel，无 rollout KV</td><td>参数冻结；对加噪生成视频给真实分布方向</td></tr>
+    <tr><td>fake score / critic f<sub>ψ</sub></td><td>Wan2.1-1.3B 初始化</td><td>非因果 WanModel，逐次跟踪生成分布</td><td>DMD/SiD 用 flow loss 训练；GAN 则加分类支路</td></tr>
+    <tr><td>text encoder 与 VAE</td><td>UMT5-XXL 与 Wan VAE</td><td>文本有每层 crossattn cache；VAE 另有解码 cache</td><td>均冻结；长序列重编码时也会调用 VAE</td></tr>
+  </tbody></table></div>
+  <p><a class="file-ref" href="https://github.com/guandeh17/Self-Forcing/blob/33593df3e81fa3ec10239271dd2c100facac6de1/model/base.py#L26-L46" target="_blank" rel="noopener">官方 BaseModel 的冻结与初始化，26–46 行</a>。生成器是完整模型参数可训练，不应在正文里写成“只训练 LoRA”；real/fake 虽然变量名带 score，wrapper 第二返回值实际是 clean prediction，后文再解释它与 score 的对应。</p>
+</section>
+
+<section class="doc-block" id="self-rollout-svg">
+  <h2>7. 端到端结构图：把数据流、条件流与梯度断点放在一张图里</h2>
+  <div class="table-scroll diagram-frame"><svg class="figure-svg" viewBox="0 0 1200 690" role="img" aria-labelledby="sf-title sf-desc">
+    <title id="sf-title">Self Forcing 的逐块自生成、DMD 和 KV cache 结构</title><desc id="sf-desc">提示词进入文本编码器。生成器以高斯噪声和历史 KV 逐块执行少步去噪，只有选中退出的调用保留梯度；干净输出在无梯度路径写入滚动 KV。完整输出经过加噪后分别进入冻结 real score 与可训练 fake critic，二者形成 DMD 伪梯度并只反传到生成器。推理固定执行四步并逐块解码。</desc>
+    <defs><style>.box{fill:#fff;stroke:#b9c4d3;stroke-width:1.5}.blue{fill:#edf5ff;stroke:#3979c6}.orange{fill:#fff4e9;stroke:#cb741c}.green{fill:#edf8f3;stroke:#258367}.purple{fill:#f4f0ff;stroke:#7761b6}.line{stroke:#5f6c7d;stroke-width:2;fill:none}.dash{stroke-dasharray:7 5}.stop{stroke:#b84b5c;stroke-width:3}.h{font-size:17px;font-weight:600;fill:#27364a}.t{font-size:14px;fill:#334155}.s{font-size:12px;fill:#526071}.cap{font-size:18px;font-weight:650;fill:#27364a}</style></defs>
+    <text x="24" y="30" class="cap">A. 训练时的 self-rollout（时间从左向右；箭头文字同时说明路径）</text>
+    <rect x="24" y="52" width="210" height="90" rx="12" class="purple"/><text x="42" y="80" class="h">文本提示 prompt</text><text x="42" y="105" class="s">UMT5-XXL（冻结）</text><text x="42" y="126" class="s">最长 512 token</text>
+    <rect x="300" y="52" width="285" height="90" rx="12" class="blue"/><text x="320" y="78" class="h">因果 Wan DiT：块 i</text><text x="320" y="103" class="s">Q [B,4680,12,128] + 历史 K/V</text><text x="320" y="126" class="s">cross-attn 读文本；RoPE 用全局帧号</text>
+    <path d="M234 97H300" class="line"/><text x="244" y="87" class="s">文本条件</text>
+    <rect x="660" y="52" width="220" height="90" rx="12" class="orange"/><text x="680" y="80" class="h">clean 输出 x̂₀ⁱ</text><text x="680" y="105" class="s">[B,3,16,60,104]</text><text x="680" y="126" class="s">随机退出：1–4 次 denoise</text>
+    <path d="M585 97H660" class="line"/><text x="597" y="86" class="s">选中步有图</text><path d="M642 91l12 6-12 6" class="line"/>
+    <rect x="955" y="52" width="215" height="90" rx="12" class="green"/><text x="975" y="78" class="h">滚动 KV（30 层）</text><text x="975" y="103" class="s">t=0 重跑写干净 K/V</text><text x="975" y="126" class="s">满容量先淘汰最老 token</text>
+    <path d="M880 97H955" class="line"/><text x="887" y="86" class="s">no-grad</text><path d="M1062 142V170H442V142" class="line dash"/><text x="610" y="164" class="s">供下一块读取；不回传到历史块</text><path d="M751 136v18m-5-6 5 6 5-6" class="stop"/><text x="761" y="153" class="s">梯度断点</text>
+    <text x="24" y="214" class="cap">B. 视频级 DMD（先 self-rollout，再对生成视频加噪）</text>
+    <rect x="24" y="236" width="225" height="100" rx="12" class="orange"/><text x="44" y="264" class="h">self 生成视频 X_θ</text><text x="44" y="289" class="s">公开默认 21 latent 帧</text><text x="44" y="314" class="s">长序列：重构尾部 + mask</text>
+    <rect x="320" y="236" width="220" height="100" rx="12" class="box"/><text x="340" y="264" class="h">重新采 t、ε</text><text x="340" y="289" class="s">x_t = (1−σ)X_θ + σε</text><text x="340" y="314" class="s">与 rollout 重加噪是两次采样</text>
+    <path d="M249 286H320" class="line"/><path d="M309 280l11 6-11 6" class="line"/>
+    <rect x="630" y="218" width="235" height="82" rx="12" class="blue"/><text x="650" y="246" class="h">real score f_φ（冻结）</text><text x="650" y="272" class="s">DMD：14B；CFG 正/负提示</text><text x="650" y="292" class="s">代表真实数据方向</text>
+    <rect x="630" y="326" width="235" height="82" rx="12" class="green"/><text x="650" y="354" class="h">fake critic f_ψ</text><text x="650" y="380" class="s">1.3B；拟合当前生成分布</text><text x="650" y="400" class="s">另一轮 flow loss 单独更新</text>
+    <path d="M540 286H630M540 286H585V367H630" class="line"/><text x="549" y="276" class="s">同一 noisy latent</text>
+    <rect x="945" y="236" width="225" height="100" rx="12" class="purple"/><text x="965" y="264" class="h">g = f_ψ − f_φ</text><text x="965" y="289" class="s">伪目标 sg[X_θ − g]</text><text x="965" y="314" class="s">只沿 X_θ 反传到 G_θ</text>
+    <path d="M865 259L945 278M865 367L945 303" class="line"/>
+    <path d="M945 336V454H442V142" class="line dash"/><text x="647" y="448" class="s">DMD 梯度回到选中 denoise；cache 与 score 查询不建图</text>
+    <text x="24" y="510" class="cap">C. 推理（无随机提前退出；无 critic）</text>
+    <rect x="24" y="532" width="250" height="105" rx="12" class="blue"/><text x="44" y="560" class="h">每块完整四步</text><text x="44" y="585" class="s">1000 → 937.5 → 833.33 → 625</text><text x="44" y="610" class="s">最后输出 clean latent</text><text x="44" y="630" class="s">clean cache 供下一块</text>
+    <rect x="385" y="532" width="255" height="105" rx="12" class="green"/><text x="405" y="560" class="h">固定容量 KV</text><text x="405" y="585" class="s">cross-attn 文本 K/V 复用</text><text x="405" y="610" class="s">self-attn 淘汰旧历史</text><text x="405" y="630" class="s">cache 内存不随总长度增长</text>
+    <rect x="755" y="532" width="265" height="105" rx="12" class="orange"/><text x="775" y="560" class="h">VAE 解码并输出</text><text x="775" y="585" class="s">CLI：整段结束后解码</text><text x="775" y="610" class="s">流式 demo：逐块解码、发送</text><text x="775" y="630" class="s">21 latent → 81 RGB 帧</text>
+    <path d="M274 584H385M640 584H755" class="line"/><text x="293" y="574" class="s">重复各块</text><text x="667" y="574" class="s">latent</text>
+  </svg></div>
+  <p class="figure-caption"><strong>图 1：原创结构图，综合论文 Algorithm 1/2 与固定提交代码。</strong><span>实线表示张量/条件数据流，虚线表示历史复用或反向路径，红色断点和文字标出梯度停止处。默认配置四步标签已经 timestep warp；论文正文写的是 warp 前 [1000,750,500,250]。图中“视频级”不等于所有历史都有完整梯度，也不掩盖公开配置末尾 21 帧的后处理。</span></p>
+</section>
+
+<section class="doc-block" id="distribution-objectives">
+  <h2>8. DMD、SiD、GAN：三种整体目标，三种监督来源</h2>
+  <p>Self Forcing 先得到 <span class="mi">x̂ ~ p<sub>θ</sub></span>，再向真实与生成分布同时注噪，比较加噪后的 <span class="mi">p<sub>θ,t</sub></span> 与 <span class="mi">p<sub>data,t</sub></span>。注噪让高维分布更平滑，也允许复用预训练扩散网络。三者共用 self-rollout，但散度、辅助网络和数据依赖不同，不能把 DMD 的“fake critic”与 GAN 的 discriminator 当作同一训练目标。</p>
+  <h3>8.1 DMD：从 reverse KL 梯度到 stop-gradient 伪目标</h3>
+  <p>对 <span class="mi">D<sub>KL</sub>(p<sub>θ,t</sub>||p<sub>data,t</sub>)</span> 关于 θ 求导，采样分布本身随 θ 改变，加噪核 <span class="mi">q<sub>t|0</sub></span> 不依赖 θ。DMD 推导得到的期望方向可写成：</p>
+  <div class="math-scroll"><div class="math">∇<sub>θ</sub> E<sub>t</sub>[D<sub>KL</sub>(p<sub>θ,t</sub>||p<sub>data,t</sub>)] = −E[(s<sub>real</sub>(x̂<sub>t</sub>,t) − s<sub>fake</sub>(x̂<sub>t</sub>,t)) ∂x̂/∂θ] <span class="equation-number">(6)</span></div></div>
+  <p>预训练教师 <span class="mi">f<sub>φ</sub></span> 近似 real score，在线 critic <span class="mi">f<sub>ψ</sub></span> 通过标准扩散/flow 损失学习 fake score。为在自动微分中只实现这条方向，构造 <span class="mi">g=f<sub>ψ</sub>−f<sub>φ</sub></span> 和：</p>
+  <div class="math-scroll"><div class="math">L<sub>DMD</sub> = E[ 1/2 ||x̂ − sg[x̂−g]||² ] = E[1/2||sg[g]||²] <span class="equation-number">(7)</span></div></div>
+  <div class="math-scroll"><div class="math">∂L/∂x̂ = x̂ − sg[x̂−g] = sg[g]；　对 θ 的下降方向为 −g·∂x̂/∂θ <span class="equation-number">(8)</span></div></div>
+  <p>式 (7) 的标量 loss 数值在 score 已相等时可为零，但不能据此认为任意 fake=real 的局部状态都“训练完成”：它们相等也可能只是 critic 过度拟合了当前错误输出。真正意义是伪目标对 x̂ 的梯度符合式 (6)。代码还除以 <span class="mi">mean|x̂−f<sub>φ</sub>|</span>（按样本对 F,C,H,W 求均值），并做 <code>nan_to_num</code>；这是归一化后的工程梯度，不再与未归一化式 (7) 数值完全相同。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · model/dmd.py:74-121,148-194 · 固定提交</span><pre><code>_, pred_fake_image_cond = self.fake_score(
+    noisy_image_or_video=noisy_image_or_video,
+    conditional_dict=conditional_dict, timestep=timestep)
+_, pred_real_image_cond = self.real_score(...)
+_, pred_real_image_uncond = self.real_score(...)
+pred_real_image = pred_real_image_cond + (
+    pred_real_image_cond - pred_real_image_uncond) * self.real_guidance_scale
+grad = pred_fake_image - pred_real_image
+normalizer = torch.abs(estimated_clean_image_or_video - pred_real_image).mean(
+    dim=[1, 2, 3, 4], keepdim=True)
+grad = torch.nan_to_num(grad / normalizer)
+# score 查询在 no_grad 中；target 也 detach，仅 original_latent 保留图。
+dmd_loss = 0.5 * F.mse_loss(
+    original_latent.double(),
+    (original_latent.double() - grad.double()).detach(), reduction="mean")</code></pre></div>
+  <p><a class="file-ref" href="https://github.com/guandeh17/Self-Forcing/blob/33593df3e81fa3ec10239271dd2c100facac6de1/model/dmd.py#L74-L126" target="_blank" rel="noopener">DMD score 差、CFG 和 normalizer</a>；<a class="file-ref" href="https://github.com/guandeh17/Self-Forcing/blob/33593df3e81fa3ec10239271dd2c100facac6de1/model/dmd.py#L148-L194" target="_blank" rel="noopener">加噪与 stop-gradient loss</a>。这里 f<sub>ψ</sub>、f<sub>φ</sub> 是 x0 参数化的预测；它们经由 noisy score 与 clean prediction 的确定性换算进入 DMD，并非网络直接输出 log density。</p>
+  <p>一个标量例子可验证符号：x̂=2，fake prediction=1.2，real prediction=1.0，normalizer=|2−1|=1，则 g=0.2、伪目标=1.8。梯度下降让 x̂ 朝 1.8 移动，即沿 fake−real 的负方向。若 fake=real，则伪目标等于 x̂，autograd 对 x̂ 的梯度为零。归一化分母在默认配置中没有额外 epsilon，因此单元测试还要覆盖近零 normalizer 和 NaN 被置零的行为。</p>
+  <h3>8.2 fake critic：不是把生成样本冒充真实视频，而是拟合“当前 fake 分布”</h3>
+  <div class="code-block"><span class="code-label">官方源码节选 · model/dmd.py:260-325 · 固定提交</span><pre><code>with torch.no_grad():
+    generated_image, _, denoised_timestep_from, denoised_timestep_to = \
+        self._run_generator(...)
+critic_noise = torch.randn_like(generated_image)
+noisy_generated_image = self.scheduler.add_noise(
+    generated_image.flatten(0, 1), critic_noise.flatten(0, 1),
+    critic_timestep.flatten(0, 1)).unflatten(0, image_or_video_shape[:2])
+_, pred_fake_image = self.fake_score(
+    noisy_image_or_video=noisy_generated_image,
+    conditional_dict=conditional_dict, timestep=critic_timestep)
+flow_pred = WanDiffusionWrapper._convert_x0_to_flow_pred(
+    scheduler=self.scheduler, x0_pred=pred_fake_image.flatten(0, 1),
+    xt=noisy_generated_image.flatten(0, 1), timestep=critic_timestep.flatten(0, 1))
+denoising_loss = self.denoising_loss_func(
+    x=generated_image.flatten(0, 1), noise=critic_noise.flatten(0, 1),
+    flow_pred=flow_pred, timestep=critic_timestep.flatten(0, 1), ...)
+# FlowPredLoss 最终为 mean((flow_pred - (noise - x)) ** 2)</code></pre></div>
+  <p><a class="file-ref" href="https://github.com/guandeh17/Self-Forcing/blob/33593df3e81fa3ec10239271dd2c100facac6de1/model/dmd.py#L260-L325" target="_blank" rel="noopener">critic_loss 官方路径</a>；<a class="file-ref" href="https://github.com/guandeh17/Self-Forcing/blob/33593df3e81fa3ec10239271dd2c100facac6de1/utils/loss.py#L61-L69" target="_blank" rel="noopener">FlowPredLoss 的目标</a>。生成样本在 <code>no_grad</code> 下产生，所以 critic 更新不顺便改生成器。其 target 是 <span class="mi">ε−x̂</span>，目标分布是当前生成器的加噪输出；real teacher 则提供另一个分布的方向。生成器每 5 个 trainer step 才更新一次，而 critic 每步更新，正是为了让 f<sub>ψ</sub> 跟踪移动的 p<sub>θ</sub>。</p>
+  <h3>8.3 SiD：Fisher 方向与 α=1 的稳定化</h3>
+  <p>SiD 从 score 差的 Fisher 散度出发。论文附录式 (4) 写为 <span class="mi">(f<sub>φ</sub>−f<sub>ψ</sub>)<sup>T</sup>(f<sub>ψ</sub>−x̂)+(1−α)||f<sub>φ</sub>−f<sub>ψ</sub>||²</span>，并指出 α=0.5 对应 Fisher 梯度，但实践通常用 α=1 消去容易不稳定的第二项。固定提交 <code>self_forcing_sid.yaml</code> 确实设 <code>sid_alpha=1.0</code>。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · model/sid.py:96-138 · 固定提交</span><pre><code>_, pred_fake_image = self.fake_score(noisy_image_or_video=noisy_latent,
+    conditional_dict=conditional_dict, timestep=timestep)
+_, pred_real_image_cond = self.real_score(...)
+_, pred_real_image_uncond = self.real_score(...)
+pred_real_image = pred_real_image_cond + (
+    pred_real_image_cond - pred_real_image_uncond) * self.real_guidance_scale
+sid_loss = (pred_real_image.double() - pred_fake_image.double()) * (
+    (pred_real_image.double() - original_latent.double())
+    - self.sid_alpha * (pred_real_image.double() - pred_fake_image.double()))
+normalizer = torch.abs(original_latent - pred_real_image).mean(
+    dim=[1, 2, 3, 4], keepdim=True).detach()
+sid_loss = torch.nan_to_num(sid_loss / normalizer).mean()</code></pre></div>
+  <p><a class="file-ref" href="https://github.com/guandeh17/Self-Forcing/blob/33593df3e81fa3ec10239271dd2c100facac6de1/model/sid.py#L96-L145" target="_blank" rel="noopener">SiD generator loss 官方实现</a>。当 α=1，括号可化为 <span class="mi">f<sub>ψ</sub>−x̂</span>，所以 x̂ 的导数方向为 <span class="mi">−(f<sub>φ</sub>−f<sub>ψ</sub>)</span> 除以 normalizer；它没有 DMD 那种显式伪目标 detach。此版本的 SiD 没有像 DMD 那样整段包在同一个 <code>no_grad</code> score 计算区，因此复现梯度审计时不能照搬 DMD 的 detach 假设。</p>
+  <h3>8.4 GAN：真正需要真实视频输入的 relativistic minimax</h3>
+  <p>GAN 版本把 self-rollout 的 noisy fake latent 与真实视频的 noisy real latent 拼到 batch 维，经 fake_score 上新增的分类头输出 logit。relativistic 判别器比较 real−fake，生成器则比较 fake−real：</p>
+  <div class="math-scroll"><div class="math">L<sub>D</sub> = −E log sigmoid(f<sub>ψ</sub>(x<sub>t</sub>)−f<sub>ψ</sub>(x̂<sub>t</sub>)) + λL<sub>reg</sub>；　L<sub>G</sub> = −E log sigmoid(f<sub>ψ</sub>(x̂<sub>t</sub>)−f<sub>ψ</sub>(x<sub>t</sub>)) <span class="equation-number">(9)</span></div></div>
+  <div class="code-block"><span class="code-label">官方源码节选 · model/gan.py:137-172,231-285 · 固定提交</span><pre><code>noisy_latent = torch.concatenate((noisy_fake_latent, noisy_real_latent), dim=0)
+_, _, noisy_logit = self.fake_score(noisy_image_or_video=noisy_latent,
+    conditional_dict=conditional_dict, timestep=critic_timestep,
+    classify_mode=True, concat_time_embeddings=self.concat_time_embeddings)
+noisy_fake_logit, noisy_real_logit = noisy_logit.chunk(2, dim=0)
+relative_fake_logit = noisy_fake_logit - noisy_real_logit
+gan_G_loss = F.softplus(-relative_fake_logit.float()).mean() * self.gan_g_weight
+# critic：real-relative 的 softplus，再加有限差分 R1/R2。
+relative_real_logit = noisy_real_logit - noisy_fake_logit
+gan_D_loss = F.softplus(-relative_real_logit.float()).mean() * self.gan_d_weight
+r1_grad = (noisy_real_logit_perturbed - noisy_real_logit) / self.r1_sigma
+r1_loss = self.r1_weight * torch.mean(r1_grad ** 2)</code></pre></div>
+  <p><a class="file-ref" href="https://github.com/guandeh17/Self-Forcing/blob/33593df3e81fa3ec10239271dd2c100facac6de1/model/gan.py#L137-L172" target="_blank" rel="noopener">GAN 生成器损失</a>；<a class="file-ref" href="https://github.com/guandeh17/Self-Forcing/blob/33593df3e81fa3ec10239271dd2c100facac6de1/model/gan.py#L231-L295" target="_blank" rel="noopener">判别器及 R1/R2</a>。论文用 R3GAN、R1+R2，真实数据来自 14B 基础模型生成的 70k 视频；附录给 λ=30、σ=0.05、batch 768。故“DMD/SiD 后训练不需视频数据”不能推广为“Self Forcing 所有版本都 data-free”，也不能忽略前面的 ODE 初始化仍依赖 16k 教师轨迹。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>目标</th><th>匹配思想</th><th>辅助学习器</th><th>后训练数据与主要风险</th></tr></thead><tbody>
+    <tr><td>DMD</td><td>reverse KL 的 score 差</td><td>fake score 学当前生成分布，real teacher 冻结</td><td>仅需 prompt；critic 滞后或 teacher/CFG 偏差</td></tr>
+    <tr><td>SiD</td><td>score identity / Fisher 相关目标</td><td>同样需 real 与 fake score</td><td>仅需 prompt；α 与 score 梯度稳定性</td></tr>
+    <tr><td>GAN</td><td>近似的相对 JS 对抗目标</td><td>视频判别器 + R1/R2</td><td>需真实/教师生成视频；模式崩溃与对抗不稳定</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="doc-block" id="training-chain">
+  <h2>9. 完整训练调用链：从 train.py 到两次独立更新</h2>
+  <p>公开训练不是“加载真实视频，逐帧算 MSE”这一常见路径。<code>train.py</code> 合并默认 YAML 与 DMD/SiD YAML，按 <code>trainer: score_distillation</code> 建立 <code>ScoreDistillationTrainer</code>；后者按 <code>distribution_loss</code> 选 DMD 或 SiD，FSDP 分别包装 generator、real_score、fake_score 和 text encoder，再为 generator/critic 建独立 AdamW。DMD 默认每步都训练 critic，step 0、5、10…额外先训练 generator。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · train.py:20-41 + trainer/distillation.py:312-345 · 固定提交</span><pre><code># train.py：配置合并后选择上层入口。
+config = OmegaConf.merge(OmegaConf.load("configs/default_config.yaml"),
+                         OmegaConf.load(args.config_path))
+if config.trainer == "score_distillation":
+    trainer = ScoreDistillationTrainer(config)
+trainer.train()
+# Trainer.train：一次循环可能更新 G，并且总会更新 critic。
+TRAIN_GENERATOR = self.step % self.config.dfake_gen_update_ratio == 0
+if TRAIN_GENERATOR:
+    self.generator_optimizer.zero_grad(set_to_none=True)
+    extra = self.fwdbwd_one_step(next(self.dataloader), True)
+    self.generator_optimizer.step()
+    if self.generator_ema is not None:
+        self.generator_ema.update(self.model.generator)
+self.critic_optimizer.zero_grad(set_to_none=True)
+extra = self.fwdbwd_one_step(next(self.dataloader), False)
+self.critic_optimizer.step()
+self.step += 1</code></pre></div>
+  <p><a class="file-ref" href="https://github.com/guandeh17/Self-Forcing/blob/33593df3e81fa3ec10239271dd2c100facac6de1/train.py#L20-L41" target="_blank" rel="noopener">训练入口</a>；<a class="file-ref" href="https://github.com/guandeh17/Self-Forcing/blob/33593df3e81fa3ec10239271dd2c100facac6de1/trainer/distillation.py#L312-L345" target="_blank" rel="noopener">更新顺序与 EMA</a>。注意 generator 与 critic 各取一次 dataloader batch，不应理解为它们必然共享同一条 prompt 或同一 rollout。</p>
+  <h3>9.1 一次 generator step 的函数级路径</h3>
+  <div class="code-block"><span class="code-label">官方调用链摘要 · trainer/distillation.py → model/dmd.py → model/base.py → pipeline → wrapper</span><pre><code>Trainer.train()
+  └─ fwdbwd_one_step(batch, train_generator=True)             # distillation.py:209
+     ├─ text_encoder(text_prompts)                            # 冻结，no_grad
+     ├─ DMD.generator_loss(...)                               # dmd.py:196
+     │  └─ SelfForcingModel._run_generator(...)               # base.py:103
+     │     ├─ 采样并 broadcast 生成块数                         # base.py:131-147
+     │     └─ _consistency_backward_simulation(...)           # base.py:182
+     │        └─ SelfForcingTrainingPipeline.inference_with_trajectory
+     │           ├─ _initialize_kv_cache / crossattn_cache    # 每条序列清空
+     │           ├─ 每块：no-grad denoise → 选中步 denoise    # self_forcing_training.py
+     │           └─ 每块：context_noise=0，no-grad 写干净 KV
+     │     └─ 截取/重构最后 21 latent，建立 gradient_mask      # base.py:154-180
+     ├─ DMD.compute_distribution_matching_loss(...)           # 新 t、新 ε、real/fake
+     ├─ generator_loss.backward()
+     └─ generator.clip_grad_norm_(10.0)                       # 随后由 train() step</code></pre></div>
+  <p>这个“代码块”是<strong>基于官方函数名与行号整理的调用链摘要，不是额外实现</strong>。它能帮助定位张量：文本编码只发生在外层；<code>_run_generator</code> 的 shape 参数是 [B,F,16,60,104]；pipeline 内部逐块输出；DMD 又对返回的 21 帧重新加噪。所谓 backward simulation 在这里不是把 ODE 反向积分作为监督，而是从噪声实际执行 self-rollout。</p>
+  <h3>9.2 critic step、冻结、精度与配置</h3>
+  <div class="code-block"><span class="code-label">官方源码节选 · trainer/distillation.py:209-280 · 固定提交</span><pre><code>self.model.eval()
+with torch.no_grad():
+    conditional_dict = self.model.text_encoder(text_prompts=text_prompts)
+    if not getattr(self, "unconditional_dict", None):
+        unconditional_dict = self.model.text_encoder(
+            text_prompts=[self.config.negative_prompt] * batch_size)
+        self.unconditional_dict = {k: v.detach()
+                                   for k, v in unconditional_dict.items()}
+if train_generator:
+    generator_loss, generator_log_dict = self.model.generator_loss(...)
+    generator_loss.backward()
+    generator_grad_norm = self.model.generator.clip_grad_norm_(10.0)
+else:
+    critic_loss, critic_log_dict = self.model.critic_loss(...)
+    critic_loss.backward()
+    critic_grad_norm = self.model.fake_score.clip_grad_norm_(10.0)</code></pre></div>
+  <p><a class="file-ref" href="https://github.com/guandeh17/Self-Forcing/blob/33593df3e81fa3ec10239271dd2c100facac6de1/trainer/distillation.py#L209-L280" target="_blank" rel="noopener">条件缓存与独立反传，209–280 行</a>。real score、text encoder、VAE 在 BaseModel 中 <code>requires_grad_(False)</code>；fake critic 参数可训练，但生成器更新中的 fake 查询不建图；生成器在 critic rollout 外有 no-grad。FSDP mixed precision 的参数为 BF16、梯度归约为 FP32，DMD 伪目标 MSE 和 flow/x0 转换还显式提升到 double，以减少大网络低精度路径的数值损失。</p>
+  <div class="code-block"><span class="code-label">官方配置节选 · configs/self_forcing_dmd.yaml + default_config.yaml · 固定提交</span><pre><code>real_name: Wan2.1-T2V-14B
+denoising_step_list: [1000, 750, 500, 250]  # YAML 原为多行，此处等值折叠
+warp_denoising_step: true
+num_train_timestep: 1000
+timestep_shift: 5.0
+guidance_scale: 3.0
+denoising_loss_type: flow
+lr: 2.0e-06
+lr_critic: 4.0e-07
+beta1: 0.0
+beta2: 0.999
+batch_size: 1
+ema_weight: 0.99
+ema_start_step: 200
+dfake_gen_update_ratio: 5
+image_or_video_shape: [1, 21, 16, 60, 104]  # YAML 原为多行，此处等值折叠
+num_frame_per_block: 3
+gradient_checkpointing: true
+# default_config.yaml:
+same_step_across_blocks: true
+last_step_only: false
+num_training_frames: 21
+context_noise: 0
+independent_first_frame: false</code></pre></div>
+  <p><a class="file-ref" href="https://github.com/guandeh17/Self-Forcing/blob/33593df3e81fa3ec10239271dd2c100facac6de1/configs/self_forcing_dmd.yaml" target="_blank" rel="noopener">DMD 官方配置</a>；<a class="file-ref" href="https://github.com/guandeh17/Self-Forcing/blob/33593df3e81fa3ec10239271dd2c100facac6de1/configs/default_config.yaml" target="_blank" rel="noopener">默认开关</a>。为节省横向空间，上面两处 YAML 列表做了等值折叠，并明确注释；其他键值来自官方文件。公开 README 称 600 iterations、64 H100 下不足 2 小时，论文正文称 DMD 约 1.5 小时，附录称 SiD/GAN 为 2–3 小时；这些是不同表述与目标下的作者报告，不是本地复现。</p>
+  <h3>9.3 前置 ODE 初始化不可省略</h3>
+  <p>论文先用 16k 条基础模型 ODE solution pairs 做因果 mask 微调，使双向 Wan 变成可按块运行的 few-step 初始化。官方 <code>model/ode_regression.py</code> 从一条轨迹中按块采 timestep，取对应 noisy latent，回归轨迹最后的 clean latent。DMD YAML 加载 <code>checkpoints/ode_init.pt</code>；README 直接提供该 checkpoint，说明 ODE 初始化流程参照 CausVid。因此“data-free DMD”仅指这一阶段不必再读视频训练集，不意味着从随机权重、无教师、无轨迹即可得到 Self Forcing。</p>
+  <p><a class="file-ref" href="https://github.com/guandeh17/Self-Forcing/blob/33593df3e81fa3ec10239271dd2c100facac6de1/model/ode_regression.py#L56-L138" target="_blank" rel="noopener">官方 ODE 输入采样与 clean-target MSE，56–138 行</a>。完整训练清单应是“基础 Wan → ODE 初始化 → self-rollout + DMD/SiD/GAN → EMA 权重”，而非只运行最后一个 YAML。</p>
+</section>
+
+<section class="doc-block" id="inference-cache">
+  <h2>10. 推理与 rolling KV cache：固定四步、淘汰规则和流式解码</h2>
+  <p>CLI 的 <code>inference.py</code> 读配置和 checkpoint，构造 <code>CausalInferencePipeline</code>，可选加载 <code>generator_ema</code>。它创建 [B,num_output_frames,16,60,104] 噪声，调用 <code>pipeline.inference</code>。推理没有训练中的随机退出：每个块都遍历完整 denoising list；每个块结束后再以 context timestep 重跑一次，更新干净 KV。整段完成后，CLI 用 <code>vae.decode_to_pixel(output,use_cache=False)</code> 一次解码并映射到 [0,1]。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · pipeline/causal_inference.py:176-256 · 固定提交</span><pre><code>for current_num_frames in all_num_frames:
+    noisy_input = noise[:, current_start_frame-num_input_frames:
+        current_start_frame+current_num_frames-num_input_frames]
+    for index, current_timestep in enumerate(self.denoising_step_list):
+        timestep = torch.ones([batch_size, current_num_frames],
+            device=noise.device, dtype=torch.int64) * current_timestep
+        _, denoised_pred = self.generator(
+            noisy_image_or_video=noisy_input, conditional_dict=conditional_dict,
+            timestep=timestep, kv_cache=self.kv_cache1,
+            crossattn_cache=self.crossattn_cache,
+            current_start=current_start_frame*self.frame_seq_length)
+        if index &lt; len(self.denoising_step_list)-1:
+            noisy_input = self.scheduler.add_noise(
+                denoised_pred.flatten(0, 1), torch.randn_like(denoised_pred.flatten(0, 1)),
+                self.denoising_step_list[index+1] * torch.ones(
+                    [batch_size*current_num_frames], device=noise.device,
+                    dtype=torch.long)).unflatten(0, denoised_pred.shape[:2])
+    output[:, current_start_frame:current_start_frame+current_num_frames] = denoised_pred
+    # 再跑一次，把 denoised_pred 的干净上下文写入 KV；之后推进帧起点。
+    self.generator(noisy_image_or_video=denoised_pred, ...,
+        timestep=torch.ones_like(timestep)*self.args.context_noise,
+        kv_cache=self.kv_cache1, current_start=current_start_frame*self.frame_seq_length)
+    current_start_frame += current_num_frames
+video = self.vae.decode_to_pixel(output, use_cache=False)
+video = (video * 0.5 + 0.5).clamp(0, 1)</code></pre></div>
+  <p><a class="file-ref" href="https://github.com/guandeh17/Self-Forcing/blob/33593df3e81fa3ec10239271dd2c100facac6de1/pipeline/causal_inference.py#L176-L256" target="_blank" rel="noopener">官方完整推理主循环与解码</a>。上段将原 if/else 中重复的 generator 调用合并展示，并压缩重加噪参数，是保持控制流的节选，不是声称原文件逐字如此。</p>
+  <h3>10.1 训练时的 cache 更新为什么必须重跑</h3>
+  <div class="code-block"><span class="code-label">官方源码节选 · pipeline/self_forcing_training.py:196-219,239-267 · 固定提交</span><pre><code>output[:, current_start_frame:current_start_frame+current_num_frames] = denoised_pred
+context_timestep = torch.ones_like(timestep) * self.context_noise
+denoised_pred = self.scheduler.add_noise(
+    denoised_pred.flatten(0, 1), torch.randn_like(denoised_pred.flatten(0, 1)),
+    context_timestep * torch.ones([batch_size*current_num_frames],
+        device=device, dtype=torch.long)).unflatten(0, denoised_pred.shape[:2])
+with torch.no_grad():
+    self.generator(noisy_image_or_video=denoised_pred,
+        conditional_dict=conditional_dict, timestep=context_timestep,
+        kv_cache=self.kv_cache1, crossattn_cache=self.crossattn_cache,
+        current_start=current_start_frame*self.frame_seq_length)
+current_start_frame += current_num_frames
+# 每层 K/V 为 [B,num_training_frames*1560,12,128]。
+# cross-attn cache 为 [B,512,12,128]，首次计算文本 K/V 后复用。</code></pre></div>
+  <p><a class="file-ref" href="https://github.com/guandeh17/Self-Forcing/blob/33593df3e81fa3ec10239271dd2c100facac6de1/pipeline/self_forcing_training.py#L196-L267" target="_blank" rel="noopener">clean context cache 与形状初始化</a>。denoise 过程中，同一 noisy block 的多次 forward 会覆写当前全局位置；若直接拿最后一次 noisy denoise 的 K/V 当未来历史，未来的条件就会带当前噪声水平。正确协议是在输出 clean x̂₀ 后单独以 timestep 0 重算。默认 <code>context_noise=0</code>，虽然代码仍执行 add_noise，σ(0) 对应零噪声端；非零 context_noise 是另一种显式加噪历史方案，不应与默认混写。</p>
+  <p>cache forward 使每块的生成调用数不是 4 而是 5（完整推理）。训练中若退出下标 e∈{0,1,2,3}，denoise 次数为 e+1，再加 cache forward；共享均匀 e 时，平均每块 2.5 次 denoise + 1 次 cache = 3.5 次 generator forward。尚未包括 real/fake 网络。这既能解释训练为何仍昂贵，也能反驳“随机退出后每块只剩一次 forward”的误解。</p>
+  <h3>10.2 真正的 rolling 操作发生在 Wan attention，而非 pipeline 的 list.pop</h3>
+  <div class="code-block"><span class="code-label">官方源码节选 · wan/modules/causal_model.py:193-235 · 固定提交</span><pre><code>current_end = current_start + roped_query.shape[1]
+sink_tokens = self.sink_size * frame_seqlen
+num_new_tokens = roped_query.shape[1]
+if self.local_attn_size != -1 and current_end &gt; kv_cache["global_end_index"].item() \
+        and num_new_tokens + kv_cache["local_end_index"].item() &gt; kv_cache_size:
+    num_evicted = num_new_tokens + kv_cache["local_end_index"].item() - kv_cache_size
+    num_rolled = kv_cache["local_end_index"].item() - num_evicted - sink_tokens
+    # clone 防止源/目的切片重叠；保留 sink，剩余内容左移。
+    kv_cache["k"][:, sink_tokens:sink_tokens+num_rolled] = kv_cache["k"][
+        :, sink_tokens+num_evicted:sink_tokens+num_evicted+num_rolled].clone()
+    kv_cache["v"][:, sink_tokens:sink_tokens+num_rolled] = kv_cache["v"][
+        :, sink_tokens+num_evicted:sink_tokens+num_evicted+num_rolled].clone()
+# 在当前 local_end 写入新 RoPE-K 和 V；attention 只读到 local_end。
+kv_cache["k"][:, local_start_index:local_end_index] = roped_key
+kv_cache["v"][:, local_start_index:local_end_index] = v
+kv_cache["global_end_index"].fill_(current_end)
+kv_cache["local_end_index"].fill_(local_end_index)</code></pre></div>
+  <p><a class="file-ref" href="https://github.com/guandeh17/Self-Forcing/blob/33593df3e81fa3ec10239271dd2c100facac6de1/wan/modules/causal_model.py#L193-L240" target="_blank" rel="noopener">官方 rolling KV  eviction、写入与 attention</a>。容量是 token 数 <code>local_attn_size×1560</code>；全局 end index 持续增加，局部 end index 限制在缓冲区内。sink_size 默认 0，若非零则保留开头若干 latent 帧。淘汰以实际新增 token 数计算，chunk=3 时一次可淘汰 4680 token，不是“每生成一张 RGB 帧 pop 一个”。</p>
+  <p>论文用每帧/窗口的抽象复杂度比较：不支持 KV 的密集滑窗随 denoise 步数 T 和窗口 L 产生 O(TL²) 注意计算；需重算重叠 KV 的 causal 方法出现 O(L²+TL) 的摊销表述；rolling KV 直接复用已有状态，新查询只与至多 L 的历史交互，为 O(TL)。这些是论文在各自设定下的渐近比较，不是将当前块内部 self-attention、30 层、head 数等常数都抹去后得到的精确运行时间。</p>
+  <h3>10.3 为什么需要 local attention training</h3>
+  <p>第一 latent 只编码单张图像，统计性质特殊。若训练中末块永远能看到它，而长视频 cache 淘汰后它突然消失，测试条件就再次出分布，附录 B 报告严重闪烁/伪影。解决方式是在构造 blockwise causal mask 时加 <code>local_attn_size</code> 限制：当历史窗口向右移动，末块训练也看不到首块，让模型提前适应“首帧已消失”的状态。仅实现滚动数组而不做对应训练，等于解决内存却制造分布错配。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · wan/modules/causal_model.py:505-543 · 固定提交</span><pre><code>for tmp in frame_indices:
+    ends[tmp:tmp+frame_seqlen*num_frame_per_block] = \
+        tmp + frame_seqlen*num_frame_per_block
+def attention_mask(b, h, q_idx, kv_idx):
+    if local_attn_size == -1:
+        return (kv_idx &lt; ends[q_idx]) | (q_idx == kv_idx)
+    return ((kv_idx &lt; ends[q_idx]) &amp;
+            (kv_idx &gt;= ends[q_idx] - local_attn_size*frame_seqlen)) | (q_idx == kv_idx)
+block_mask = create_block_mask(attention_mask, B=None, H=None,
+    Q_LEN=total_length+padded_length, KV_LEN=total_length+padded_length,
+    _compile=False, device=device)</code></pre></div>
+  <p><a class="file-ref" href="https://github.com/guandeh17/Self-Forcing/blob/33593df3e81fa3ec10239271dd2c100facac6de1/wan/modules/causal_model.py#L505-L561" target="_blank" rel="noopener">blockwise causal + local mask 构造</a>。同一块内 token 可互看，当前块也能读窗口内历史；mask 的 <code>ends</code> 以块结尾为边界，不是逐 token 的单向语言模型。论文称 Self Forcing 顺序 rollout 时可以用 full attention kernel，是因为因果性由逐块调用来实现，不需要 TF/DF 那种整段并行专用 mask；不要由此误读成“任意未来块也能被当前块看到”。</p>
+  <h3>10.4 CLI 与真正流式 demo 的差别</h3>
+  <p><code>CausalInferencePipeline.inference</code> 虽逐块生成，却在函数末尾整段 VAE 解码，所以它本身不是逐块向用户推帧的 Web 服务。官方 <code>demo.py</code> 另写流式循环：每块 denoise 后更新 KV，立即用带 VAE cache 的 decoder 或 TAEHV 解码，把每帧放入发送队列，经 SocketIO 推给前端。README 还列出 torch.compile、TAEHV、FP8 可选加速，并提醒后两者可能牺牲质量。这些是实现路线，不是论文算法新的数学项。</p>
+  <p><a class="file-ref" href="https://github.com/guandeh17/Self-Forcing/blob/33593df3e81fa3ec10239271dd2c100facac6de1/demo.py#L303-L465" target="_blank" rel="noopener">官方 demo 的逐块生成、cache、解码和发送，303–465 行</a>；<a class="file-ref" href="https://github.com/guandeh17/Self-Forcing/blob/33593df3e81fa3ec10239271dd2c100facac6de1/inference.py#L136-L192" target="_blank" rel="noopener">CLI 的文本/图像条件输入和 MP4 写出</a>。本文未启动服务，也未验证 TensorRT/FP8 输出。</p>
+</section>
+
+<section class="doc-block" id="cost-evidence">
+  <h2>11. 成本、实验与失败模式：哪些数字能支持什么结论</h2>
+  <h3>11.1 计算成本不只由 denoising 步数决定</h3>
+  <p>设 N 个块，每块退出下标 e，则一次 generator rollout 至少含 <span class="mi">Σ<sub>i</sub>(e<sub>i</sub>+2)</span> 次生成器 forward（denoise + cache）。DMD generator step 另有 fake 条件查询、real 条件/无条件查询；critic step 又独立 rollout 一次并训练 fake。FSDP 的 all-gather、gradient checkpoint 重算、EMA 全参数聚合以及长序列 VAE 重编码都进入墙钟时间。另一方面，块内 4680 token 可并行，避免了逐 token 生成；源码也能用高效 attention。因此“顺序”不自动等于低效，“四步”也不自动等于低显存。</p>
+  <p>若只估算公共 DMD 配置 21 帧 self-attention KV，约 6.04 GB BF16 已是显著固定开销；若 local window 缩短到 L latent 帧，则近似按 L/21 缩小。训练 pipeline 直接以 num_training_frames 定容量，推理 pipeline 优先以 local_attn_size 定容量，否则 32760 token。复现时必须报告具体 checkpoint/config 的 local/sink 设置，不能用默认函数签名 <code>local_attn_size=-1</code> 推断作者所有长视频实验的窗口值。</p>
+  <h3>11.2 论文实验数字与其协议</h3>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>作者报告（非本地实测）</th><th>结果</th><th>能支持的判断</th><th>不能推出的判断</th></tr></thead><tbody>
+    <tr><td>chunk-wise DMD，单 H100</td><td>17.0 FPS，0.69 s latency，VBench total 84.31</td><td>特定设置下吞吐超过 16 FPS 播放率且首帧亚秒</td><td>任何 GPU、任意分辨率都实时</td></tr>
+    <tr><td>frame-wise DMD，单 H100</td><td>8.9 FPS，0.45 s latency，VBench total 84.26</td><td>更低首帧延迟，但吞吐不高于 16 FPS</td><td>“frame-wise 也满足 16 FPS 实时播放”</td></tr>
+    <tr><td>rolling KV 长视频消融</td><td>重算窗口 4.6 FPS；rolling+local training 16.1 FPS</td><td>避免重算与局部训练在该 10 秒外推设置有效</td><td>无限时长都质量稳定</td></tr>
+    <tr><td>64 H100 后训练</td><td>DMD 约 1.5 h；SiD/GAN 约 2–3 h</td><td>在固定大集群上后训练周期较短</td><td>单卡也只需数小时；总预训练成本很低</td></tr>
+  </tbody></table></div>
+  <p>论文 Table 2 的关键不是单纯列出更高分，而是相同训练框架下的对照：many-step TF/DF、few-step TF/DF+DMD 与 Self Forcing 比较；当 chunk-wise 改为 frame-wise、AR 链变长时，baseline 的质量下降更明显，Self Forcing 相对稳定。这直接支持“自生成条件与整体目标有助于减轻误差积累”。DMD、SiD、GAN 都有相近的总分趋势，也说明核心收益不应归功于 DMD 一个损失。</p>
+  <p>评估使用 VBench 与用户偏好。提示词来自过滤、LLM 扩写后的 VidProM；VBench 测试 prompt 也用 Qwen2.5-7B-Instruct 改写，base Wan 同样报告改写后结果。用户研究用 MovieGenBench 的 1003 条 prompt，每条由一位用户在两条并排视频中选整体更佳者。它结合质量和语义对齐，不等同于纯物理一致性或长时可控性的客观证明。</p>
+  <h3>11.3 失败模式：症状、原因与定位顺序</h3>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>症状</th><th>可能机制</th><th>源码级定位与判别实验</th></tr></thead><tbody>
+    <tr><td>越生成越饱和、过锐或身份漂移</td><td>错误历史积累；fake critic 没跟上；真实 teacher 偏差</td><td>确认历史 KV 确实来自 self 输出；比较真实历史替换测试；记录 critic loss 与 DMD grad norm，按生成长度分段评估</td></tr>
+    <tr><td>cache 开始淘汰时突然闪烁</td><td>第一 image latent 消失，训练未见过；RoPE/淘汰索引错误</td><td>在淘汰前后逐层检查 global/local end、首帧可见性和 K 的 RoPE 起点；对同随机种子比较 local training 开/关</td></tr>
+    <tr><td>第二块起内容不连续</td><td>把 noisy denoise KV 当 clean history；cache 未重置；cross-attn 条件串批次</td><td>检查每块末尾 t=0 forward、global index、每条序列 cache 初始化；更换 prompt 后确认 crossattn is_init 复位</td></tr>
+    <tr><td>DMD loss 看似下降但画面不动或 NaN</td><td>把标量 MSE 当真实 KL；target 未 detach；normalizer 近零；score 差异常</td><td>直接测 ∂L/∂x̂ 是否等于 normalized fake−real；分别记录 fake、real、分母；验证 NaN 被 nan_to_num 隐藏而非根因消失</td></tr>
+    <tr><td>长序列训练显存爆炸</td><td>误让所有块/所有 denoise 建图；把 KV 更新包进 autograd</td><td>逐块打印 requires_grad 与图引用；验证 early gradient window、选中 exit 和 cache no-grad；区分参数/激活/cache</td></tr>
+    <tr><td>超出训练时长后仍退化</td><td>截断梯度与有限训练上下文，模型没学到任意长状态修复</td><td>按 5、10、20 秒等长度分段测一致性和语义，不只报告训练长度内 VBench</td></tr>
+  </tbody></table></div>
+  <p>论文 §5 明确承认：显著超过训练上下文时仍有质量下降，梯度截断可能限制长程依赖。故 rolling KV 的“可无限运行”只描述计算状态能继续延伸，不是质量永不衰减的保证。Appendix C 还指出 frame-wise 比 chunk-wise 动态程度更高，但背景一致性、运动平滑与时间闪烁更差，这是吞吐/延迟/时序质量之间的具体权衡。</p>
+</section>
+
+<section class="doc-block" id="tests">
+  <h2>12. 可执行单元测试与复现清单：不运行大模型也能验证不变量</h2>
+  <p>下面的教学实现只使用 NumPy，验证本文推导中的纯数学和控制流，不导入官方仓库、不需要 GPU、不加载任何权重。它不是 Self Forcing 官方实现，也不验证 Wan 输出质量。可把它保存到独立脚本后运行；本文实际以等价隔离 Python 测试验证了其中的数值断言。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码 · NumPy 数学/索引单元测试</span><pre><code>import numpy as np
+
+# Flow Matching：x_t=(1-sigma)x0+sigma*eps, v=eps-x0。
+def add_noise(x0, eps, sigma):
+    return (1.0-sigma)*x0 + sigma*eps
+
+def flow_to_x0(xt, flow, sigma):
+    return xt - sigma*flow
+
+def dmd_loss_and_grad(x, fake, real):
+    # 对每条样本归一化；这里只演示一维单样本，显式保护数值例子。
+    normalizer = np.mean(np.abs(x-real))
+    g = (fake-real) / normalizer
+    target = x-g                    # 教学中等价于 stop-gradient[target]
+    loss = 0.5*np.mean((x-target)**2)
+    return loss, g, target          # autograd 对 x 的导数应等于 g
+
+def roll_tokens(cache, new, capacity, sink=0):
+    assert len(new) &lt;= capacity-sink
+    assert sink == 0  # 本测试只覆盖默认无 sink 的淘汰。
+    room = capacity-len(cache)
+    evict = max(0, len(new)-room)   # 新块可能一次淘汰多个 token
+    return (cache[evict:]+list(new))[-capacity:]
+
+# 具体数值：x0=2, eps=1, sigma=.25 =&gt; xt=1.75, true flow=-1。
+x0=np.array([2.0]); eps=np.array([1.0]); xt=add_noise(x0,eps,.25)
+assert np.allclose(xt,1.75)
+assert np.allclose(flow_to_x0(xt,eps-x0,.25),x0)
+# DMD：x=2, fake=1.2, real=1.0 =&gt; g=.2, target=1.8。
+loss,g,target=dmd_loss_and_grad(x0,np.array([1.2]),np.array([1.0]))
+assert np.allclose([loss,g[0],target[0]],[.02,.2,1.8])
+_,g0,t0=dmd_loss_and_grad(x0,x0,x0)
+assert np.allclose(g0,0) and np.allclose(t0,x0)
+# 4680-token 块进入 32760-token cache：第 8 块到来时淘汰首块。
+cache=list(range(7*4680))
+cache=roll_tokens(cache,list(range(7*4680,8*4680)),32760)
+assert len(cache)==32760 and cache[0]==4680 and cache[-1]==8*4680-1
+# Wan 尺寸与 timestep warp 的独立算术。
+assert (60//2)*(104//2)==1560 and 21*1560==32760
+assert 1+4*(21-1)==81
+warped=[1000*(5*t/1000)/(1+4*t/1000) for t in [1000,750,500,250]]
+assert np.allclose(warped,[1000,937.5,833.3333333333,625])
+# 退出下标 e 对应 e+1 次 denoise，再加 1 次 clean cache forward。
+assert [e+2 for e in range(4)]==[2,3,4,5]
+assert np.mean([e+2 for e in range(4)])==3.5
+print("PASS: flow, DMD, rolling cache, shape and schedule invariants")</code></pre></div>
+  <p>DMD 单元测试还可以用 PyTorch 自动微分替代手算：令 x.requires_grad=True，对 <code>0.5*mse_loss(x,(x-g).detach())</code> 反向，断言 <code>x.grad==g</code>。官方 <code>nan_to_num</code> 的语义也应单独测：NaN 变 0、正负无穷变有限极值；不能把“loss 没 NaN”当作 score 计算正常。对于带 mask 的官方 loss，应分别测 mask 全 False 时 reduction 的 NaN 行为，以及只选首块/尾块时梯度是否按预期归零。</p>
+  <h3>12.1 需要 PyTorch/分布式环境的进一步测试</h3>
+  <ul class="checklist">
+    <li><strong>per-block exit：</strong>mock <code>generate_and_sync_list</code> 返回 [0,3,1]，same_step=False 时记录每块 denoise 次数应为 1、4、2；same_step=True 时应全部使用索引 0；last_step_only=True 时应全为 4。两个 rank 读取的索引必须一致。</li>
+    <li><strong>梯度窗口：</strong>构造 42 帧、3 帧/块，记录各块选中调用的 <code>torch.is_grad_enabled()</code>；起点 0…18 应为 False，21…39 应为 True。再测 21 帧最短序列和 independent_first_frame 的 mask 差异。</li>
+    <li><strong>最后 21 帧：</strong>mock VAE decode/encode，42 帧输入应调用 decode 的 <code>[:, :-20]</code>，最终拼接形状必须为 1+20=21；检查重新编码用的是解码视频最后一帧，不是原 latent 第 21 帧。</li>
+    <li><strong>cache 代数：</strong>对每层 K/V，验证写入当前块前后的 global_end、local_end；满 cache 加 4680 token 后旧首块消失、幸存 token 顺序不变；sink&gt;0 时 sink 区不变；同一 denoise block 的重复 forward 应覆写而非错误追加。</li>
+    <li><strong>RoPE：</strong>固定当前 K，比较整块计算与滚动后分块计算的 RoPE 值；全局 start_frame 相同则数值一致。把 local index 错当 start 时应能被测试捕获。</li>
+    <li><strong>梯度边界：</strong>对后续块 loss 反向，历史 cache 不应持有 grad_fn；real score/text/VAE 参数 grad 为 None；critic step 不更新 generator，generator step 不因 fake 查询更新 critic。</li>
+    <li><strong>shape/条件：</strong>3 帧块 patchify 后为 [B,4680,1536]，Q/K/V 为 [B,4680,12,128]；crossattn 文本 K/V 为 [B,512,12,128]；更换 prompt/序列后 is_init 重置，防止旧文本泄漏。</li>
+    <li><strong>恢复与更新：</strong>step=0、4、5 检查 generator 更新频率，critic 每步更新；EMA 在 200 步建立，decay=.99；FSDP checkpoint 同时恢复 generator/critic/EMA 后再做一次小步等价比较。</li>
+  </ul>
+  <h3>12.2 真正复现时的最小验收顺序</h3>
+  <ol>
+    <li>先固定论文版本、代码提交、依赖、GPU、CUDA/FlashAttention 和权重哈希；不要混用最新仓库行为解释 v2。</li>
+    <li>只跑 wrapper/scheduler 小单元：最近邻 timestep、x0↔flow 往返、mask、cache 淘汰，不急着启动完整训练。</li>
+    <li>用 ODE 初始化 checkpoint 做固定 prompt、固定 seed 的短推理，检查 21 latent→81 RGB 的帧数与布局。</li>
+    <li>逐步打开长视频、local attention、streaming VAE，分别记录首块延迟、稳态吞吐和淘汰边界伪影。</li>
+    <li>最后启动 DMD 后训练，核对 real/fake 模型规模、学习率、5:1 更新比、EMA 和实际生成长度；GAN 走独立 trainer 与视频数据路径，不复用 DMD 的 data-free 描述。</li>
+  </ol>
+  <div class="doc-note"><p>官方 README 声明测试过至少 24 GB 显存的 RTX 4090/A100/H100、Linux 和 64 GB RAM；论文训练使用 80 GB GPU，DMD 主实验 64 H100。推理“能运行”和论文训练“能复现”是两个资源级别，不能把 quick start 的 24 GB 要求当成训练配置保证。</p></div>
+</section>
+
+<section class="doc-block" id="sources">
+  <h2>13. 来源、版本差异与最终判断</h2>
+  <p>Self Forcing 的贡献可以浓缩为一个闭环：<strong>用当前生成器按推理协议产生历史，让后续块在这些自有错误上继续生成，再对生成视频整体施加分布级纠错。</strong>少步条件扩散让 rollout 不至于过长，随机退出和 cache/窗口截断让反传成本受控，滚动 KV 与局部窗口训练让有限内存的长时外推具备一致的条件语义。它不是单纯采样器加速，也不是“模型输出代替 ground truth 后再做逐帧 MSE”。</p>
+  <p>同时，源码级阅读给出比概念图更谨慎的结论：固定提交允许 per-block exit，公开默认通过 same_step 共享退出；有 last_step_only 开关；超过 21 latent 帧时会重构成 image latent + 最后 20 帧，并用 early gradient window 与首块 mask 限制监督；每次 clean cache 更新都多一次 forward。推理 CLI 最终整段解码，真正逐块推送在 demo.py。只有逐项写清这些差异，才能既理解论文，又不把论文伪代码误当作当前工程的逐行规范。</p>
+  <ul class="doc-sources source-links">
+    <li><a href="https://arxiv.org/abs/2506.08009v2" target="_blank" rel="noopener">Huang et al., Self Forcing: Bridging the Train-Test Gap in Autoregressive Video Diffusion, arXiv:2506.08009v2</a>：§3.1–3.4 的式 (1)–(3) 思路、Algorithm 1/2、视频级 DMD/SiD/GAN 与 rolling KV；§4 的 Table 1/2、效率和消融；§5 的限制；附录 A 的噪声移位、DMD/SiD/GAN 公式、超参与数据，附录 B 的 local attention，附录 C/E 的评价协议。</li>
+    <li><a href="https://github.com/guandeh17/Self-Forcing/tree/33593df3e81fa3ec10239271dd2c100facac6de1" target="_blank" rel="noopener">作者官方 Self-Forcing 仓库，固定提交 33593df3e81fa3ec10239271dd2c100facac6de1</a>：本地 <code>git rev-parse HEAD</code> 已核对该提交，工作树在核读时无改动。正文行号链接均指向此固定提交。</li>
+    <li>核心官方文件：<a href="https://github.com/guandeh17/Self-Forcing/blob/33593df3e81fa3ec10239271dd2c100facac6de1/pipeline/self_forcing_training.py" target="_blank" rel="noopener">pipeline/self_forcing_training.py</a>、<a href="https://github.com/guandeh17/Self-Forcing/blob/33593df3e81fa3ec10239271dd2c100facac6de1/pipeline/causal_inference.py" target="_blank" rel="noopener">pipeline/causal_inference.py</a>、<a href="https://github.com/guandeh17/Self-Forcing/blob/33593df3e81fa3ec10239271dd2c100facac6de1/model/base.py" target="_blank" rel="noopener">model/base.py</a>、<a href="https://github.com/guandeh17/Self-Forcing/blob/33593df3e81fa3ec10239271dd2c100facac6de1/model/dmd.py" target="_blank" rel="noopener">model/dmd.py</a>、<a href="https://github.com/guandeh17/Self-Forcing/blob/33593df3e81fa3ec10239271dd2c100facac6de1/model/sid.py" target="_blank" rel="noopener">model/sid.py</a>、<a href="https://github.com/guandeh17/Self-Forcing/blob/33593df3e81fa3ec10239271dd2c100facac6de1/model/gan.py" target="_blank" rel="noopener">model/gan.py</a>、<a href="https://github.com/guandeh17/Self-Forcing/blob/33593df3e81fa3ec10239271dd2c100facac6de1/trainer/distillation.py" target="_blank" rel="noopener">trainer/distillation.py</a>、<a href="https://github.com/guandeh17/Self-Forcing/blob/33593df3e81fa3ec10239271dd2c100facac6de1/wan/modules/causal_model.py" target="_blank" rel="noopener">wan/modules/causal_model.py</a> 与 <a href="https://github.com/guandeh17/Self-Forcing/blob/33593df3e81fa3ec10239271dd2c100facac6de1/utils/wan_wrapper.py" target="_blank" rel="noopener">utils/wan_wrapper.py</a>。</li>
+    <li><a href="https://github.com/guandeh17/Self-Forcing/blob/33593df3e81fa3ec10239271dd2c100facac6de1/README.md" target="_blank" rel="noopener">官方 README</a>：quick start、24 GB 推理环境声明、600 iterations/64 H100 说明、torch.compile/TAEHV/FP8 可选优化及 DMD/SiD 无视频数据边界。README 的项目描述还提到单张 RTX 4090 实时 demo；这与论文 Table 1 的单 H100 测速协议不同，不应混为同一组数字。</li>
+  </ul>
+  <p><strong>未覆盖的证据：</strong>本文未下载模型卡所列各 checkpoint 的实际张量配置，未执行官方脚本，未做浏览器外的基础模型输出比较，未复测 VBench、用户研究、吞吐或延迟。所有教学测试只验证公式、索引和形状不变量；对论文质量的描述均保持“作者报告”口径。</p>
+</section>
+</main>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const nav = document.querySelector('.toc-rail');
+  const targets = [...document.querySelectorAll('section[id]')].filter(
+    section => !section.classList.contains('no-toc') && section.querySelector(':scope > h2')
+  );
+  const title = document.createElement('div');
+  title.className = 'toc-title';
+  title.textContent = document.body.dataset.toc || '本文目录';
+  const links = targets.map(target => {
+    const a = document.createElement('a');
+    a.href = '#' + target.id;
+    a.dataset.target = target.id;
+    a.textContent = target.querySelector(':scope > h2').textContent.trim();
+    a.title = a.textContent;
+    a.setAttribute('aria-label', a.textContent);
+    return a;
+  });
+  if (nav) nav.replaceChildren(title, ...links);
+  const setActive = id => links.forEach(a => a.classList.toggle('active', a.dataset.target === id));
+  if (targets[0]) setActive(targets[0].id);
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries.filter(e => e.isIntersecting).sort(
+        (a,b) => Math.abs(a.boundingClientRect.top)-Math.abs(b.boundingClientRect.top))[0];
+      if (visible) setActive(visible.target.id);
+    }, {rootMargin:'-12% 0px -68% 0px',threshold:.01});
+    targets.forEach(t => observer.observe(t));
+  }
+  const fallback = text => {
+    const area = document.createElement('textarea');
+    area.value = text; area.style.position='fixed'; area.style.opacity='0';
+    document.body.appendChild(area); area.select(); document.execCommand('copy'); area.remove();
+  };
+  document.querySelectorAll('.code-block').forEach(block => {
+    const code = block.querySelector('pre code'); if (!code) return;
+    const button = document.createElement('button');
+    button.type='button'; button.className='copy-code'; button.textContent='复制';
+    block.appendChild(button);
+    button.addEventListener('click', async () => {
+      try {
+        if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(code.innerText);
+        else fallback(code.innerText);
+        button.textContent='已复制';
+      } catch (_) {
+        try { fallback(code.innerText); button.textContent='已复制'; }
+        catch (_) { button.textContent='复制失败'; }
+      }
+      setTimeout(() => button.textContent='复制',1600);
+    });
+  });
+});
+</script>
+</body></html>

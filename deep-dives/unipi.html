@@ -1,0 +1,1220 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="UniPi：把规划写成文本条件视频生成，再从画面恢复动作：原理、详细结构、训练推理与代码精读。">
+<title>UniPi：把规划写成文本条件视频生成，再从画面恢复动作｜深度精读</title><style>
+:root {
+  --page: #ffffff;
+  --ink: #2f302d;
+  --muted: #6b7280;
+  --faint: #9aa1ad;
+  --line: #e6e8ec;
+  --line-strong: #d4d8df;
+  --soft: #f7f8fa;
+  --soft-2: #f1f4f7;
+  --accent: #2563eb;
+  --teal: #0f766e;
+  --rose: #b83f58;
+  --gold: #b7791f;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--page);
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.72;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+.doc-page {
+  width: calc(100% - 284px);
+  max-width: none;
+  margin: 0 0 0 284px;
+  padding: 56px 56px 80px;
+}
+
+.doc-title {
+  margin-bottom: 32px;
+}
+
+.doc-title h1 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 36px;
+  line-height: 1.18;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+
+.doc-subtitle {
+  margin: 18px 0 0;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1.7;
+}
+
+.doc-block {
+  margin: 36px 0;
+  scroll-margin-top: 28px;
+}
+
+.doc-block h2,
+.doc-chart h2,
+.doc-table h2,
+.doc-diagram h2 {
+  margin: 0 0 12px;
+  color: var(--ink);
+  font-size: 23px;
+  line-height: 1.35;
+  font-weight: 620;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+
+.doc-block p,
+.doc-chart p,
+.doc-table p,
+.doc-diagram p {
+  margin: 10px 0 16px;
+  color: #4b5059;
+  text-wrap: pretty;
+}
+
+.doc-block ul,
+.doc-block ol {
+  margin: 10px 0 0;
+  padding-left: 24px;
+}
+
+.doc-block li {
+  margin: 8px 0;
+}
+
+.doc-block strong,
+.doc-callout strong,
+.doc-note strong {
+  color: var(--ink);
+  font-weight: 620;
+}
+
+.doc-callout {
+  margin: 28px 0 34px;
+  padding: 16px 18px;
+  border: 1px solid #dfe5e2;
+  border-radius: 16px;
+  background: #f7faf8;
+}
+
+.doc-callout p {
+  margin: 6px 0 0;
+  color: #46534f;
+}
+
+.doc-note {
+  margin: 22px 0;
+  padding: 13px 15px;
+  border-left: 3px solid var(--line-strong);
+  border-radius: 0 16px 16px 0;
+  background: var(--soft);
+  color: #535a66;
+}
+
+.doc-note p {
+  margin: 0;
+}
+
+.doc-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 30px 0 42px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.doc-metric {
+  min-width: 0;
+  padding: 16px 17px;
+}
+
+.doc-metric + .doc-metric {
+  border-left: 1px solid var(--line);
+}
+
+.doc-metric span {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.doc-metric strong {
+  display: block;
+  margin: 6px 0 3px;
+  color: var(--ink);
+  font-size: 23px;
+  line-height: 1.18;
+  font-weight: 640;
+}
+
+.doc-metric small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.doc-chart,
+.doc-table,
+.doc-diagram {
+  margin: 46px 0;
+  scroll-margin-top: 28px;
+}
+
+.chart-frame,
+.table-frame,
+.diagram-frame {
+  position: relative;
+  margin-top: 18px;
+}
+
+.mermaid-frame {
+  width: fit-content;
+  max-width: 100%;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.mermaid {
+  margin: 0;
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+
+.mermaid svg {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+}
+
+.diagram-zoom-trigger {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 1px 2px rgba(32, 33, 36, 0.04);
+  opacity: 0;
+  transition: opacity 140ms ease, color 140ms ease, background 140ms ease;
+}
+
+.lucide-icon {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  pointer-events: none;
+}
+
+.mermaid-frame:hover .diagram-zoom-trigger,
+.mermaid-frame:focus-within .diagram-zoom-trigger {
+  opacity: 1;
+}
+
+.diagram-zoom-trigger:hover,
+.diagram-zoom-trigger:focus-visible {
+  background: #fff;
+  color: var(--ink);
+  outline: none;
+}
+
+.diagram-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: none;
+  padding: 34px;
+  background: rgba(25, 28, 34, 0.62);
+}
+
+.diagram-lightbox.open {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.diagram-lightbox-panel {
+  position: relative;
+  width: min(1120px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 22px 60px rgba(15, 23, 42, 0.28);
+  padding: 28px;
+}
+
+.diagram-lightbox-content {
+  min-width: 880px;
+  padding-top: 6px;
+}
+
+.diagram-lightbox-content svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.diagram-lightbox-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+}
+
+.diagram-lightbox-close:hover,
+.diagram-lightbox-close:focus-visible {
+  background: var(--soft);
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-menu {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.chart-frame:hover .chart-menu,
+.chart-frame:focus-within .chart-menu {
+  opacity: 1;
+}
+
+.chart-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 1px 2px rgba(32, 33, 36, 0.04);
+}
+
+.chart-menu-trigger span {
+  display: block;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.chart-menu-trigger:hover,
+.chart-menu-trigger:focus-visible {
+  background: #fff;
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-menu-popover {
+  display: none;
+  position: absolute;
+  right: 0;
+  top: 34px;
+  width: 156px;
+  padding: 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 8px 18px rgba(32, 33, 36, 0.12);
+}
+
+.chart-menu:hover .chart-menu-popover,
+.chart-menu:focus-within .chart-menu-popover {
+  display: block;
+}
+
+.chart-menu-popover button {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+
+.chart-menu-popover button.active,
+.chart-menu-popover button:hover,
+.chart-menu-popover button:focus-visible {
+  background: var(--soft-2);
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-canvas {
+  width: 100%;
+  height: 390px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.figure-caption {
+  margin-top: 9px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.48;
+}
+
+.figure-caption strong {
+  display: block;
+  color: #343941;
+  font-weight: 620;
+}
+
+.figure-caption span {
+  display: block;
+  margin-top: 2px;
+}
+
+.table-scroll {
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.doc-data-table {
+  width: auto;
+  min-width: 0;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.doc-data-table th,
+.doc-data-table td {
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.doc-data-table th {
+  background: var(--soft);
+  color: #566173;
+  font-weight: 620;
+}
+
+.doc-data-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.doc-data-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.diagram-flow {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto 1fr;
+  gap: 10px;
+  align-items: stretch;
+  min-width: 640px;
+}
+
+.diagram-node {
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.diagram-node strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--ink);
+  font-weight: 620;
+}
+
+.diagram-node span {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.diagram-arrow {
+  display: flex;
+  align-items: center;
+  color: var(--faint);
+  font-size: 22px;
+}
+
+.doc-sources {
+  margin-top: 48px;
+  padding-top: 4px;
+}
+
+.source-links {
+  margin: 16px 0 0;
+  padding-left: 22px;
+  color: #535a66;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.source-links li {
+  margin: 7px 0;
+}
+
+.toc-rail {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 10;
+  width: 284px;
+  padding: 28px 18px 40px;
+  overflow-y: auto;
+  border-right: 1px solid #e3e4ec;
+  background: #ffffff;
+}
+
+.toc-title {
+  padding: 0 10px 14px;
+  color: #4636c4;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: .5px;
+}
+
+.toc-rail a {
+  display: block;
+  margin: 1px 0;
+  padding: 5px 10px;
+  border-left: 3px solid transparent;
+  border-radius: 7px;
+  color: #5a6070;
+  font-size: 13.5px;
+  line-height: 1.45;
+  text-decoration: none;
+  transition: all .15s ease;
+}
+
+.toc-rail a:hover {
+  background: #eeecfc;
+  color: #5845e6;
+  text-decoration: none;
+}
+
+.toc-rail a.active {
+  border-left-color: #5845e6;
+  background: #eeecfc;
+  color: #4636c4;
+  font-weight: 600;
+}
+
+@media (max-width: 1180px) {
+  .toc-rail {
+    display: none;
+  }
+
+  .doc-page {
+    width: 100%;
+    margin-left: 0;
+    padding: 40px 22px 60px;
+  }
+}
+
+@media (max-width: 820px) {
+  .doc-page {
+    width: 100%;
+    padding-top: 44px;
+  }
+
+  .doc-title h1 {
+    font-size: 30px;
+  }
+
+  .doc-subtitle {
+    font-size: 16px;
+  }
+
+  .doc-metrics {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .doc-metric:nth-child(odd) {
+    border-left: 0;
+  }
+
+  .doc-metric:nth-child(n + 3) {
+    border-top: 1px solid var(--line);
+  }
+
+  .chart-canvas {
+    height: 360px;
+  }
+
+  .diagram-lightbox {
+    padding: 18px;
+  }
+
+  .diagram-lightbox-panel {
+    width: calc(100vw - 24px);
+    max-height: calc(100vh - 24px);
+    padding: 22px;
+  }
+
+  .diagram-lightbox-content {
+    min-width: 760px;
+  }
+}
+
+@media (max-width: 560px) {
+  .doc-page {
+    width: 100%;
+  }
+
+  .doc-title h1 {
+    font-size: 27px;
+  }
+
+  .doc-block h2,
+  .doc-chart h2,
+  .doc-table h2,
+  .doc-diagram h2 {
+    font-size: 21px;
+  }
+
+  .doc-metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .doc-metric,
+  .doc-metric + .doc-metric {
+    border-left: 0;
+  }
+
+  .doc-metric + .doc-metric {
+    border-top: 1px solid var(--line);
+  }
+
+  .chart-canvas {
+    height: 320px;
+  }
+}
+
+
+
+    .doc-page { --code-bg: #151922; }
+    .doc-block h3 { margin: 32px 0 10px; color: var(--ink); font-size: 19px; line-height: 1.45; }
+    .doc-block h4 { margin: 23px 0 8px; color: var(--ink); font-size: 16px; }
+    .doc-block li { color: #4b5059; }
+    .lead { font-size: 17px; line-height: 1.85; }
+    .reading-note { margin-top: 22px; color: var(--muted); font-size: 14px; }
+    .math-scroll { width: fit-content; max-width: 100%; margin: 15px 0 20px; overflow-x: auto; border-left: 3px solid #dce5f3; background: #f8fafc; border-radius: 0 10px 10px 0; }
+    .math { width: max-content; min-width: 0; padding: 13px 16px; color: #27364a; font-family: "Cambria Math", "STIX Two Math", Cambria, serif; font-size: 17px; line-height: 1.75; white-space: nowrap; }
+    .mi { font-family: "Cambria Math", "STIX Two Math", Cambria, serif; white-space: nowrap; }
+    .math small { color: var(--muted); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; white-space: normal; }
+    .code-block { position: relative; width: fit-content; max-width: 100%; margin: 18px 0 24px; overflow: hidden; border: 1px solid #242b38; border-radius: 14px; background: var(--code-bg); }
+    .code-block pre { max-width: 100%; margin: 0; padding: 48px 20px 20px; overflow: auto; color: #e5e7eb; font-size: 13px; line-height: 1.65; tab-size: 4; }
+    .code-block code { font-family: "Cascadia Code", "SFMono-Regular", Consolas, "Liberation Mono", monospace; }
+    .code-label { position: absolute; top: 12px; left: 18px; z-index: 1; max-width: calc(100% - 100px); overflow: hidden; color: #9aa4b2; font-size: 12px; letter-spacing: .025em; text-overflow: ellipsis; white-space: nowrap; }
+    .copy-code { position: absolute; top: 8px; right: 9px; z-index: 2; padding: 4px 9px; border: 1px solid #3a4352; border-radius: 7px; background: #202633; color: #cbd5e1; font: inherit; font-size: 12px; cursor: pointer; }
+    .copy-code:hover, .copy-code:focus-visible { background: #2a3343; color: #fff; outline: none; }
+    .algorithm { width: fit-content; max-width: 100%; margin: 18px 0; padding: 16px 18px; border: 1px solid var(--line); border-radius: 14px; background: #fbfcfd; }
+    .algorithm ol { margin: 8px 0 0; padding-left: 22px; }
+    .algorithm li { margin: 7px 0; color: #4b5059; }
+    .doc-data-table code, .doc-block p code, .doc-block li code, .doc-note code, .doc-callout code, .doc-sources code { padding: 2px 5px; border-radius: 5px; background: #f1f4f7; color: #334155; font-family: "Cascadia Code", Consolas, monospace; font-size: .88em; overflow-wrap: anywhere; }
+    .code-block code { padding: 0; background: transparent; color: inherit; }
+    .file-ref { display: inline-block; margin: -8px 0 20px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+    .file-ref a { color: #526d8c; }
+    .checklist { list-style: none; padding-left: 0 !important; }
+    .checklist li { position: relative; padding-left: 25px; }
+    .checklist li::before { content: "✓"; position: absolute; left: 0; color: var(--teal); font-weight: 700; }
+    .doc-sources li { margin: 10px 0; overflow-wrap: anywhere; }
+    .source-scope { color: var(--muted); font-size: 14px; }
+    .equation-number { float: right; color: var(--faint); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+    .no-toc { scroll-margin-top: 28px; }
+    .tree { white-space: pre; }
+    @media (max-width: 560px) {
+      .doc-block h3 { font-size: 17px; }
+      .math { font-size: 15px; padding: 12px 13px; }
+      .code-block pre { font-size: 12px; padding-left: 15px; padding-right: 15px; }
+      .lead { font-size: 16px; }
+    }
+    @media print {
+      .copy-code, .toc-rail { display: none !important; }
+      .code-block { break-inside: avoid; }
+      .math-scroll { overflow: visible; }
+    }
+
+.doc-page{max-width:1520px}.doc-block h3{margin:30px 0 10px;color:var(--ink);font-size:19px;line-height:1.45}.lead{font-size:17px;line-height:1.85}.reading-note{margin-top:20px;color:var(--muted);font-size:14px;overflow-wrap:anywhere}.paper-nav,.paper-meta{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px;font-size:13px}.paper-nav a,.paper-meta a,.paper-meta span{padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:#526071}.paper-meta a{color:var(--accent)}.math-scroll{width:fit-content;max-width:100%;margin:15px 0 20px;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;border-radius:0 10px 10px 0}.math{width:max-content;padding:13px 16px;color:#27364a;font-family:"Cambria Math","STIX Two Math",Cambria,serif;font-size:17px;line-height:1.75;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0 24px;overflow:hidden;border:1px solid #242b38;border-radius:14px;background:#151922}.code-block pre{max-width:100%;max-height:680px;margin:0;padding:48px 20px 20px;overflow:auto;color:#e5e7eb;font-size:13px;line-height:1.65;tab-size:4}.code-block code{font-family:"Cascadia Code",Consolas,monospace}.code-label{position:absolute;top:12px;left:18px;max-width:calc(100% - 100px);overflow:hidden;color:#9aa4b2;font-size:12px;text-overflow:ellipsis;white-space:nowrap}.copy-code{position:absolute;top:8px;right:9px;padding:4px 9px;border:1px solid #3a4352;border-radius:7px;background:#202633;color:#cbd5e1;font:inherit;font-size:12px;cursor:pointer}.doc-warning{margin:22px 0;padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;color:#5b4b2f}.table-frame,.table-scroll{width:100%;max-width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:#fff}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.45}.doc-data-table th,.doc-data-table td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.doc-data-table th{background:var(--soft);color:#566173}.diagram-frame{padding:18px}.figure-svg{display:block;width:100%;height:auto;min-width:620px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}.svg-title{fill:#2f302d;font-size:16px;font-weight:600}.svg-small{fill:#5c6470;font-size:12px}.figure-caption{margin-top:9px;color:var(--muted);font-size:14px}.figure-caption strong,.figure-caption span{display:block}.file-ref{display:inline-block;margin:-8px 0 20px;color:#526d8c;font-size:13px;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0!important}.checklist li{position:relative;padding-left:25px;margin:8px 0}.checklist li::before{content:"✓";position:absolute;left:0;color:#0f766e}.doc-sources li{margin:10px 0;overflow-wrap:anywhere}.toc-rail{padding:28px 16px 36px;scrollbar-width:thin;scrollbar-color:#d5d9e1 transparent}.toc-title{padding:0 12px 16px;margin-bottom:8px;border-bottom:1px solid var(--line);font-size:14px;line-height:1.45}.toc-rail a{display:block;padding:8px 11px 8px 15px;border-left:2px solid transparent;border-radius:0 7px 7px 0;font-size:12.5px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:1180px){.doc-page{width:100%;margin-left:0;padding:40px 22px 60px}.toc-rail{display:none}}
+@media print{.toc-rail,.copy-code{display:none!important}.doc-page{width:100%;margin:0;padding:24px;max-width:none}.code-block,.table-frame,.diagram-frame{break-inside:avoid}}
+</style></head>
+<body data-toc="本文目录"><nav class="toc-rail" aria-label="文档目录"></nav>
+<main class="doc-page"><header class="doc-title" id="top">
+  <h1>UniPi 深度精读：把通用策略写成文本条件视频，再从画面恢复动作</h1>
+  <p class="doc-subtitle">从 UPDP 的问题重构、视频扩散与 classifier-free guidance，到首帧条件、逐帧观察重复、时序层级、逆动力学和开环控制；同时核对十亿参数网络、TPU 训练协议、全部关键实验数字及其证据边界。</p>
+  <div class="paper-meta"><span>arXiv:2302.00111v3 · 2023-11-20</span><span>Yilun Du、Mengjiao Yang 等</span><span>NeurIPS 2023 Spotlight（项目页标注）</span><span>论文精读 · 非官方代码复现</span></div>
+  <div class="paper-nav"><a href="https://arxiv.org/abs/2302.00111v3" target="_blank" rel="noopener">正确论文 v3 ↗</a><a href="https://universal-policy.github.io/unipi/" target="_blank" rel="noopener">官方项目页 ↗</a><a href="https://github.com/universal-policy/unipi" target="_blank" rel="noopener">官方网页仓库 ↗</a></div>
+  <p class="reading-note"><strong>版本纠正与证据声明：</strong>UniPi 对应 <em>Learning Universal Policies via Text-Guided Video Generation</em>，正确编号是 <strong>arXiv:2302.00111</strong>，本文逐节阅读 v3 正文、附录 A/B 与 Limitations。旧站曾错链的 <strong>2304.08650</strong> 实际是 <em>UAV-based Maritime Communications: Relaying to Enhance the Link Quality</em>，与 UniPi 无关；本文只修正此文内的引用，未修改任何索引。官方 <code>universal-policy/unipi</code> 仓库经文件树核对包含网页、样式和演示媒体，不是训练源码。项目页明确说多数论文实验在 Google 运行、原实验源码不能发布，并推荐关联的 AVDC 代码库；后者服务于另一篇 AVDC 论文，不能冒充本论文的原始官方实现。下文所有代码均为<strong>教学实现或论文算法伪代码</strong>。本文未运行 UniPi、AVDC、扩散训练、机器人仿真或真实机器人。</p>
+</header>
+
+<div class="doc-callout"><strong>先抓住一条主线</strong><p>UniPi 不是让一个文本到视频模型直接输出机器人关节命令，而是把系统拆成“目标导向的视频计划”与“环境相关的动作翻译”两部分：先学习 ρ(τ|x<sub>0</sub>,c)，再学习由图像到控制的逆动力学。通用性主要来自前一部分共享文本、视觉与视频先验；可执行性仍取决于后一部分和真实控制器。视频好看、计划正确、动作可执行、任务最终成功，是四个必须分别验证的层级。</p></div>
+
+<section class="doc-block" id="problem">
+  <h2>1. 问题与直觉：为什么把“会行动”改写成“会规划未来画面”</h2>
+  <p class="lead">想象要求机械臂“把红色方块放到青色方块右侧”。若场景里只有白色方块，系统必须先取白块、放进红色染色碗，再取出并放到满足空间关系的位置。传统行为克隆直接从当前状态和文本回归下一步关节控制；UniPi 则先生成这段过程的未来图像序列，再由逆动力学模型逐段恢复动作。前者学习“状态到动作”的局部映射，后者先构造一条可读的未来轨迹。</p>
+  <p>可以用“分镜脚本加现场翻译”理解：视频规划器像分镜脚本，说明物体和机械臂接下来应如何变化；逆动力学历像熟悉某台机器人的现场翻译，把相邻分镜变成这台机器的控制信号。这个类比有帮助，但有两处会失效。第一，扩散模型生成分镜时并没有物理引擎保证，可能画出穿透、瞬移或不可达姿态；第二，翻译不是查表，遮挡、相机变化和未建模接触都会使同一画面变化对应多个动作。</p>
+  <h3>1.1 输入、输出与真正的新增点</h3>
+  <ul>
+    <li><strong>规划输入：</strong>当前观察图像 x<sub>0</sub> 与文本任务描述 c；文本由预训练 T5 特征编码，图像作为显式视觉条件。</li>
+    <li><strong>规划输出：</strong>未来 H 帧 τ=[x<sub>1</sub>,…,x<sub>H</sub>] 的一个样本，而不是奖励值、Q 值或唯一最优动作。不同的采样噪声可以给出不同的合理计划。</li>
+    <li><strong>执行输出：</strong>环境特定的 H 个控制。在两项仿真机械臂实验中，每个控制为 6 个关节值加 1 个接触分量，共 7 维。</li>
+    <li><strong>论文新增抽象：</strong>Unified Predictive Decision Process（UPDP），用图像观察和文本任务替代统一状态与显式奖励接口，并将视频规划与延迟到执行阶段的动作选择分离。</li>
+  </ul>
+  <p>这一表示允许仿真、真实机械臂和互联网视频都表现为图像序列，因而有机会复用视觉语言预训练知识。但“图像接口统一”不等于“动作接口统一”，也不等于“任意相机下状态已统一”。不同执行器仍需各自逆动力学；观察视角、帧率、归一化和动作标注依旧构成数据合同。</p>
+  <div class="doc-note"><p><strong>不是端到端奖励优化。</strong>虽然不需要为每项任务手写数值奖励，UniPi 仍依赖带文本的视频或演示，以及用于动作适配的带动作数据。它主要是一种离线模仿与生成式规划方法，而非从文本自动推出可证明最优回报的强化学习算法。</p></div>
+</section>
+
+<section class="doc-block" id="updp">
+  <h2>2. UPDP 推导：从 MDP 三元交互到“视频计划—动作对齐”</h2>
+  <h3>2.1 从奖励最大化中抽出目标与计划</h3>
+  <p>标准 MDP 通常写成 ⟨𝒮,𝒜,T,r,γ⟩：状态 s∈𝒮，动作 a∈𝒜，环境动力学 T(s′|s,a)，奖励 r(s,a)，折扣 γ。策略学习常优化 J(π)=E<sub>π,T</sub>[Σ<sub>t</sub>γ<sup>t</sup>r<sub>t</sub>]。跨环境迁移时，𝒮、𝒜、T 都可能不同，而“把某物放在某物旁边”这样的目标还要另行转写为奖励。</p>
+  <p>UniPi 的重构不是把 Bellman 方程换一个符号，而是改变可直接学习的数据对象：用图像空间 𝒳 充当共享观察接口，用文本空间 𝒞 指定任务，用条件视频分布 ρ 直接给出“完成任务的轨迹应长什么样”，再让 π 对整条计划选择动作。论文定义：</p>
+  <div class="math-scroll"><div class="math">𝒢 = ⟨𝒳, 𝒞, H, ρ⟩，　ρ(·|x<sub>0</sub>,c): 𝒳×𝒞 → Δ(𝒳<sup>H</sup>) <span class="equation-number">(1)</span></div></div>
+  <div class="math-scroll"><div class="math">π(·|x<sub>0:H</sub>,c): 𝒳<sup>H+1</sup>×𝒞 → Δ(𝒜<sup>H</sup>) <span class="equation-number">(2)</span></div></div>
+  <p>其中 Δ(·) 表示概率分布集合，H∈ℕ 是有限规划长度。τ=x<sub>1:H</sub> 含 H 个未来观察；把已知 x<sub>0</sub> 接上后共有 H+1 帧。理想情况下，π 给出的 H 个动作应实现所给图像轨迹。它保留了 c 的形式输入，但附录 A.2 描述的实际小型逆动力学只明确了图像到 7 维控制的路径，并未公开一个额外的文本融合分支，因此不能擅自给实现补上文本注意力。</p>
+  <h3>2.2 离线学习怎样拆成两个条件分布</h3>
+  <p>论文假设离线数据为 𝒟={(x<sub>i</sub>,a<sub>i</sub>)<sub>i=0…H−1</sub>,x<sub>H</sub>,c}<sub>j=1…n</sub>。从同一轨迹取帧与文本，可估计 ρ；从帧变化和动作标签，可估计 π。二者可分开训练，所以规划器能够吸收没有动作标签的互联网视频，而逆动力学可使用更小、甚至次优的模拟器数据集。不过，<strong>规划器可用无动作视频，不等于整个控制系统不需要动作标签</strong>。</p>
+  <div class="math-scroll"><div class="math">τ ∼ ρ(·|x<sub>0</sub>,c)，　a<sub>0:H−1</sub> ∼ π(·|[x<sub>0</sub>;τ],c)，　a<sub>0:H−1</sub> → 真实环境执行 <span class="equation-number">(3)</span></div></div>
+  <p>第三步仍是真实动力学，不由式（1）自动约束。计划轨迹与执行轨迹之间存在复合误差：ρ 可能生成不可达画面，π 可能误读画面，控制器也可能无法达到目标关节状态。UPDP 的价值是使前两类问题可以在图像空间中观察与调试，而不是证明误差消失。</p>
+  <h3>2.3 与两种直接动作设计的差异</h3>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>设计</th><th>生成/回归对象</th><th>共享知识的来源</th><th>主要代价</th></tr></thead><tbody>
+    <tr><td>语言条件 Transformer BC / TT</td><td>下一动作或未来动作向量</td><td>文本编码器与训练任务中的控制映射</td><td>接口轻，但动作空间绑定执行器，不直接利用互联网视频</td></tr>
+    <tr><td>动作空间扩散（论文 Diffuser 基线）</td><td>未来关节控制序列</td><td>离线状态动作分布</td><td>可表达多模态动作，但不能直接复用像素视频先验</td></tr>
+    <tr><td>UniPi 视频扩散</td><td>整段目标导向未来图像</td><td>T5、文本视频/图文预训练与可共享视觉界面</td><td>表示更高维、采样更慢，还需额外逆动力学</td></tr>
+  </tbody></table></div>
+  <p>视频表示的优势不是计算更省，而是把可组合的语言目标和可视行为放到同一生成问题中。与自回归离散控制 token 相比，整段扩散可联合调整未来帧，并自然进行时序粗到细生成；代价是高维像素去噪和较重的网络。论文也明确指出，UPDP 并不限定使用扩散，VAE、能量模型或 GAN 理论上都可实例化 ρ。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码 · UPDP 离线样本与 H 对相邻帧合同（依赖 NumPy）</span><pre><code>import numpy as np
+
+def unpack_episode(frames, actions, text):
+    # frames: [H+1, C, R1, R2]，含已知 x_0；actions: [H, A]
+    if frames.ndim != 4:
+        raise ValueError("frames must be [H+1,C,R1,R2]")
+    horizon = len(actions)
+    if len(frames) != horizon + 1:
+        raise ValueError("H future frames require H actions")
+    x0 = frames[0]
+    tau = frames[1:]                         # 不重新生成已知首帧
+    pairs = np.stack([frames[:-1], frames[1:]], axis=1)
+    return {"x0": x0, "tau": tau, "text": text,
+            "pairs": pairs, "actions": np.asarray(actions)}
+
+frames = np.zeros((11, 3, 48, 64), dtype=np.float32)
+actions = np.zeros((10, 7), dtype=np.float32)
+batch = unpack_episode(frames, actions, "place red right of cyan")
+assert batch["tau"].shape == (10, 3, 48, 64)
+assert batch["pairs"].shape == (10, 2, 3, 48, 64)
+# (x_0,x_1), ..., (x_9,x_10) 恰好对应 10 个控制。</code></pre></div>
+  <p>这段代码只落实索引合同。论文中的“10 帧网络窗口”与 UPDP 中“x<sub>0</sub> 之外还有 H 帧”是不同层次的记号；真实实现若把观察帧计入窗口，动作数会相应变化，复现时必须检查数据采样器，而不能把 F=10 无条件当成 H=10。</p>
+</section>
+
+<section class="doc-block" id="diffusion">
+  <h2>3. 视频扩散与 CFG：条件究竟怎样改变反向生成</h2>
+  <h3>3.1 从干净视频到可加噪的条件训练样本</h3>
+  <p>令 τ 是未来视频，连续噪声时间 k∈[0,1]。论文采用连续时间前向过程 q<sub>k</sub>(τ<sub>k</sub>|τ)=𝒩(α<sub>k</sub>τ,σ<sub>k</sub><sup>2</sup>I)。等价采样式为：</p>
+  <div class="math-scroll"><div class="math">τ<sub>k</sub> = α<sub>k</sub>τ + σ<sub>k</sub>ε，　ε∼𝒩(0,I)，　λ<sub>k</sub>=log(α<sub>k</sub><sup>2</sup>/σ<sub>k</sub><sup>2</sup>) <span class="equation-number">(4)</span></div></div>
+  <p>λ 是 log-SNR；附录给定范围 [−20,20]。由 sigmoid 恒等式可取 α<sub>k</sub><sup>2</sup>=sigmoid(λ<sub>k</sub>)、σ<sub>k</sub><sup>2</sup>=sigmoid(−λ<sub>k</sub>)，因此 α<sub>k</sub><sup>2</sup>+σ<sub>k</sub><sup>2</sup>=1。λ 越大，信号占比越高；反向采样则从接近噪声的一端逐步恢复视频。不要把 k、环境帧下标 h 和采样器离散步号混为一谈。</p>
+  <p>训练时，文本特征 E(c) 与首帧 x<sub>0</sub> 进入条件去噪器 s<sub>θ</sub>(τ<sub>k</sub>,k|c,x<sub>0</sub>)，输出与 τ<sub>k</sub> 同形。若以 score 参数化作教学推导，条件 score 近似 ∇<sub>τk</sub>log ρ<sub>k</sub>(τ<sub>k</sub>|x<sub>0</sub>,c)。由于给定 τ 后高斯加噪不依赖 c 或 x<sub>0</sub>，单样本监督方向为：</p>
+  <div class="math-scroll"><div class="math">∇<sub>τk</sub> log q<sub>k</sub>(τ<sub>k</sub>|τ,c,x<sub>0</sub>) = −(τ<sub>k</sub>−α<sub>k</sub>τ)/σ<sub>k</sub><sup>2</sup> = −ε/σ<sub>k</sub> <span class="equation-number">(5)</span></div></div>
+  <div class="math-scroll"><div class="math">L<sub>score</sub> = E[w(k)‖s<sub>θ</sub>(τ<sub>k</sub>,k|c,x<sub>0</sub>) + ε/σ<sub>k</sub>‖<sup>2</sup>] <span class="equation-number">(6)</span></div></div>
+  <p>式（6）解释“网络怎样借条件改变对干净轨迹的估计”，但 v3 并未写出自己的精确训练 loss、预测参数化或权重 w(k)，所以不能宣称作者一定采用这个 score 形式而非 ε、x<sub>0</sub> 或 v 预测。公开事实是去噪器与反向扩散框架；具体目标必须以未公开的原始训练实现为准。</p>
+  <h3>3.2 首帧条件不是推理时把第一格强行覆盖</h3>
+  <p>一个看似省事的方案，是在每个采样步把视频第一帧固定为观察图，而让其余帧自由去噪。作者报告这种做法表现较差，后续帧会明显偏离原场景。UniPi 改为<strong>训练时</strong>显式给出首帧，并把该观察沿时间维复制，与每个 noisy frame 在通道维拼接：</p>
+  <div class="math-scroll"><div class="math">O = tile(x<sub>0</sub>,F)，　z<sub>k</sub> = concat<sub>channel</sub>(τ<sub>k</sub>,O)，　s<sub>θ</sub>(z<sub>k</sub>,k,E(c)) <span class="equation-number">(7)</span></div></div>
+  <p>因此，每个未来位置、每个反向去噪阶段都能看到同一张干净观察，而不只是采样器外部的一项替换操作。它提供场景布局、颜色和物体身份的强参照，但没有施加物体级恒等约束，不能从数学上保证无瞬移。</p>
+  <h3>3.3 原论文 CFG 系数的准确读法</h3>
+  <div class="math-scroll"><div class="math">ŝ = (1+ω)s(τ<sub>k</sub>,k|c,x<sub>0</sub>) − ωs(τ<sub>k</sub>,k) = s<sub>cond</sub> + ω(s<sub>cond</sub>−s<sub>uncond</sub>) <span class="equation-number">(8)</span></div></div>
+  <p>两个分支必须读取同一个 τ<sub>k</sub> 与 k，再将融合后的 score 交给同一个反向采样器。这里无条件分支同时去掉文本与首帧，所以 ω 调节的是两者整体，而非只调文本。<strong>ω=0 时输出条件分支</strong>；ω=−1 时才退化为无条件分支。若另一种教程写 s<sub>uncond</sub>+g(s<sub>cond</sub>−s<sub>uncond</sub>)，对应 g=1+ω。旧短稿把 cond=2、uncond=1、ω=0.5 算成 1.5 是错的，正确结果为 2.5。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码 · log-SNR 加噪、观察重复与论文 CFG（依赖 NumPy）</span><pre><code>import numpy as np
+
+def logsnr_coefficients(log_snr):
+    log_snr = np.asarray(log_snr, dtype=np.float64)
+    alpha2 = 1.0 / (1.0 + np.exp(-log_snr))
+    sigma2 = 1.0 / (1.0 + np.exp(log_snr))
+    return np.sqrt(alpha2), np.sqrt(sigma2)
+
+def q_sample(clean, noise, log_snr):
+    # clean/noise: [B,F,C,R1,R2]；每个 batch 一个 log-SNR
+    alpha, sigma = logsnr_coefficients(log_snr)
+    shape = (len(clean), 1, 1, 1, 1)
+    return alpha.reshape(shape) * clean + sigma.reshape(shape) * noise
+
+def condition_video(noisy, observation):
+    # observation: [B,C,R1,R2]；沿时间复制、沿通道拼接
+    obs = np.repeat(observation[:, None], noisy.shape[1], axis=1)
+    return np.concatenate([noisy, obs], axis=2)
+
+def unipi_cfg(cond, uncond, omega):
+    return (1.0 + omega) * cond - omega * uncond
+
+video = np.zeros((2, 10, 3, 48, 64), dtype=np.float32)
+obs = np.ones((2, 3, 48, 64), dtype=np.float32)
+noise = np.random.default_rng(0).standard_normal(video.shape)
+noisy = q_sample(video, noise, np.array([0.0, 20.0]))
+conditioned = condition_video(noisy, obs)
+assert conditioned.shape == (2, 10, 6, 48, 64)
+assert np.allclose(unipi_cfg(np.array([2.0]), np.array([1.0]), .5), 2.5)
+assert np.allclose(unipi_cfg(np.array([2.0]), np.array([1.0]), 0), 2.0)
+# 条件/无条件预测必须与 noisy 同形；本例用常量只验证代数。</code></pre></div>
+  <p>实际 CFG 要求训练中偶尔得到无条件分支，常见做法是条件丢弃，但 v3 没报告丢弃概率、默认 ω、采样器步数或条件精调细节。本文不会用常见默认值填空。代码也没有实现 U-Net、T5、数值求解器或视频解码。</p>
+</section>
+
+<section class="doc-block" id="architecture">
+  <h2>4. 网络与数据流：一张图看清条件、层级和动作出口</h2>
+  <div class="table-scroll diagram-frame"><svg class="figure-svg" viewBox="0 0 1180 620" role="img" aria-labelledby="unipi-svg-title unipi-svg-desc"><title id="unipi-svg-title">UniPi 条件视频规划、时序细化与逆动力学控制结构</title><desc id="unipi-svg-desc">当前图像和文本进入稀疏视频扩散；观察在时间轴复制并与每个噪声帧通道拼接。稀疏视频经过时序超分辨率得到密集计划，再由环境特定逆动力学输出七维控制。开环直接执行整段，MPC 每步重新观察与规划。</desc><defs><style>.ub{fill:#fff;stroke:#cbd5e1;stroke-width:1.5}.ublue{fill:#eef4ff;stroke:#527cc0;stroke-width:1.5}.uorange{fill:#fff4e9;stroke:#c87935;stroke-width:1.5}.ugreen{fill:#edf8f3;stroke:#368a70;stroke-width:1.5}.uarrow{stroke:#64748b;stroke-width:2;fill:none}.ut{font-size:16px;fill:#27364a}.uh{font-size:18px;font-weight:600;fill:#27364a}.us{font-size:13px;fill:#526071}</style></defs>
+    <text x="24" y="30" class="uh">A. 条件构造：目标和当前真实场景</text>
+    <rect x="24" y="50" width="255" height="110" rx="12" class="ublue"/><text x="44" y="80" class="uh">文本 c → T5-XXL</text><text x="44" y="106" class="us">4.6B 参数语言编码器</text><text x="44" y="130" class="us">输出预训练语言特征 E(c)</text><text x="44" y="151" class="us">条件嵌入维度 1024</text>
+    <rect x="24" y="188" width="255" height="116" rx="12" class="ublue"/><text x="44" y="218" class="uh">当前观察 x₀</text><text x="44" y="244" class="us">[B,3,R1,R2]</text><text x="44" y="268" class="us">时间复制为 [B,F,3,R1,R2]</text><text x="44" y="290" class="us">不是动作，也不是关节真值</text>
+    <rect x="376" y="76" width="330" height="190" rx="12" class="uorange"/><text x="398" y="108" class="uh">首帧条件 Video U-Net</text><text x="398" y="135" class="ut">ρ(τ|x₀,c)，1.7B 参数</text><text x="398" y="161" class="us">τₖ: [B,10,3,48,64]</text><text x="398" y="185" class="us">concat 后: [B,10,6,48,64]</text><text x="398" y="209" class="us">每个去噪步均拼接同一 x₀</text><text x="398" y="233" class="us">temporal conv 混合相邻时间</text><text x="398" y="254" class="us">CFG 融合条件/无条件 score</text>
+    <rect x="803" y="76" width="330" height="190" rx="12" class="ugreen"/><text x="825" y="108" class="uh">时序超分辨率，1.7B</text><text x="825" y="135" class="ut">稀疏抽象 → 密集计划</text><text x="825" y="161" class="us">10×48×64，每隔 8 帧取样</text><text x="825" y="185" class="us">→ 20×48×64，每隔 4 帧</text><text x="825" y="209" class="us">不是固定线性插值</text><text x="825" y="233" class="us">仍是条件生成与反向去噪</text>
+    <path d="M279 105H376M279 246H335V198H376M706 171H803" class="uarrow"/><path d="M376 105l-9-6v12zM376 198l-9-6v12zM803 171l-9-6v12z" fill="#64748b"/>
+    <text x="24" y="367" class="uh">B. 从图像计划到某个机器人可执行的控制</text>
+    <rect x="24" y="391" width="270" height="117" rx="12" class="ub"/><text x="44" y="423" class="uh">密集视频 x₀:H</text><text x="44" y="449" class="us">H+1 帧可组成 H 个相邻帧对</text><text x="44" y="473" class="us">逐帧检查目标、物体与接触</text><text x="44" y="495" class="us">视觉合理不蕴含动力学可达</text>
+    <rect x="390" y="391" width="320" height="117" rx="12" class="uorange"/><text x="412" y="423" class="uh">任务特定逆动力学</text><text x="412" y="449" class="us">卷积 + 残差 + mean pooling</text><text x="412" y="473" class="us">MLP → [B,H,7]</text><text x="412" y="495" class="us">独立于视频规划器训练</text>
+    <rect x="815" y="365" width="320" height="172" rx="12" class="ugreen"/><text x="837" y="397" class="uh">执行策略</text><text x="837" y="424" class="ut">Open-loop（论文全部实验）</text><text x="837" y="449" class="us">一次生成，顺序执行 H 个动作</text><text x="837" y="477" class="ut">Closed-loop / MPC（可选）</text><text x="837" y="502" class="us">执行 1 步 → 新观察 → 重新规划</text><text x="837" y="524" class="us">纠错能力换来重复扩散成本</text>
+    <path d="M968 266V333H159V391M294 449H390M710 449H815" class="uarrow"/><path d="M159 391l-6-9h12zM390 449l-9-6v12zM815 449l-9-6v12z" fill="#64748b"/>
+    <text x="24" y="574" class="us">训练梯度：视频去噪目标更新视频 U-Net；动作 MSE 独立更新逆动力学。没有论文证据表明控制损失反传到规划器。</text><text x="24" y="600" class="us">图中 F/H 是为说明而分开的记号；原始公开材料未给出精确帧对融合方式、采样步数与完整推理入口。</text>
+  </svg></div>
+  <p class="figure-caption"><strong>图 1：原创 UniPi 数据流与证据边界。</strong><span>上图仿真规划链的数字来自附录 A.1；控制出口与开环/MPC 来自正文 3.2。箭头表示数据依赖，不表示端到端联合训练。</span></p>
+  <h3>4.1 核心张量形状与一个具体例子</h3>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>对象</th><th>本文统一形状</th><th>作用与注意事项</th></tr></thead><tbody>
+    <tr><td>当前图像 x<sub>0</sub></td><td>[B,3,R1,R2]</td><td>RGB 教学假设；公开附录未写归一化、裁剪和通道预处理</td></tr>
+    <tr><td>未来 noisy video τ<sub>k</sub></td><td>[B,F,3,R1,R2]</td><td>F 是网络窗口帧数，k 是扩散时间</td></tr>
+    <tr><td>重复观察 O</td><td>[B,F,3,R1,R2]</td><td>每个时间位置的像素值都来自同一 x<sub>0</sub></td></tr>
+    <tr><td>拼接条件 z<sub>k</sub></td><td>[B,F,6,R1,R2]</td><td>沿通道维而非时间维拼接，不能把 F 扩成 2F</td></tr>
+    <tr><td>去噪输出</td><td>与 τ<sub>k</sub> 相同</td><td>条件通道只是输入，不作为需要采样的未来视频输出</td></tr>
+    <tr><td>动作序列</td><td>[B,H,7]</td><td>仿真任务为 6 关节值 + 1 接触；不适用于所有机器人</td></tr>
+  </tbody></table></div>
+  <p>取 B=2、F=10、R1=48、R2=64：每个样本的 noisy video 有 10×3×48×64=92,160 个数，拼接重复观察后输入有 184,320 个数，批量形状是 [2,10,6,48,64]。若输出 H=10 个未来帧并另接 x<sub>0</sub>，则有 10 个相邻帧对和 [2,10,7] 的动作张量。这里没有 latent tokenizer：附录给的是像素分辨率的 Video U-Net，不能从其他 latent video 工作搬来 VAE 形状。</p>
+  <h3>4.2 U-Net 内部与条件梯度</h3>
+  <p>附录 A.1 基于 Video Diffusion Models 的基础结构：每个分辨率阶段 3 个残差块，base channels 为 512，通道倍率 [1,2,4]，attention resolutions 为 [6,12,24]，attention head dimension 64，conditioning embedding dimension 1024。若按通道倍率的通常含义解释，各阶段通道为 512、1024、2048；这是结构读取，不是作者另列的一张宽度表。时间混合采用 temporal convolution，而非 temporal attention，以维持局部时间一致性。</p>
+  <p>文本由 4.6B 参数的 T5-XXL 处理，条件嵌入进入视频去噪骨干。论文未逐层公开文本投影或 cross-attention 的精确位置，也未明确 T5 是否冻结，故本文不写成“已核实 T5 永久冻结”。可确定的是，视频去噪损失不需要动作标签；逆动力学 MSE 在独立小网络训练，公开流程没有把动作损失反传进视频模型。若实现者自行冻结 T5，那是复现选择，不是论文明示事实。</p>
+  <div class="code-block"><span class="code-label">论文算法伪代码 · 非官方源码 · 一次视频训练迭代（依赖 PyTorch；模型/调度器为抽象接口）</span><pre><code>def teaching_video_step(clean, first_frame, prompts,
+                        text_encoder, unet, scheduler, optimizer,
+                        condition_drop):
+    # clean: [B,F,3,R1,R2], first_frame: [B,3,R1,R2]
+    # 冻结文本器是教学选择；v3 未明确其 freeze/dropout 协议。
+    with torch.no_grad():
+        text_features = text_encoder(prompts)
+    noise = torch.randn_like(clean)
+    k = scheduler.sample_time(len(clean))
+    noisy = scheduler.add_noise(clean, noise, k)
+    obs = first_frame[:, None].expand(-1, clean.shape[1], -1, -1, -1)
+    keep = condition_drop(text_features, obs)  # 为 CFG 提供无条件分支
+    model_input = torch.cat([noisy, keep.obs], dim=2)
+    prediction = unet(model_input, k, keep.text_features)
+    target = scheduler.training_target(clean, noise, k)
+    loss = torch.mean((prediction.float() - target.float()) ** 2)
+    optimizer.zero_grad(set_to_none=True)
+    loss.backward()                         # 只沿 unet 图反传
+    optimizer.step()                        # 优化器类型由外部配置决定
+    return {"loss": loss.detach(), "input_shape": tuple(model_input.shape)}
+
+# 未实现：真实 Video U-Net、T5 加载、文本 dropout、采样调度、
+# 分布式 batch=2048、TPU-v4 训练、条件精调和时序 SR 数据管线。</code></pre></div>
+  <p>视频训练附录列出学习率、batch、warmup 和硬件，却未在该段单列优化器类型、EMA 或梯度裁剪。上面刻意注入 optimizer，而不把逆动力学所用的 Adam 与梯度裁剪错搬到视频模型。<code>condition_drop</code> 只是使 CFG 在算法上可训练的教学占位，概率和细节均非论文公开值。</p>
+</section>
+
+<section class="doc-block" id="hierarchy">
+  <h2>5. 时序层级与测试时调制：先决定“做什么”，再细化“何时做”</h2>
+  <h3>5.1 为什么稀疏视频能成为规划抽象</h3>
+  <p>长时高维控制若逐动作搜索，候选序列会随时域指数增长。UniPi 借视频超分辨率形成时间层级：先在稀疏时间点生成行为“抽象”，抓住取物、染色、放置等关键阶段，再沿时间轴细化中间帧。这里没有改变机器人动作空间，却改变了计划生成顺序；粗层不必一次决定所有细粒度关节变化。</p>
+  <div class="algorithm"><strong>论文算法的教学化训练与推理顺序</strong><ol>
+    <li>训练稀疏首帧条件模型：从真实视频取稀疏窗口，固定 x<sub>0</sub> 与文本条件，对目标视频加噪并学习条件去噪。</li>
+    <li>训练时序超分辨率模型：学习由粗时间计划恢复更密的视频；附录报告仿真模型为 20×48×64、每隔 4 帧取样，参数量 1.7B。</li>
+    <li>推理时从噪声采样粗视频，而不是从真实示范取粗帧；把同一文本和当前观察用于条件链。</li>
+    <li>用独立的时序超分辨率模型生成密集未来，不把双三次插值误当成论文模型。</li>
+    <li>对生成帧逐对应用逆动力学，再按所选 open-loop 或 MPC 方式执行。</li>
+  </ol></div>
+  <p>10 帧隔 8 帧与 20 帧隔 4 帧意味着名义时间采样密度加倍。若仅按索引示意，粗序列为 0,8,…,72，密序列为 0,4,…,76；两者终点并不自动重合。论文没有公开精确端点对齐、mask、padding 或 SR 条件拼接细节，因此真实复现不能只靠 <code>linspace</code>。层级能提高视觉细节和一致性，但仍没有动力学硬约束。</p>
+  <div class="code-block"><span class="code-label">论文算法伪代码 · 非官方源码 · 时间索引与层级采样（NumPy + 抽象模型）</span><pre><code>import numpy as np
+
+coarse_index = np.arange(10) * 8
+fine_index = np.arange(20) * 4
+assert np.all(np.diff(coarse_index) == 8)
+assert np.all(np.diff(fine_index) == 4)
+assert (coarse_index[-1], fine_index[-1]) == (72, 76)
+
+def hierarchical_plan(observation, text, coarse_model, temporal_sr, rng):
+    # 两个 callable 均封装各自扩散采样器；不是作者函数签名。
+    noise = rng.standard_normal((1, 10, 3, 48, 64))
+    coarse = coarse_model.sample(noise, observation=observation, text=text)
+    dense = temporal_sr.sample(coarse, observation=observation, text=text)
+    if coarse.shape != (1, 10, 3, 48, 64):
+        raise ValueError("unexpected coarse plan")
+    if dense.shape != (1, 20, 3, 48, 64):
+        raise ValueError("unexpected dense plan")
+    return dense
+# temporal_sr.sample 的真实低帧率条件方式、帧端点和 mask 未公开。</code></pre></div>
+  <h3>5.2 用 h(τ) 引导，而不是改写环境奖励</h3>
+  <p>UniPi 可在测试时组合轨迹先验 h(τ)，把采样偏向新的约束。教学上可写成 p<sub>h</sub>(τ|x<sub>0</sub>,c)∝ρ(τ|x<sub>0</sub>,c)h(τ)：ρ 保持数据中的行为先验，h 提升满足额外条件的轨迹权重。h 可由图像分类器给出，也可以是某个中间图像上的 Dirac delta，让计划经过指定状态。Figure 7 展示了朝向中间图像引导、选择特定方块的定性例子。</p>
+  <p>这与式（8）的 CFG 不是同一旋钮：CFG 调文本与首帧条件强度，h(τ) 则对整条视频增加外部约束。论文没有给出通用 h 的采样公式、权重、步数或定量实验，所以不能把 Figure 7 扩写成“任意安全约束都能保证满足”。中间图像若自身不可达，组合分布也不会自动变得可执行。</p>
+</section>
+
+<section class="doc-block" id="control">
+  <h2>6. 逆动力学与执行：视频计划如何变成 H 个动作</h2>
+  <h3>6.1 附录 A.2 的真实网络与监督</h3>
+  <p>逆动力学是任务特定的小网络，以均方误差直接预测仿真机械臂的 7 维控制。公开结构依次为一层 3×3 卷积、三层带残差连接的 3×3 卷积、跨所有像素位置的 mean pooling，以及通道为 (128,7) 的 MLP。训练用 Adam，学习率 1e−4，梯度范数裁剪为 1，共 2M steps，前 10k steps 线性 warmup。</p>
+  <p>概念上，动作应解释相邻观察的变化 a<sub>h</sub>≈f(x<sub>h</sub>,x<sub>h+1</sub>)。然而 A.2 的文字同时有“from an image observation”，并未精确交代两帧如何编码、是否拼接、是否使用整段视频。下面选择两帧通道拼接只是可测试的教学实现，不能标注为作者原网络。全局 mean pooling 也要求前面的卷积特征已经编码足够空间信息；若复制时遗漏关键层或图像对齐错误，动作监督再准确也无济于事。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码 · 逆动力学、MSE 与接触阈值（依赖 PyTorch）</span><pre><code>import torch
+from torch import nn
+
+class ResidualConv(nn.Module):
+    def __init__(self, width):
+        super().__init__()
+        self.conv = nn.Conv2d(width, width, 3, padding=1)
+        self.norm = nn.GroupNorm(1, width)  # 教学归一化，论文未指定
+    def forward(self, x):
+        return torch.relu(x + self.conv(x))
+
+class TeachingInverseDynamics(nn.Module):
+    def __init__(self, width=128):
+        super().__init__()
+        self.stem = nn.Conv2d(6, width, 3, padding=1)
+        self.blocks = nn.ModuleList([ResidualConv(width) for _ in range(3)])
+        self.head = nn.Linear(width, 7)     # 对应附录 (128,7) 出口
+    def forward(self, frame_t, frame_next):
+        pair = torch.cat([frame_t, frame_next], dim=1)  # 教学假设
+        feat = torch.relu(self.stem(pair))
+        for block in self.blocks:
+            feat = block(feat)
+        pooled = feat.mean(dim=(-2, -1))
+        return self.head(pooled)             # [B,7]
+
+def teaching_loss(model, frame_t, frame_next, action):
+    prediction = model(frame_t, frame_next)
+    return torch.mean((prediction - action) ** 2)
+
+def decode_simulator_control(raw):
+    joints = raw[..., :6]
+    contact = (raw[..., 6] &gt; 0.5).to(raw.dtype)
+    return torch.cat([joints, contact[..., None]], dim=-1)
+
+model = TeachingInverseDynamics()
+x0 = torch.zeros(2, 3, 48, 64)
+x1 = torch.zeros(2, 3, 48, 64)
+assert model(x0, x1).shape == (2, 7)
+# 未复刻：论文卷积激活/归一化细节、图像对输入合同、数据预处理。</code></pre></div>
+  <p>仿真中 6 个关节值交给 PyBullet 关节控制器；第 7 维连续预测大于 0.5 时触发接触，使最近的桌面方块附着到夹爪。控制器尝试达到预测关节状态，物理不可行动作可能触发 2 秒 timeout。可见“网络输出 7 个数”离实际执行仍有关节控制、接触规则、环境超时三层。</p>
+  <p>组合规划实验只有部分视频带动作标注，逆动力学使用其中 20k 条生成视频；CLIPort 多环境实验使用 200k 生成视频上的动作标注。这两个数字不能互换，也不能把 Bridge 的 7.2k 视频文本对当成同样的逆动力学动作集。</p>
+  <h3>6.2 Open-loop 与 MPC 的本质差异</h3>
+  <p>开环一次性生成 [x<sub>0</sub>,…,x<sub>H</sub>] 和 a<sub>0:H−1</sub>，再顺序执行。其成本是每段一次视频规划，缺点是第 t 步后真实观察已偏离计划也不会触发重新生成。闭环/MPC 则每次只执行当前计划的第一步，获得新 x′<sub>0</sub> 后重新采样视频。论文明确说<strong>全部实验为计算效率使用 open-loop</strong>，因此不能将 UniPi 默认描述为实时反馈控制。</p>
+  <div class="code-block"><span class="code-label">论文算法伪代码 · 非官方源码 · Open-loop 与 MPC 调用合同</span><pre><code>def actions_from_plan(frames, inverse):
+    # frames 包含当前帧，长度 H+1；输出长度必须为 H。
+    return [inverse(frames[h], frames[h + 1])
+            for h in range(len(frames) - 1)]
+
+def open_loop(env, text, planner, inverse, horizon):
+    frames = planner.sample(env.observe(), text, horizon=horizon)
+    actions = actions_from_plan(frames, inverse)
+    for action in actions:
+        env.step(action)                    # 中途不重采样
+    return actions
+
+def model_predictive_control(env, text, planner, inverse, steps, horizon):
+    for _ in range(steps):
+        current = env.observe()             # 使用最新真实观察
+        frames = planner.sample(current, text, horizon=horizon)
+        first_action = actions_from_plan(frames, inverse)[0]
+        env.step(first_action)              # 丢弃其余旧计划，下步重规划
+# env、planner、inverse 均为抽象依赖；无安全层、碰撞检查或实测延迟。</code></pre></div>
+  <p>若完整计划每段花约一分钟，MPC 会把这一成本乘到每个反馈步。论文 Limitations 报告高真实感视频生成可能需要约一分钟，初步蒸馏实验曾得到 16× 加速；这不是主实验统一使用的采样设置，也不能推导为“一秒即可完成机器人控制”。</p>
+</section>
+
+<section class="doc-block" id="training">
+  <h2>7. 真实网络规模与训练协议：论文结果对应的不是轻量脚本</h2>
+  <h3>7.1 仿真视频模型与真实视频级联</h3>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>模型/组件</th><th>v3 附录公开配置</th><th>正确解读</th></tr></thead><tbody>
+    <tr><td>基础 Video U-Net</td><td>3 residual blocks；base 512；mults [1,2,4]；attention resolutions [6,12,24]；head dim 64；condition dim 1024</td><td>分辨率与注意力配置不是参数量本身；时间混合用 temporal convolution</td></tr>
+    <tr><td>仿真首帧条件模型</td><td>10×48×64，每隔 8 帧，1.7B 参数</td><td>稀疏行为计划，不等于 10 个通用离散动作</td></tr>
+    <tr><td>仿真时序 SR</td><td>20×48×64，每隔 4 帧，1.7B 参数</td><td>另一个模型，与前者分开描述，不是共享一个 1.7B 网络</td></tr>
+    <tr><td>真实视频预训练/微调级联</td><td>16×40×24（1.7B）、32×40×24（1.7B）、32×80×48（1.4B）、32×320×192（1.2B）</td><td>照录“帧数×两个空间尺寸”；不凭排列猜写宽高烧录，也不把它们当仿真控制模型</td></tr>
+    <tr><td>文本编码</td><td>T5-XXL，4.6B 参数</td><td>提供文本条件；是否冻结及完整逐层注入未公开</td></tr>
+    <tr><td>扩散训练</td><td>每个视频扩散模型 2M steps、batch 2048、lr 1e−4、10k linear warmup；首帧与 SR 模型使用 256 个 TPU-v4 chips</td><td>作者研究规模，不是本地实测；不能把 step×batch 当唯一视频数</td></tr>
+    <tr><td>噪声调度</td><td>log-SNR 范围 [−20,20]</td><td>覆盖极强噪声至极弱噪声，不等于环境时间跨度</td></tr>
+  </tbody></table></div>
+  <p>逆动力学相对很小，但训练也报告 2M steps、10k warmup 和 lr 1e−4，另明确 Adam 与 grad norm=1。视频段没有公开相同优化器字段，不应相互补全。两篇基础工作 Video Diffusion Models 与 Imagen Video 提供结构和数据来源背景，但其代码、权重和协议也不自动等于 UniPi 的已发布实现。</p>
+  <h3>7.2 数据来源必须按用途分组</h3>
+  <ul>
+    <li><strong>组合规划：</strong>脚本 agent 生成 200k 视频；语言指令 70% 训练、30% 仅测试，物体位置每次随机；逆动力学只用 20k 带动作视频。</li>
+    <li><strong>多环境：</strong>脚本 oracle 生成 200k 视频；逆动力学使用这 200k 的动作标注。正文概述 10 个训练任务、3 个测试任务，但附录 A.5 实际逐项列出 11 个训练名称，存在口径差异，复现需向作者确认而非擅自删一个。</li>
+    <li><strong>互联网预训练：</strong>沿用 Imagen Video 数据，包含 14M 视频文本对、60M 图像文本对，并使用公开 LAION-400M 图像文本集。这里不能直接相加为互不重叠的“474M 独立样本”。</li>
+    <li><strong>真实机器人视觉微调：</strong>Bridge 7.2k 视频文本对，以 task IDs 作为文本，80%/20% 划分训练与测试。该节评估的是生成视频，不是一套公开的真实机器人闭环控制成功率。</li>
+  </ul>
+  <h3>7.3 基线怎样搭建，比较才不失真</h3>
+  <p>所有方法与 UniPi 都使用预训练 T5 语言嵌入。Transformer BC 采用类似 Multi-Game Decision Transformer 10M 模型的 4 层、8 头、hidden 512 结构；视觉输入先过 4 层带残差的 3×3 卷积，context length=4、每隔 4 帧取样。作者试过 context=8 和 ViT 式 patch 线性化，未报告更好结果。Trajectory Transformer 式基线一次预测未来 8 个控制，也隔 4 个控制取样；自回归预测 8 步时误差快速累积。</p>
+  <p>Diffuser 基线不是直接调用原始状态轨迹算法，而是把未来控制复制到像素位置，用类似 UniPi 的 U-Net 做状态/动作扩散。PDSketch 原任务和 CLIPort 常用的 pick-and-place 原语被替换为连续关节空间控制，因此不能把本文数字与其他论文使用高层原语的成功率横比。环境没有奖励函数，所以作者没有硬套依赖回报的离线 RL 基线。</p>
+  <div class="doc-warning"><strong>未公开范围：</strong>没有可核验的 UniPi 原实验训练入口、配置树、模型权重、采样步数、默认 CFG、文本条件丢弃率、视频优化器/EMA、完整数据预处理、时序 SR 精确帧对齐和端到端控制日志。教学代码能说明算法与形状，不能填补这些证据空白，更不能据此宣称复现论文精度。</div>
+</section>
+
+<section class="doc-block" id="simulation-results">
+  <h2>8. 仿真结果与消融：数字说明了什么，又没有说明什么</h2>
+  <h3>8.1 组合泛化主表：新指令与新空间实例要分开</h3>
+  <p>评价是最终任务完成准确率，单位可理解为百分比；Place 是放入目标容器，Relation 是形成指定几何关系。每次物体、染色碗和放置盒的 6-DoF 位姿都随机化，因此 seen 也不是背同一张图；novel 则进一步测试训练时未见的语言组合。下表完整保留 v3 Table 1 的均值与论文所报 ±，不把 ± 重新解释成本文计算的置信区间。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>模型</th><th>Seen Place</th><th>Seen Relation</th><th>Novel Place</th><th>Novel Relation</th></tr></thead><tbody>
+    <tr><td>State + Transformer BC</td><td>19.4 ± 3.7</td><td>8.2 ± 2.0</td><td>11.9 ± 4.9</td><td>3.7 ± 2.1</td></tr>
+    <tr><td>Image + Transformer BC</td><td>9.4 ± 2.2</td><td>11.9 ± 1.8</td><td>9.7 ± 4.5</td><td>7.3 ± 2.6</td></tr>
+    <tr><td>Image + TT</td><td>17.4 ± 2.9</td><td>12.8 ± 1.8</td><td>13.2 ± 4.1</td><td>9.1 ± 2.5</td></tr>
+    <tr><td>Diffuser</td><td>9.0 ± 1.2</td><td>11.2 ± 1.0</td><td>12.5 ± 2.4</td><td>9.6 ± 1.7</td></tr>
+    <tr><td><strong>UniPi</strong></td><td><strong>59.1 ± 2.5</strong></td><td><strong>53.2 ± 2.0</strong></td><td><strong>60.1 ± 3.9</strong></td><td><strong>46.1 ± 3.0</strong></td></tr>
+  </tbody></table></div>
+  <p>UniPi 在四列都明显领先同协议基线，支持“视频计划比这些直接动作基线更能组合泛化”的论文结论。Novel Place 的 60.1 比 Seen Place 的 59.1 高 1.0 个百分点，不应写成语言新颖性必然提升性能；两组难度与误差条不同。Novel Relation 相对 Seen Relation 下降 7.1 个百分点，也显示关系任务并未被完全解决。即使最高列约 60%，仍有约四成失败，离可靠通用机器人很远。</p>
+  <h3>8.2 消融把提升定位到三个具体组件</h3>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>首帧条件</th><th>逐帧观察一致性</th><th>时序层级</th><th>Seen Place</th><th>Seen Relation</th></tr></thead><tbody>
+    <tr><td>否</td><td>否</td><td>否</td><td>13.2 ± 3.2</td><td>12.4 ± 2.4</td></tr>
+    <tr><td>是</td><td>否</td><td>否</td><td>52.4 ± 2.9</td><td>34.7 ± 2.6</td></tr>
+    <tr><td>是</td><td>是</td><td>否</td><td>53.2 ± 3.0</td><td>39.4 ± 2.8</td></tr>
+    <tr><td>是</td><td>是</td><td>是</td><td><strong>59.1 ± 2.5</strong></td><td><strong>53.2 ± 2.0</strong></td></tr>
+  </tbody></table></div>
+  <p>加入显式首帧条件，Place 从 13.2 到 52.4、Relation 从 12.4 到 34.7，是最大的一次跳升；加入观察重复后，两项分别增加 0.8 与 4.7 个百分点；再加入时序层级，分别增加 5.9 与 13.8 个百分点。后者对 Relation 尤其重要，符合作者“细化视频计划”的解释。但表格只在 seen 任务上消融，且逐行增加组件，不能据此证明三者在 novel 任务或所有排列组合下都有同样贡献。未启用一致性时，非起始帧的上下文本是零图，这个实现细节也说明消融针对的是条件输入，而不只是推理技巧。</p>
+  <h3>8.3 多环境迁移：任务族内泛化，不是任意环境零样本</h3>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>模型</th><th>Place Bowl</th><th>Pack Object</th><th>Pack Pair</th></tr></thead><tbody>
+    <tr><td>State + Transformer BC</td><td>9.8 ± 2.6</td><td>21.7 ± 3.5</td><td>1.3 ± 0.9</td></tr>
+    <tr><td>Image + Transformer BC</td><td>5.3 ± 1.9</td><td>5.7 ± 2.1</td><td>7.8 ± 2.6</td></tr>
+    <tr><td>Image + TT</td><td>4.9 ± 2.1</td><td>19.8 ± 0.4</td><td>2.3 ± 1.6</td></tr>
+    <tr><td>Diffuser</td><td>14.8 ± 2.9</td><td>15.9 ± 2.7</td><td>10.5 ± 2.4</td></tr>
+    <tr><td><strong>UniPi</strong></td><td><strong>51.6 ± 3.6</strong></td><td><strong>75.5 ± 3.1</strong></td><td><strong>45.7 ± 3.7</strong></td></tr>
+  </tbody></table></div>
+  <p>三个测试任务分别为 put-block-in-bowl-seen-colors、packing-unseen-google-objects-group、packing-boxes-pairs-unseen-colors。UniPi 的 51.6/75.5/45.7 显示在脚本演示支持的任务族中迁移有效，但三者波动很大，Pack Pair 仍未过半。由于正文“10 个训练任务”与附录 11 个名称不完全一致，这张表的精确任务覆盖也难以仅依公开文本完全复建。</p>
+  <p>Figures 3–5、7 与附录 B.1/B.2 提供未见组合、多任务和中间图像调制的更多可视化。它们帮助读者检查计划是否符合语义，却不提供新的定量置信证据；项目页视频同理，不能替代逐任务成功率。</p>
+</section>
+
+<section class="doc-block" id="real-results">
+  <h2>9. 真实视频迁移：互联网预训练有效，但评价不是实机控制</h2>
+  <h3>9.1 Table 4 的方向和幅度</h3>
+  <p>模型在 24×40 空间尺寸下比较，CLIP Score 越高越好，FID/FVD 越低越好，Success 越高越好。论文说明 FID、FVD 等生成评价使用 32 个样本并跨帧汇总；Success 则来自另训练的末帧成功分类器。完整数字如下：</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>模型</th><th>CLIP ↑</th><th>FID ↓</th><th>FVD ↓</th><th>Success ↑</th></tr></thead><tbody>
+    <tr><td>无互联网预训练</td><td>24.43 ± 0.04</td><td>17.75 ± 0.56</td><td>288.02 ± 10.45</td><td>72.6%</td></tr>
+    <tr><td>互联网预训练后微调</td><td>24.54 ± 0.03</td><td>14.54 ± 0.57</td><td>264.66 ± 13.64</td><td>77.1%</td></tr>
+    <tr><td>差值（后减前）</td><td>+0.11</td><td>−3.21</td><td>−23.36</td><td>+4.5 个百分点</td></tr>
+  </tbody></table></div>
+  <p>正确说法是预训练使 FID/FVD <strong>降低</strong>、生成质量改善，CLIP 仅小幅提高 0.11，代理成功率增加 4.5 个百分点。原文叙述中“higher FID and FVD”与表头向下箭头及数值方向不一致，应按指标定义与表格读作改善，而不能抄成“FID 越高越好”。72.6%→77.1% 是生成视频末帧分类结果，不是机器人执行任务从 72.6% 提升到 77.1%。</p>
+  <p>作者特别指出，无预训练模型经常生成无法完成任务的计划，而 CLIP 没有很好反映这一点。这揭示评价错位：CLIP 主要测文本与视觉语义相似性，FID 看图像分布，FVD 还考虑时序特征，却不直接检查接触、因果顺序与可达性。末帧分类器更接近目标，却可能受数据偏差和“看起来成功”的静止画面影响，也无法验证中间过程。</p>
+  <h3>9.2 泛化、鲁棒性与附录 B 的证据等级</h3>
+  <p>Figures 8–9 展示预训练对未见任务指令和场景的帮助，以及黑色裁剪、合成添加物体等背景变化下的定性鲁棒性；附录 B.3 增加高分辨率、多语言提示的视频结果。这些是支持性可视化，不是遮挡率—成功率曲线或系统扰动基准。Bridge 的 task ID 文本也不等于任意丰富自然语言，网页演示的成功样例不能当作失败率统计。</p>
+  <h3>9.3 论文自己承认的限制与进一步边界</h3>
+  <ul>
+    <li><strong>速度：</strong>高真实感视频扩散可能需约一分钟；初步蒸馏有 16× 加速，尚非主实验默认配置。多层级联与 CFG 还会增加网络求值。</li>
+    <li><strong>部分可观测：</strong>单张当前图像可能缺少被遮挡物体、速度、力与接触状态，模型会幻觉出不真实物体或运动。UPDP 允许非 Markov 图像建模的抽象表述，不等于该单帧实现已经解决记忆问题。</li>
+    <li><strong>动作依赖：</strong>互联网视频无需动作标签即可帮助规划，但具体控制仍需单独逆动力学及动作数据；跨形态并不是零成本。</li>
+    <li><strong>物理与安全：</strong>生成目标、像素 MSE、FID/FVD 都不是碰撞、关节极限或力矩约束。论文没有给出真实机器人闭环安全验证。</li>
+    <li><strong>可复现性：</strong>原始实验源码未公开，巨大 TPU 训练规模与互联网数据也构成现实复现门槛。</li>
+  </ul>
+</section>
+
+<section class="doc-block" id="diagnostics">
+  <h2>10. 失败定位与单元测试：先区分规划错、翻译错还是执行错</h2>
+  <h3>10.1 一张可操作的故障定位表</h3>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>症状</th><th>优先怀疑</th><th>隔离实验与记录</th></tr></thead><tbody>
+    <tr><td>后续帧换了场景、物体身份漂移</td><td>首帧只在推理覆盖；观察拼接轴错；条件预处理不一致</td><td>逐层打印 [B,F,C,R1,R2]，检查每个未来位置的观察通道是否完全相同；对照首帧条件消融</td></tr>
+    <tr><td>计划与文本语义不符</td><td>文本覆盖不足、T5/条件路径错误、CFG 参数化混淆</td><td>固定随机种子比较 cond/uncond；按 seen/novel、Place/Relation 分组，不只看 CLIP</td></tr>
+    <tr><td>视频目标正确但仿真执行失败</td><td>逆动力学领域差、帧率/动作间隔不匹配、接触误检</td><td>把真实示范帧对和生成帧对分别输入同一逆动力学；记录动作 MSE、接触真值与逐帧实际轨迹</td></tr>
+    <tr><td>真实示范翻译也失败</td><td>逆动力学或控制器本身有问题</td><td>先在带动作验证集上过拟合小批；检查 6 关节顺序、第 7 维阈值、PyBullet 2 秒 timeout</td></tr>
+    <tr><td>前段正确、长任务后段漂移</td><td>open-loop 无纠错、时序抽象过粗、遮挡</td><td>对比相同计划的 open-loop 与每步 MPC；分别记录规划延迟、重规划次数和任务成功率</td></tr>
+    <tr><td>末帧“看起来成功”但过程异常</td><td>代理成功分类器被静止结果欺骗</td><td>检查全段视频和实际状态，不用末帧指标替代物理因果与碰撞审查</td></tr>
+  </tbody></table></div>
+  <p>最有判别力的是“真实帧对旁路测试”：若真实示范经逆动力学仍失败，优先修动作翻译或控制；若真实示范成功而生成计划失败，优先修规划器或生成—真实域差。若两者都翻译成功而真实环境仍偏离，则检查开环误差、动力学不可达和接触建模。这样能避免一看到执行失败就盲目增大扩散模型。</p>
+  <h3>10.2 数学、形状与时序不变量</h3>
+  <div class="code-block"><span class="code-label">教学单元测试 · 非官方源码 · 与前文 NumPy 函数放在同一模块后运行</span><pre><code>import numpy as np
+
+def test_logsnr_normalization_and_endpoints():
+    alpha, sigma = logsnr_coefficients(np.array([-20.0, 0.0, 20.0]))
+    assert np.allclose(alpha ** 2 + sigma ** 2, 1.0)
+    assert alpha[0] &lt; alpha[-1] and sigma[0] &gt; sigma[-1]
+    assert np.allclose(alpha[1], sigma[1])
+
+def test_q_sample_zero_snr_boundary():
+    clean = np.ones((1, 2, 3, 4, 5), dtype=np.float64)
+    noise = np.zeros_like(clean)
+    # log-SNR=100 时 sigma 在数值上近零，应近似 clean；不是论文默认值。
+    assert np.allclose(q_sample(clean, noise, np.array([100.0])), clean)
+
+def test_cfg_uses_paper_convention():
+    cond, uncond = np.array([2.0]), np.array([1.0])
+    assert np.allclose(unipi_cfg(cond, uncond, 0.0), cond)
+    assert np.allclose(unipi_cfg(cond, uncond, -1.0), uncond)
+    assert np.allclose(unipi_cfg(cond, uncond, 0.5), 2.5)
+
+def test_observation_is_repeated_not_added_as_frames():
+    rng = np.random.default_rng(7)
+    noisy = rng.normal(size=(2, 10, 3, 8, 6))
+    obs = rng.normal(size=(2, 3, 8, 6))
+    z = condition_video(noisy, obs)
+    assert z.shape == (2, 10, 6, 8, 6)
+    for h in range(10):
+        assert np.array_equal(z[:, h, 3:], obs)
+    assert np.array_equal(z[:, :, :3], noisy)
+
+def test_h_frames_imply_h_transition_actions():
+    video = np.zeros((11, 3, 8, 6), dtype=np.float32)
+    actions = np.zeros((10, 7), dtype=np.float32)
+    item = unpack_episode(video, actions, "test")
+    assert item["pairs"].shape[:2] == (10, 2)
+    assert item["pairs"][0, 0].shape == video[0].shape
+    try:
+        unpack_episode(video, actions[:-1], "bad")
+        raise AssertionError("mismatched H must fail")
+    except ValueError:
+        pass
+
+# 建议用 pytest 运行上述纯函数测试；此处未执行模型、环境或机器人。</code></pre></div>
+  <p>还应加入三类项目级测试：一是文本条件梯度的 <code>requires_grad</code> 与 <code>no_grad</code> 测试，确保复现者选择的冻结策略和 CFG 分支符合设计；二是时序 SR 的帧索引、端点和输出顺序测试，避免将隔 8 帧与隔 4 帧直接当成相同物理时间；三是控制 round-trip，在仿真小批上验证 7 维输出、接触阈值、关节限位和环境实际执行。本文只提供测试设计，未声称这些实验已运行。</p>
+</section>
+
+<section class="doc-block" id="sources">
+  <h2>11. 复现清单、来源与最终评价</h2>
+  <h3>11.1 若要严谨复现，先公开写出自己的假设</h3>
+  <ul class="checklist">
+    <li>固定论文为 2302.00111v3，逐字记录任务划分、窗口是否包含 x<sub>0</sub>、跳帧单位和动作索引；处理正文 10 个训练任务与附录 11 个名称的差异。</li>
+    <li>明确 RGB 预处理、图像尺寸、时间 layout、文本 tokenization、T5 是否冻结、条件丢弃率和 CFG ω；凡论文未给值都标成复现超参数。</li>
+    <li>分别实现并验证稀疏视频模型、时序 SR、逆动力学；不要把多个 1.7B 模型写成一个端到端小网络，也不要把视频 MSE 与动作 MSE 合并成论文未写的联合损失。</li>
+    <li>保存条件/无条件 score、粗/密视频、真实执行视频和逐动作日志，分别评价视觉质量、末帧代理成功和实际任务成功。</li>
+    <li>所有仿真对比使用相同关节空间、接触规则、T5 条件与任务划分；不与使用 pick-and-place 原语的其他论文数字直接横比。</li>
+    <li>先跑本文所示纯函数和形状单测，再考虑昂贵训练。真实机器人必须另有碰撞、限位、急停与人工监督，不能从生成视频直接上线。</li>
+  </ul>
+  <h3>11.2 证据来源与代码边界</h3>
+  <ul class="doc-sources">
+    <li><a href="https://arxiv.org/abs/2302.00111v3" target="_blank" rel="noopener">Du 等，Learning Universal Policies via Text-Guided Video Generation，arXiv:2302.00111v3</a>：本文 UPDP、扩散、条件拼接、时序层级、控制、实验数字、附录 A/B 与限制的首要依据。</li>
+    <li><a href="https://universal-policy.github.io/unipi/" target="_blank" rel="noopener">UniPi 官方项目页</a>：演示视频、NeurIPS 2023 Spotlight 标注、论文链接，以及“多数实验源码不能发布”的明确说明。</li>
+    <li><a href="https://github.com/universal-policy/unipi" target="_blank" rel="noopener">universal-policy/unipi 官方网页仓库</a>：核对到 index.html、CSS/JS 与演示媒体文件；它是网页/资料仓库，不是训练源码。</li>
+    <li><a href="https://github.com/flow-diffusion/AVDC" target="_blank" rel="noopener">项目页推荐的 AVDC 关联代码库</a>：其 README 自述服务于 <em>Learning to Act from Actionless Videos through Dense Correspondences</em>（arXiv:2310.08576）的视频策略训练。可作为相关开放实现线索，但本文没有将其文件或命令冒充 UniPi 原实验代码，也未运行它。</li>
+    <li><a href="https://arxiv.org/abs/2304.08650" target="_blank" rel="noopener">旧错链 2304.08650 的 arXiv 页面</a>：标题为无人机海事通信中继论文，仅用于说明为何必须纠正引用，不是 UniPi 的技术来源。</li>
+  </ul>
+  <p><strong>最终评价：</strong>UniPi 最重要的贡献，是把“跨任务策略”写成一种可借助文本视频基础模型训练的生成式规划问题，并用首帧条件、逐帧观察重复和时间层级让视频更接近可执行轨迹。仿真实验与消融有力支持了这一设计在其任务族内的价值，真实数据实验则支持互联网预训练对视频生成的帮助。它的边界同样清楚：像素计划没有物理保证，动作适配没有消失，开环执行不能即时纠错，扩散成本很高，而真实视频代理指标不等于真实机器人成功。把这两面同时保留，才是对“Universal Policies”标题的准确理解。</p>
+</section>
+</main>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const nav = document.querySelector('.toc-rail');
+  const targets = [...document.querySelectorAll('section[id]')].filter(
+    section => !section.classList.contains('no-toc') && section.querySelector(':scope > h2')
+  );
+  const title = document.createElement('div');
+  title.className = 'toc-title';
+  title.textContent = document.body.dataset.toc || '本文目录';
+  const links = targets.map(target => {
+    const a = document.createElement('a');
+    a.href = '#' + target.id;
+    a.dataset.target = target.id;
+    a.textContent = target.querySelector(':scope > h2').textContent.trim();
+    a.title = a.textContent;
+    a.setAttribute('aria-label', a.textContent);
+    return a;
+  });
+  if (nav) nav.replaceChildren(title, ...links);
+  const setActive = id => links.forEach(a => a.classList.toggle('active', a.dataset.target === id));
+  if (targets[0]) setActive(targets[0].id);
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries.filter(e => e.isIntersecting).sort(
+        (a,b) => Math.abs(a.boundingClientRect.top)-Math.abs(b.boundingClientRect.top))[0];
+      if (visible) setActive(visible.target.id);
+    }, {rootMargin:'-12% 0px -68% 0px',threshold:.01});
+    targets.forEach(t => observer.observe(t));
+  }
+  const fallback = text => {
+    const area = document.createElement('textarea');
+    area.value = text; area.style.position='fixed'; area.style.opacity='0';
+    document.body.appendChild(area); area.select(); document.execCommand('copy'); area.remove();
+  };
+  document.querySelectorAll('.code-block').forEach(block => {
+    const code = block.querySelector('pre code'); if (!code) return;
+    const button = document.createElement('button');
+    button.type='button'; button.className='copy-code'; button.textContent='复制';
+    block.appendChild(button);
+    button.addEventListener('click', async () => {
+      try {
+        if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(code.innerText);
+        else fallback(code.innerText);
+        button.textContent='已复制';
+      } catch (_) {
+        try { fallback(code.innerText); button.textContent='已复制'; }
+        catch (_) { button.textContent='复制失败'; }
+      }
+      setTimeout(() => button.textContent='复制',1600);
+    });
+  });
+});
+</script>
+</body></html>

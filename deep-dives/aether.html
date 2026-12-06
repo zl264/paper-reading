@@ -1,0 +1,1305 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Aether：从合成 4D 标注到 RGB、深度与 raymap 的统一世界模型：原理、详细结构、训练推理与代码精读。">
+<title>Aether：从合成 4D 标注到 RGB、深度与 raymap 的统一世界模型｜深度精读</title><style>
+:root {
+  --page: #ffffff;
+  --ink: #2f302d;
+  --muted: #6b7280;
+  --faint: #9aa1ad;
+  --line: #e6e8ec;
+  --line-strong: #d4d8df;
+  --soft: #f7f8fa;
+  --soft-2: #f1f4f7;
+  --accent: #2563eb;
+  --teal: #0f766e;
+  --rose: #b83f58;
+  --gold: #b7791f;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--page);
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.72;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+.doc-page {
+  width: calc(100% - 284px);
+  max-width: none;
+  margin: 0 0 0 284px;
+  padding: 56px 56px 80px;
+}
+
+.doc-title {
+  margin-bottom: 32px;
+}
+
+.doc-title h1 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 36px;
+  line-height: 1.18;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+
+.doc-subtitle {
+  margin: 18px 0 0;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1.7;
+}
+
+.doc-block {
+  margin: 36px 0;
+  scroll-margin-top: 28px;
+}
+
+.doc-block h2,
+.doc-chart h2,
+.doc-table h2,
+.doc-diagram h2 {
+  margin: 0 0 12px;
+  color: var(--ink);
+  font-size: 23px;
+  line-height: 1.35;
+  font-weight: 620;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+
+.doc-block p,
+.doc-chart p,
+.doc-table p,
+.doc-diagram p {
+  margin: 10px 0 16px;
+  color: #4b5059;
+  text-wrap: pretty;
+}
+
+.doc-block ul,
+.doc-block ol {
+  margin: 10px 0 0;
+  padding-left: 24px;
+}
+
+.doc-block li {
+  margin: 8px 0;
+}
+
+.doc-block strong,
+.doc-callout strong,
+.doc-note strong {
+  color: var(--ink);
+  font-weight: 620;
+}
+
+.doc-callout {
+  margin: 28px 0 34px;
+  padding: 16px 18px;
+  border: 1px solid #dfe5e2;
+  border-radius: 16px;
+  background: #f7faf8;
+}
+
+.doc-callout p {
+  margin: 6px 0 0;
+  color: #46534f;
+}
+
+.doc-note {
+  margin: 22px 0;
+  padding: 13px 15px;
+  border-left: 3px solid var(--line-strong);
+  border-radius: 0 16px 16px 0;
+  background: var(--soft);
+  color: #535a66;
+}
+
+.doc-note p {
+  margin: 0;
+}
+
+.doc-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 30px 0 42px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.doc-metric {
+  min-width: 0;
+  padding: 16px 17px;
+}
+
+.doc-metric + .doc-metric {
+  border-left: 1px solid var(--line);
+}
+
+.doc-metric span {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.doc-metric strong {
+  display: block;
+  margin: 6px 0 3px;
+  color: var(--ink);
+  font-size: 23px;
+  line-height: 1.18;
+  font-weight: 640;
+}
+
+.doc-metric small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.doc-chart,
+.doc-table,
+.doc-diagram {
+  margin: 46px 0;
+  scroll-margin-top: 28px;
+}
+
+.chart-frame,
+.table-frame,
+.diagram-frame {
+  position: relative;
+  margin-top: 18px;
+}
+
+.mermaid-frame {
+  width: fit-content;
+  max-width: 100%;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.mermaid {
+  margin: 0;
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+
+.mermaid svg {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+}
+
+.diagram-zoom-trigger {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 1px 2px rgba(32, 33, 36, 0.04);
+  opacity: 0;
+  transition: opacity 140ms ease, color 140ms ease, background 140ms ease;
+}
+
+.lucide-icon {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  pointer-events: none;
+}
+
+.mermaid-frame:hover .diagram-zoom-trigger,
+.mermaid-frame:focus-within .diagram-zoom-trigger {
+  opacity: 1;
+}
+
+.diagram-zoom-trigger:hover,
+.diagram-zoom-trigger:focus-visible {
+  background: #fff;
+  color: var(--ink);
+  outline: none;
+}
+
+.diagram-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: none;
+  padding: 34px;
+  background: rgba(25, 28, 34, 0.62);
+}
+
+.diagram-lightbox.open {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.diagram-lightbox-panel {
+  position: relative;
+  width: min(1120px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 22px 60px rgba(15, 23, 42, 0.28);
+  padding: 28px;
+}
+
+.diagram-lightbox-content {
+  min-width: 880px;
+  padding-top: 6px;
+}
+
+.diagram-lightbox-content svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.diagram-lightbox-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+}
+
+.diagram-lightbox-close:hover,
+.diagram-lightbox-close:focus-visible {
+  background: var(--soft);
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-menu {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.chart-frame:hover .chart-menu,
+.chart-frame:focus-within .chart-menu {
+  opacity: 1;
+}
+
+.chart-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 1px 2px rgba(32, 33, 36, 0.04);
+}
+
+.chart-menu-trigger span {
+  display: block;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.chart-menu-trigger:hover,
+.chart-menu-trigger:focus-visible {
+  background: #fff;
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-menu-popover {
+  display: none;
+  position: absolute;
+  right: 0;
+  top: 34px;
+  width: 156px;
+  padding: 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 8px 18px rgba(32, 33, 36, 0.12);
+}
+
+.chart-menu:hover .chart-menu-popover,
+.chart-menu:focus-within .chart-menu-popover {
+  display: block;
+}
+
+.chart-menu-popover button {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+
+.chart-menu-popover button.active,
+.chart-menu-popover button:hover,
+.chart-menu-popover button:focus-visible {
+  background: var(--soft-2);
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-canvas {
+  width: 100%;
+  height: 390px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.figure-caption {
+  margin-top: 9px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.48;
+}
+
+.figure-caption strong {
+  display: block;
+  color: #343941;
+  font-weight: 620;
+}
+
+.figure-caption span {
+  display: block;
+  margin-top: 2px;
+}
+
+.table-scroll {
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.doc-data-table {
+  width: auto;
+  min-width: 0;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.doc-data-table th,
+.doc-data-table td {
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.doc-data-table th {
+  background: var(--soft);
+  color: #566173;
+  font-weight: 620;
+}
+
+.doc-data-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.doc-data-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.diagram-flow {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto 1fr;
+  gap: 10px;
+  align-items: stretch;
+  min-width: 640px;
+}
+
+.diagram-node {
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.diagram-node strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--ink);
+  font-weight: 620;
+}
+
+.diagram-node span {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.diagram-arrow {
+  display: flex;
+  align-items: center;
+  color: var(--faint);
+  font-size: 22px;
+}
+
+.doc-sources {
+  margin-top: 48px;
+  padding-top: 4px;
+}
+
+.source-links {
+  margin: 16px 0 0;
+  padding-left: 22px;
+  color: #535a66;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.source-links li {
+  margin: 7px 0;
+}
+
+.toc-rail {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 10;
+  width: 284px;
+  padding: 28px 18px 40px;
+  overflow-y: auto;
+  border-right: 1px solid #e3e4ec;
+  background: #ffffff;
+}
+
+.toc-title {
+  padding: 0 10px 14px;
+  color: #4636c4;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: .5px;
+}
+
+.toc-rail a {
+  display: block;
+  margin: 1px 0;
+  padding: 5px 10px;
+  border-left: 3px solid transparent;
+  border-radius: 7px;
+  color: #5a6070;
+  font-size: 13.5px;
+  line-height: 1.45;
+  text-decoration: none;
+  transition: all .15s ease;
+}
+
+.toc-rail a:hover {
+  background: #eeecfc;
+  color: #5845e6;
+  text-decoration: none;
+}
+
+.toc-rail a.active {
+  border-left-color: #5845e6;
+  background: #eeecfc;
+  color: #4636c4;
+  font-weight: 600;
+}
+
+@media (max-width: 1180px) {
+  .toc-rail {
+    display: none;
+  }
+
+  .doc-page {
+    width: 100%;
+    margin-left: 0;
+    padding: 40px 22px 60px;
+  }
+}
+
+@media (max-width: 820px) {
+  .doc-page {
+    width: 100%;
+    padding-top: 44px;
+  }
+
+  .doc-title h1 {
+    font-size: 30px;
+  }
+
+  .doc-subtitle {
+    font-size: 16px;
+  }
+
+  .doc-metrics {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .doc-metric:nth-child(odd) {
+    border-left: 0;
+  }
+
+  .doc-metric:nth-child(n + 3) {
+    border-top: 1px solid var(--line);
+  }
+
+  .chart-canvas {
+    height: 360px;
+  }
+
+  .diagram-lightbox {
+    padding: 18px;
+  }
+
+  .diagram-lightbox-panel {
+    width: calc(100vw - 24px);
+    max-height: calc(100vh - 24px);
+    padding: 22px;
+  }
+
+  .diagram-lightbox-content {
+    min-width: 760px;
+  }
+}
+
+@media (max-width: 560px) {
+  .doc-page {
+    width: 100%;
+  }
+
+  .doc-title h1 {
+    font-size: 27px;
+  }
+
+  .doc-block h2,
+  .doc-chart h2,
+  .doc-table h2,
+  .doc-diagram h2 {
+    font-size: 21px;
+  }
+
+  .doc-metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .doc-metric,
+  .doc-metric + .doc-metric {
+    border-left: 0;
+  }
+
+  .doc-metric + .doc-metric {
+    border-top: 1px solid var(--line);
+  }
+
+  .chart-canvas {
+    height: 320px;
+  }
+}
+
+
+
+    .doc-page { --code-bg: #151922; }
+    .doc-block h3 { margin: 32px 0 10px; color: var(--ink); font-size: 19px; line-height: 1.45; }
+    .doc-block h4 { margin: 23px 0 8px; color: var(--ink); font-size: 16px; }
+    .doc-block li { color: #4b5059; }
+    .lead { font-size: 17px; line-height: 1.85; }
+    .reading-note { margin-top: 22px; color: var(--muted); font-size: 14px; }
+    .math-scroll { width: fit-content; max-width: 100%; margin: 15px 0 20px; overflow-x: auto; border-left: 3px solid #dce5f3; background: #f8fafc; border-radius: 0 10px 10px 0; }
+    .math { width: max-content; min-width: 0; padding: 13px 16px; color: #27364a; font-family: "Cambria Math", "STIX Two Math", Cambria, serif; font-size: 17px; line-height: 1.75; white-space: nowrap; }
+    .mi { font-family: "Cambria Math", "STIX Two Math", Cambria, serif; white-space: nowrap; }
+    .math small { color: var(--muted); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; white-space: normal; }
+    .code-block { position: relative; width: fit-content; max-width: 100%; margin: 18px 0 24px; overflow: hidden; border: 1px solid #242b38; border-radius: 14px; background: var(--code-bg); }
+    .code-block pre { max-width: 100%; margin: 0; padding: 48px 20px 20px; overflow: auto; color: #e5e7eb; font-size: 13px; line-height: 1.65; tab-size: 4; }
+    .code-block code { font-family: "Cascadia Code", "SFMono-Regular", Consolas, "Liberation Mono", monospace; }
+    .code-label { position: absolute; top: 12px; left: 18px; z-index: 1; max-width: calc(100% - 100px); overflow: hidden; color: #9aa4b2; font-size: 12px; letter-spacing: .025em; text-overflow: ellipsis; white-space: nowrap; }
+    .copy-code { position: absolute; top: 8px; right: 9px; z-index: 2; padding: 4px 9px; border: 1px solid #3a4352; border-radius: 7px; background: #202633; color: #cbd5e1; font: inherit; font-size: 12px; cursor: pointer; }
+    .copy-code:hover, .copy-code:focus-visible { background: #2a3343; color: #fff; outline: none; }
+    .algorithm { width: fit-content; max-width: 100%; margin: 18px 0; padding: 16px 18px; border: 1px solid var(--line); border-radius: 14px; background: #fbfcfd; }
+    .algorithm ol { margin: 8px 0 0; padding-left: 22px; }
+    .algorithm li { margin: 7px 0; color: #4b5059; }
+    .doc-data-table code, .doc-block p code, .doc-block li code, .doc-note code, .doc-callout code, .doc-sources code { padding: 2px 5px; border-radius: 5px; background: #f1f4f7; color: #334155; font-family: "Cascadia Code", Consolas, monospace; font-size: .88em; overflow-wrap: anywhere; }
+    .code-block code { padding: 0; background: transparent; color: inherit; }
+    .file-ref { display: inline-block; margin: -8px 0 20px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+    .file-ref a { color: #526d8c; }
+    .checklist { list-style: none; padding-left: 0 !important; }
+    .checklist li { position: relative; padding-left: 25px; }
+    .checklist li::before { content: "✓"; position: absolute; left: 0; color: var(--teal); font-weight: 700; }
+    .doc-sources li { margin: 10px 0; overflow-wrap: anywhere; }
+    .source-scope { color: var(--muted); font-size: 14px; }
+    .equation-number { float: right; color: var(--faint); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+    .no-toc { scroll-margin-top: 28px; }
+    .tree { white-space: pre; }
+    @media (max-width: 560px) {
+      .doc-block h3 { font-size: 17px; }
+      .math { font-size: 15px; padding: 12px 13px; }
+      .code-block pre { font-size: 12px; padding-left: 15px; padding-right: 15px; }
+      .lead { font-size: 16px; }
+    }
+    @media print {
+      .copy-code, .toc-rail { display: none !important; }
+      .code-block { break-inside: avoid; }
+      .math-scroll { overflow: visible; }
+    }
+
+.doc-page{max-width:1520px}.doc-block h3{margin:30px 0 10px;color:var(--ink);font-size:19px;line-height:1.45}.lead{font-size:17px;line-height:1.85}.reading-note{margin-top:20px;color:var(--muted);font-size:14px;overflow-wrap:anywhere}.paper-nav,.paper-meta{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px;font-size:13px}.paper-nav a,.paper-meta a,.paper-meta span{padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:#526071}.paper-meta a{color:var(--accent)}.math-scroll{width:fit-content;max-width:100%;margin:15px 0 20px;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;border-radius:0 10px 10px 0}.math{width:max-content;padding:13px 16px;color:#27364a;font-family:"Cambria Math","STIX Two Math",Cambria,serif;font-size:17px;line-height:1.75;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0 24px;overflow:hidden;border:1px solid #242b38;border-radius:14px;background:#151922}.code-block pre{max-width:100%;max-height:680px;margin:0;padding:48px 20px 20px;overflow:auto;color:#e5e7eb;font-size:13px;line-height:1.65;tab-size:4}.code-block code{font-family:"Cascadia Code",Consolas,monospace}.code-label{position:absolute;top:12px;left:18px;max-width:calc(100% - 100px);overflow:hidden;color:#9aa4b2;font-size:12px;text-overflow:ellipsis;white-space:nowrap}.copy-code{position:absolute;top:8px;right:9px;padding:4px 9px;border:1px solid #3a4352;border-radius:7px;background:#202633;color:#cbd5e1;font:inherit;font-size:12px;cursor:pointer}.doc-warning{margin:22px 0;padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;color:#5b4b2f}.table-frame,.table-scroll{width:100%;max-width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:#fff}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.45}.doc-data-table th,.doc-data-table td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.doc-data-table th{background:var(--soft);color:#566173}.diagram-frame{padding:18px}.figure-svg{display:block;width:100%;height:auto;min-width:620px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}.svg-title{fill:#2f302d;font-size:16px;font-weight:600}.svg-small{fill:#5c6470;font-size:12px}.figure-caption{margin-top:9px;color:var(--muted);font-size:14px}.figure-caption strong,.figure-caption span{display:block}.file-ref{display:inline-block;margin:-8px 0 20px;color:#526d8c;font-size:13px;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0!important}.checklist li{position:relative;padding-left:25px;margin:8px 0}.checklist li::before{content:"✓";position:absolute;left:0;color:#0f766e}.doc-sources li{margin:10px 0;overflow-wrap:anywhere}.toc-rail{padding:28px 16px 36px;scrollbar-width:thin;scrollbar-color:#d5d9e1 transparent}.toc-title{padding:0 12px 16px;margin-bottom:8px;border-bottom:1px solid var(--line);font-size:14px;line-height:1.45}.toc-rail a{display:block;padding:8px 11px 8px 15px;border-left:2px solid transparent;border-radius:0 7px 7px 0;font-size:12.5px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:1180px){.doc-page{width:100%;margin-left:0;padding:40px 22px 60px}.toc-rail{display:none}}
+@media print{.toc-rail,.copy-code{display:none!important}.doc-page{width:100%;margin:0;padding:24px;max-width:none}.code-block,.table-frame,.diagram-frame{break-inside:avoid}}
+</style></head>
+<body data-toc="本文目录"><nav class="toc-rail" aria-label="文档目录"></nav>
+<main class="doc-page"><header class="doc-title" id="top">
+  <h1>Aether：从合成 4D 标注到 RGB、深度与 raymap 的统一世界模型</h1>
+  <p class="doc-subtitle">源码级精读 arXiv:2503.18945v3：推导尺度不变几何表示，追踪 CogVideoX 条件拼接与采样，核对相机恢复、pointmap、滑窗评测和两阶段训练的证据边界。</p>
+  <div class="paper-meta"><span>论文：Aether: Geometric-Aware Unified World Modeling</span><span>arXiv:2503.18945v3 · 2025-07-28</span><span>官方仓库：OpenRobotLab/Aether</span><span>提交：871c6f7ebcd66f3571ed27db5d65264a51d624a3</span></div>
+  <p class="reading-note"><strong>阅读与运行边界：</strong>本文先读 v3 的方法、重建/生成实验、附录 B/C/D/E/F/G/H/I，再静态核读上述固定提交的 pipeline、前后处理、demo 与 evaluation。公开仓库包含模型权重入口、推理、几何工具和深度/姿态评测，<strong>没有随仓库发布完整的两阶段训练脚本及 4D 自动标注管线实现</strong>。本文未下载权重、未安装 CUDA 模型环境、未运行 Aether 训练/推理/官方评测；论文数值均标为作者报告，只有文末明确列出的 NumPy 代数单测被实际执行。</p>
+<div class="paper-nav"><a href="../index.html">← 论文精读首页</a><a href="../categories/world-models.html">所属分类：视频世界模型与长时生成</a></div></header>
+
+<div class="doc-callout"><strong>先用一句话抓住方法</strong><p>Aether 不是另写三个感知、预测、规划网络，而是把要生成的目标扩展为 <strong>RGB latent + 深度 latent + 逐像素相机 raymap</strong>，再通过“哪些 RGB 帧可见、是否给定完整相机轨迹”的条件遮蔽，让同一个视频扩散 Transformer 在重建、动作条件预测和目标条件规划之间切换。统一发生在表示与条件接口上，不意味着三个任务具有相同的信息量、采样成本或评价标准。</p></div>
+
+<section class="doc-block" id="task-and-evidence">
+  <h2>1. 问题定义：同一个模型，三种不能混称的任务</h2>
+  <p class="lead">普通图生视频关心“接下来看起来怎样”，几何重建关心“已观察视频中的表面与相机在哪里”，规划则关心“从当前观察到目标观察，中间可能经历什么”。Aether 将三者都写成条件生成，但条件所泄露的信息完全不同：重建看见整段 RGB，预测只看见首帧及可选的未来相机动作，规划看见首尾图像及可选动作。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>任务</th><th>颜色条件 c<sub>c</sub></th><th>动作条件 c<sub>a</sub></th><th>真正要评价的输出</th></tr></thead><tbody>
+    <tr><td>4D 重建 reconstruction</td><td>完整输入视频的 latent</td><td>推理时通常为零</td><td>逐帧深度、内参与相机轨迹；RGB 也在统一目标中解码</td></tr>
+    <tr><td>视频预测 prediction</td><td>首帧 observation，后续颜色条件置零</td><td>零表示自由预测；或完整未来 raymap 表示受控预测</td><td>未来 RGB、几何与动作遵循程度</td></tr>
+    <tr><td>视觉规划 planning</td><td>首帧 observation 与末帧 goal，中间置零</td><td>给轨迹是受控导航；不给轨迹才更接近视觉路径规划</td><td>中间路径、终点接近程度、视频质量；并非通用机器人控制器</td></tr>
+  </tbody></table></div>
+  <p>这里的“4D”是三维空间随时间变化的几何序列，而不是一个四维张量就叫 4D 重建。输入像素运动既可能来自相机，也可能来自物体；如果没有深度、相机和时间的联合约束，单看 RGB 很难区分它们。相机轨迹因此既是重建的输出，也可以作为预测的“全局动作”。对手持/车载/ ego-view 相机它很自然；对机械臂关节转矩、接触力或物体内部状态，它并不是充分动作空间。</p>
+  <div class="doc-warning"><strong>zero-shot 的准确范围。</strong>论文的 synthetic-to-real 指 Aether 的合成 4D 后训练不使用目标真实评测集，随后直接在真实视频上评价。Aether 又初始化自已训练的 CogVideoX-5B-I2V，所以不能把这句话扩大成“整个模型血统从未接触过真实图像”，也不能把 zero-shot 等同于物理因果、开放世界控制已经解决。</div>
+  <p>类比来说，raymap 像给每个 latent 像素发一张“相机说明书”：我从哪里看、朝哪里看；深度说明书上的每条视线走多远。两者相乘相加才得到三维点。但类比只到这里：网络输出的是带噪声的统计预测，不是由物理引擎精确求解的真实光线。</p>
+</section>
+
+<section class="doc-block" id="annotation">
+  <h2>2. 合成 4D 标注：为什么有 RGB-D 仍不能省掉相机求解</h2>
+  <p>作者沿用 DA-V 与 TheMatrix 的合成数据来源，从 Cyberpunk 2077、Horizon 5 等 AAA 游戏采集 RGB-D 视频。附录 H 报告原始约 1250 万帧，经相机标注与过滤后约 890 万帧用于训练。深度虽然已知，逐帧相机内外参仍需恢复；而动态物体、模糊、切镜和弱纹理都会让传统匹配把“世界在动”误当成“相机在动”。</p>
+  <div class="algorithm"><ol>
+    <li><strong>对象级动态遮蔽：</strong>用 Grounded SAM 2 分割人、车等潜在动态类别，并维持长序列 mask 的时间一致性。作者宁愿把停着的车也遮蔽，也不依赖容易受噪声影响的纯光流动态判别。</li>
+    <li><strong>可重建切片：</strong>SIFT 点太少、低照度弱纹理、动态区域占比过高的帧被丢弃；RAFT 光流幅值过大或前后向误差异常时截断序列。切片同时排除切镜并把长视频变成可处理片段。</li>
+    <li><strong>粗定位与标定：</strong>每个片段先用 DroidCalib，利用静态区域的已知深度估计相机初值。其较低输入分辨率与匹配精度决定了它只能做初始化。</li>
+    <li><strong>长时跟踪与 BA 精修：</strong>在静态区域提取 SIFT/SuperPoint，用 CoTracker3 形成长对应；对所有帧做 bundle adjustment。利用稠密深度进行前后向三维重投影，Ceres Solver 以 Cauchy robust loss 抑制离群残差。</li>
+    <li><strong>整段失败过滤：</strong>附录 B 进一步规定，焦距异常、点跟踪重投影误差过大或几何一致性误差超限时丢弃整段，而不是把失败标签照样交给学生。</li>
+  </ol></div>
+  <p>这一管线的贡献在于<strong>误差控制链</strong>：语义 mask 降低动态对应污染，切片降低优化难度，粗标定提供 basin 内的初值，长跟踪与深度约束减少漂移，最终过滤阻止坏监督进入训练。它不是公开仓库里可以直接运行的脚本；固定提交中没有 Grounded SAM 2、DroidCalib、CoTracker3、Ceres 串联的数据生成实现。因此复现者不能把推理 pipeline 加几个工具函数称为“完整复现数据管线”。</p>
+  <p>失败也会沿链路传播：漏掉一个运动物体，会让 BA 最小化错误的静态假设；mask 过大则静态约束不足；逐段焦距或尺度的偏差会在深度归一化和 raymap 平移归一化中变成系统性偏差。评价时不能把后续网络误差全部归因于 DiT。</p>
+</section>
+
+<section class="doc-block" id="unified-diffusion">
+  <h2>3. 统一扩散目标：目标是三模态，条件只有两类</h2>
+  <p>论文令干净目标 <span class="mi">z<sub>0</sub> = z<sub>c,0</sub> ⊗ z<sub>d,0</sub> ⊗ z<sub>a,0</sub></span>，其中 ⊗ 是通道维拼接，不是逐元素乘积。颜色条件与动作条件构成 <span class="mi">c = c<sub>c</sub> ⊗ c<sub>a</sub></span>。训练从某个干净 latent 加噪得到 z<sub>t</sub>，网络读 z<sub>t</sub>、扩散时间 t 和条件 c，回归采样的高斯噪声：</p>
+  <div class="math-scroll"><div class="math">L<sub>θ</sub> = E<sub>ε∼N(0,I), t∼U(1,𝒯), z<sub>0</sub>,c</sub> ‖ε − ε<sub>θ</sub>(z<sub>t</sub>,t,c)‖²<span class="equation-number">(1)</span></div></div>
+  <p>可用通用参数化 <span class="mi">z<sub>t</sub>=α<sub>t</sub>z<sub>0</sub>+σ<sub>t</sub>ε</span> 理解前向加噪；具体 α、σ 与 timestep shift 属于 CogVideoX scheduler，而不是论文新提出的损失。目标与条件必须分开：即使做重建、完整 RGB 已作为 c<sub>c</sub> 输入，统一输出仍包含 RGB/深度/动作三部分；任务切换靠的是条件可见性，而不是换掉输出头或只给某种模态算 loss。</p>
+  <h3>3.1 多任务遮蔽是“写零”，不是删 token</h3>
+  <p>训练时 c<sub>c</sub> 的采样分布为：30% 保留 observation+goal，40% 只保留 observation，28% 保留完整颜色视频，2% 全部遮蔽。c<sub>a</sub> 则以各 50% 的边际概率保留完整轨迹或全部置零。这些零填充保持时空网格与通道数不变，所以一个 Transformer 能处理所有组合；它们不是 attention mask，也没有把被遮蔽帧从序列中删除。</p>
+  <div class="code-block"><span class="code-label">教学伪代码 · 非官方源码 · 只表达论文 3.4 的条件采样，不是公开训练脚本</span><pre><code># z0 = concat(rgb_latent, depth_latent, packed_raymap, channel_dim)
+u = sample_uniform()
+if u &lt; 0.30:       # planning
+    color_cond = zeros_like(rgb_latent)
+    color_cond[0], color_cond[-1] = rgb_latent[0], rgb_latent[-1]
+elif u &lt; 0.70:     # prediction
+    color_cond = zeros_like(rgb_latent)
+    color_cond[0] = rgb_latent[0]
+elif u &lt; 0.98:     # reconstruction
+    color_cond = rgb_latent
+else:              # fully unobserved colors
+    color_cond = zeros_like(rgb_latent)
+action_cond = packed_raymap if bernoulli(0.5) else zeros_like(packed_raymap)
+# sample timestep/noise -> noise z0 -> epsilon MSE; stage 2 additionally decodes.
+# VAE 冻结细节、各附加 loss 权重、学习率等未由所读论文/仓库完整给出。</code></pre></div>
+  <p>30/40/28/2 的设计使重建与生成共享梯度，而 2% 全颜色遮蔽避免模型完全依赖观察。动作遮蔽则同时支持 action-free 与 action-conditioned。论文没有给出这些比例的完整网格搜索，也没有公开独立/联合采样的训练代码，因此不应进一步杜撰“已证明最优”或额外条件依赖。</p>
+</section>
+
+<section class="doc-block" id="depth-representation">
+  <h2>4. 深度表示推导：平方根倒数、序列归一化与平方还原</h2>
+  <p>预训练 CogVideoX 的 3D VAE 习惯接收三通道、大致落在 [−1,1] 的视觉信号；米制深度可能从零点几米跨到数百米，直接输入会把分布和误差都推向远场。Aether 先裁剪深度 D，再取平方根倒数，并除以当前 clip 的最大 disparity <span class="mi">m</span>：</p>
+  <div class="math-scroll"><div class="math">x<sub>disp</sub> = 1 / √clip(D,d<sub>min</sub>,d<sub>max</sub>)，　m = max(x<sub>disp</sub>)，　q = x<sub>disp</sub>/m，　x̂<sub>disp</sub> = 2q − 1<span class="equation-number">(2)</span></div></div>
+  <div class="math-scroll"><div class="math">z<sub>d</sub> = E<sub>VAE</sub>(repeat<sub>3 channels</sub>(x̂<sub>disp</sub>))<span class="equation-number">(3)</span></div></div>
+  <p>顺序不能交换：开方压缩 disparity 的动态范围，除以 m 把最近有效位置映到 1，线性映射再到 VAE 范围。q 只含序列内相对几何；若没有 m（以及裁剪规则），<span class="mi">1/q</span> 只能恢复相对深度，不能唯一恢复米制 D。普通 1/D 与这里的 1/√D 也不等价：后者缓和数值跨度，前者则更强调近处。</p>
+  <h3>4.1 一个三像素数值例</h3>
+  <p>忽略裁剪，令三个位置的 D=[1,4,16] 米。则 x<sub>disp</sub>=[1,0.5,0.25]，m=1，q=[1,0.5,0.25]，送入 VAE 前为 [1,0,−0.5]。理想解码并执行 <span class="mi">q=(decoded+1)/2</span> 后，若再平方得 q²=[1,0.25,0.0625]，取倒数仍是 [1,4,16]。这个例子说明平方与开方互为逆操作，也说明了比例信息为何能保留；它不证明真实 VAE 能无损重建。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · aether/utils/postprocess_utils.py:964-987 · 注意代码先归一化 1/D 再开方</span><pre><code>disparity = 1.0 / depth
+valid_disparity = disparity[depth &gt; 1e-6]
+dmax = valid_disparity.max()
+disparity = torch.clamp(disparity / dmax, min=0.0, max=1.0)
+if sqrt_disparity:
+    disparity = torch.sqrt(disparity)
+return disparity, dmax</code></pre></div>
+  <p>在没有额外裁剪时，<span class="mi">√((1/D)/max(1/D))</span> 与论文的归一化 1/√D 相同，因为 <span class="mi">max(1/D)=1/min(D)</span>。但代码返回的 <code>dmax</code> 是<strong>开方前</strong> 1/D 的最大值，不是论文式（5）里的 m=max(1/√D)。这两个量的平方关系必须记住，否则会重复开方或把平移尺度配错。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · aether/pipelines/aetherv1_pipeline_cogvideox.py:925-949 · 输出解包与实际解码后处理</span><pre><code>rgb_latents = latents[:, :, :self.vae.config.latent_channels]
+disparity_latents = latents[:, :, 16:32]  # 展开写法；原码用 latent_channels 切片
+camera_latents = latents[:, :, 32:]
+rgb_video = self.decode_latents(rgb_latents)
+disparity_video = self.decode_latents(disparity_latents)
+disparity_video = disparity_video.mean(dim=1, keepdim=False)
+disparity_video = disparity_video * 0.5 + 0.5
+disparity_video = torch.square(disparity_video)
+raymap = rearrange(camera_latents,
+    "b t (n c) h w -&gt; b (n t) c h w", n=4)[:, -rgb_video.shape[1]:]</code></pre></div>
+  <p>上面为突出 16/16/24 的边界，将官方两个 disparity 切片表达式等值写成 <code>16:32</code>，其余保留原逻辑。关键事实是：<strong>pipeline 返回的 <code>disparity</code> 已经过通道均值、映射到 [0,1] 和平方</strong>，后处理直接取倒数，不应再开一次平方。VAE 三通道被平均也表明深度虽复制为 RGB 三通道，最终只保留一个标量场。</p>
+</section>
+
+<section class="doc-block" id="raymap-representation">
+  <h2>5. Raymap：把相机内外参写成与视频同网格的六通道</h2>
+  <p>设第 i 帧 camera-to-world 位姿为 T<sub>i</sub>=[R<sub>i</sub>|t<sub>i</sub>]，内参 K<sub>i</sub> 包含 f<sub>x</sub>,f<sub>y</sub>,c<sub>x</sub>,c<sub>y</sub>。像素 (u,v) 在相机坐标下的射线方向与原点为：</p>
+  <div class="math-scroll"><div class="math">r<sub>cam</sub>(u,v) = [(u−c<sub>x</sub>)/f<sub>x</sub>, (v−c<sub>y</sub>)/f<sub>y</sub>, 1]<sup>T</sup>，　r<sub>d</sub>=Rr<sub>cam</sub>，　r<sub>o</sub>=t<span class="equation-number">(4)</span></div></div>
+  <p>方向刻意不做 L2 单位化，而让相机系 z=1。这样方向里还保留焦距和主点信息；若把每条 ray 单位化，仅知道方向并不能直接恢复原始针孔内参。每个像素有 3 个方向数和 3 个原点数，原点在同一帧空间上复制，得到 <span class="mi">r∈R<sup>T×6×H×W</sup></span>。相较只把 6DoF 位姿拼成全局向量，raymap 将同一相机约束广播到所有空间 token，保留视频 DiT 的局部对应；相较单位方向表示，它更便于反解 FOV；代价是 6 通道稠密存储及原点对数压缩。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · aether/utils/postprocess_utils.py:867-916 · c2w 旋转方向并复制原点</span><pre><code>raymap_cam = get_raymap_from_trans2d(intrinsic, H, W)
+raymap_cam = rearrange(raymap_cam, "t h w c -&gt; t c (h w)")
+_camera_pose = camera_pose.clone()
+_camera_pose[:, :3, 3] = 0.0       # 旋转方向时不能加平移
+raymap_world = torch.bmm(_camera_pose, raymap_cam)
+raymap_world = rearrange(raymap_world, "t c (h w) -&gt; t c h w",
+                         h=raymap_cam_h, w=raymap_cam_w)
+raymap_world = F.interpolate(raymap_world, scale_factor=1/vae_downsample,
+                             mode="bilinear", align_corners=align_corners)
+raymap_world = raymap_world[:, :3]
+ray_o = torch.ones_like(raymap_world) * camera_pose[:, :3, 3, None, None]
+return torch.cat([raymap_world, ray_o], dim=1)</code></pre></div>
+  <p>注意坐标约定：此处的 <code>camera_pose</code> 按 c2w 使用；若手里是 world-to-camera 外参，必须先求逆。README 还要求自定义动作轨迹表示在<strong>首帧相机坐标系</strong>中，否则网络收到的“全局动作”参考系与训练不一致。空间方向经双线性下采样 8 倍，时间轴则每 4 帧拼通道，不经 RGB VAE 编码。</p>
+  <h3>5.1 平移归一化与 signed log</h3>
+  <div class="math-scroll"><div class="math">t′ = t·s<sub>ray</sub>/m，　t<sub>log</sub> = sign(t′)log(1+|t′|)，　s<sub>ray</sub>=10（预训练 AetherV1 工具约定）<span class="equation-number">(5)</span></div></div>
+  <p>signed log 在原点附近近似恒等，在远处把线性增长压成对数增长，同时保留负方向；逆变换为 <span class="mi">signed_expm1(y)=sign(y)(exp(|y|)−1)</span>。它只压缩幅值，并不自动解决参考系或尺度不一致。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · aether/utils/postprocess_utils.py:919-961 · 模型输入动作的公开转换入口</span><pre><code># camera_pose: [N,4,4], intrinsic: [N,3,3]
+scale_factor = 1.0 / dmax
+camera_pose[:, :3, 3] = signed_log1p(
+    camera_pose[:, :3, 3] / scale_factor * ray_o_scale_factor
+)
+raymap = get_raymap_from_camera_parameters(
+    intrinsic, camera_pose, H, W, vae_downsample, align_corners
+)
+# 实际代数是 t_log = signed_log1p(t * dmax * ray_o_scale_factor)</code></pre></div>
+  <div class="doc-warning"><strong>论文—工具之间必须显式核对的尺度差异。</strong>论文式（5）除以 m=max(1/√D)；上述 utility 的文档却将 <code>dmax</code> 定义为开方前 max(1/D)，代码实际计算 t·dmax·s<sub>ray</sub>。两者不是同一个量。README 示例允许没有真值时取 dmax=1，此时差异消失。完整训练数据脚本未公开，不能从这一段推断训练内部是否另有换算；复现时应把它列为必须审计的合同，而不是悄悄统一符号。</div>
+  <p>另一个细节是像素中心：公开 <code>get_rays</code> 使用 <code>(u−c<sub>x</sub>+0.5)/f</code>，而 <code>get_raymap_from_trans2d</code> 的构造路径没有 +0.5，且插值 <code>align_corners</code> 在构造和恢复入口的默认值不同。它们在高分辨率下是小偏移，在 60×90 latent 网格上却可能造成可测的往返 FOV 偏差；文末单测因此把像素中心作为独立合同测试。</p>
+</section>
+
+<section class="doc-block" id="tensor-architecture">
+  <h2>6. 张量结构与数值跟踪：41 帧如何变成 96 通道输入</h2>
+  <div class="table-scroll diagram-frame"><svg class="figure-svg" viewBox="0 0 1180 590" role="img" aria-labelledby="aether-fig-title aether-fig-desc"><title id="aether-fig-title">Aether 统一目标、条件和几何后处理</title><desc id="aether-fig-desc">以 41 帧、480×720 为例，RGB 和归一化深度分别由 3D VAE 得到 16 通道，raymap 每四帧打包成 24 通道，目标噪声共 56 通道。颜色条件 16 通道与 raymap 条件 24 通道拼成 40 通道，再与 56 通道目标拼成 96 通道输入 CogVideoX Transformer。输出经解码和几何后处理得到 RGB、相对深度、相机与 pointmap。</desc><defs><style>.node{fill:#fff;stroke:#b9c4d2;stroke-width:1.5}.target{fill:#edf4ff;stroke:#4b83c3;stroke-width:1.5}.cond{fill:#fff4e8;stroke:#c77a2d;stroke-width:1.5}.model{fill:#eaf7f2;stroke:#39866d;stroke-width:1.5}.arrow{stroke:#64748b;stroke-width:2;fill:none}.h{font-size:17px;font-weight:600;fill:#27364a}.s{font-size:13px;fill:#526071}.tiny{font-size:12px;fill:#526071}</style></defs>
+    <text x="24" y="28" class="h">数值例：T=41 → F=(41−1)/4+1=11；H/8=60，W/8=90</text>
+    <rect x="24" y="50" width="294" height="106" rx="12" class="target"/><text x="42" y="79" class="h">目标 z₀（训练）/ ε（推理初值）</text><text x="42" y="104" class="s">RGB VAE 16 + 深度 VAE 16</text><text x="42" y="127" class="s">raymap packing 24 → [B,11,56,60,90]</text>
+    <rect x="24" y="204" width="294" height="120" rx="12" class="cond"/><text x="42" y="233" class="h">条件 c = c_c ⊗ c_a</text><text x="42" y="258" class="s">全视频 / 首帧 / 首尾帧：16</text><text x="42" y="281" class="s">完整或全零 raymap：24</text><text x="42" y="304" class="s">合计 [B,11,40,60,90]</text>
+    <rect x="438" y="128" width="310" height="140" rx="12" class="model"/><text x="458" y="157" class="h">共享 CogVideoX-5B-I2V DiT</text><text x="458" y="183" class="s">通道拼接：[z_t, c_c, c_a]</text><text x="458" y="207" class="s">[B,11,96,60,90]；CFG 时 B→2B</text><text x="458" y="231" class="s">空文本 embedding + 3D RoPE</text><text x="458" y="253" class="s">输出 noise_pred：[B,11,56,60,90]</text>
+    <rect x="866" y="50" width="286" height="106" rx="12" class="target"/><text x="884" y="79" class="h">模态拆分与 VAE 解码</text><text x="884" y="104" class="s">RGB 16；disparity 16→均值、平方</text><text x="884" y="127" class="s">camera 24→unpack 成 [T,6,60,90]</text>
+    <rect x="866" y="204" width="286" height="120" rx="12" class="node"/><text x="884" y="233" class="h">几何后处理</text><text x="884" y="258" class="s">raymap→c2w、FOV、focal</text><text x="884" y="281" class="s">depth=1/clip(disparity)</text><text x="884" y="304" class="s">P=depth·ray_d+ray_o</text>
+    <path d="M318 103H390V174H438" class="arrow"/><path d="M438 174l-8-5m0 5l-8 5" class="arrow"/><path d="M318 264H390V222H438" class="arrow"/><path d="M438 222l-8-5m0 5l-8 5" class="arrow"/><path d="M748 174H866V103" class="arrow"/><path d="M866 103l-5 8m5-8l5 8" class="arrow"/><path d="M1009 156V204" class="arrow"/><path d="M1009 204l-5-8m5 8l5-8" class="arrow"/>
+    <rect x="24" y="390" width="336" height="150" rx="12" class="node"/><text x="44" y="420" class="h">重建：全 RGB 条件</text><text x="44" y="447" class="s">观察整段视频，生成深度/raymap</text><text x="44" y="471" class="s">默认 4 steps，guidance=1</text><text x="44" y="495" class="s">长视频需时空滑窗与轨迹融合</text><text x="44" y="519" class="tiny">感知任务：不是从单帧幻想整段</text>
+    <rect x="422" y="390" width="336" height="150" rx="12" class="node"/><text x="442" y="420" class="h">预测：首帧 ± 动作</text><text x="442" y="447" class="s">首 latent 保留，其余颜色为零</text><text x="442" y="471" class="s">默认 50 steps，obs guidance=3</text><text x="442" y="495" class="s">raymap 是明确未来相机控制</text><text x="442" y="519" class="tiny">demo 默认再做一次 4-step 几何重建</text>
+    <rect x="820" y="390" width="332" height="150" rx="12" class="node"/><text x="840" y="420" class="h">规划：首尾观察 ± 动作</text><text x="840" y="447" class="s">中间颜色条件为零</text><text x="840" y="471" class="s">无动作时 raymap 也是待生成路径</text><text x="840" y="495" class="s">论文规划评测不用 CFG</text><text x="840" y="519" class="tiny">公开 pipeline 默认 guidance=3，需区分</text>
+  </svg></div>
+  <p class="figure-caption"><strong>图 1：原创张量与任务数据流图。</strong><span>56 是生成目标通道，40 是条件通道，96 是送入 DiT 前的总通道；规划评测与公开 demo 的 guidance 默认差异见第 8、10 节。</span></p>
+  <p>CogVideoX VAE 的时间压缩为 4、空间压缩为 8，且首帧单独保留，所以 <span class="mi">F=(T−1)/4+1</span>。公开检查允许 T∈{17,25,33,41}，对应 F∈{5,7,9,11}。对 41×480×720 输入，RGB/深度 latent 各为 [B,11,16,60,90]；raymap 原始为 [B,41,6,60,90]，先在前部重复 3 帧得到 44 帧，再重排为 [B,11,24,60,90]。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · aetherv1_pipeline_cogvideox.py:535-542,633-686 · 条件构造与时间 packing</span><pre><code>num_frames = (num_frames - 1) // self.vae_scale_factor_temporal + 1
+shape = (batch_size, num_frames, 56, height // 8, width // 8)
+if image is not None and goal is None:
+    padding = torch.zeros((batch_size, num_frames-image_latents.shape[1],
+                           *image_latents.shape[2:]), device=device, dtype=dtype)
+    condition_latents = torch.cat([image_latents, padding], dim=1)
+elif goal is not None:
+    padding = torch.zeros((batch_size,
+        num_frames-goal_latents.shape[1]-image_latents.shape[1],
+        *image_latents.shape[2:]), device=device, dtype=dtype)
+    condition_latents = torch.cat([image_latents, padding, goal_latents], dim=1)
+elif video is not None:
+    condition_latents = video_latents
+if raymap is not None:
+    if raymap.shape[1] % 4 != 0:
+        raymap = torch.cat([raymap[:, :4-raymap.shape[1] % 4], raymap], dim=1)
+    camera_conditions = rearrange(
+        raymap, "b (n t) c h w -&gt; b t (n c) h w", n=4)
+else:
+    camera_conditions = torch.zeros(batch_size, num_frames, 24,
+                                    height//8, width//8, device=device, dtype=dtype)
+condition_latents = torch.cat([condition_latents, camera_conditions], dim=2)
+latents = randn_tensor(shape, device=device, generator=generator, dtype=dtype)
+latents = latents * self.scheduler.init_noise_sigma</code></pre></div>
+  <p>前补后第 0 个 packed 组是原帧 [0,0,0,0]，第 1 组是 [0,1,2,3]，最后一组是 [37,38,39,40]。这解释为何 41 帧能变成 11 个动作 latent，也说明 raymap packing 不是简单丢掉首帧。推理结束按相同 4 帧规则 unpack，再按 RGB 实际帧数从尾部截取，消去前补。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>张量</th><th>41 帧数值例</th><th>梯度/信息路径</th></tr></thead><tbody>
+    <tr><td>RGB/深度 VAE latent</td><td>各 [B,11,16,60,90]</td><td>训练目标是干净 latent 的加噪版本；条件颜色经 VAE 编码后固定写零/保留</td></tr>
+    <tr><td>raymap 目标与条件</td><td>[B,41,6,60,90] → [B,11,24,60,90]</td><td>不经过 VAE；pointmap loss 只回传到 raymap 分支，见下节</td></tr>
+    <tr><td>采样式 z<sub>t</sub></td><td>[B,11,56,60,90]</td><td>56=16 RGB+16 depth+24 action；训练时三部分共同有噪声回归目标</td></tr>
+    <tr><td>条件 c</td><td>[B,11,40,60,90]</td><td>16 颜色+24 相机；动作缺席时用同形零张量，而非 None 送进网络</td></tr>
+    <tr><td>Transformer hidden_states</td><td>[B,11,96,60,90]</td><td>96=56+40；预测/规划 CFG 时首维成 2B，分别计算无条件与条件噪声</td></tr>
+    <tr><td>文本</td><td>[2B 或 B,S<sub>text</sub>,D<sub>text</sub>]</td><td>初始化时编码空字符串，之后 repeat；没有任务文本指令</td></tr>
+  </tbody></table></div>
+  <h3>6.1 变 FPS 不是改时间戳元数据，而是改 RoPE</h3>
+  <p>空间 patch 为 2 时，上例 token 网格是 11×30×45，共 14850 个视频位置。3D RoPE 把注意力头维按时间 1/4、高度 3/8、宽度 3/8 分配；时间坐标乘 <code>fps_factor=12/fps</code>。因此 24 FPS 的时间步距系数为 0.5，8 FPS 为 1.5，表达“相同帧数对应不同真实时长”。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · aetherv1_pipeline_cogvideox.py:81-110,307-346 · 时间 RoPE 与变帧率</span><pre><code>grid_t = torch.linspace(0, temporal_size-1, temporal_size,
+                        device=device, dtype=torch.float32) * fps_factor
+dim_t = embed_dim // 4
+dim_h = embed_dim // 8 * 3
+dim_w = embed_dim // 8 * 3
+freqs_t = get_1d_rotary_pos_embed(dim_t, grid_t, theta=theta, use_real=True)
+# 调用处：temporal_size=latent 帧数，fps_factor=self._base_fps/fps
+# CogVideoX 1.0 走 linspace；1.5 分支按 patch_size_t 再处理时间网格。</code></pre></div>
+  <p>这段把官方等价的 <code>temporal_size*(temporal_size-1)/temporal_size</code> 简写为 <code>temporal_size-1</code>。它只改变位置编码，不会把 41 帧变成更多帧，也不保证模型对任意连续 FPS 泛化；公开输入仍限定 {8,10,12,15,24}。</p>
+</section>
+
+<section class="doc-block" id="two-stage-training">
+  <h2>7. 两阶段训练与附录 E：第二阶段每项 loss 管什么</h2>
+  <p>模型以 CogVideoX-5B-I2V 初始化，深度/raymap 带来的新增输入、输出 projection 通道置零，文本始终为空。零初始化新增输入通道可尽量减少对已有 RGB 权重的破坏；零初始化新增输出通道让新模态从小预测开始学习，但不等于噪声目标为零。第一阶段使用标准 latent 空间 ε-MSE；第二阶段把预测解码到图像空间，在原有目标上增加颜色 MS-SSIM、深度 SSI 和 pointmap 三项，步数约为第一阶段的 1/4。</p>
+  <h3>7.1 颜色：从逐像素误差转向多尺度结构</h3>
+  <div class="math-scroll"><div class="math">SSIM = (2μ<sub>x</sub>μ<sub>y</sub>+C₁)(2σ<sub>xy</sub>+C₂) / [(μ<sub>x</sub>²+μ<sub>y</sub>²+C₁)(σ<sub>x</sub>²+σ<sub>y</sub>²+C₂)]<span class="equation-number">(6)</span></div></div>
+  <div class="math-scroll"><div class="math">MS-SSIM = ∏<sub>i=1…M</sub> SSIM<sub>i</sub><sup>wᵢ</sup>，　L<sub>MS-SSIM</sub>=1−MS-SSIM<span class="equation-number">(7)</span></div></div>
+  <p>μ 是局部均值，σ 是局部标准差，σ<sub>xy</sub> 是协方差，C₁/C₂ 防止除零。逐级下采样让亮度、对比度和结构在不同空间尺度受监督。它与 ε-MSE 不重复：前者看解码图像的结构感知，后者约束扩散去噪过程。论文没有给窗口、各尺度权重、三附加项总权重或完整组合公式，不能编造一组“官方 loss 配置”。</p>
+  <h3>7.2 深度：先消去 scale/shift，再监督残差与梯度</h3>
+  <div class="math-scroll"><div class="math">(s*,t*) = argmin<sub>s,t</sub> ‖M⊙(sD̂+t−D)‖²，　L<sub>SSI</sub>=L<sub>data</sub>+αL<sub>gradient</sub><span class="equation-number">(8)</span></div></div>
+  <p>M 是有效像素 mask。对有效点令 a=ΣMD̂²、b=ΣMD̂、n=ΣM、u=ΣMD̂D、v=ΣMD，对 s,t 求偏导并置零，得到：</p>
+  <div class="math-scroll"><div class="math">s*=(nu−bv)/(na−b²)，　t*=(v−s*b)/n<span class="equation-number">(9)</span></div></div>
+  <p>这正说明为何 SSI 不评价绝对尺度和整体偏移：它们在 loss 内被最优拟合掉。梯度项继续约束局部边沿/平滑结构。若 n=0，或预测在有效区近似常数使 na−b²=0，闭式解退化，实现必须拒绝或正则化。官方公开评测也提供 scale 与 scale&amp;shift 对齐，但那套 Python 优化代码是评价协议，不应误称为训练时 SSI 的原样实现。</p>
+  <h3>7.3 Pointmap：用三维一致性监督 raymap，同时截断深度梯度</h3>
+  <div class="math-scroll"><div class="math">P = D·R<sub>d</sub> + R<sub>o</sub>，　L<sub>pointmap</sub>=(1/N)Σ<sub>i=1…N</sub> w<sub>i</sub>‖P̂<sub>i</sub>−P<sub>i</sub>‖<sub>p</sub>，　w<sub>i</sub>∝1/D<sub>i</sub><span class="equation-number">(10)</span></div></div>
+  <p>R<sub>d</sub> 是方向，R<sub>o</sub> 是原点，D 是沿 z=1 射线参数化下的深度，不是欧氏距离；因为方向未单位化，D 与相机 z 深度一致。附录 E 明确：<strong>投影时 stop disparity gradients，pointmap loss 只反传到 raymap latents</strong>。所以三条路径分工为：MS-SSIM → 颜色生成分支，SSI → 深度分支，pointmap → raymap/相机分支；共享 DiT 内部仍允许跨模态信息交换。不能把 pointmap loss 写成“同时直接精修深度”。</p>
+  <h3>7.4 训练成本与公开范围的硬边界</h3>
+  <p>论文报告混合并行：节点内 FSDP+ZeRO-2，节点间 DDP；在线深度归一化使 VAE encoder 也在线运行并置于 DDP。每张 GPU local batch=4，80 张 A100 80GB 得到有效 batch=320，AdamW+OneCycle，训练约两周。若只按 80×24×14 粗算是 26880 GPU-hours，这是本文依据作者资源声明做的量级换算，不是实测功耗或精确账单。论文/公开仓库未给足完整训练步数、学习率、优化器超参、EMA、VAE 是否冻结及第二阶段 loss 权重，完整训练复现必须补实现并单独验证。</p>
+</section>
+
+<section class="doc-block" id="inference-chain">
+  <h2>8. 官方推理调用链：输入检查、CFG、scheduler 与默认 NFE</h2>
+  <p>完整入口是 <code>scripts/demo.py:main → build_pipeline → AetherV1PipelineCogVideoX.__call__ → check_inputs → preprocess_inputs → prepare_latents → retrieve_timesteps → 循环 transformer/scheduler.step → decode_latents → postprocess_pointmap/raymap_to_poses → save_output</code>。基础 tokenizer、T5、VAE、DPM scheduler 来自 <code>THUDM/CogVideoX-5b-I2V</code>，Transformer 来自 <code>AetherWorldModel/AetherV1</code>；VAE 开 slicing/tiling，官方本地测试环境为 A100 80GB。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · aetherv1_pipeline_cogvideox.py:350-449 · 任务与几何输入合同</span><pre><code>if image is not None and task == "reconstruction":
+    raise ValueError("`image` is not supported for `reconstruction` task.")
+if goal is not None and task != "planning":
+    raise ValueError("`goal` is only supported for `planning` task.")
+if video is not None and task != "reconstruction":
+    raise ValueError("`video` is only supported for `reconstruction` task.")
+if height % 8 != 0 or width % 8 != 0:
+    raise ValueError("height and width have to be divisible by 8")
+if num_frames not in [17, 25, 33, 41]:
+    raise ValueError("num_frames has to be one of [17,25,33,41]")
+if fps not in [8, 10, 12, 15, 24]:
+    raise ValueError("fps has to be one of [8,10,12,15,24]")
+if raymap is not None and raymap.shape[-4:] != (
+        num_frames, 6, height//self.vae_scale_factor_spatial,
+        width//self.vae_scale_factor_spatial):
+    raise ValueError("raymap shape is not correct")</code></pre></div>
+  <p>这里防止了“把 goal 当预测第二帧”“用单图做重建”“raymap 已下采样却又传原图尺寸”等接口错误。输入 PIL 或 ndarray 会中心裁剪/预处理，因此不能默认输出与原始全幅逐像素对齐；官方 README 特别说明重建输入会自动裁到 480×720。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · aetherv1_pipeline_cogvideox.py:255-271,819-915 · 默认配置与去噪核心（保留调用关系）</span><pre><code>_default_num_inference_steps = {"reconstruction": 4, "prediction": 50, "planning": 50}
+_default_guidance_scale = {"reconstruction": 1.0, "prediction": 3.0, "planning": 3.0}
+# 每个 scheduler timestep：
+latent_model_input = torch.cat([latents] * 2) if do_cfg else latents
+latent_model_input = scheduler.scale_model_input(latent_model_input, t)
+if do_cfg and task == "planning":
+    uncond = condition_latents.clone()
+    uncond[:, :, :16] = 0             # observation 与 goal 都撤掉
+elif do_cfg and task == "prediction":
+    uncond = condition_latents.clone()
+    uncond[:, :1, :16] = 0            # 只撤首个 observation latent
+latent_condition = torch.cat([uncond, condition_latents]) if do_cfg else condition_latents
+latent_model_input = torch.cat([latent_model_input, latent_condition], dim=2)
+noise_pred = transformer(hidden_states=latent_model_input,
+    encoder_hidden_states=prompt_embeds.repeat(latent_model_input.shape[0],1,1),
+    timestep=t.expand(latent_model_input.shape[0]), image_rotary_emb=image_rotary_emb)[0]
+if do_cfg:
+    eps_u, eps_c = noise_pred.chunk(2)
+    noise_pred = eps_u + guidance * (eps_c - eps_u)
+latents, old_pred_original_sample = scheduler.step(noise_pred,
+    old_pred_original_sample, t, previous_t, latents, **extra_step_kwargs)</code></pre></div>
+  <p>为节省篇幅，该节选把 class 属性写成局部名、16 替代等值的 <code>vae.config.latent_channels</code>，并省略动态 CFG 和返回参数的细节；真实调用应读固定提交原文件。重要的是动作通道在无条件/条件两支中都保留，所以是 observation CFG，而不是 action CFG。重建若强行启用 CFG 会进入不支持分支；默认 guidance=1 则不复制 batch。</p>
+  <p>动态 CFG 按代码计算 <span class="mi">g<sub>t</sub>=1+g[1−cos(π((N−t)/N)^5)]/2</span>。这里 t 是 scheduler 给出的 timestep 值，不是 Python 循环下标；分析单调性必须结合 scheduler，不能只凭变量名。空文本 embedding 对两支都相同，不引入文本引导。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>场景</th><th>默认 scheduler 步数/NFE</th><th>额外计算与口径</th></tr></thead><tbody>
+    <tr><td>重建</td><td>4，guidance=1</td><td>无 CFG；长视频每个时空窗口都要重新付这 4 步</td></tr>
+    <tr><td>预测</td><td>50，guidance=3</td><td>每次 Transformer 求值以 batch=2 同时跑无条件/条件；NFE 通常仍记 50，但激活计算接近双份</td></tr>
+    <tr><td>规划（公开 pipeline 默认）</td><td>50，guidance=3</td><td>同样双支；论文规划实验却声明不用 CFG，复现实验须显式设 1.0</td></tr>
+    <tr><td>demo 的预测/规划且 post_reconstruction=True</td><td>50+4=54 个 pipeline 去噪步</td><td>第二次以生成 RGB 为完整条件重做几何；保存第一次 RGB、第二次 disparity/raymap</td></tr>
+  </tbody></table></div>
+  <div class="code-block"><span class="code-label">官方源码节选 · scripts/demo.py:564-605 · 生成后的第二次几何重建</span><pre><code>output = pipeline(task=args.task, image=image, goal=goal, raymap=raymap,
+    num_frames=args.num_frames, num_inference_steps=args.num_inference_steps,
+    guidance_scale=args.guidance_scale, use_dynamic_cfg=args.use_dynamic_cfg)
+if not args.post_reconstruction:
+    save_output(rgb=output.rgb, disparity=output.disparity,
+                raymap=output.raymap, args=args)
+else:
+    recon_output = pipeline(task="reconstruction", video=output.rgb,
+        num_frames=args.num_frames, num_inference_steps=4,
+        guidance_scale=1.0, use_dynamic_cfg=False)
+    save_output(rgb=output.rgb, disparity=recon_output.disparity,
+                raymap=recon_output.raymap, args=args)</code></pre></div>
+  <p>因此不能把 demo 默认行为简单说成“一次统一前向同时输出最终所有文件”。论文没有说明表 3–6 是否都采用这个 demo 后处理，公开 evaluation 也只覆盖深度与相机，不覆盖 VBench/规划指标；本文不把 54 步默认 demo 当成论文所有生成实验的已证实协议。</p>
+</section>
+
+<section class="doc-block" id="camera-pointmap">
+  <h2>9. 从 raymap 反解相机，再构造 pointmap</h2>
+  <p>相机恢复先对 raymap 的后三通道做 signed expm1，再乘 <code>ray_o_scale_inv</code>；随后把每帧原点平均作为相机中心 c，把所有射线终点 <span class="mi">r<sub>o</sub>+r<sub>d</sub></span> 的平均作为 look-at 点 p。中心视线 <span class="mi">z=p−c</span> 给出 forward，左右边界方向之差给 right，叉积构造正交基。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · aether/utils/postprocess_utils.py:219-280 · raymap→c2w 与 FOV</span><pre><code>raymap[:, 3:] = signed_log1p_inverse(raymap[:, 3:])
+ray_o = rearrange(raymap[:, 3:], "t c h w -&gt; t h w c") * ray_o_scale_inv
+ray_d = rearrange(raymap[:, :3], "t c h w -&gt; t h w c")
+orient = ray_o.reshape(ts, -1, 3).mean(axis=1)
+image_orient = (ray_o + ray_d).reshape(ts, -1, 3).mean(axis=1)
+Focal = np.linalg.norm(image_orient - orient, axis=-1)
+Z_Dir = image_orient - orient
+W_Left = ray_d[:, :, :1, :].reshape(ts, -1, 3).mean(axis=1)
+W_Right = ray_d[:, :, -1:, :].reshape(ts, -1, 3).mean(axis=1)
+W = W_Right - W_Left
+W_real = np.linalg.norm(np.cross(W, Z_Dir), axis=-1) / (w_latent-1) * w_latent
+Fov_x = np.arctan(W_real / (2 * Focal))
+# H_Up/H_Down 同理求 Fov_y
+X_Dir = W_Right - W_Left
+Y_Dir = np.cross(Z_Dir, X_Dir)
+X_Dir = np.cross(Y_Dir, Z_Dir)
+X_Dir /= np.linalg.norm(X_Dir, axis=-1, keepdims=True)
+Y_Dir /= np.linalg.norm(Y_Dir, axis=-1, keepdims=True)
+Z_Dir /= np.linalg.norm(Z_Dir, axis=-1, keepdims=True)
+camera_pose[:, :3, 0], camera_pose[:, :3, 1] = X_Dir, Y_Dir
+camera_pose[:, :3, 2], camera_pose[:, :3, 3] = Z_Dir, orient</code></pre></div>
+  <p>上述把重复出现的 <code>raymap.shape[-1]</code> 简写为 <code>w_latent</code>。代码用 <code>arctan</code> 得到的是半视场角，随后 <code>fov_to_focal</code> 计算 <span class="mi">f<sub>x</sub>=W/(2tan(FOV<sub>x</sub>))，f<sub>y</sub>=H/(2tan(FOV<sub>y</sub>))</span> 并平均成一个 focal；主点固定在 W/2,H/2，等价于假设方形像素、无畸变、居中主点。附录 C 用 ‖p−c‖ 写 focal，公开实现则从边界 ray 计算 FOV 再换回输出分辨率焦距，两者相关但不是逐行相同算法。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · aether/utils/postprocess_utils.py:104-144,301-351 · 像素中心、重采样射线与 pointmap</span><pre><code>camera_dirs = F.pad(torch.stack([
+    (x-cx+0.5)/focal.unsqueeze(-1),
+    (y-cy+0.5)/focal.unsqueeze(-1)], dim=-1), (0,1), value=1.0)
+rays_d = camera_dirs @ pose[:, :3, :3].transpose(1,2)
+rays_o = pose[:, :3, 3].unsqueeze(1).expand_as(rays_d)
+# postprocess_pointmap 中：
+depth = np.clip(1.0 / np.clip(disparity, 1e-3, 1), 0, 1e8)
+camera_pose, fov_x, fov_y = raymap_to_poses(
+    raymap, camera_pose=camera_pose, ray_o_scale_inv=ray_o_scale_inv, ...)
+focal = fov_to_focal(fov_x, fov_y, raymap.shape[2]*8, raymap.shape[3]*8)
+ray_o, ray_d, intrinsics = get_rays(camera_pose, H, W, focal)
+pointmap = depth[..., None] * ray_d + ray_o</code></pre></div>
+  <p>pointmap 的形状为 [T,H,W,3]，每个像素不是独立任意 3D 点，而是落在恢复相机的射线上。它可以暴露 RGB/深度分别看都不错、组合后却扭曲的情况，例如相机朝向反了或 depth scale 错了。公开函数还可在投影前做 Gaussian/Savitzky–Golay/滑动平均或 Kalman 平滑；Kalman 状态是位置+速度，旋转则用四元数局部加权，不是对完整 SE(3) 做一个普通低通。</p>
+  <div class="doc-note"><p><strong>尺度与修改副作用：</strong><code>demo.py</code> 调 <code>postprocess_pointmap(..., ray_o_scale_inv=0.1)</code>，对应 s<sub>ray</sub>=10 的还原；相机 evaluation 调它时使用默认 1.0，随后 Sim(3) 对齐会吸收全局尺度。若 dmax≠1，还要按实际数据合同恢复对应平移尺度，不能盲抄 0.1。另一个实现事实是 <code>raymap_to_poses</code> 会原地改写 raymap 原点通道，<code>camera_pose_to_raymap</code> 也会修改传入位姿平移；单元测试应复制输入，避免第二次调用重复取 exp/log。</p></div>
+  <p>退化情形很明确：若所有 ray 方向近乎相同，z 或边界差接近零，归一化会不稳定；latent 宽/高为 1 时边界除零；预测 ray 原点在不同像素不恒定，取平均会丢掉这种不一致。实际定位应先检查 R<sup>T</sup>R≈I、det R≈1、有限 focal、ray 原点方差，再检查点云，而不是只断言输出 shape。</p>
+</section>
+
+<section class="doc-block" id="evaluation-protocol">
+  <h2>10. 评价协议：滑窗、对齐和 CFG 都会改变可比性</h2>
+  <h3>10.1 深度不是一次 41 帧前向就覆盖长视频</h3>
+  <p>公开 <code>evaluation/video_depth/launch_aether.py</code> 每窗最多 41 帧，时间 stride=8，即相邻 41 帧窗口重叠 33 帧；空间窗口为 480×720，目标重叠高 60、宽 90，并断言高/宽两个方向不会同时需要多窗。重叠区先用最小二乘 scale <span class="mi">s=Σ(pred·target)/Σpred²</span> 对齐 disparity，再以 linspace 权重融合。默认推理 seed=3407、fps=12、NFE=4。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · evaluation/video_depth/launch_aether.py:81-158,181-204 · 时空滑窗与重叠尺度</span><pre><code>max_frames_per_window = 41
+while max_frames_per_window &gt; total_frames:
+    max_frames_per_window -= 8
+temporal_stride = 8
+target_h, target_w = 480, 720
+spatial_overlap_h, spatial_overlap_w = 60, 90
+# t_starts 覆盖末尾；每窗仍使用同一 seed
+rgb_videos, disparity_videos, _ = pipeline(
+    video=obs_image[0, t_start:t_end, h_start:h_end, w_start:w_end, :],
+    num_inference_steps=num_inference_step, num_frames=t_end-t_start,
+    generator=torch.Generator(device="cuda").manual_seed(seed), fps=12)
+# 空间重叠：后一个窗口先对齐已融合结果，再做线性权重混合
+scale = compute_scale(window_disparity_overlap, final_disparity_overlap,
+                      np.ones_like(final_disparity_overlap))
+window_disparity_aligned = scale * window_disparity</code></pre></div>
+  <p>这解释了为何论文表格不是“原生任意长视频指标”。窗口接缝、scale 估计和空间裁剪都会影响最终结果；只运行单窗不能宣称复现论文。公开 shell 对 Sintel/KITTI/BONN 先推理，再以 <code>--align scale</code> 调 <code>eval_depth.py</code>；代码也支持 scale&amp;shift，对应论文第二组 diffusion 方法比较，但默认 shell 不会自动产出两组所有数字。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · evaluation/video_depth/tools.py:239-250,290-333,357-382 · 对齐和 Abs Rel/δ 指标</span><pre><code>mask = (ground_truth_depth &gt; 0) &amp; (ground_truth_depth &lt; max_depth)
+predicted_depth = predicted_depth_original[mask]
+ground_truth_depth = ground_truth_depth_original[mask]
+if align_with_lad2:                 # scale &amp; shift：Adam 最小化 L1
+    s, t = absolute_value_scaling2(predicted_depth, ground_truth_depth,
+                                   s_init=median(gt)/median(pred))
+    predicted_depth = s * predicted_depth + t
+elif align_with_scale:              # 迭代重加权最小二乘，只有 scale
+    s = torch.nanmean(ground_truth_depth) / torch.nanmean(predicted_depth)
+    for _ in range(10):
+        weights = 1.0 / ((s*predicted_depth-ground_truth_depth).abs() + 1e-8)
+        s = (weights*predicted_depth*ground_truth_depth).sum() / \
+            (weights*predicted_depth**2).sum()
+    predicted_depth = s.clamp(min=1e-3).detach() * predicted_depth
+abs_rel = torch.mean(torch.abs(predicted_depth-ground_truth_depth) /
+                     ground_truth_depth).item()
+max_ratio = torch.maximum(predicted_depth/ground_truth_depth,
+                          ground_truth_depth/predicted_depth)
+delta_1 = torch.mean((max_ratio &lt; 1.25).float()).item()</code></pre></div>
+  <p>Abs Rel 是平均相对绝对误差，越小越好；δ&lt;1.25 是预测/真值比值在 1/1.25 与 1.25 之间的有效像素比例，代码以百分比之外的 0–1 值计算，论文表中写成百分数。尺度对齐与 scale+shift 对齐的自由度不同，数值不能跨协议直接排名；有效深度范围、边缘 mask、双输出平均等开关也应写进复现记录。</p>
+  <h3>10.2 相机轨迹：窗口拼接后还有 Sim(3) 与 Kalman</h3>
+  <p>姿态评测先将输入缩放、中心裁到 480×720；41 帧窗口 stride=32，重叠 9 帧。每窗恢复 c2w 并 Kalman 平滑，窗口间用旋转/平移/尺度对齐，重叠平移线性插值、旋转 SLERP，融合后再次平滑。最终 <code>evo</code> 先按时间关联，再对 ATE/RPE 都设 <code>align=True, correct_scale=True</code>；RPE 的 delta=1 frame、all_pairs=True，旋转单位为度。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · evaluation/rel_pose/launch_aether.py:124-169 与 evo_utils.py:182-238 · 姿态窗口和 Sim(3) 评价</span><pre><code>max_frames_per_window, temporal_stride = 41, 32
+rgb, disparity, raymaps = pipeline(video=video_frames[0, t_start:t_end],
+    num_inference_steps=num_inference_steps, num_frames=t_end-t_start,
+    generator=torch.Generator(device="cuda").manual_seed(seed), fps=12)
+pcd_dict = postprocess_pointmap(disparity[0], raymaps[0],
+                                smooth_camera=True, smooth_method="kalman")
+poses = pcd_dict["camera_pose"][:, :3, :4]
+# evo_utils.py：
+gt_traj, pred_traj = sync.associate_trajectories(gt_traj, pred_traj)
+ate_result = main_ape.ape(gt_traj, pred_traj,
+    pose_relation=PoseRelation.translation_part, align=True, correct_scale=True)
+rpe_rot = main_rpe.rpe(gt_traj, pred_traj,
+    pose_relation=PoseRelation.rotation_angle_deg, align=True, correct_scale=True,
+    delta=1, delta_unit=Unit.frames, all_pairs=True)
+rpe_trans = main_rpe.rpe(gt_traj, pred_traj,
+    pose_relation=PoseRelation.translation_part, align=True, correct_scale=True,
+    delta=1, delta_unit=Unit.frames, all_pairs=True)</code></pre></div>
+  <p>所以 ATE 不是“未经对齐的真实米制绝对定位误差”，而是尺度校正后的轨迹 RMSE；RPE 更关注局部相对运动。公开 <code>run_aether.sh</code> 实际遍历 Sintel 和 ScanNet，TUM 数据集行被注释，尽管论文表 2 报告 TUM-dynamics。要复现 TUM 需自行启用并准备数据，不应声称默认脚本已经覆盖。</p>
+  <h3>10.3 生成与规划：比较双方得到的条件并不对称</h3>
+  <p>预测验证集有 93 个 in-domain 新场景和 43 个 out-domain 新环境。CogVideoX 基线依赖 GPT-4o 文本，action-free 用文本描述场景和未来动态、guidance=6；Aether 用空文本和 observation guidance=3。动作条件实验中，CogVideoX 还得到首尾帧生成的详细相机/物体运动文字，Aether 得到显式 raymap；双方都不做 action CFG。VBench 六项权重依次为主体一致 1、背景一致 1、运动平滑 1、动态程度 0.5、美学 1、画质 1，加权分母为 5.5。</p>
+  <p>规划验证集为 80 个 in-domain、40 个 out-domain 场景。给首尾帧与相机轨迹时，视频较确定，使用 PSNR/SSIM/MS-SSIM/LPIPS；不给动作的视觉路径规划用 VBench。论文明确说这两个规划任务都不用 CFG，因此若用公开 demo 对齐，应传 <code>--guidance_scale 1.0</code>，而不是沿用 planning 默认 3。上述生成/规划评价脚本未包含在固定提交的 evaluation 中，公开代码只能核验推理接口与论文文字，不能独立复算这些表。</p>
+</section>
+
+<section class="doc-block" id="results-and-ablation">
+  <h2>11. 实验怎么读：竞争力、失败项与深度消融的真实含义</h2>
+  <p>以下均为论文作者报告，不是本文实测。深度表中 Aether 在 Sintel 的 per-sequence scale 协议下 Abs Rel=0.324、δ=50.2，在 KITTI 为 0.056、97.8；scale&amp;shift 协议下相应为 0.314、60.4 和 0.054、97.7。它在这些设置具有很强竞争力，但 BONN 是明显短板：scale 协议 Abs Rel=0.273、δ=59.4，而 MonST3R-GA 为 0.067、96.3。附录 G 将 BONN 弱势归因于室内域、较旧图像质量与运动模糊，也指出其他 diffusion 方法有类似趋势；这不能被一句“全面超过专用模型”掩盖。</p>
+  <p>相机表中 Aether 在 Sintel 的 ATE/RPE-trans/RPE-rot=0.189/0.054/0.694，优于 CUT3R 前两项 0.213/0.066，但旋转略差于其 0.621；TUM 为 0.092/0.012/1.106，ScanNet 为 0.176/0.028/1.204。结果支持“与 feed-forward 专用模型可比”，并不支持所有数据集、所有指标都 SOTA。尤其 ScanNet 和 BONN 的室内表现符合作者自述的合成到真实域差。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>作者报告的比较</th><th>关键总体数值</th><th>能得出的结论与不能得出的结论</th></tr></thead><tbody>
+    <tr><td>无动作预测，Aether vs CogVideoX</td><td>VBench weighted overall 80.04 vs 78.51</td><td>统一后训练在该验证集有收益；美学等单项并非全部提高，且文本/引导设置不同</td></tr>
+    <tr><td>动作条件预测</td><td>80.71 vs 79.92</td><td>显式相机条件配合更高动态程度；不是同一动作编码下的纯网络对比</td></tr>
+    <tr><td>动作条件导航，Aether vs no-depth</td><td>overall PSNR 19.70 vs 18.97；LPIPS 0.2659 vs 0.3074</td><td>加入深度/重建目标与更好的像素/感知重建相关</td></tr>
+    <tr><td>无动作视觉规划，Aether vs no-depth</td><td>VBench overall 80.67 vs 79.59</td><td>深度目标对路径生成有帮助；dynamic degree 95.19 略低于 96.15，不是所有维度都赢</td></tr>
+  </tbody></table></div>
+  <p>消融真正支持的是“从训练目标中移除 depth 后，规划指标下降”，从而支持重建与生成协同的主张。它没有单独穷尽 raymap vs 6DoF、平方根 vs 普通 disparity、遮蔽概率、阶段二各 loss、NFE 等所有设计选择，因此这些设计理由主要是表示兼容性与几何分析，不能冒充完整消融结论。</p>
+  <p>与至少两种替代设计比较：其一，直接预测米制深度+全局 6DoF 向量实现更简单，却失去 VAE 友好的深度分布和逐像素动作对齐；其二，只预测 pointmap 可绕开显式相机恢复，但相机路径作为可控动作不够直接，且深度/射线分解更便于解释失败。Aether 的选择是折中：用 raymap 保留可控性和像素网格，用尺度不变深度复用视频先验，再承担反解相机和尺度约定复杂的代价。</p>
+</section>
+
+<section class="doc-block" id="costs-failures">
+  <h2>12. 成本、失败模式与可定位的工程风险</h2>
+  <p>附录 I 报告 A100 上 Aether 在 480×640 重建为 6.14 FPS，DUSt3R-GA/MASt3R-GA/MonST3R-GA 在 144×512 分别为 0.76/0.31/0.35 FPS。分辨率不同，且 Aether 只用 4 步，所以该表说明作者设置下的吞吐优势，不是严格控制分辨率后的通用加速结论。更大的成本在训练：80×A100-80GB、两周、在线 VAE 编码，以及第二阶段解码图像空间的三类 loss。推理显存还受 5B Transformer、14850 视频 token（本文数值例）、CFG 双 batch、长视频多窗共同影响。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>症状</th><th>可能原因</th><th>优先定位方法</th></tr></thead><tbody>
+    <tr><td>动态场景重影、相机漂移</td><td>动态标注漏检、模型缺少语言运动提示、人群/大运动超出训练分布</td><td>分别检查静态 mask、长跟踪与 BA 重投影；再比较生成 RGB 与恢复几何，避免只怪后处理</td></tr>
+    <tr><td>相机抖动或突然转向</td><td>4 NFE 噪声、raymap 与视频 DiT 先验不兼容、窗口接缝</td><td>比较原始/平滑轨迹，检查旋转正交性、窗口重叠 Sim(3) 与 SLERP；不要只报平滑后的最好结果</td></tr>
+    <tr><td>raymap 动作“不听”或运动方向相反</td><td>w2c/c2w 混用、非首帧坐标系、时间 packing 错位、尺度/对数重复</td><td>用已知纯平移/纯旋转构造 raymap，验证 [T,6,H/8,W/8]、前补规则和原点逆变换</td></tr>
+    <tr><td>点云整体扭曲但 RGB 清晰</td><td>焦距/FOV、像素中心、深度 scale、ray 方向或原点错误</td><td>在平面和已知 K/T 上测试投影往返；分别可视化 depth、ray_d、ray_o，再检查 P=D·R<sub>d</sub>+R<sub>o</sub></td></tr>
+    <tr><td>室内 BONN/ScanNet 明显变差</td><td>训练偏室外、模糊/伪影、真实标注噪声</td><td>按场景与图像质量分桶，不将单一总体均值当所有环境表现</td></tr>
+    <tr><td>规划不到 goal</td><td>首尾位置交换、goal 太远、公开默认 CFG 与论文协议不一致</td><td>确认首/末 latent 插槽，使用近目标对照，规划评测显式 guidance=1，并检查是否启用了二次重建</td></tr>
+    <tr><td>评测脚本对短视频/特殊长宽比失败</td><td>只支持 17/25/33/41 帧；深度空间滑窗要求仅一个空间轴多窗</td><td>先按模型合同 padding/采样帧并保留映射，检查 crop 和窗口索引；不能通过改 shape 静默得到错误指标</td></tr>
+  </tbody></table></div>
+  <p>作者在结论中明确承认相机姿态准确性较弱、室内弱于室外、无语言 prompt 时高度动态预测常失败；README 还建议 observation 与 goal 保持相对接近。这些边界与统一世界模型的主张并不矛盾，而是说明当前模型更像一个合成数据后训练的几何生成接口，不是已闭环验证的导航策略，也不会输出碰撞、动力学可行性或任务成功保证。</p>
+</section>
+
+<section class="doc-block" id="unit-tests">
+  <h2>13. 可执行单测与复现清单：先验证不变量，再加载 5B 权重</h2>
+  <p>下面是与官方公式对齐的<strong>教学测试，不是官方测试文件</strong>。它只用 NumPy 和标准库，验证 signed-log 往返、深度相对尺度、4 帧 packing、c2w 射线/pointmap 和 SSI 闭式解；不会加载 Aether，也不证明模型精度。测试中的 <code>make_rays</code> 固定官方恢复路径的 +0.5 像素中心，真实项目还应另测公开构造路径无 +0.5 所带来的约定差。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码 · 可直接保存为 test_aether_geometry.py 后执行</span><pre><code>import unittest
+import numpy as np
+
+def signed_log(x):
+    return np.sign(x) * np.log1p(np.abs(x))
+
+def signed_exp(x):
+    return np.sign(x) * np.expm1(np.abs(x))
+
+def normalized_sqrt_disparity(depth):
+    depth = np.asarray(depth, dtype=np.float64)
+    if np.any(depth &lt;= 0):
+        raise ValueError("this test helper expects positive depth")
+    inv = 1.0 / depth
+    dmax = inv.max()
+    return np.sqrt(inv / dmax), dmax
+
+def pack_raymap(ray):
+    # [T,6,H,W] -&gt; [T/4,24,H,W]，与 einops 的 (n t) c 顺序一致
+    t, c, h, w = ray.shape
+    assert c == 6 and t % 4 == 0
+    return ray.reshape(t//4, 4, c, h, w).reshape(t//4, 4*c, h, w)
+
+def make_rays(K, c2w):
+    h, w = 2, 2
+    yy, xx = np.meshgrid(np.arange(h)+0.5, np.arange(w)+0.5, indexing="ij")
+    pixels = np.stack([xx, yy, np.ones_like(xx)], axis=-1).reshape(-1, 3)
+    dirs = (np.linalg.inv(K) @ pixels.T).T @ c2w[:3, :3].T
+    origins = np.broadcast_to(c2w[:3, 3], dirs.shape)
+    return origins, dirs.reshape(h, w, 3)
+
+def solve_ssi(pred, target):
+    # 返回 min ||s*pred+t-target||² 的最小二乘 scale/shift
+    pred, target = np.asarray(pred), np.asarray(target)
+    n = pred.size
+    a, b = np.sum(pred**2), np.sum(pred)
+    u, v = np.sum(pred*target), np.sum(target)
+    det = n*a - b*b
+    if n &lt; 2 or abs(det) &lt; 1e-12:
+        raise ValueError("degenerate SSI system")
+    s = (n*u-b*v)/det
+    return s, (v-s*b)/n
+
+class GeometryTests(unittest.TestCase):
+    def test_signed_log_roundtrip_and_sign(self):
+        x = np.array([-100.0, -1.0, 0.0, 3.0])
+        np.testing.assert_allclose(signed_exp(signed_log(x)), x, atol=1e-12)
+        self.assertLess(signed_log(-3.0), 0)
+
+    def test_depth_shape_scale_and_reciprocal(self):
+        depth = np.array([1.0, 4.0, 16.0])
+        q, dmax = normalized_sqrt_disparity(depth)
+        self.assertEqual(q.shape, (3,))
+        self.assertEqual(dmax, 1.0)
+        np.testing.assert_allclose(q, [1.0, 0.5, 0.25])
+        np.testing.assert_allclose(1.0/(q*q), depth)
+        q2, _ = normalized_sqrt_disparity(7.0*depth)
+        np.testing.assert_allclose(q2, q)  # 序列尺度不变
+
+    def test_temporal_padding_and_channel_packing(self):
+        ray = np.arange(41*6*2*3).reshape(41, 6, 2, 3)
+        padded = np.concatenate([ray[:3], ray], axis=0)
+        packed = pack_raymap(padded)
+        self.assertEqual(packed.shape, (11, 24, 2, 3))
+        np.testing.assert_array_equal(packed[0, :6], ray[0])
+        np.testing.assert_array_equal(packed[1, :6], ray[0])
+        np.testing.assert_array_equal(packed[1, 6:12], ray[1])
+        np.testing.assert_array_equal(packed[-1, -6:], ray[-1])
+
+    def test_c2w_rays_and_pointmap(self):
+        K = np.array([[2., 0., 1.], [0., 2., 1.], [0., 0., 1.]])
+        c2w = np.eye(4)
+        c2w[:3, 3] = [1., 2., 3.]
+        origin, direction = make_rays(K, c2w)
+        self.assertEqual(direction.shape, (2, 2, 3))
+        np.testing.assert_allclose(origin, np.tile([1., 2., 3.], (4, 1)))
+        np.testing.assert_allclose(direction[0, 0], [-0.25, -0.25, 1.])
+        point = direction + c2w[:3, 3]       # depth=1
+        np.testing.assert_allclose(point[0, 0], [0.75, 1.75, 4.])
+        self.assertAlmostEqual(np.linalg.det(c2w[:3, :3]), 1.0)
+
+    def test_ssi_exact_fit_invariance_and_degeneracy(self):
+        pred = np.array([1., 2., 4., 8.])
+        target = 2.5*pred + 3.0
+        s, t = solve_ssi(pred, target)
+        self.assertAlmostEqual(s, 2.5)
+        self.assertAlmostEqual(t, 3.0)
+        s2, t2 = solve_ssi(9.0*pred, target)
+        self.assertAlmostEqual(9.0*s2, s)
+        self.assertAlmostEqual(t2, t)
+        with self.assertRaises(ValueError):
+            solve_ssi(np.ones(4), target)
+
+if __name__ == "__main__":
+    unittest.main()</code></pre></div>
+  <p>这些断言对应可以长期保留的数学合同。接入官方函数后，还应增加：41→44→11 组 torch/einops 形状测试；相同位姿经过 raymap→pose 后 R 的正交/行列式与 FOV 误差；构造/恢复像素中心差；depth clip 与空有效 mask；滑窗末尾索引和重叠融合恒等性；规划首尾 latent 位置；传入数组是否被原地修改。对 pointmap 训练还要用 <code>requires_grad</code> 验证 disparity 分支梯度确实被 detach，而 raymap 分支非零。</p>
+  <ul class="checklist">
+    <li>固定论文 v3、源码提交、Diffusers/CogVideoX 版本、模型权重哈希、dtype、GPU 与随机种子。</li>
+    <li>明确坐标系（c2w/w2c、OpenCV x-right/y-down/z-forward）、首帧参考系、K 随 crop/resize 的变化。</li>
+    <li>记录 m 与代码 dmax 的定义、s<sub>ray</sub>=10、ray_o_scale_inv、深度裁剪和 disparity 平方状态。</li>
+    <li>逐任务记录条件遮蔽、NFE、observation/action CFG、动态 CFG、二次重建和相机平滑，而不只记录“模型=AetherV1”。</li>
+    <li>深度分别报告 scale 或 scale&amp;shift、有效深度范围与窗口融合；姿态报告 Sim(3)、RPE 间隔、过滤/失败序列。</li>
+    <li>训练复现另行实现并验证数据标注、在线 VAE、两阶段 loss/权重/冻结、分布式与优化器；不得把本文教学伪代码当官方训练发布。</li>
+  </ul>
+</section>
+
+<section class="doc-block" id="sources">
+  <h2>14. 来源索引与最终判断</h2>
+  <p>以下来源按证据角色区分。固定提交链接用于追溯本文实际核读的函数；行号对应该提交，不代表后续主分支仍相同。</p>
+  <ul class="doc-sources">
+    <li><a href="https://arxiv.org/abs/2503.18945v3" target="_blank" rel="noopener">论文 v3：Aether: Geometric-Aware Unified World Modeling</a>——方法 §2–3、实验 §4–5、限制 §7；附录 B（标注鲁棒性）、C（raymap 反解）、D（生成协议）、E（第二阶段损失）、F/G/H/I（消融、失败分析、数据量与运行时间）。</li>
+    <li><a href="https://github.com/OpenRobotLab/Aether/blob/871c6f7ebcd66f3571ed27db5d65264a51d624a3/aether/pipelines/aetherv1_pipeline_cogvideox.py#L255-L348" target="_blank" rel="noopener">官方 pipeline：任务默认值、RoPE</a>；<a href="https://github.com/OpenRobotLab/Aether/blob/871c6f7ebcd66f3571ed27db5d65264a51d624a3/aether/pipelines/aetherv1_pipeline_cogvideox.py#L350-L688" target="_blank" rel="noopener">输入检查与 latent/条件构造</a>；<a href="https://github.com/OpenRobotLab/Aether/blob/871c6f7ebcd66f3571ed27db5d65264a51d624a3/aether/pipelines/aetherv1_pipeline_cogvideox.py#L690-L965" target="_blank" rel="noopener">去噪循环、CFG 与三模态解码</a>。</li>
+    <li><a href="https://github.com/OpenRobotLab/Aether/blob/871c6f7ebcd66f3571ed27db5d65264a51d624a3/aether/utils/postprocess_utils.py#L13-L46" target="_blank" rel="noopener">官方几何工具：signed log 及逆变换</a>；<a href="https://github.com/OpenRobotLab/Aether/blob/871c6f7ebcd66f3571ed27db5d65264a51d624a3/aether/utils/postprocess_utils.py#L104-L161" target="_blank" rel="noopener">射线与内参</a>；<a href="https://github.com/OpenRobotLab/Aether/blob/871c6f7ebcd66f3571ed27db5d65264a51d624a3/aether/utils/postprocess_utils.py#L219-L351" target="_blank" rel="noopener">相机恢复、pointmap 与平滑入口</a>；<a href="https://github.com/OpenRobotLab/Aether/blob/871c6f7ebcd66f3571ed27db5d65264a51d624a3/aether/utils/postprocess_utils.py#L867-L987" target="_blank" rel="noopener">位姿转 raymap 和深度归一化</a>。</li>
+    <li><a href="https://github.com/OpenRobotLab/Aether/blob/871c6f7ebcd66f3571ed27db5d65264a51d624a3/scripts/demo.py#L206-L232" target="_blank" rel="noopener">官方 demo：模型组件加载</a>、<a href="https://github.com/OpenRobotLab/Aether/blob/871c6f7ebcd66f3571ed27db5d65264a51d624a3/scripts/demo.py#L254-L422" target="_blank" rel="noopener">窗口融合</a>、<a href="https://github.com/OpenRobotLab/Aether/blob/871c6f7ebcd66f3571ed27db5d65264a51d624a3/scripts/demo.py#L524-L650" target="_blank" rel="noopener">主调用与二次重建</a>。</li>
+    <li><a href="https://github.com/OpenRobotLab/Aether/blob/871c6f7ebcd66f3571ed27db5d65264a51d624a3/README.md#rocket-inference" target="_blank" rel="noopener">官方 README：推理、首帧相机坐标、自定义 raymap 与限制</a>；<a href="https://github.com/OpenRobotLab/Aether/tree/871c6f7ebcd66f3571ed27db5d65264a51d624a3/evaluation" target="_blank" rel="noopener">官方 evaluation：深度与相对姿态评测范围</a>。</li>
+    <li><a href="https://github.com/OpenRobotLab/Aether/blob/871c6f7ebcd66f3571ed27db5d65264a51d624a3/evaluation/video_depth/launch_aether.py#L81-L287" target="_blank" rel="noopener">深度时空滑窗</a>、<a href="https://github.com/OpenRobotLab/Aether/blob/871c6f7ebcd66f3571ed27db5d65264a51d624a3/evaluation/video_depth/tools.py#L179-L464" target="_blank" rel="noopener">深度对齐与指标</a>、<a href="https://github.com/OpenRobotLab/Aether/blob/871c6f7ebcd66f3571ed27db5d65264a51d624a3/evaluation/rel_pose/launch_aether.py#L98-L250" target="_blank" rel="noopener">相机滑窗与融合</a>、<a href="https://github.com/OpenRobotLab/Aether/blob/871c6f7ebcd66f3571ed27db5d65264a51d624a3/evaluation/rel_pose/evo_utils.py#L162-L246" target="_blank" rel="noopener">evo 的 ATE/RPE 设置</a>。</li>
+  </ul>
+  <p><strong>最终判断：</strong>Aether 最有价值的不是把“世界模型”名称扩展到更多示例，而是给出一条可检查的几何接口：合成 RGB-D 通过鲁棒相机标注成为 4D 监督，深度与 raymap 以尺度不变形式进入共享视频扩散，条件遮蔽把感知、预测和规划放进同一训练目标，pointmap 再把生成结果拉回三维约束。它的弱点也同样具体：尺度约定复杂、少步相机轨迹不稳、室内/高动态域差、目标距离受限、训练成本大，而且完整训练与数据标注并未随固定仓库公开。理解这些接口和边界，比单看若干总体分数更接近论文的真实贡献。</p>
+</section>
+</main>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const nav = document.querySelector('.toc-rail');
+  const targets = [...document.querySelectorAll('section[id]')].filter(
+    section => !section.classList.contains('no-toc') && section.querySelector(':scope > h2')
+  );
+  const title = document.createElement('div');
+  title.className = 'toc-title';
+  title.textContent = document.body.dataset.toc || '本文目录';
+  const links = targets.map(target => {
+    const a = document.createElement('a');
+    a.href = '#' + target.id;
+    a.dataset.target = target.id;
+    a.textContent = target.querySelector(':scope > h2').textContent.trim();
+    a.title = a.textContent;
+    a.setAttribute('aria-label', a.textContent);
+    return a;
+  });
+  if (nav) nav.replaceChildren(title, ...links);
+  const setActive = id => links.forEach(a => a.classList.toggle('active', a.dataset.target === id));
+  if (targets[0]) setActive(targets[0].id);
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries.filter(e => e.isIntersecting).sort(
+        (a,b) => Math.abs(a.boundingClientRect.top)-Math.abs(b.boundingClientRect.top))[0];
+      if (visible) setActive(visible.target.id);
+    }, {rootMargin:'-12% 0px -68% 0px',threshold:.01});
+    targets.forEach(t => observer.observe(t));
+  }
+  const fallback = text => {
+    const area = document.createElement('textarea');
+    area.value = text; area.style.position='fixed'; area.style.opacity='0';
+    document.body.appendChild(area); area.select(); document.execCommand('copy'); area.remove();
+  };
+  document.querySelectorAll('.code-block').forEach(block => {
+    const code = block.querySelector('pre code'); if (!code) return;
+    const button = document.createElement('button');
+    button.type='button'; button.className='copy-code'; button.textContent='复制';
+    block.appendChild(button);
+    button.addEventListener('click', async () => {
+      try {
+        if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(code.innerText);
+        else fallback(code.innerText);
+        button.textContent='已复制';
+      } catch (_) {
+        try { fallback(code.innerText); button.textContent='已复制'; }
+        catch (_) { button.textContent='复制失败'; }
+      }
+      setTimeout(() => button.textContent='复制',1600);
+    });
+  });
+});
+</script>
+</body></html>
