@@ -1,0 +1,1033 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Diffusion Forcing：逐 token 独立噪声与因果序列扩散：原理、详细结构、训练推理与代码精读。">
+<title>Diffusion Forcing：逐 token 独立噪声与因果序列扩散｜深度精读</title><style>
+:root {
+  --page: #ffffff;
+  --ink: #2f302d;
+  --muted: #6b7280;
+  --faint: #9aa1ad;
+  --line: #e6e8ec;
+  --line-strong: #d4d8df;
+  --soft: #f7f8fa;
+  --soft-2: #f1f4f7;
+  --accent: #2563eb;
+  --teal: #0f766e;
+  --rose: #b83f58;
+  --gold: #b7791f;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--page);
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.72;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+.doc-page {
+  width: calc(100% - 284px);
+  max-width: none;
+  margin: 0 0 0 284px;
+  padding: 56px 56px 80px;
+}
+
+.doc-title {
+  margin-bottom: 32px;
+}
+
+.doc-title h1 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 36px;
+  line-height: 1.18;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+
+.doc-subtitle {
+  margin: 18px 0 0;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1.7;
+}
+
+.doc-block {
+  margin: 36px 0;
+  scroll-margin-top: 28px;
+}
+
+.doc-block h2,
+.doc-chart h2,
+.doc-table h2,
+.doc-diagram h2 {
+  margin: 0 0 12px;
+  color: var(--ink);
+  font-size: 23px;
+  line-height: 1.35;
+  font-weight: 620;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+
+.doc-block p,
+.doc-chart p,
+.doc-table p,
+.doc-diagram p {
+  margin: 10px 0 16px;
+  color: #4b5059;
+  text-wrap: pretty;
+}
+
+.doc-block ul,
+.doc-block ol {
+  margin: 10px 0 0;
+  padding-left: 24px;
+}
+
+.doc-block li {
+  margin: 8px 0;
+}
+
+.doc-block strong,
+.doc-callout strong,
+.doc-note strong {
+  color: var(--ink);
+  font-weight: 620;
+}
+
+.doc-callout {
+  margin: 28px 0 34px;
+  padding: 16px 18px;
+  border: 1px solid #dfe5e2;
+  border-radius: 16px;
+  background: #f7faf8;
+}
+
+.doc-callout p {
+  margin: 6px 0 0;
+  color: #46534f;
+}
+
+.doc-note {
+  margin: 22px 0;
+  padding: 13px 15px;
+  border-left: 3px solid var(--line-strong);
+  border-radius: 0 16px 16px 0;
+  background: var(--soft);
+  color: #535a66;
+}
+
+.doc-note p {
+  margin: 0;
+}
+
+.doc-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 30px 0 42px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.doc-metric {
+  min-width: 0;
+  padding: 16px 17px;
+}
+
+.doc-metric + .doc-metric {
+  border-left: 1px solid var(--line);
+}
+
+.doc-metric span {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.doc-metric strong {
+  display: block;
+  margin: 6px 0 3px;
+  color: var(--ink);
+  font-size: 23px;
+  line-height: 1.18;
+  font-weight: 640;
+}
+
+.doc-metric small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.doc-chart,
+.doc-table,
+.doc-diagram {
+  margin: 46px 0;
+  scroll-margin-top: 28px;
+}
+
+.chart-frame,
+.table-frame,
+.diagram-frame {
+  position: relative;
+  margin-top: 18px;
+}
+
+.mermaid-frame {
+  width: fit-content;
+  max-width: 100%;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.mermaid {
+  margin: 0;
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+
+.mermaid svg {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+}
+
+.diagram-zoom-trigger {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 1px 2px rgba(32, 33, 36, 0.04);
+  opacity: 0;
+  transition: opacity 140ms ease, color 140ms ease, background 140ms ease;
+}
+
+.lucide-icon {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  pointer-events: none;
+}
+
+.mermaid-frame:hover .diagram-zoom-trigger,
+.mermaid-frame:focus-within .diagram-zoom-trigger {
+  opacity: 1;
+}
+
+.diagram-zoom-trigger:hover,
+.diagram-zoom-trigger:focus-visible {
+  background: #fff;
+  color: var(--ink);
+  outline: none;
+}
+
+.diagram-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: none;
+  padding: 34px;
+  background: rgba(25, 28, 34, 0.62);
+}
+
+.diagram-lightbox.open {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.diagram-lightbox-panel {
+  position: relative;
+  width: min(1120px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 22px 60px rgba(15, 23, 42, 0.28);
+  padding: 28px;
+}
+
+.diagram-lightbox-content {
+  min-width: 880px;
+  padding-top: 6px;
+}
+
+.diagram-lightbox-content svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.diagram-lightbox-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+}
+
+.diagram-lightbox-close:hover,
+.diagram-lightbox-close:focus-visible {
+  background: var(--soft);
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-menu {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.chart-frame:hover .chart-menu,
+.chart-frame:focus-within .chart-menu {
+  opacity: 1;
+}
+
+.chart-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 1px 2px rgba(32, 33, 36, 0.04);
+}
+
+.chart-menu-trigger span {
+  display: block;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.chart-menu-trigger:hover,
+.chart-menu-trigger:focus-visible {
+  background: #fff;
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-menu-popover {
+  display: none;
+  position: absolute;
+  right: 0;
+  top: 34px;
+  width: 156px;
+  padding: 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 8px 18px rgba(32, 33, 36, 0.12);
+}
+
+.chart-menu:hover .chart-menu-popover,
+.chart-menu:focus-within .chart-menu-popover {
+  display: block;
+}
+
+.chart-menu-popover button {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+
+.chart-menu-popover button.active,
+.chart-menu-popover button:hover,
+.chart-menu-popover button:focus-visible {
+  background: var(--soft-2);
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-canvas {
+  width: 100%;
+  height: 390px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.figure-caption {
+  margin-top: 9px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.48;
+}
+
+.figure-caption strong {
+  display: block;
+  color: #343941;
+  font-weight: 620;
+}
+
+.figure-caption span {
+  display: block;
+  margin-top: 2px;
+}
+
+.table-scroll {
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.doc-data-table {
+  width: auto;
+  min-width: 0;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.doc-data-table th,
+.doc-data-table td {
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.doc-data-table th {
+  background: var(--soft);
+  color: #566173;
+  font-weight: 620;
+}
+
+.doc-data-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.doc-data-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.diagram-flow {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto 1fr;
+  gap: 10px;
+  align-items: stretch;
+  min-width: 640px;
+}
+
+.diagram-node {
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.diagram-node strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--ink);
+  font-weight: 620;
+}
+
+.diagram-node span {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.diagram-arrow {
+  display: flex;
+  align-items: center;
+  color: var(--faint);
+  font-size: 22px;
+}
+
+.doc-sources {
+  margin-top: 48px;
+  padding-top: 4px;
+}
+
+.source-links {
+  margin: 16px 0 0;
+  padding-left: 22px;
+  color: #535a66;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.source-links li {
+  margin: 7px 0;
+}
+
+.toc-rail {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 10;
+  width: 284px;
+  padding: 28px 18px 40px;
+  overflow-y: auto;
+  border-right: 1px solid #e3e4ec;
+  background: #ffffff;
+}
+
+.toc-title {
+  padding: 0 10px 14px;
+  color: #4636c4;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: .5px;
+}
+
+.toc-rail a {
+  display: block;
+  margin: 1px 0;
+  padding: 5px 10px;
+  border-left: 3px solid transparent;
+  border-radius: 7px;
+  color: #5a6070;
+  font-size: 13.5px;
+  line-height: 1.45;
+  text-decoration: none;
+  transition: all .15s ease;
+}
+
+.toc-rail a:hover {
+  background: #eeecfc;
+  color: #5845e6;
+  text-decoration: none;
+}
+
+.toc-rail a.active {
+  border-left-color: #5845e6;
+  background: #eeecfc;
+  color: #4636c4;
+  font-weight: 600;
+}
+
+@media (max-width: 1180px) {
+  .toc-rail {
+    display: none;
+  }
+
+  .doc-page {
+    width: 100%;
+    margin-left: 0;
+    padding: 40px 22px 60px;
+  }
+}
+
+@media (max-width: 820px) {
+  .doc-page {
+    width: 100%;
+    padding-top: 44px;
+  }
+
+  .doc-title h1 {
+    font-size: 30px;
+  }
+
+  .doc-subtitle {
+    font-size: 16px;
+  }
+
+  .doc-metrics {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .doc-metric:nth-child(odd) {
+    border-left: 0;
+  }
+
+  .doc-metric:nth-child(n + 3) {
+    border-top: 1px solid var(--line);
+  }
+
+  .chart-canvas {
+    height: 360px;
+  }
+
+  .diagram-lightbox {
+    padding: 18px;
+  }
+
+  .diagram-lightbox-panel {
+    width: calc(100vw - 24px);
+    max-height: calc(100vh - 24px);
+    padding: 22px;
+  }
+
+  .diagram-lightbox-content {
+    min-width: 760px;
+  }
+}
+
+@media (max-width: 560px) {
+  .doc-page {
+    width: 100%;
+  }
+
+  .doc-title h1 {
+    font-size: 27px;
+  }
+
+  .doc-block h2,
+  .doc-chart h2,
+  .doc-table h2,
+  .doc-diagram h2 {
+    font-size: 21px;
+  }
+
+  .doc-metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .doc-metric,
+  .doc-metric + .doc-metric {
+    border-left: 0;
+  }
+
+  .doc-metric + .doc-metric {
+    border-top: 1px solid var(--line);
+  }
+
+  .chart-canvas {
+    height: 320px;
+  }
+}
+
+
+
+    .doc-page { --code-bg: #151922; }
+    .doc-block h3 { margin: 32px 0 10px; color: var(--ink); font-size: 19px; line-height: 1.45; }
+    .doc-block h4 { margin: 23px 0 8px; color: var(--ink); font-size: 16px; }
+    .doc-block li { color: #4b5059; }
+    .lead { font-size: 17px; line-height: 1.85; }
+    .reading-note { margin-top: 22px; color: var(--muted); font-size: 14px; }
+    .math-scroll { width: fit-content; max-width: 100%; margin: 15px 0 20px; overflow-x: auto; border-left: 3px solid #dce5f3; background: #f8fafc; border-radius: 0 10px 10px 0; }
+    .math { width: max-content; min-width: 0; padding: 13px 16px; color: #27364a; font-family: "Cambria Math", "STIX Two Math", Cambria, serif; font-size: 17px; line-height: 1.75; white-space: nowrap; }
+    .mi { font-family: "Cambria Math", "STIX Two Math", Cambria, serif; white-space: nowrap; }
+    .math small { color: var(--muted); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; white-space: normal; }
+    .code-block { position: relative; width: fit-content; max-width: 100%; margin: 18px 0 24px; overflow: hidden; border: 1px solid #242b38; border-radius: 14px; background: var(--code-bg); }
+    .code-block pre { max-width: 100%; margin: 0; padding: 48px 20px 20px; overflow: auto; color: #e5e7eb; font-size: 13px; line-height: 1.65; tab-size: 4; }
+    .code-block code { font-family: "Cascadia Code", "SFMono-Regular", Consolas, "Liberation Mono", monospace; }
+    .code-label { position: absolute; top: 12px; left: 18px; z-index: 1; max-width: calc(100% - 100px); overflow: hidden; color: #9aa4b2; font-size: 12px; letter-spacing: .025em; text-overflow: ellipsis; white-space: nowrap; }
+    .copy-code { position: absolute; top: 8px; right: 9px; z-index: 2; padding: 4px 9px; border: 1px solid #3a4352; border-radius: 7px; background: #202633; color: #cbd5e1; font: inherit; font-size: 12px; cursor: pointer; }
+    .copy-code:hover, .copy-code:focus-visible { background: #2a3343; color: #fff; outline: none; }
+    .algorithm { width: fit-content; max-width: 100%; margin: 18px 0; padding: 16px 18px; border: 1px solid var(--line); border-radius: 14px; background: #fbfcfd; }
+    .algorithm ol { margin: 8px 0 0; padding-left: 22px; }
+    .algorithm li { margin: 7px 0; color: #4b5059; }
+    .doc-data-table code, .doc-block p code, .doc-block li code, .doc-note code, .doc-callout code, .doc-sources code { padding: 2px 5px; border-radius: 5px; background: #f1f4f7; color: #334155; font-family: "Cascadia Code", Consolas, monospace; font-size: .88em; overflow-wrap: anywhere; }
+    .code-block code { padding: 0; background: transparent; color: inherit; }
+    .file-ref { display: inline-block; margin: -8px 0 20px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+    .file-ref a { color: #526d8c; }
+    .checklist { list-style: none; padding-left: 0 !important; }
+    .checklist li { position: relative; padding-left: 25px; }
+    .checklist li::before { content: "✓"; position: absolute; left: 0; color: var(--teal); font-weight: 700; }
+    .doc-sources li { margin: 10px 0; overflow-wrap: anywhere; }
+    .source-scope { color: var(--muted); font-size: 14px; }
+    .equation-number { float: right; color: var(--faint); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+    .no-toc { scroll-margin-top: 28px; }
+    .tree { white-space: pre; }
+    @media (max-width: 560px) {
+      .doc-block h3 { font-size: 17px; }
+      .math { font-size: 15px; padding: 12px 13px; }
+      .code-block pre { font-size: 12px; padding-left: 15px; padding-right: 15px; }
+      .lead { font-size: 16px; }
+    }
+    @media print {
+      .copy-code, .toc-rail { display: none !important; }
+      .code-block { break-inside: avoid; }
+      .math-scroll { overflow: visible; }
+    }
+
+.doc-page{max-width:1520px}.doc-block h3{margin:30px 0 10px;color:var(--ink);font-size:19px;line-height:1.45}.lead{font-size:17px;line-height:1.85}.reading-note{margin-top:20px;color:var(--muted);font-size:14px;overflow-wrap:anywhere}.paper-nav,.paper-meta{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px;font-size:13px}.paper-nav a,.paper-meta a,.paper-meta span{padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:#526071}.paper-meta a{color:var(--accent)}.math-scroll{width:fit-content;max-width:100%;margin:15px 0 20px;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;border-radius:0 10px 10px 0}.math{width:max-content;padding:13px 16px;color:#27364a;font-family:"Cambria Math","STIX Two Math",Cambria,serif;font-size:17px;line-height:1.75;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0 24px;overflow:hidden;border:1px solid #242b38;border-radius:14px;background:#151922}.code-block pre{max-width:100%;max-height:680px;margin:0;padding:48px 20px 20px;overflow:auto;color:#e5e7eb;font-size:13px;line-height:1.65;tab-size:4}.code-block code{font-family:"Cascadia Code",Consolas,monospace}.code-label{position:absolute;top:12px;left:18px;max-width:calc(100% - 100px);overflow:hidden;color:#9aa4b2;font-size:12px;text-overflow:ellipsis;white-space:nowrap}.copy-code{position:absolute;top:8px;right:9px;padding:4px 9px;border:1px solid #3a4352;border-radius:7px;background:#202633;color:#cbd5e1;font:inherit;font-size:12px;cursor:pointer}.doc-warning{margin:22px 0;padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;color:#5b4b2f}.table-frame,.table-scroll{width:100%;max-width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:#fff}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.45}.doc-data-table th,.doc-data-table td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.doc-data-table th{background:var(--soft);color:#566173}.diagram-frame{padding:18px}.figure-svg{display:block;width:100%;height:auto;min-width:620px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}.svg-title{fill:#2f302d;font-size:16px;font-weight:600}.svg-small{fill:#5c6470;font-size:12px}.figure-caption{margin-top:9px;color:var(--muted);font-size:14px}.figure-caption strong,.figure-caption span{display:block}.file-ref{display:inline-block;margin:-8px 0 20px;color:#526d8c;font-size:13px;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0!important}.checklist li{position:relative;padding-left:25px;margin:8px 0}.checklist li::before{content:"✓";position:absolute;left:0;color:#0f766e}.doc-sources li{margin:10px 0;overflow-wrap:anywhere}.toc-rail{padding:28px 16px 36px;scrollbar-width:thin;scrollbar-color:#d5d9e1 transparent}.toc-title{padding:0 12px 16px;margin-bottom:8px;border-bottom:1px solid var(--line);font-size:14px;line-height:1.45}.toc-rail a{display:block;padding:8px 11px 8px 15px;border-left:2px solid transparent;border-radius:0 7px 7px 0;font-size:12.5px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:1180px){.doc-page{width:100%;margin-left:0;padding:40px 22px 60px}.toc-rail{display:none}}
+@media print{.toc-rail,.copy-code{display:none!important}.doc-page{width:100%;margin:0;padding:24px;max-width:none}.code-block,.table-frame,.diagram-frame{break-inside:avoid}}
+</style></head>
+<body data-toc="本文目录"><nav class="toc-rail" aria-label="文档目录"></nav>
+<main class="doc-page"><header class="doc-title" id="top">
+  <style>@media(max-width:1180px){.doc-page{overflow-x:hidden}}</style>
+  <h1>Diffusion Forcing：让每个 token 有自己的噪声，统一自回归与全序列扩散</h1>
+  <p class="doc-subtitle">从“加噪即部分遮蔽”到逐 token 独立噪声、因果 next-token 参数化、变长子序列和 Monte Carlo Guidance；沿官方 PyTorch 代码读懂噪声矩阵、3D U-Net、滑窗与 DDIM 条件更新。</p>
+  <div class="paper-meta"><span>arXiv:2407.01392v4 · 2024-12-10</span><span>Boyuan Chen 等</span><span>PyTorch / Lightning 官方实现</span></div>
+  <div class="paper-nav"><a href="../index.html">← 论文精读首页</a><a href="../categories/world-models.html">所属分类：视频世界模型与长时生成</a><a href="https://arxiv.org/abs/2407.01392" target="_blank" rel="noopener">原论文 ↗</a><a href="https://boyuan.space/diffusion-forcing" target="_blank" rel="noopener">项目页 ↗</a><a href="https://github.com/buoyancy99/diffusion-forcing" target="_blank" rel="noopener">官方代码 ↗</a></div>
+  <p class="reading-note"><strong>证据与运行边界：</strong>本文阅读 v4 正文、理论附录与实现附录，并静态核读官方 <code>diffusion-forcing-main</code> 源码；source.zip SHA-256=<code>05f2e7bd76cea10b1439bf70dc555694fc9ef3cc2c6a57eba59651d247a31e7f</code>，ZIP CRC 通过。远端 main 核对为 <code>475e0bcab87545e48b24b39fb46a81fe59d80594</code>。未安装依赖、未运行训练、采样、规划或真实机器人实验；论文结果不冒称本地实测。</p>
+</header>
+
+<section class="doc-block" id="problem">
+  <h2>1. 为什么需要它：序列时间与扩散噪声是两个独立轴</h2>
+  <p class="lead">普通 next-token 模型能一段段续写，却只能把过去当作已确定条件；全序列扩散可以联合引导整段轨迹，却常把固定长度的所有 token 放在同一个噪声等级。Diffusion Forcing（DF）把两者拆开：<strong>下标 t 是序列位置，上标 k<sub>t</sub> 是该位置的噪声程度</strong>。同一个窗口里，过去 token 可以基本干净，当前 token 正在去噪，未来 token 仍接近高斯噪声。</p>
+  <p>以视频预测为例：若前四帧已经生成，直接把它们当完全干净条件，会与真实历史 teacher forcing 的统计相似，却不一定适合模型自己带误差的输出；若将整段视频一次性加噪到同一级别，又无法只让未来未定而过去保持可见。DF 允许按位置独立控制可见程度，训练模型在任意组合的“部分遮蔽”下恢复信息。</p>
+  <p>这不是把离散文本 token 做高斯扩散，而是面向连续观测/潜变量的通用序列框架。一个“token”可以是一帧或一组帧、状态/动作、时间序列变量。因果实现 CDF 让当前预测通过 RNN 或 causal mask 只利用过去，而非双向看见未来。</p>
+  <div class="doc-note"><p><strong>与 Self Forcing 的关系：</strong>DF 的 noisy context 覆盖了部分推理状态，但历史仍来自数据/前向加噪；Self Forcing 则在训练中直接使用自己 rollout 的干净历史并加整体分布匹配。二者不是同一个算法，不能把独立噪声称为已经消除 exposure bias。</p></div>
+</section>
+
+<section class="doc-block" id="formulation">
+  <h2>2. 核心公式：逐 token 加噪、共享条件去噪器</h2>
+  <p>给定干净序列 x<sub>1:T</sub><sup>0</sup>，为每个位置独立采 k<sub>t</sub>∈{0,…,K} 与 ε<sub>t</sub>~N(0,I)，按 DDPM 的累计信号系数构造：</p>
+  <div class="math-scroll"><div class="math">x<sub>t</sub><sup>kₜ</sup>=√ᾱ<sub>kₜ</sub>x<sub>t</sub><sup>0</sup>+√(1−ᾱ<sub>kₜ</sub>)ε<sub>t</sub>,　ε<sub>t</sub>=(x<sub>t</sub><sup>kₜ</sup>−√ᾱ<sub>kₜ</sub>x<sub>t</sub><sup>0</sup>)/√(1−ᾱ<sub>kₜ</sub>) <span class="equation-number">(1)</span></div></div>
+  <p>在最小 RNN 形式中，隐状态 z<sub>t</sub> 依次吸收带噪观测 x<sub>t</sub><sup>kₜ</sup> 和噪声等级 k<sub>t</sub>，去噪器用 z<sub>t−1</sub>、当前 x<sub>t</sub><sup>kₜ</sup> 与 k<sub>t</sub> 预测噪声：</p>
+  <div class="math-scroll"><div class="math">z<sub>t</sub>~p<sub>θ</sub>(z<sub>t</sub>|z<sub>t−1</sub>,x<sub>t</sub><sup>kₜ</sup>,k<sub>t</sub>),　ε̂<sub>t</sub>=ε<sub>θ</sub>(z<sub>t−1</sub>,x<sub>t</sub><sup>kₜ</sup>,k<sub>t</sub>) <span class="equation-number">(2)</span></div></div>
+  <div class="math-scroll"><div class="math">L(θ)=E<sub>x,k,ε</sub> Σ<sub>t=1…T</sub> ‖ε<sub>t</sub>−ε<sub>θ</sub>(z<sub>t−1</sub>,x<sub>t</sub><sup>kₜ</sup>,k<sub>t</sub>)‖² <span class="equation-number">(3)</span></div></div>
+  <p>当 k<sub>t</sub>=0，观测几乎干净，可看作贝叶斯滤波的 posterior update；当 k<sub>t</sub>=K，观测接近纯噪声，退化为只靠过去的 prior update。k 不是未来标签，也不是 position embedding：它明确控制信号保留量，必须同时进入条件编码。</p>
+  <h3>2.1 张量与时间轴的精确含义</h3>
+  <p>对官方视频配置，原始输入 [B,T,C,H,W] 经 frame_stack 变成 [T/fs,B,fs·C,H,W]；<code>noise_levels</code> 为 [T/fs,B]，每个位置独立取整数。网络模型 wrapper 转为 [B,C,frames,H,W]，噪声 embedding 先由 [frames,B] 转 [B,frames]，再在 3D 卷积/时空注意力的相应位置注入。</p>
+  <p>例如 fs=2、T=8、B=1，则网络看到 4 个复合 token，noise_levels.shape=[4,1]；若取 [0,2,5,9]，同一批序列的四个 token 具有不同 ᾱ。损失的每个非 batch 项仍保留位置，再乘对应噪声/SNR 权重，最后才 mean。</p>
+</section>
+
+<section class="doc-block" id="architecture">
+  <h2>3. 网络结构：论文最小 RNN 与官方视频 3D U-Net 要分开</h2>
+  <p>DF 的算法不要求固定骨干。论文用 vanilla RNN 说明递归 latent；附录讨论 causal transformer；官方 <code>models/diffusion.py</code> 则根据 x_shape 选择：三维视频张量使用 <code>Unet3D</code>，一维向量使用 <code>Transformer</code>。视频路径的空间/时间注意力按 is_causal 配置，noise embedding 进入残差块；因此“论文画的 RNN”不能当作所有官方视频实验的逐层网络图。</p>
+  <div class="table-scroll diagram-frame">
+    <svg class="figure-svg" viewBox="0 0 1160 500" role="img" aria-labelledby="df-title df-desc">
+      <title id="df-title">Diffusion Forcing 的双轴训练与调度</title><desc id="df-desc">干净序列经过逐位置噪声向量和独立高斯噪声形成带噪 token，进入共享因果去噪网络；采样调度矩阵每行表示一轮，每列表示一个未来 token，过去已生成上下文为零噪声，未来逐步去噪。</desc>
+      <defs><style>.b{fill:#fff;stroke:#cbd5e1}.blue{fill:#eaf2fd;stroke:#257de0}.orange{fill:#fff0e8;stroke:#f47230}.green{fill:#e5f7f1;stroke:#00b894}.a{stroke:#64748b;stroke-width:2;fill:none}.t{font-size:16px;fill:#27364a}.h{font-size:17px;font-weight:600;fill:#27364a}.s{font-size:13px;fill:#526071}</style></defs>
+      <text x="24" y="28" class="h">训练：每个位置独立噪声等级 k_t</text>
+      <rect x="24" y="47" rx="12" width="220" height="85" class="blue"/><text x="42" y="75" class="h">x⁰[1:T]</text><text x="42" y="99" class="s">视频 / 状态 / 时间序列</text><text x="42" y="119" class="s">frame_stack 与条件对齐</text>
+      <rect x="315" y="47" rx="12" width="268" height="85" class="orange"/><text x="335" y="75" class="h">k_t ~ Uniform{0…K}</text><text x="335" y="99" class="s">每 token 独立 ε_t</text><text x="335" y="119" class="s">x_t^k = √ᾱ x⁰ + √(1−ᾱ) ε</text>
+      <rect x="680" y="47" rx="12" width="434" height="102" class="green"/><text x="700" y="75" class="h">共享因果去噪器 ε_θ</text><text x="700" y="99" class="s">RNN / causal Transformer / 3D U-Net</text><text x="700" y="122" class="s">噪声 embedding + 时空条件 → MSE</text>
+      <path d="M244 89H315M583 89H680" class="a"/><path d="M315 89l-8-5m0 5l-8 5M680 89l-8-5m0 5l-8 5" class="a"/>
+      <text x="24" y="200" class="h">采样：调度矩阵的列可以处于不同阶段</text>
+      <rect x="24" y="219" rx="12" width="430" height="128" class="b"/><text x="44" y="248" class="h">窗口 = 已生成历史 + 新 chunk</text><text x="44" y="274" class="s">历史 k=0，未来从 K 开始</text><text x="44" y="298" class="s">每轮按 (k_now → k_next) 更新</text><text x="44" y="322" class="s">不变位置保留，越界截断到端点</text>
+      <rect x="540" y="219" rx="12" width="574" height="128" class="blue"/><text x="560" y="248" class="h">DDIM / DDPM 条件更新</text><text x="560" y="274" class="s">同一模型预测 x̂₀ 或 ε̂</text><text x="560" y="298" class="s">可在 x̂₀ 上加入目标/奖励梯度</text><text x="560" y="322" class="s">多次采样未来 → Monte Carlo Guidance</text>
+      <path d="M454 283H540" class="a"/><path d="M540 283l-8-5m0 5l-8 5" class="a"/>
+      <rect x="254" y="402" rx="12" width="600" height="65" class="green"/><text x="274" y="430" class="h">输出当前已确定 token，再滑动窗口扩展</text><text x="274" y="453" class="s">变长 rollout；不是一次性将全序列同一噪声反推</text>
+      <path d="M827 347V402" class="a"/><path d="M827 402l-5-8m5 8l5-8" class="a"/>
+    </svg>
+  </div>
+  <p class="figure-caption"><strong>图 1：原创训练与采样结构。</strong><span>图中的“历史 k=0”是公开 sliding-window 实现的选择；理论训练仍采样任意独立 k 组合，并不只学这一种固定布局。</span></p>
+  <h3>3.1 因果注意力如何承接“部分遮蔽”</h3>
+  <p>在 RNN 中，z<sub>t−1</sub> 只总结到 t−1 的信息，当前 x<sub>t</sub><sup>kₜ</sup> 与 k<sub>t</sub> 再去预测当前噪声；在 causal transformer/Unet3D 中，则通过 mask 限制注意力键值范围。两者的共同点不是具体层名，而是<strong>未来位置不能作为当前预测的已知干净条件</strong>。若 mask 错为双向，模型可能利用未来真实信息，离线去噪误差会虚假降低。</p>
+  <p>官方视频 Unet3D 将空间卷积、时空注意力和时间条件嵌入组合：噪声等级先形成每个样本/帧的 embedding，再注入 residual block。RoPE 只负责相对位置旋转，不等于扩散时间；如果把 position embedding 与 noise embedding 共用一个未经区分的通道，会把“第几帧”与“这一帧多模糊”混为一谈。</p>
+  <p>更具体地，<code>noise_level_pos_embedding</code> 接收 [frames,batch] 后重排为 [batch,frames]，输出的时间嵌入在 Unet3D 的 block 中传递；视频 wrapper 再将 [frames,batch,C,H,W] 转为 [batch,C,frames,H,W]。因此 k 的广播不只是标量乘法，也决定每个时空位置的调制。源码只允许构造时的 is_causal 与 forward 一致，避免调用方悄悄改变任务定义。</p>
+  <h3>3.2 选择 RNN、Transformer 还是 3D U-Net</h3>
+  <p>RNN 具有顺序状态和紧凑记忆，但串行计算限制吞吐；Transformer 可在窗口内并行并直接控制 mask，却有二次注意力成本；3D U-Net 保留图像局部性与多尺度感受野，适合视频 latent，但窗口/帧数必须和调度同步。论文的理论主张位于训练目标与条件覆盖层，不能由其中某一种架构自动获得。</p>
+  <p>对比普通 Diffusion Forcing 的因果实现与全序列 diffusion：后者可让未来影响过去，适合离线整段优化；前者不能改写已生成历史，但支持在线扩展。若任务要求已展示帧绝不被修改，因果结构更重要；若只需离线生成完整视频，非因果全序列仍是合理替代。</p>
+</section>
+
+<section class="doc-block" id="training-code">
+  <h2>4. 官方源码 I：训练并不只采“过去干净、当前带噪”</h2>
+  <div class="code-block"><span class="code-label">官方源码节选 · algorithms/diffusion_forcing/df_base.py:72-91,172-186</span><pre><code>def training_step(self, batch, batch_idx):
+    xs, conditions, masks = self._preprocess_batch(batch)
+    xs_pred, loss = self.diffusion_model(
+        xs, conditions, noise_levels=self._generate_noise_levels(xs))
+    return {'loss': self.reweight_loss(loss, masks), ...}
+
+def _generate_noise_levels(self, xs, masks=None):
+    num_frames, batch_size, *_ = xs.shape
+    noise_levels = torch.randint(
+        0, self.timesteps, (num_frames, batch_size), device=xs.device)
+    if masks is not None:
+        discard = torch.all(~rearrange(
+            masks.bool(), "(t fs) b -> t b fs", fs=self.frame_stack), -1)
+        noise_levels = torch.where(discard,
+            torch.full_like(noise_levels, self.timesteps - 1), noise_levels)
+    return noise_levels</code></pre></div>
+  <p><code>random_all</code> 对每个时间位置独立采整数；无效/缺失的帧改为最大噪声。这保证训练覆盖所有遮蔽组合，而非只覆盖推理时最方便的那一种。条件向量在 _preprocess_batch 中把第一项清零，再按 frame_stack 拼接，避免把当前目标条件无意泄漏进去。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · algorithms/diffusion_forcing/models/diffusion.py:271-300</span><pre><code>noise = torch.randn_like(x)
+noise = torch.clamp(noise, -self.clip_noise, self.clip_noise)
+noised_x = self.q_sample(x_start=x, t=noise_levels, noise=noise)
+model_pred = self.model_predictions(x=noised_x, t=noise_levels,
+                                    external_cond=external_cond)
+if self.objective == 'pred_noise': target = noise
+elif self.objective == 'pred_x0': target = x
+elif self.objective == 'pred_v': target = self.predict_v(x, noise_levels, noise)
+loss = F.mse_loss(pred, target.detach(), reduction='none')
+loss_weight = self.compute_loss_weights(noise_levels)
+return x_pred, loss * loss_weight</code></pre></div>
+  <p>网络可预测 ε、x₀ 或 v，后两者经代数变换互相还原；噪声 clip 是官方数值策略，不是 DDPM 理论的必要条件。<code>compute_loss_weights</code> 除普通 min-SNR 外还有 fused SNR，沿时间累积 clipped SNR 以调节不同位置的损失，不要把它误当成调度矩阵或概率似然权重。</p>
+  <h3>4.1 条件、mask 与数据归一化的逐轴检查</h3>
+  <p><code>_preprocess_batch</code> 先检查 n_frames 和 context_frames 都能被 frame_stack 整除，再按 “b (t fs) c ... → t b (fs c) ...” 打包。若 fs=2，则同一 token 的通道里同时保留两个连续时刻的 C 个通道，而不是把它们随机混合。条件则把首项清零，再重排为 (fs·d)；这是防止条件直接泄露当前目标的具体实现约束。</p>
+  <p>归一化使用配置中的 data_mean/std，采样后再 <code>_unnormalize_x</code> 还原；如果验证视频与训练均值/std 不一致，模型可能仍有去噪 MSE 却画面偏色。mask 则先恢复成 [t,b,fs]，若整组都不可用，将该 token 的 noise_level 设为最大，而不是让它以 x₀=0 参与损失。</p>
+  <p>在 guidance 中，external_cond 必须与窗口切片同步。xs_pred 从 start_frame 开始，但 conditions 明确取到 curr_frame+horizon，不能只按新 chunk 长度截取；如果更改滑窗宽度，要同时核对条件和噪声等级的长度。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · algorithms/diffusion_forcing/df_base.py:232-270</span><pre><code>if n_frames % self.frame_stack != 0:
+    raise ValueError('Number of frames must be divisible by frame stack size')
+if self.external_cond_dim:
+    conditions = torch.cat([torch.zeros_like(conditions[:, :1]), conditions[:, 1:]], 1)
+    conditions = rearrange(conditions, 'b (t fs) d -> t b (fs d)', fs=self.frame_stack)
+xs = self._normalize_x(xs)
+xs = rearrange(xs, 'b (t fs) c ... -> t b (fs c) ...', fs=self.frame_stack)
+# 输出阶段：t b (fs c) ... -> (t fs) b c ...，再 xs*std+mean。</code></pre></div>
+  <p>这个入口把“模型学习什么”与“输入如何排列”绑定起来。即使核心 DDPM 数学完全正确，只要 frame_stack 或 conditions 错位，因果训练就变成了错误条件学习。实际调试时应打印打包前后的 shapes 和第一个样本对应的 token 编号。</p>
+</section>
+
+<section class="doc-block" id="sampling-code">
+  <h2>5. 官方源码 II：噪声调度矩阵怎样生成可变长度</h2>
+  <div class="code-block"><span class="code-label">官方源码节选 · algorithms/diffusion_forcing/df_base.py:188-216</span><pre><code>def _generate_pyramid_scheduling_matrix(horizon, uncertainty_scale):
+    height = self.sampling_timesteps + int((horizon-1)*uncertainty_scale) + 1
+    scheduling_matrix = np.zeros((height,horizon),dtype=np.int64)
+    for m in range(height):
+        for t in range(horizon):
+            scheduling_matrix[m,t] = (
+                self.sampling_timesteps + int(t*uncertainty_scale) - m)
+    return np.clip(scheduling_matrix, 0, self.sampling_timesteps)
+
+# full_sequence: 每列都同样从 sampling_timesteps 降到 0
+# autoregressive: pyramid 且 uncertainty_scale=sampling_timesteps
+# trapezoid: 两端向中间对称变化</code></pre></div>
+  <p>设采样等级 S=3、H=3、uncertainty_scale=1，则矩阵第 m 行、第 t 列为 clip(3+t−m,0,3)：</p>
+  <div class="math-scroll"><div class="math">K = [[3,3,3], [2,3,3], [1,2,3], [0,1,2], [0,0,1], [0,0,0]] <span class="equation-number">(4)</span></div></div>
+  <p>第 0 列先降到 0，后面的列仍不确定；因此可以输出/固定前面 token，同时继续生成后面。若 scale=S，则第 t 列一开始就被 clip 到 S，直到轮到它时才进入去噪，近似严格 autoregressive。full_sequence 则每列同步下降，失去这种可变承诺顺序。</p>
+  <h3>5.1 滑窗的初始化、历史和更新</h3>
+  <div class="code-block"><span class="code-label">官方源码节选 · algorithms/diffusion_forcing/df_base.py:93-164</span><pre><code>xs_pred = xs[:n_context_frames].clone()
+while curr_frame &lt; n_frames:
+    horizon = min(n_frames-curr_frame, self.chunk_size)
+    scheduling_matrix = self._generate_scheduling_matrix(horizon)
+    chunk = torch.randn((horizon,batch_size,*self.x_stacked_shape),device=self.device)
+    xs_pred = torch.cat([xs_pred,chunk],0)
+    start_frame = max(0,curr_frame+horizon-self.n_tokens)
+    for m in range(scheduling_matrix.shape[0]-1):
+        from_levels = np.concatenate((np.zeros(curr_frame), scheduling_matrix[m]))
+        to_levels = np.concatenate((np.zeros(curr_frame), scheduling_matrix[m+1]))
+        xs_pred[start_frame:] = self.diffusion_model.sample_step(
+            xs_pred[start_frame:], conditions[start_frame:curr_frame+horizon],
+            from_levels[start_frame:], to_levels[start_frame:])
+    curr_frame += horizon</code></pre></div>
+  <p>这段实现了“上下文保留 + 新 chunk 高斯初始化 + 只更新当前窗口”。当前实现的 from/to 历史等级显式为 0，同时通过 DDIM 的 stabilization 对负等级做条件保留；它不是训练分布的无偏复刻，而是推理时的调度选择。</p>
+  <h3>5.2 一次增量采样的完整数值例子</h3>
+  <p>假设已有 context 2 帧，当前要生成 H=3 个新 token，sampling_timesteps=3、pyramid scale=1，窗口 n_tokens=5。第一次 while 循环把 3 个高斯 token 接到已有 2 帧后，调度矩阵为式 (4) 的 6×3。每个 m 行都把历史两帧的 from/to 等级拼成 0，再拼当前三列；网络只对 start_frame=0 起的 5 个位置预测，位置噪声降低处更新，不变处保留。</p>
+  <p>经过前几行后，第 0 个新 token 先达到 k=0，可被输出；第 1、2 个仍分别在较高 k。下一轮 while 增加 curr_frame，新的历史长度和调度重新构造，而不是继续误用旧矩阵的形状。若 horizon=0 或窗口长度大于 n_tokens，应在入口报错，否则 mask/conditions 与 x 可能长度不一致。</p>
+  <p>对实际视频，还要把每个 token 的 C×H×W 或 fsC×H×W 一起广播到对应 k；只改变标量 k 而没有重排 batch 维会导致不同 token 使用错误噪声。可以用全 0 输入和固定噪声把每个位置的 ᾱ 算出来，检查输出的均方能量是否符合 k，而不是仅看生成画面。</p>
+  <h3>5.3 DDIM 的 from/to 转换与不可变位置</h3>
+  <p>公开实现先把调度索引映射到真实 DDPM timestep：real_steps=linspace(−1,K−1,sampling_timesteps+1)，再取 curr 和 next。next&lt;0 时令 α_next=1、σ=0，因此最后一步直接到预测 x̂₀；curr&lt;0 是 stabilization 特殊情况，会把 x 当作条件经 q_sample 处理。若把“−1 是干净”误当成普通 DDPM timestep 0，会在 alpha 索引上越界或错取末元素。</p>
+  <p>最后 <code>torch.where(curr==next,orig_x,x_pred)</code> 保证当前等级没变的 token 保持原值；这一步是调度正确性的必要条件。guidance 分支还更新 x_start 和 pred_noise 的一致性，而不是只给采样结果加一个与模型预测无关的梯度。</p>
+</section>
+
+<section class="doc-block" id="guidance">
+  <h2>6. 引导与 Monte Carlo Guidance：未来为何必须保持不确定</h2>
+  <p>普通 next-token 采样一旦确定历史，后续引导只能改当前步，无法联合评估“若现在采取动作 A，未来若干步的回报如何”。DF 将未来保留在高噪声状态，让目标函数通过当前窗口的预测 x̂₀ 影响整条子序列，再逐步收敛到高分轨迹。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · models/diffusion.py:424-463</span><pre><code>if guidance_fn is not None:
+    with torch.enable_grad():
+        x = x.detach().requires_grad_()
+        model_pred = self.model_predictions(x=x, t=clipped_curr_noise_level,
+                                            external_cond=external_cond)
+        guidance_loss = guidance_fn(model_pred.pred_x_start)
+        grad = -torch.autograd.grad(guidance_loss, x)[0]
+        pred_noise = model_pred.pred_noise + (1-alpha_next).sqrt()*grad
+        x_start = self.predict_start_from_noise(x, clipped_curr_noise_level, pred_noise)
+# 不变噪声位置用 mask 保持 orig_x；其余按 DDIM 组合 x_start / pred_noise。</code></pre></div>
+  <p>这里梯度来自可微 guidance 对预测干净 x̂₀ 的评估，而不是对每一步高斯转移算 log-prob。与 classifier guidance 的形式相似，但作用在因果子序列上。MCG 进一步对多个未来样本/引导重复比较，用未来不确定性估计动作后果；并非普通 single-sample score guidance 的换名。</p>
+  <p>如果过早把未来变成确定的 x₀，后续优化只能在错误承诺附近修补；论文因此强调“keep the future uncertain”。代价是更多网络调用、可微 guidance 的显存与多次 Monte Carlo rollout，不能把可变 horizon 说成免费加速。</p>
+  <h3>6.1 MCG 的规划流程与计算合同</h3>
+  <p>以当前状态 s<sub>t</sub> 和候选动作 a 为例，模型不只是确定性地预测一个未来，而是在 CDF 中对未来 token 多次采样/去噪。对每条候选未来，用可微奖励/目标成本计算 guidance，比较其期望或高分结果，再选择当前动作。未来保持部分噪声让多个可能结果被探索；一旦直接 teacher-force 成固定历史，候选差异就被提前消除。</p>
+  <p>在实现上，guidance_fn 接收 model_pred.pred_x_start，并要求它对当前 x 可微；<code>torch.autograd.grad</code> 返回成本对 x 的方向，代码用负号转为提高目标的噪声修正。若奖励只能黑箱返回标量，不能直接在这里 autograd；需要另写黑箱搜索或代理，不得把这一实现称为黑箱通用。</p>
+  <p>MCG 的计算代价至少随候选数、未来长度和去噪步数增长。论文的优势必须与固定网络调用数的单样本引导比较；如果把多次未来采样带来的增益全部归因于算法而不报预算，会夸大效率。对于实时控制，还需区分一次动作的规划延迟与后续播放帧率。</p>
+  <h3>6.2 什么不是 MCG</h3>
+  <p>普通 classifier guidance 可以引导单个固定序列，但若架构非因果、所有 token 同噪声，无法像 CDF 那样只保留当前已承诺历史并对未来进行条件化。单纯给 next-token 模型加一个 score，也不会自动获得未来联合采样。MCG 依赖于 DF 的独立噪声、因果条件和对未来的多候选评估，而不是单个公式的技巧。</p>
+  <p>此外，奖励引导可能利用模型或奖励的误差，导致高分但不符合真实目标的轨迹。应同时评价目标到达、物理合法性、长期一致性和真实执行回报，而不是只记录 guidance_loss 降低。</p>
+</section>
+
+<section class="doc-block" id="theory">
+  <h2>7. 理论主张的边界：覆盖所有子序列，不等于每次 rollout 都稳定</h2>
+  <p>论文定理说明，对独立采样的噪声向量 k<sub>1:T</sub>，DF 训练优化加权 ELBO，并覆盖“任意位置取 k=0 或 K”的所有子序列条件。其意义是：模型学习数据序列在各种可见/遮蔽组合下的条件分布，而不是只学固定长度 joint diffusion。</p>
+  <p>这建立在模型容量、条件期望/优化和附录所列正则条件上；它并不保证有限网络拟合无误差，不保证任意长视频永远一致，也不保证奖励引导找到全局最优轨迹。噪声独立使训练状态覆盖更广，但自回归误差仍可能积累，需要实际长 rollout 评价。</p>
+  <p>与全序列扩散相比，DF 的因果结构允许按子序列选择引导范围；与普通 teacher forcing 相比，去噪目标允许在未来仍不确定时反复修订。两者的优势合并来自<strong>条件覆盖与采样调度共同设计</strong>，不是仅把 noise_levels 换成随机数组。</p>
+  <h3>7.1 理论展开时不能省略的两个方向</h3>
+  <p>时间轴 t 描述条件依赖，扩散轴 k 描述同一位置的不确定性。普通 teacher forcing 可写为只使用 x<sub>&lt;t</sub><sup>0</sup> 预测 x<sub>t</sub><sup>0</sup>；全序列扩散则是所有位置同一 k 的联合去噪。DF 的独立 k<sub>1:T</sub> 让同一网络近似多种条件边缘，并通过 RNN/causal mask 把时间依赖保留下来。只替换调度而不改训练覆盖，或只改训练而不改采样调度，都不构成完整 DF。</p>
+  <p>论文中 RNN latent z 是分布/信念表示，而不是环境真实物理状态；它通过所有过去带噪观察隐式总结历史。CDF 的“causal”不是“奖励因果推断”，而是不能访问未来 token。这两个术语必须在实验讨论中分开，否则容易把预测模型的相关性误写成真实因果可干预性。</p>
+  <h3>7.2 训练/采样共享模型，但不共享同一输入分布</h3>
+  <p>训练对 k 独立均匀采样，采样却按人为矩阵变化；这种分布偏移正是为了产生所需的可控子序列行为。网络容量和 fused-SNR 权重会影响哪些组合学得更好，因此理论覆盖不表示所有组合性能相同。若把 noise_level 配置改为非 random_all，需要重新审查是否仍满足论文的训练主张。</p>
+  <p>官方训练由 <code>main.py</code> 构建 Lightning 数据/算法/日志/配置，进入 <code>DiffusionForcingBase.training_step</code>；具体 CDF 或视频子类再提供数据和任务 wrapper。评估采样在 validation_step 中完成，而不是直接调用训练 forward 后输出一张图。复现必须同时记录模型结构、数据预处理、训练 noise_level 和采样 scheduling_matrix。</p>
+</section>
+
+<section class="doc-block" id="experiments">
+  <h2>8. 实验覆盖与评价方式</h2>
+  <p>论文覆盖视频预测、迷宫规划、组合式轨迹生成、机器人模仿与时间序列。评价不应混用：视频看一致性和长 rollout 稳定性；规划看回报、目标到达和不同 horizon；机器人看控制成功与缺失/噪声观察鲁棒性；时间序列看概率预测的 CRPS 等。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>设计</th><th>直接验证的机制</th><th>需要的额外证据</th></tr></thead><tbody>
+    <tr><td>超过训练长度的视频 rollout</td><td>独立噪声和因果生成减少固定窗口限制</td><td>不能只看短片段 FVD；要报告长时一致性与失败率</td></tr>
+    <tr><td>MCG vs 普通 guidance</td><td>因果未来不确定性的利用</td><td>应固定采样预算和候选数，避免额外计算混淆</td></tr>
+    <tr><td>不同 context / horizon</td><td>变长子序列条件能力</td><td>需分别报告固定窗口与真正增量生成的成本</td></tr>
+    <tr><td>噪声观察与缺失观测</td><td>Bayesian filtering 式遮蔽/恢复</td><td>不能等同于真实开放世界永久一致性</td></tr>
+  </tbody></table></div>
+  <p>本文未复现这些结果，也没有将官方 README 的示例命令运行成实验。性能结论须回到 v4 对应表格与补充视频。</p>
+</section>
+
+<section class="doc-block" id="failures">
+  <h2>9. 失败模式与实现调试</h2>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>症状</th><th>定位</th><th>修正方向</th></tr></thead><tbody>
+    <tr><td>未来被提前确定/不可引导</td><td>打印每列 K[m,t]，检查 clip 和固定位置</td><td>选择合适 pyramid/AR/trapezoid；不要用 full_sequence 冒充 MCG</td></tr>
+    <tr><td>上下文在更新中漂移</td><td>检查 from/to levels、start_frame 和 mask</td><td>历史为零噪声，curr=next 时保留原张量；明确 stabilization</td></tr>
+    <tr><td>帧数/条件错位</td><td>frame_stack 整除、T/fs 与 noise_levels 形状</td><td>保持 [B,T,C,H,W]→[T/fs,B,fsC,H,W] 的一致重排</td></tr>
+    <tr><td>长视频仍发散</td><td>比较真实历史与自生成历史、不同 horizon</td><td>DF 并非自动消除 exposure bias；需要自生成训练或整体后训练</td></tr>
+    <tr><td>指导过强/轨迹僵硬</td><td>guidance 梯度、η、候选数、奖励量纲</td><td>以目标回报和多样性共同调参；注意多次采样成本</td></tr>
+  </tbody></table></div>
+  <p>源码注释也保留 DDPM guidance 未实现等边界；不能因 DDIM 分支有 guidance_fn 就宣称所有采样模式都支持相同功能。遇到 shape mismatch 先检查 f/b 轴与 per-token k，而不是仅看图像 H/W。</p>
+</section>
+
+<section class="doc-block" id="tests">
+  <h2>10. 教学实现与可测不变量</h2>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码 · 纯 NumPy 调度与数值检查</span><pre><code>import numpy as np
+
+def pyramid(horizon, steps, scale=1.):
+    rows=steps+int((horizon-1)*scale)+1
+    return np.clip([[steps+int(t*scale)-m for t in range(horizon)]
+                    for m in range(rows)],0,steps)
+def noised_per_token(x, ks, abar, rng):
+    a=abar[ks].reshape(-1,1)
+    eps=rng.normal(size=x.shape)
+    return np.sqrt(a)*x+np.sqrt(1-a)*eps,eps
+def mask_update(old,new,from_k,to_k):
+    return np.where((from_k==to_k)[...,None],old,new)
+
+m=pyramid(3,3,1)
+assert np.array_equal(m,[[3,3,3],[2,3,3],[1,2,3],
+                          [0,1,2],[0,0,1],[0,0,0]])
+x=np.arange(8.,dtype=float).reshape(4,2)
+ks=np.array([0,2,5,9]);abar=np.linspace(1.,.01,10)
+xn,eps=noised_per_token(x,ks,abar,np.random.default_rng(0))
+assert xn.shape==x.shape and eps.shape==x.shape
+assert np.allclose(mask_update(x,x+1,np.array([0,0,2,2]),np.array([0,0,1,1]))[0],x[0])
+# 两端噪声与恢复的代数关系必须闭合。</code></pre></div>
+  <p>这些教学断言只验证调度/形状，不代表官方模型运行通过。完整实现还要验证 causal mask 中未来不可见、frame_stack 与条件不错位、pred_x0/pred_noise/pred_v 的互转、负噪声 stabilization、DDIM 不变位置保持，以及 guidance 确实对目标 x̂₀ 求导。</p>
+  <h3>10.1 一个独立可复现的实现合同</h3>
+  <p>在 PyTorch 中实现最小版本时，可以把每个 token 展平为 [T,B,D]，网络输入包含 noisy_x、time_embedding(k)、external_cond 和 causal mask。损失返回 [T,B,D]，SNR 权重沿 T/B 广播，最后才求均值。若使用视频 [B,C,T,H,W]，则先确定 wrapper 的轴转换，避免与 [T,B,C,H,W] 混用。</p>
+  <p>训练时生成 k[T,B] 并调用 q_sample；推理时由调度矩阵提供 from_k/to_k[T,B]，采样器对每个位置单独选择 alpha、sigma 和是否保持不变。若使用 x₀ 预测，必须由 x₀ 与 x 一致地反推 ε；若使用 v，必须按论文附录/代码公式变换。不同目标不能共享一个不加区分的 MSE 目标。</p>
+  <p>单测中给每个位置不同的固定噪声和 k，检查 q_sample 与逆变换逐值恢复；对 mask 使用 from=to 的位置确保不变。还应检查窗口切片中的 external_cond 是从当前帧开始，而不是每次从 0 开始，且 frame_stack 后组数与条件数一致。</p>
+  <h3>10.2 复现优先级</h3>
+  <ol>
+    <li>先固定一个非视频序列配置，验证独立 k、causal mask、noise schedule、目标变换与 sampling_step。</li>
+    <li>实现 pyramid/full_sequence/autoregressive 三种矩阵，逐行检查期望的 k 和不变量。</li>
+    <li>再接入 Unet3D 视频与 frame_stack，比较固定上下文、增量生成和全序列生成。</li>
+    <li>最后加入可微 guidance 和 MCG，记录候选数、重复采样次数、显存和总网络调用；论文指标需要同预算比较。</li>
+  </ol>
+</section>
+
+<section class="doc-block" id="sources">
+  <h2>11. 来源与总结</h2>
+  <ul class="doc-sources">
+    <li><a href="https://arxiv.org/abs/2407.01392" target="_blank" rel="noopener">Diffusion Forcing: Next-token Prediction Meets Full-Sequence Diffusion，v4</a>：§3 方法、算法、理论附录 A/B、实现附录 D 和实验附录。</li>
+    <li><a href="https://boyuan.space/diffusion-forcing" target="_blank" rel="noopener">官方项目页</a>；<a href="https://github.com/buoyancy99/diffusion-forcing" target="_blank" rel="noopener">buoyancy99/diffusion-forcing</a>：核读 <code>algorithms/diffusion_forcing/df_base.py</code>、<code>models/diffusion.py</code>、<code>models/unet3d.py</code>、<code>models/transformer.py</code> 与配置。</li>
+  </ul>
+  <p>一句话总结：DF 将序列生成从“时间上的逐 token 确定”或“整段同一噪声”改为<strong>每个位置独立的噪声状态与共享因果去噪器</strong>。真正的能力来自训练覆盖、调度矩阵和条件引导的组合；只加随机噪声既不会自动得到 MCG，也不能保证长时一致性。</p>
+</section>
+</main>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const nav = document.querySelector('.toc-rail');
+  const targets = [...document.querySelectorAll('section[id]')].filter(
+    section => !section.classList.contains('no-toc') && section.querySelector(':scope > h2')
+  );
+  const title = document.createElement('div');
+  title.className = 'toc-title';
+  title.textContent = document.body.dataset.toc || '本文目录';
+  const links = targets.map(target => {
+    const a = document.createElement('a');
+    a.href = '#' + target.id;
+    a.dataset.target = target.id;
+    a.textContent = target.querySelector(':scope > h2').textContent.trim();
+    a.title = a.textContent;
+    a.setAttribute('aria-label', a.textContent);
+    return a;
+  });
+  if (nav) nav.replaceChildren(title, ...links);
+  const setActive = id => links.forEach(a => a.classList.toggle('active', a.dataset.target === id));
+  if (targets[0]) setActive(targets[0].id);
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries.filter(e => e.isIntersecting).sort(
+        (a,b) => Math.abs(a.boundingClientRect.top)-Math.abs(b.boundingClientRect.top))[0];
+      if (visible) setActive(visible.target.id);
+    }, {rootMargin:'-12% 0px -68% 0px',threshold:.01});
+    targets.forEach(t => observer.observe(t));
+  }
+  const fallback = text => {
+    const area = document.createElement('textarea');
+    area.value = text; area.style.position='fixed'; area.style.opacity='0';
+    document.body.appendChild(area); area.select(); document.execCommand('copy'); area.remove();
+  };
+  document.querySelectorAll('.code-block').forEach(block => {
+    const code = block.querySelector('pre code'); if (!code) return;
+    const button = document.createElement('button');
+    button.type='button'; button.className='copy-code'; button.textContent='复制';
+    block.appendChild(button);
+    button.addEventListener('click', async () => {
+      try {
+        if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(code.innerText);
+        else fallback(code.innerText);
+        button.textContent='已复制';
+      } catch (_) {
+        try { fallback(code.innerText); button.textContent='已复制'; }
+        catch (_) { button.textContent='复制失败'; }
+      }
+      setTimeout(() => button.textContent='复制',1600);
+    });
+  });
+});
+</script>
+</body></html>

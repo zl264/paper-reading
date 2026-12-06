@@ -1,0 +1,1049 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="DreamerV3：在离散潜空间里想象未来，用统一配置跨域控制：原理、详细结构、训练推理与代码精读。">
+<title>DreamerV3：在离散潜空间里想象未来，用统一配置跨域控制｜深度精读</title><style>
+:root {
+  --page: #ffffff;
+  --ink: #2f302d;
+  --muted: #6b7280;
+  --faint: #9aa1ad;
+  --line: #e6e8ec;
+  --line-strong: #d4d8df;
+  --soft: #f7f8fa;
+  --soft-2: #f1f4f7;
+  --accent: #2563eb;
+  --teal: #0f766e;
+  --rose: #b83f58;
+  --gold: #b7791f;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--page);
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.72;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+.doc-page {
+  width: calc(100% - 284px);
+  max-width: none;
+  margin: 0 0 0 284px;
+  padding: 56px 56px 80px;
+}
+
+.doc-title {
+  margin-bottom: 32px;
+}
+
+.doc-title h1 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 36px;
+  line-height: 1.18;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+
+.doc-subtitle {
+  margin: 18px 0 0;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1.7;
+}
+
+.doc-block {
+  margin: 36px 0;
+  scroll-margin-top: 28px;
+}
+
+.doc-block h2,
+.doc-chart h2,
+.doc-table h2,
+.doc-diagram h2 {
+  margin: 0 0 12px;
+  color: var(--ink);
+  font-size: 23px;
+  line-height: 1.35;
+  font-weight: 620;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+
+.doc-block p,
+.doc-chart p,
+.doc-table p,
+.doc-diagram p {
+  margin: 10px 0 16px;
+  color: #4b5059;
+  text-wrap: pretty;
+}
+
+.doc-block ul,
+.doc-block ol {
+  margin: 10px 0 0;
+  padding-left: 24px;
+}
+
+.doc-block li {
+  margin: 8px 0;
+}
+
+.doc-block strong,
+.doc-callout strong,
+.doc-note strong {
+  color: var(--ink);
+  font-weight: 620;
+}
+
+.doc-callout {
+  margin: 28px 0 34px;
+  padding: 16px 18px;
+  border: 1px solid #dfe5e2;
+  border-radius: 16px;
+  background: #f7faf8;
+}
+
+.doc-callout p {
+  margin: 6px 0 0;
+  color: #46534f;
+}
+
+.doc-note {
+  margin: 22px 0;
+  padding: 13px 15px;
+  border-left: 3px solid var(--line-strong);
+  border-radius: 0 16px 16px 0;
+  background: var(--soft);
+  color: #535a66;
+}
+
+.doc-note p {
+  margin: 0;
+}
+
+.doc-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 30px 0 42px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.doc-metric {
+  min-width: 0;
+  padding: 16px 17px;
+}
+
+.doc-metric + .doc-metric {
+  border-left: 1px solid var(--line);
+}
+
+.doc-metric span {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.doc-metric strong {
+  display: block;
+  margin: 6px 0 3px;
+  color: var(--ink);
+  font-size: 23px;
+  line-height: 1.18;
+  font-weight: 640;
+}
+
+.doc-metric small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.doc-chart,
+.doc-table,
+.doc-diagram {
+  margin: 46px 0;
+  scroll-margin-top: 28px;
+}
+
+.chart-frame,
+.table-frame,
+.diagram-frame {
+  position: relative;
+  margin-top: 18px;
+}
+
+.mermaid-frame {
+  width: fit-content;
+  max-width: 100%;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.mermaid {
+  margin: 0;
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+
+.mermaid svg {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+}
+
+.diagram-zoom-trigger {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 1px 2px rgba(32, 33, 36, 0.04);
+  opacity: 0;
+  transition: opacity 140ms ease, color 140ms ease, background 140ms ease;
+}
+
+.lucide-icon {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  pointer-events: none;
+}
+
+.mermaid-frame:hover .diagram-zoom-trigger,
+.mermaid-frame:focus-within .diagram-zoom-trigger {
+  opacity: 1;
+}
+
+.diagram-zoom-trigger:hover,
+.diagram-zoom-trigger:focus-visible {
+  background: #fff;
+  color: var(--ink);
+  outline: none;
+}
+
+.diagram-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: none;
+  padding: 34px;
+  background: rgba(25, 28, 34, 0.62);
+}
+
+.diagram-lightbox.open {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.diagram-lightbox-panel {
+  position: relative;
+  width: min(1120px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 22px 60px rgba(15, 23, 42, 0.28);
+  padding: 28px;
+}
+
+.diagram-lightbox-content {
+  min-width: 880px;
+  padding-top: 6px;
+}
+
+.diagram-lightbox-content svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.diagram-lightbox-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+}
+
+.diagram-lightbox-close:hover,
+.diagram-lightbox-close:focus-visible {
+  background: var(--soft);
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-menu {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.chart-frame:hover .chart-menu,
+.chart-frame:focus-within .chart-menu {
+  opacity: 1;
+}
+
+.chart-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 1px 2px rgba(32, 33, 36, 0.04);
+}
+
+.chart-menu-trigger span {
+  display: block;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.chart-menu-trigger:hover,
+.chart-menu-trigger:focus-visible {
+  background: #fff;
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-menu-popover {
+  display: none;
+  position: absolute;
+  right: 0;
+  top: 34px;
+  width: 156px;
+  padding: 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 8px 18px rgba(32, 33, 36, 0.12);
+}
+
+.chart-menu:hover .chart-menu-popover,
+.chart-menu:focus-within .chart-menu-popover {
+  display: block;
+}
+
+.chart-menu-popover button {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+
+.chart-menu-popover button.active,
+.chart-menu-popover button:hover,
+.chart-menu-popover button:focus-visible {
+  background: var(--soft-2);
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-canvas {
+  width: 100%;
+  height: 390px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.figure-caption {
+  margin-top: 9px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.48;
+}
+
+.figure-caption strong {
+  display: block;
+  color: #343941;
+  font-weight: 620;
+}
+
+.figure-caption span {
+  display: block;
+  margin-top: 2px;
+}
+
+.table-scroll {
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.doc-data-table {
+  width: auto;
+  min-width: 0;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.doc-data-table th,
+.doc-data-table td {
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.doc-data-table th {
+  background: var(--soft);
+  color: #566173;
+  font-weight: 620;
+}
+
+.doc-data-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.doc-data-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.diagram-flow {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto 1fr;
+  gap: 10px;
+  align-items: stretch;
+  min-width: 640px;
+}
+
+.diagram-node {
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.diagram-node strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--ink);
+  font-weight: 620;
+}
+
+.diagram-node span {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.diagram-arrow {
+  display: flex;
+  align-items: center;
+  color: var(--faint);
+  font-size: 22px;
+}
+
+.doc-sources {
+  margin-top: 48px;
+  padding-top: 4px;
+}
+
+.source-links {
+  margin: 16px 0 0;
+  padding-left: 22px;
+  color: #535a66;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.source-links li {
+  margin: 7px 0;
+}
+
+.toc-rail {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 10;
+  width: 284px;
+  padding: 28px 18px 40px;
+  overflow-y: auto;
+  border-right: 1px solid #e3e4ec;
+  background: #ffffff;
+}
+
+.toc-title {
+  padding: 0 10px 14px;
+  color: #4636c4;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: .5px;
+}
+
+.toc-rail a {
+  display: block;
+  margin: 1px 0;
+  padding: 5px 10px;
+  border-left: 3px solid transparent;
+  border-radius: 7px;
+  color: #5a6070;
+  font-size: 13.5px;
+  line-height: 1.45;
+  text-decoration: none;
+  transition: all .15s ease;
+}
+
+.toc-rail a:hover {
+  background: #eeecfc;
+  color: #5845e6;
+  text-decoration: none;
+}
+
+.toc-rail a.active {
+  border-left-color: #5845e6;
+  background: #eeecfc;
+  color: #4636c4;
+  font-weight: 600;
+}
+
+@media (max-width: 1180px) {
+  .toc-rail {
+    display: none;
+  }
+
+  .doc-page {
+    width: 100%;
+    margin-left: 0;
+    padding: 40px 22px 60px;
+  }
+}
+
+@media (max-width: 820px) {
+  .doc-page {
+    width: 100%;
+    padding-top: 44px;
+  }
+
+  .doc-title h1 {
+    font-size: 30px;
+  }
+
+  .doc-subtitle {
+    font-size: 16px;
+  }
+
+  .doc-metrics {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .doc-metric:nth-child(odd) {
+    border-left: 0;
+  }
+
+  .doc-metric:nth-child(n + 3) {
+    border-top: 1px solid var(--line);
+  }
+
+  .chart-canvas {
+    height: 360px;
+  }
+
+  .diagram-lightbox {
+    padding: 18px;
+  }
+
+  .diagram-lightbox-panel {
+    width: calc(100vw - 24px);
+    max-height: calc(100vh - 24px);
+    padding: 22px;
+  }
+
+  .diagram-lightbox-content {
+    min-width: 760px;
+  }
+}
+
+@media (max-width: 560px) {
+  .doc-page {
+    width: 100%;
+  }
+
+  .doc-title h1 {
+    font-size: 27px;
+  }
+
+  .doc-block h2,
+  .doc-chart h2,
+  .doc-table h2,
+  .doc-diagram h2 {
+    font-size: 21px;
+  }
+
+  .doc-metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .doc-metric,
+  .doc-metric + .doc-metric {
+    border-left: 0;
+  }
+
+  .doc-metric + .doc-metric {
+    border-top: 1px solid var(--line);
+  }
+
+  .chart-canvas {
+    height: 320px;
+  }
+}
+
+
+
+    .doc-page { --code-bg: #151922; }
+    .doc-block h3 { margin: 32px 0 10px; color: var(--ink); font-size: 19px; line-height: 1.45; }
+    .doc-block h4 { margin: 23px 0 8px; color: var(--ink); font-size: 16px; }
+    .doc-block li { color: #4b5059; }
+    .lead { font-size: 17px; line-height: 1.85; }
+    .reading-note { margin-top: 22px; color: var(--muted); font-size: 14px; }
+    .math-scroll { width: fit-content; max-width: 100%; margin: 15px 0 20px; overflow-x: auto; border-left: 3px solid #dce5f3; background: #f8fafc; border-radius: 0 10px 10px 0; }
+    .math { width: max-content; min-width: 0; padding: 13px 16px; color: #27364a; font-family: "Cambria Math", "STIX Two Math", Cambria, serif; font-size: 17px; line-height: 1.75; white-space: nowrap; }
+    .mi { font-family: "Cambria Math", "STIX Two Math", Cambria, serif; white-space: nowrap; }
+    .math small { color: var(--muted); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; white-space: normal; }
+    .code-block { position: relative; width: fit-content; max-width: 100%; margin: 18px 0 24px; overflow: hidden; border: 1px solid #242b38; border-radius: 14px; background: var(--code-bg); }
+    .code-block pre { max-width: 100%; margin: 0; padding: 48px 20px 20px; overflow: auto; color: #e5e7eb; font-size: 13px; line-height: 1.65; tab-size: 4; }
+    .code-block code { font-family: "Cascadia Code", "SFMono-Regular", Consolas, "Liberation Mono", monospace; }
+    .code-label { position: absolute; top: 12px; left: 18px; z-index: 1; max-width: calc(100% - 100px); overflow: hidden; color: #9aa4b2; font-size: 12px; letter-spacing: .025em; text-overflow: ellipsis; white-space: nowrap; }
+    .copy-code { position: absolute; top: 8px; right: 9px; z-index: 2; padding: 4px 9px; border: 1px solid #3a4352; border-radius: 7px; background: #202633; color: #cbd5e1; font: inherit; font-size: 12px; cursor: pointer; }
+    .copy-code:hover, .copy-code:focus-visible { background: #2a3343; color: #fff; outline: none; }
+    .algorithm { width: fit-content; max-width: 100%; margin: 18px 0; padding: 16px 18px; border: 1px solid var(--line); border-radius: 14px; background: #fbfcfd; }
+    .algorithm ol { margin: 8px 0 0; padding-left: 22px; }
+    .algorithm li { margin: 7px 0; color: #4b5059; }
+    .doc-data-table code, .doc-block p code, .doc-block li code, .doc-note code, .doc-callout code, .doc-sources code { padding: 2px 5px; border-radius: 5px; background: #f1f4f7; color: #334155; font-family: "Cascadia Code", Consolas, monospace; font-size: .88em; overflow-wrap: anywhere; }
+    .code-block code { padding: 0; background: transparent; color: inherit; }
+    .file-ref { display: inline-block; margin: -8px 0 20px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+    .file-ref a { color: #526d8c; }
+    .checklist { list-style: none; padding-left: 0 !important; }
+    .checklist li { position: relative; padding-left: 25px; }
+    .checklist li::before { content: "✓"; position: absolute; left: 0; color: var(--teal); font-weight: 700; }
+    .doc-sources li { margin: 10px 0; overflow-wrap: anywhere; }
+    .source-scope { color: var(--muted); font-size: 14px; }
+    .equation-number { float: right; color: var(--faint); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+    .no-toc { scroll-margin-top: 28px; }
+    .tree { white-space: pre; }
+    @media (max-width: 560px) {
+      .doc-block h3 { font-size: 17px; }
+      .math { font-size: 15px; padding: 12px 13px; }
+      .code-block pre { font-size: 12px; padding-left: 15px; padding-right: 15px; }
+      .lead { font-size: 16px; }
+    }
+    @media print {
+      .copy-code, .toc-rail { display: none !important; }
+      .code-block { break-inside: avoid; }
+      .math-scroll { overflow: visible; }
+    }
+
+.doc-page{max-width:1520px}.doc-block h3{margin:30px 0 10px;color:var(--ink);font-size:19px;line-height:1.45}.lead{font-size:17px;line-height:1.85}.reading-note{margin-top:20px;color:var(--muted);font-size:14px;overflow-wrap:anywhere}.paper-nav,.paper-meta{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px;font-size:13px}.paper-nav a,.paper-meta a,.paper-meta span{padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:#526071}.paper-meta a{color:var(--accent)}.math-scroll{width:fit-content;max-width:100%;margin:15px 0 20px;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;border-radius:0 10px 10px 0}.math{width:max-content;padding:13px 16px;color:#27364a;font-family:"Cambria Math","STIX Two Math",Cambria,serif;font-size:17px;line-height:1.75;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0 24px;overflow:hidden;border:1px solid #242b38;border-radius:14px;background:#151922}.code-block pre{max-width:100%;max-height:680px;margin:0;padding:48px 20px 20px;overflow:auto;color:#e5e7eb;font-size:13px;line-height:1.65;tab-size:4}.code-block code{font-family:"Cascadia Code",Consolas,monospace}.code-label{position:absolute;top:12px;left:18px;max-width:calc(100% - 100px);overflow:hidden;color:#9aa4b2;font-size:12px;text-overflow:ellipsis;white-space:nowrap}.copy-code{position:absolute;top:8px;right:9px;padding:4px 9px;border:1px solid #3a4352;border-radius:7px;background:#202633;color:#cbd5e1;font:inherit;font-size:12px;cursor:pointer}.doc-warning{margin:22px 0;padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;color:#5b4b2f}.table-frame,.table-scroll{width:100%;max-width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:#fff}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.45}.doc-data-table th,.doc-data-table td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.doc-data-table th{background:var(--soft);color:#566173}.diagram-frame{padding:18px}.figure-svg{display:block;width:100%;height:auto;min-width:620px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}.svg-title{fill:#2f302d;font-size:16px;font-weight:600}.svg-small{fill:#5c6470;font-size:12px}.figure-caption{margin-top:9px;color:var(--muted);font-size:14px}.figure-caption strong,.figure-caption span{display:block}.file-ref{display:inline-block;margin:-8px 0 20px;color:#526d8c;font-size:13px;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0!important}.checklist li{position:relative;padding-left:25px;margin:8px 0}.checklist li::before{content:"✓";position:absolute;left:0;color:#0f766e}.doc-sources li{margin:10px 0;overflow-wrap:anywhere}.toc-rail{padding:28px 16px 36px;scrollbar-width:thin;scrollbar-color:#d5d9e1 transparent}.toc-title{padding:0 12px 16px;margin-bottom:8px;border-bottom:1px solid var(--line);font-size:14px;line-height:1.45}.toc-rail a{display:block;padding:8px 11px 8px 15px;border-left:2px solid transparent;border-radius:0 7px 7px 0;font-size:12.5px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:1180px){.doc-page{width:100%;margin-left:0;padding:40px 22px 60px}.toc-rail{display:none}}
+@media print{.toc-rail,.copy-code{display:none!important}.doc-page{width:100%;margin:0;padding:24px;max-width:none}.code-block,.table-frame,.diagram-frame{break-inside:avoid}}
+</style></head>
+<body data-toc="本文目录"><nav class="toc-rail" aria-label="文档目录"></nav>
+<main class="doc-page"><header class="doc-title" id="top">
+  <style>@media(max-width:1180px){.doc-page{overflow-x:hidden}}</style>
+  <h1>DreamerV3：在离散潜空间里想象未来，用统一配置跨域控制</h1>
+  <p class="doc-subtitle">从 RSSM、后验/先验 KL 与重建目标，到 imagined rollout、λ-return、two-hot 分布价值和 return normalization；沿官方 JAX 源码逐函数读懂训练、交互和调试。</p>
+  <div class="paper-meta"><span>arXiv:2301.04104v2 · 2024-04-17</span><span>D. Hafner 等</span><span>JAX / Ninjax 官方实现</span></div>
+  <div class="paper-nav"><a href="../index.html">← 论文精读首页</a><a href="../categories/world-models.html">所属分类：视频世界模型与长时生成</a><a href="https://arxiv.org/abs/2301.04104" target="_blank" rel="noopener">原论文 ↗</a><a href="https://github.com/danijar/dreamerv3" target="_blank" rel="noopener">官方代码 ↗</a></div>
+  <p class="reading-note"><strong>证据与运行边界：</strong>本文阅读 v2 论文的正文、附录与实验协议，并静态阅读本地官方快照 <code>dreamerv3-main</code>（source.zip SHA-256=<code>012f63a379fbf8f4d59a09932f8d49e87bdd9c0aea4e2a0be0782180a4e57550</code>，ZIP CRC 通过）。远端 main 于核对时为 <code>e01491f</code>；正文中的版本/参数差异单独标出。未安装 JAX、未下载环境或权重、未运行模型训练/推理；论文性能均为作者报告，不冒称本地实测。</p>
+</header>
+
+<section class="doc-block" id="problem">
+  <h2>1. 问题：不是生成视频，而是用学到的模型改进行为</h2>
+  <p class="lead">DreamerV3 面对的不是“根据文本生成一段逼真视频”，而是强化学习控制：智能体不断看到观察 x<sub>t</sub>、选择动作 a<sub>t</sub>、获得奖励 r<sub>t</sub>，并学习最大化长期回报。世界模型提供的是<strong>可用于控制的状态、动态、奖励和终止预测</strong>；视觉重建只是训练这种表示的重要辅助目标。</p>
+  <p>如果只用 model-free RL，每次策略试验都要真实环境支付交互成本。Dreamer 把经验存入 replay buffer，学习“若在当前状态执行某动作，下一状态和奖励是什么”，再让 actor 与 critic 在模型生成的抽象未来上学习。真实环境负责校正模型，想象轨迹负责以低环境成本训练策略。</p>
+  <p>论文主张的重点不是某项新注意力层，而是<strong>跨 150 多个任务使用同一配置</strong>：图像与向量、连续与离散动作、稠密与稀疏奖励不再要求逐域改 KL 强度、奖励裁剪或熵系数。Minecraft 钻石任务是稀疏奖励与长时信用分配的综合压力测试，但不应把它理解为模型自己掌握真实物理或具备开放式推理。</p>
+  <div class="doc-note"><p><strong>“世界模型”在这里的准确含义：</strong>RSSM 学习紧凑的循环状态空间模型，未必输出可供人类长期浏览的逼真视频。它与 Self Forcing、Oasis 等视频生成世界模型的目标不同；前者优先动作回报，后者优先连续画面质量与交互生成。</p></div>
+</section>
+
+<section class="doc-block" id="rssm">
+  <h2>2. RSSM：把观察变成带记忆的离散状态</h2>
+  <p>时间索引 t 表示环境/序列时间，不是扩散噪声。确定性递归状态 h<sub>t</sub> 累积历史，随机状态 z<sub>t</sub> 编码当前观察；二者组合 s<sub>t</sub>={h<sub>t</sub>,z<sub>t</sub>} 才交给奖励、终止、重建、actor 和 critic。</p>
+  <div class="math-scroll"><div class="math">h<sub>t</sub>=f<sub>φ</sub>(h<sub>t−1</sub>,z<sub>t−1</sub>,a<sub>t−1</sub>),　z<sub>t</sub>~q<sub>φ</sub>(z<sub>t</sub>|h<sub>t</sub>,x<sub>t</sub>),　ẑ<sub>t</sub>~p<sub>φ</sub>(ẑ<sub>t</sub>|h<sub>t</sub>) <span class="equation-number">(1)</span></div></div>
+  <div class="math-scroll"><div class="math">r̂<sub>t</sub>~p<sub>φ</sub>(r̂<sub>t</sub>|h<sub>t</sub>,z<sub>t</sub>),　ĉ<sub>t</sub>~p<sub>φ</sub>(ĉ<sub>t</sub>|h<sub>t</sub>,z<sub>t</sub>),　x̂<sub>t</sub>~p<sub>φ</sub>(x̂<sub>t</sub>|h<sub>t</sub>,z<sub>t</sub>) <span class="equation-number">(2)</span></div></div>
+  <div class="table-scroll diagram-frame">
+    <svg class="figure-svg" viewBox="0 0 1120 500" role="img" aria-labelledby="dv3-title dv3-desc">
+      <title id="dv3-title">DreamerV3 的观察校正与想象控制双路径</title><desc id="dv3-desc">左侧真实观察经编码器和后验更新 RSSM 状态，动作来自 actor。中间先验和离散状态用于想象未来，奖励、终止、价值和 actor 共享模型状态。底部真实经验进入 replay，想象轨迹计算 lambda return，更新 actor critic 与世界模型。</desc>
+      <defs><style>.b{fill:#fff;stroke:#cbd5e1;stroke-width:1.5}.blue{fill:#eaf2fd;stroke:#257de0}.orange{fill:#fff0e8;stroke:#f47230}.green{fill:#e5f7f1;stroke:#00b894}.a{stroke:#64748b;stroke-width:2;fill:none}.t{font-size:16px;fill:#27364a}.h{font-size:17px;font-weight:600;fill:#27364a}.s{font-size:13px;fill:#526071}</style></defs>
+      <text x="24" y="29" class="h">真实交互：观察校正状态，直接选动作</text>
+      <rect x="24" y="48" rx="12" width="190" height="84" class="blue"/><text x="42" y="77" class="h">观察 x_t</text><text x="42" y="101" class="s">图像 / 向量 + reset</text><text x="42" y="120" class="s">编码器 → tokens</text>
+      <path d="M214 90H250" class="a"/><path d="M250 90l-8-5m0 5l-8 5" class="a"/>
+      <rect x="252" y="48" rx="12" width="280" height="100" class="b"/><text x="272" y="77" class="h">RSSM 后验 q(z_t|h_t,x_t)</text><text x="272" y="101" class="s">h_t = core(h₋₁,z₋₁,a₋₁)</text><text x="272" y="124" class="s">真实观察纠正随机状态 z_t</text>
+      <path d="M532 90H568" class="a"/><path d="M568 90l-8-5m0 5l-8 5" class="a"/>
+      <rect x="570" y="48" rx="12" width="210" height="84" class="green"/><text x="590" y="77" class="h">Actor π(a|s)</text><text x="590" y="101" class="s">采样动作 → 环境</text><text x="590" y="120" class="s">无树搜索 / 无解码必需</text>
+      <path d="M780 90H816V412H920" class="a"/><path d="M920 412l-8-5m0 5l-8 5" class="a"/>
+      <text x="24" y="193" class="h">想象：只用先验与动作推进，不再需要真实图像</text>
+      <rect x="24" y="213" rx="12" width="230" height="94" class="b"/><text x="44" y="241" class="h">Replay 起点状态</text><text x="44" y="266" class="s">来自 observe 的 (h,z)</text><text x="44" y="289" class="s">可以取多个起点</text>
+      <rect x="328" y="213" rx="12" width="330" height="114" class="orange"/><text x="348" y="241" class="h">h ← core(h,z,a)</text><text x="348" y="267" class="s">z ~ p(z|h) · actor 采样 a</text><text x="348" y="291" class="s">重复 H 次；H+1 个状态</text><text x="348" y="313" class="s">停止进入 replay 状态的梯度</text>
+      <path d="M254 260H328" class="a"/><path d="M328 260l-8-5m0 5l-8 5" class="a"/>
+      <rect x="752" y="213" rx="12" width="338" height="114" class="green"/><text x="772" y="241" class="h">模型头 + Actor / Critic</text><text x="772" y="266" class="s">r̂、ĉ、v(s)、π(a|s)</text><text x="772" y="291" class="s">two-hot 奖励 / 分布价值</text><text x="772" y="313" class="s">终止 continuation 截断未来</text>
+      <path d="M658 270H752" class="a"/><path d="M752 270l-8-5m0 5l-8 5" class="a"/>
+      <rect x="328" y="388" rx="12" width="430" height="82" class="blue"/><text x="348" y="417" class="h">λ-return → 归一化优势 → 更新</text><text x="348" y="442" class="s">世界模型损失来自真实 replay；策略损失来自想象</text><text x="348" y="462" class="s">slow value EMA；真实环境评价最终策略</text>
+      <path d="M921 327V388H758" class="a"/><path d="M758 388l8-5m-8 5l8 5" class="a"/>
+      <path d="M328 429H254V132" class="a"/><path d="M254 132l-5 8m5-8l5 8" class="a"/><text x="28" y="170" class="s">真实经验写入 replay</text>
+    </svg>
+  </div>
+  <p class="figure-caption"><strong>图 1：原创 RSSM 与 imagined actor–critic 数据流。</strong><span>实线表示状态/动作流；观察与想象使用同一个动态核，但 z 的来源不同。图中数值形状见正文表格。</span></p>
+  <p>观察模式下，编码器先把 x<sub>t</sub> 变为 tokens，递归核根据上一状态和动作得到 h<sub>t</sub>，后验 q 再从 h<sub>t</sub> 与当前观察采 z<sub>t</sub>。想象模式下没有当前真实观察：h 仍由动作递推，z 改从先验 p(z|h) 采样。这正是训练时“有图像可校正”和推理/规划时“只能预测”的差异。</p>
+  <h3>2.1 一次观察的时间对齐与状态形状</h3>
+  <p>以单条 replay 序列 T=4 为例，输入是 x<sub>1:4</sub> 和动作 a<sub>1:4</sub>。<code>Agent._apply_replay_context</code> 把 prevact 右移一位，因此在产生 s<sub>t</sub> 时使用的是 a<sub>t−1</sub>，而不是当前尚未选择的 a<sub>t</sub>。h<sub>t</sub>=core(h<sub>t−1</sub>,z<sub>t−1</sub>,a<sub>t−1</sub>)，再 q(z<sub>t</sub>|h<sub>t</sub>,x<sub>t</sub>)，最终 actor 从 s<sub>t</sub> 选择 a<sub>t</sub> 并存为下一步的 prevact。若把动作右移方向弄反，会引入未来信息，模型离线指标也可能看似变好。</p>
+  <p>以当前配置的单个时刻为例：h 是 [B,8192]，z 是 [B,32,64]；<code>feat2tensor</code> 后为 [B,8192+32×64]=[B,10240]。观察编码器根据输入图像分辨率压到最多约 16×16 的小特征图再 flatten；decoder 则将 h 和 z 分两路映射到最小空间分辨率，再上采样/卷积回 RGB。具体环境图像大小由 env 配置决定，不应把 64×64、96×96 都当成所有基准同一尺寸。</p>
+  <p><strong>确定性 h 与随机 z 的分工：</strong>h 给递归核一个可沿时间积累的“记忆地址”，z 给不可由过去唯一确定的环境信息保留多模态不确定性。若只用 h，模型容易把不可预测内容平均掉；若只用 z 而不用递归 h，则长期记忆无法高效保留。类别变量比单个连续高斯更容易表达离散多模态，但也带来 32×64 维状态及先验拟合成本。</p>
+  <h3>2.2 递归门控与 straight-through 的梯度</h3>
+  <p>官方核把输入分成 g=8 个块，先分别编码 h、z、action，再用 <code>BlockLinear</code> 形成 reset/candidate/update 三组门。reset 经 sigmoid 控制候选，candidate 经 tanh；update=sigmoid(raw_update−1)，最终 h′=update·candidate+(1−update)h。负偏置令初始 update 较小，不是写死的 h=0；reset 的 episode 标记则在外层 <code>nn.mask</code> 中直接把旧状态和动作清零，与 GRU 内部 reset 门不是同一个变量。</p>
+  <p>采样 z 时前向使用 one-hot(index)，反向写成 sg(onehot)+softmax(logits)−sg(softmax(logits))。因此前向值仍是离散类别，梯度近似通过 softmax 流向 logits。这个估计不是 softmax 的数学等价替代：前向分布不同，只是让不可导的类别选择可以被优化。若直接把 argmax 的 one-hot 送进图而没加 straight-through，logits 的梯度会断掉。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>模块</th><th>输入 → 输出</th><th>当前官方默认形状/作用</th></tr></thead><tbody>
+    <tr><td>Encoder</td><td>图像 [B,T,H,W,C] 或向量 → tokens</td><td>图像 uint8 归一化/255−0.5；CNN 空间压缩；向量先 symlog</td></tr>
+    <tr><td>Sequence core</td><td>h[B,8192]、z[B,32,64]、动作字典</td><td>8 组块线性 GRU 式递推；当前 configs 默认 deter=8192</td></tr>
+    <tr><td>Posterior / prior</td><td>h、observation tokens 或仅 h</td><td>logits [B,32,64]，32 个随机变量各 64 类；正文较小实验/不同版本可能不同</td></tr>
+    <tr><td>Decoder / reward / continue</td><td>[h,flatten(z)]</td><td>分别重建输入、预测 two-hot 奖励和 logistic continuation</td></tr>
+    <tr><td>Actor / critic</td><td>模型状态 s</td><td>离散动作用 categorical，连续动作用 bounded normal；价值是 255-bin 分布</td></tr>
+  </tbody></table></div>
+  <p>官方 <code>RSSM._core</code> 并非一行普通 GRU：h、z 和动作分别过 Linear+Norm，与分组 h 拼接，经块线性层和门控；更新门有 −1 偏置，使早期更偏向保留旧状态。动作先除以 stop-gradient 的 max(1,|action|)，防止大幅值输入破坏稳定。类别采样使用 one-hot 的 straight-through：前向是离散 one-hot，反向把 softmax 概率作为梯度通道。</p>
+  <h3>2.3 观察、想象和 open-loop 评价的差别</h3>
+  <p>训练 replay 序列的所有时刻都有 x<sub>t</sub>，后验可使用当前观察；actor 学习时只从 replay 的末端状态出发，后续完全由先验和 actor 想象。报告的 open-loop 则把前半段真实观察用于 observe，后半段仅提供<strong>预先记录的动作序列</strong>，不读取后半段真实 RGB。最后用 decoder 把两种状态都映射为图像，比较真实与预测。</p>
+  <p>因此 open-loop 画面不是“模型把后续真实视频看了一遍再复述”，也不是 actor 在环境中执行这些动作后产生的闭环结果。它检验的是给定动作下模型的视频预测；而论文最终控制成绩来自 actor 与真实环境的闭环交互。这两个协议不能混称。</p>
+  <p>对终止标记也有区别：<code>is_first</code> 用于 episode 开始清空状态，<code>is_terminal</code> 用于终止回报，<code>is_last</code> 决定序列权重/结束。timeout、失败和真实终止的语义如果混在一个 flag 中，λ-return 可能截断错误；移植环境时需按 Embodied 的数据契约分别提供。</p>
+  <p>在 imagination 中，actor 不依赖 decoder，critic 也不依赖真实观察；这使训练可以在压缩状态上高效完成。但若表示遗漏了动作所需的细小物体，后续价值学习无法凭空恢复，必须靠重建、后验 KL 和任务梯度共同塑造状态。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · dreamerv3/agent.py:273-303 · open-loop 的真实边界</span><pre><code>dyn_carry, _, obsfeat = self.dyn.observe(
+    dyn_carry, firsthalf(outs['tokens']), firsthalf(prevact),
+    firsthalf(obs['is_first']), training=False)
+_, imgfeat, _ = self.dyn.imagine(
+    dyn_carry, secondhalf(prevact), length=T-T//2, training=False)
+_, _, obsrecons = self.dec(dec_carry, obsfeat, firsthalf(obs['is_first']), ...)
+_, _, imgrecons = self.dec(dec_carry, imgfeat,
+    jnp.zeros_like(secondhalf(obs['is_first'])), ...)
+# 后半段只把 prevact 输入 imagine，真实 RGB 仅用于最后比较。</code></pre></div>
+  <p>观察、想象和 open-loop 评价共享参数但输入不同。移植时若把 decoder 输出当作下一步观察输入，会绕开先验并形成另一条模型；若把 imagined action 覆盖成 replay action，则会改变 actor 学习的目标。这些都不能通过张量形状检查自动发现，必须检查数据来源。</p>
+</section>
+
+<section class="doc-block" id="world-loss">
+  <h2>3. 世界模型损失：重建、动态对齐与可预测表示</h2>
+  <p>总损失对时间求和：L(φ)=E<sub>qφ</sub>[Σ<sub>t</sub>(L<sub>pred</sub>+L<sub>dyn</sub>+0.1L<sub>rep</sub>)]。当前公开 <code>configs.yaml</code> 对应 rec/rew/con/dyn=1、rep=0.1，后续 actor/value/replay-value 各有独立系数。</p>
+  <div class="math-scroll"><div class="math">L<sub>pred</sub>=−ln p<sub>φ</sub>(x<sub>t</sub>|h<sub>t</sub>,z<sub>t</sub>)−ln p<sub>φ</sub>(r<sub>t</sub>|h<sub>t</sub>,z<sub>t</sub>)−ln p<sub>φ</sub>(c<sub>t</sub>|h<sub>t</sub>,z<sub>t</sub>) <span class="equation-number">(3)</span></div></div>
+  <div class="math-scroll"><div class="math">L<sub>dyn</sub>=max(1, KL[sg(q<sub>φ</sub>(z|h,x)) ‖ p<sub>φ</sub>(z|h)]) <span class="equation-number">(4)</span></div></div>
+  <div class="math-scroll"><div class="math">L<sub>rep</sub>=max(1, KL[q<sub>φ</sub>(z|h,x) ‖ sg(p<sub>φ</sub>(z|h))]) <span class="equation-number">(5)</span></div></div>
+  <p>sg 是 stop-gradient。<strong>dyn</strong> 固定后验、训练先验预测离散状态；<strong>rep</strong> 固定先验、训练后验变得可预测。两者方向不能交换。自由 nat 把二者各截断到至少 1 nat：当 KL 已低于 1 时不再继续缩小，以免为了“容易预测”而丢掉观察信息。</p>
+  <h3>3.1 KL 的聚合、损失尺度和自由 nat</h3>
+  <p>每个随机变量有自己的类别分布。官方 <code>_dist</code> 先包装成 OneHot，再 <code>Agg(...,dim=1,sum)</code> 聚合变量维；post 与 prior 的 KL 因而对 32 个随机变量求和，而不是把 32×64 个 logits 展平成一个“大类”。这个差别直接改变 KL 的尺度，必须和 free_nats=1、rep 系数 0.1 一起解释。</p>
+  <p>损失最后由 Agent.loss 对每个张量求均值，再乘 <code>loss_scales</code> 相加。观察重建、奖励、continuation、dyn、rep 都有 [B,T] 的形状断言；不能先对时间 mean 又把 batch 权重重复算一次。图像 decoder 当前使用输出 MSE 的包装与空间聚合，而论文正文以负对数似然统一描述，复现时应以实际输出对象为准。</p>
+  <p>自由 nat 不是把 KL 从损失中永久删除：只有小于 1 时被截为 1。若 KL>1，仍按实际值反传。这让简单背景/静态任务不会为极小 KL 牺牲必要细节，同时保留复杂 3D 域中约 0.1 的 rep 权重；它解决的是跨域权衡，不是证明任意 KL 都稳定。</p>
+  <p>后验和先验的类别分布混入 1% 均匀分布：p=(1−ε)softmax(logits)+ε/K。这避免概率过早变为确定性，改善 KL 的数值与探索；不是给真实观察标签加噪声。若 KL 仍尖峰，需检查后验/先验的 logits、类别聚合和 free-nat，而不是只调学习率。</p>
+</section>
+
+<section class="doc-block" id="code-rssm">
+  <h2>4. 官方源码 I：从 _observe 到 imagine</h2>
+  <div class="code-block"><span class="code-label">官方源码节选 · dreamerv3/rssm.py:75-104</span><pre><code>deter, stoch, action = nn.mask(
+    (carry['deter'], carry['stoch'], action), ~reset)
+deter = self._core(deter, stoch, action)
+tokens = tokens.reshape((*deter.shape[:-1], -1))
+x = jnp.concatenate([deter, tokens], -1)
+logit = self._logit('obslogit', x)       # 后验需要 observation tokens
+stoch = nn.cast(self._dist(logit).sample(seed=nj.seed()))
+carry = dict(deter=deter, stoch=stoch)
+
+# imagine(single=True)：没有 x_t
+action = policy(sg(carry)) if callable(policy) else policy
+actemb = nn.DictConcat(self.act_space, 1)(action)
+deter = self._core(carry['deter'], carry['stoch'], actemb)
+logit = self._prior(deter)               # 先验只看 h_t
+stoch = nn.cast(self._dist(logit).sample(seed=nj.seed()))</code></pre></div>
+  <p>observe 用 <code>nj.scan(...,axis=1)</code> 沿时间展开；single 交互只处理一步。reset 时递归状态和动作都清零，防止跨 episode 泄漏。imagine 接受 policy callable 或固定动作序列，前者用于 actor 学习，后者用于报告中的开环视频预测。源码 <code>stoch</code> 是 [B,stoch,classes] 的 one-hot 张量，调用 feat2tensor 时才 flatten。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · dreamerv3/rssm.py:120-176</span><pre><code>prior = self._prior(feat['deter'])
+post = feat['logit']
+dyn = self._dist(sg(post)).kl(self._dist(prior))
+rep = self._dist(post).kl(self._dist(sg(prior)))
+dyn = jnp.maximum(dyn, self.free_nats)
+rep = jnp.maximum(rep, self.free_nats)
+# _logit: Linear(stoch * classes) -> [B,stoch,classes]
+# _dist: OneHot(logits, unimix=0.01)，再按变量维求和聚合。</code></pre></div>
+  <p>这正对应式 (4)–(5) 的方向和 1 nat 截断。源码是 JAX，而本站部分基础文章用 PyTorch 教学实现；不要混用两个计算图或声称 PyTorch 张量就是官方实现。</p>
+</section>
+
+<section class="doc-block" id="robust-values">
+  <h2>5. 为什么 symlog、two-hot 和 return normalization 是核心，而不是附属技巧</h2>
+  <p>直接对任意尺度的奖励/回报做平方回归，会让少数大目标主导梯度；按全局 std 归一化又会在稀疏奖励处放大微小噪声。Dreamer 使用：</p>
+  <div class="math-scroll"><div class="math">symlog(x)=sign(x)ln(|x|+1),　symexp(y)=sign(y)(exp(|y|)−1) <span class="equation-number">(6)</span></div></div>
+  <p>两者互逆、保留负值，在原点附近近似恒等，在大数值处对数压缩。向量输入和重建目标用 symlog；奖励与价值输出用指数间隔 bins 的 two-hot 分类。</p>
+  <p>two-hot 把连续 y 放到最近两个 bin 之间，权重按距离线性分配。例如 bins=[−1,0,2]、y=1，则目标概率为 [0,0.5,0.5]；模型输出 softmax(logits)，读取时以 bin 值加权和，再 symexp（若 bins 本身经过该参数化）还原连续值。训练损失 −twohot(y)ᵀlogsoftmax(logits) 的梯度尺度不再直接等于目标幅值。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · embodied/jax/outs.py:273-330</span><pre><code>self.probs = jax.nn.softmax(logits)
+self.bins = jnp.array(bins)
+target = sg(self.squash(target))
+below = (self.bins &lt;= target[..., None]).astype(i32).sum(-1) - 1
+above = len(self.bins) - (self.bins &gt; target[..., None]).astype(i32).sum(-1)
+weight_below = dist_to_above / (dist_to_below + dist_to_above)
+weight_above = dist_to_below / (dist_to_below + dist_to_above)
+target = (jax.nn.one_hot(below, len(self.bins)) * weight_below[..., None]
+        + jax.nn.one_hot(above, len(self.bins)) * weight_above[..., None])
+return -(target * log_pred).sum(-1)</code></pre></div>
+  <p>源码的预测还使用对称求和，避免对称 bins、均匀概率下顺序浮点误差产生非零值。奖励/value 头默认 255 bins、outscale=0，让初始输出接近零；这比“随机初始化大回报”更利于早期学习。</p>
+  <h3>5.1 two-hot 的边界、梯度和一个具体例子</h3>
+  <p>设变换后的 bins 为 [−2,0,2]，目标 y=0.5，则 below=0、above=2，目标向量为 [0,0.75,0.25]。若 logits=[0,0,0]，三个概率都是 1/3，预测期望恰为 0；交叉熵会把更多概率推向中间和右侧，而不是把 y=0.5 当成固定均值做普通 MSE。目标正好命中 bin 时，below=above，源码将两个距离置 1，合成 one-hot；超出范围时 below/above 被 clamp 到端点，应在数据预处理时明确截断范围。</p>
+  <p>与“softmax 类别只能预测离散值”不同，读取阶段用 Σp<sub>i</sub>b<sub>i</sub>，能插值到任意连续值；如果 bins 经过 symexp 间隔生成，则先得到变换空间值再逆映射。当前实现特别将对称 bins 的左右项反向排列相加，降低初始化时的顺序舍入误差；这一点不在公式中，却关系到大范围价值训练的数值稳定性。</p>
+  <h3>5.2 回报尺度为什么不是简单 advantage 标准化</h3>
+  <p>若所有回报相同，std=0，标准化优势会除零或放大浮点噪声。Dreamer 用 S=EMA(P<sub>95</sub>−P<sub>5</sub>)，再 max(1,S)：小尺度时不放大，只有足够大的回报范围才缩小。若一批回报的范围 [−2,10]，P<sub>95</sub>−P<sub>5</sub>=12，S 近似 12，则 actor 的相对优势缩为 1/12；若范围为 [0,0.01]，分母仍为 1。这样稀疏奖励任务仍可保留熵探索，不被微小“优势”吞没。</p>
+  <p>这与 policy gradient 中常数 baseline 的方差缩减相容：减 v 不改变理想动作梯度，尺度只影响有限样本下学习速率与熵的平衡。它不意味着奖励函数可以任意缩放而不改变最优策略，也不意味着价值模型不需要拟合真实量级。</p>
+</section>
+
+<section class="doc-block" id="imagination">
+  <h2>6. Actor–critic：只在世界模型想象出的未来里训练</h2>
+  <p>从 replay 编码后的状态出发，RSSM 用 actor 动作和先验推进想象；奖励、continuation 由模型头预测。环境交互时不需要在 actor 之后另做完整树搜索：观察经 encoder/posterior 更新状态，actor 直接采样动作。</p>
+  <div class="math-scroll"><div class="math">R<sup>λ</sup><sub>t</sub>=r<sub>t</sub>+γc<sub>t</sub>((1−λ)v<sub>t</sub>+λR<sup>λ</sup><sub>t+1</sub>),　R<sup>λ</sup><sub>T</sub>=v<sub>T</sub> <span class="equation-number">(7)</span></div></div>
+  <p>λ-return 在短视回报与价值 bootstrap 之间折中，λ=0.95；c<sub>t</sub> 阻止终止后的奖励泄漏。论文的 imagination T=16 对应 16 个模型状态；当前配置 <code>imag_length=15</code>，在起始 replay 状态之后想象 15 次转移，得到 H+1=16 个状态，所以张量形状并不矛盾。</p>
+  <p>actor 损失用优势与熵：−sg((R<sup>λ</sup>−v)/max(1,S))logπ(a|s)+ηH[π]。S 是回报批次第 5 至第 95 百分位之差的 EMA，limit=1 防止小回报被放大；当前官方实现还按 value/return/adv 配置分别构造 Normalize，阅读公式与配置时要保留这种版本差异。</p>
+  <h3>6.1 λ-return 的终止数值例子与状态数量</h3>
+  <p>取 γ=0.9、λ=0.8，预测奖励 r=[1,2,100]，c=[1,0,0]，critic 的价值 v=[0.5,1,0]。从末尾 R<sub>3</sub>=v<sub>3</sub>=0 往回：R<sub>2</sub>=2+0=2，因为 c<sub>2</sub>=0；R<sub>1</sub>=1+0.9×1×((1−0.8)×0.5+0.8×2)=1+0.9×1.7=2.53。第三项奖励 100 不会泄漏到 R<sub>1</sub> 或 R<sub>2</sub>。如果把 is_terminal 与 is_last 弄反，或先应用 λ 再判断终止，这个不变量就会被破坏。</p>
+  <p>实际 <code>lambda_return</code> 还把 bootstrap value、last/terminal 和 λ 分成不同系数，并以时间倒序 stack。读代码时不能只检查形状：即使输出形状 [B,T] 正确，偏移一个时间位置也可能让所有回报“看起来合理”。应该用这类全可手算的终止用例比对具体索引。</p>
+  <p>imagined actor/critic 还需要额外动作：H 次想象得到 H 个动作，但 H+1 个状态最后还要再调用一次 actor，得到末状态动作供 logπ/entropy 使用。官方 <code>imgact</code> 将 imgprevact 与 lastact 拼接，明确断言二者 [B·K,H+1]；丢失末动作会让策略 loss 的长度与回报权重错位。</p>
+  <h3>6.2 梯度从哪里进入世界模型</h3>
+  <p>世界模型的 rec/reward/con/dyn/rep 损失直接作用于 replay 观察路径。imagined policy 路径默认截断到 replay 起点的梯度，<code>ac_grads=False</code> 防止 actor 的损失穿过整条历史改变世界模型。奖励头从想象特征读数，但 value 的 target 与 slow-value 都 stop-gradient；如果把这些 detach 删除，策略会通过“修改模型预测奖励”而不是“选择更好动作”作弊。</p>
+  <p>这也是为什么 DreamerV3 的 actor loss 不能简单当成可微环境模型上的 backprop-through-time：离散动作用 Reinforce 式 logπ，随机状态用 straight-through，目标和递归起点又有多处 stop-gradient。理解这些边界比把公式写成一整条全可微链更重要。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · dreamerv3/agent.py:188-215,397-422</span><pre><code>H = self.config.imag_length
+starts = self.dyn.starts(dyn_entries, dyn_carry, K)
+policyfn = lambda feat: sample(self.pol(self.feat2tensor(feat), 1))
+_, imgfeat, imgprevact = self.dyn.imagine(starts, policyfn, H, training)
+imgfeat = concat([sg(first), sg(imgfeat)], 1)  # H+1 个状态
+# imagined loss:
+ret = lambda_return(last, term, rew, tarval, tarval, disc, lam)
+adv = (ret - tarval[:, :-1]) / rscale
+logpi = sum(v.logp(sg(act[k]))[:, :-1] for k, v in policy.items())
+policy_loss = sg(weight[:, :-1]) * -(logpi * sg(adv_normed)
+                                      + actent * sum(ents.values()))
+losses['value'] = sg(weight[:, :-1]) * (
+    value.loss(sg(tar_padded)) + slowreg * value.loss(sg(slowvalue.pred())))</code></pre></div>
+  <p>critic 学习 λ-return 分布，并向 slow critic 输出回归；slow critic 参数以 EMA 更新。当前配置 replay-value loss 权重 0.3，用想象起点价值作为 replay 回报的 bootstrap 注释。不能把 actor/critic 想象误差直接当作环境真实回报——模型偏差会被策略利用，这是 model-based RL 的根本限制。</p>
+</section>
+
+<section class="doc-block" id="full-pipeline">
+  <h2>7. 完整训练与交互调用链</h2>
+  <ol>
+    <li>真实环境并行交互：encoder→RSSM.observe→actor 采样动作，环境返回观察、奖励、is_last/is_terminal/is_first。</li>
+    <li>写入 replay buffer；按 batch_size=16、batch_length=64 取序列，处理 episode reset 与 replay context。</li>
+    <li>编码观察，递推 RSSM 后验；解码、奖励、continuation 与两个 KL 组成世界模型损失。</li>
+    <li>从 replay 状态用 actor/prior 做 imagined rollout；预测奖励和 continuation，倒序计算 λ-return。</li>
+    <li>更新 actor、value、slow value 与世界模型；周期性评价真实环境回报、保存 checkpoint，而不是把重建 PSNR 当控制成绩。</li>
+  </ol>
+  <div class="code-block"><span class="code-label">官方源码节选 · dreamerv3/agent.py:137-154</span><pre><code>def train(self, carry, data):
+    carry, obs, prevact, stepid = self._apply_replay_context(carry, data)
+    metrics, (carry, entries, outs, mets) = self.opt(
+        self.loss, carry, obs, prevact, training=True, has_aux=True)
+    self.slowval.update()
+    carry = (*carry, {k: data[k][:, -1] for k in self.act_space})
+    return carry, outs, metrics
+# loss 内：enc → dyn.loss → dec → reward/continue
+# → dyn.imagine → imag_loss → 可选 repl_loss → 按 scales 加权。</code></pre></div>
+  <p>主调用入口是 <code>dreamerv3.main:main</code> 与 embodied 的 driver/replay/agent 管线，不是只运行 <code>rssm.py</code>。一个干净的移植至少要实现环境 reset、动作字典 flatten、批量时间 scan、输出 loss 形状 [B,T]、想象状态数、终止权重、EMA 和 checkpoint 全部约定。</p>
+  <h3>7.1 部署与评价：actor 不必携带 decoder</h3>
+  <p>真实在线推理只需 encoder、递归动态和 actor：观察 x 经 encoder/posterior 更新 (h,z)，actor 输出动作，环境返回下一观察。decoder 用于重建训练与诊断，reward/continue/value 用于训练想象或评估，并非每次在线动作都要跑所有头。若只需控制策略，部署时可以把它们与 replay 分离，但必须保留 episode 的 reset 和 prevact。</p>
+  <p>如果做离线预训练，则可以把世界模型拟合到已有数据；在线 fine-tune 仍需持续加入新交互，因为 actor 会主动探索到模型尚未覆盖的区域。不同任务的 action space、observation space、episode length、图像尺寸、奖励尺度和训练预算都要在配置中固定；仅改 task 名字不等于获得论文协议。</p>
+  <p>checkpoint 不只保存网络参数，还涉及 replay、优化器/动量、slow value、归一化统计、环境交互进度和随机数状态。若恢复训练时遗漏 return range 或慢价值，短期指标可能跳变；若 replay 中混入不带 prevact 的数据，则整条时间轴错位。</p>
+  <h3>7.2 从最小单元到真实环境的验收顺序</h3>
+  <ol>
+    <li>先跑 dummy_disc/dummy_cont 配置，检查离散/连续 action、reset、shape 和 loss 是否有限；不要一开始就跑 Minecraft。</li>
+    <li>用 2–3 个时刻手算 RSSM 输入输出：tokens→h→posterior→feat；确认 [B,T] 和各 head 的期望。</li>
+    <li>固定 prior 做 imagined rollout，检查 H+1 状态与动作、终止 continuation、λ-return 倒序和价值 bootstrap。</li>
+    <li>用真实环境短程回报验证策略，同时报告训练吞吐、交互步数、replay ratio 和计算资源；不要只画重建视频。</li>
+    <li>固定论文的环境/模型规模/数据预算，最后再做 Minecraft 等长时稀疏任务。</li>
+  </ol>
+</section>
+
+<section class="doc-block" id="experiments">
+  <h2>8. 实验与消融该证明什么</h2>
+  <p>论文在 8 个域、150 多个任务上使用固定超参数，与 PPO 和专用算法比较；Minecraft 使用从零交互、没有人工数据/课程。所有 agent 单张 A100 训练，这是作者报告，不代表本地可重现成本。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>证据</th><th>正确结论</th><th>不能推出</th></tr></thead><tbody>
+    <tr><td>跨域基准与固定配置</td><td>鲁棒损失组合显著降低逐域调参需求</td><td>任意新环境都无需调参，或所有任务优于专家</td></tr>
+    <tr><td>去掉 KL、return norm、two-hot 的消融</td><td>每项在一部分任务上重要，平均均有贡献</td><td>某单一技巧在所有任务同等关键</td></tr>
+    <tr><td>12M–400M 模型和 replay ratio</td><td>更大模型/更多梯度更新提高数据效率</td><td>免费提高速度，或参数越多训练越快</td></tr>
+    <tr><td>重建梯度 vs 任务梯度消融</td><td>无监督重建是表示学习的主要信号之一</td><td>世界模型只需奖励预测，或重建视频等于可规划性</td></tr>
+  </tbody></table></div>
+  <h3>8.1 如何读“单配置”和资源声明</h3>
+  <p>固定超参数指 agent 的核心损失、模型尺寸策略、归一化与优化设置，不意味着环境观察形状、动作空间、交互预算可以不变。Atari、ProcGen、DMLab、DMC、Minecraft 的 observation/action spec 与 episode 长度本来就由环境定义；把固定配置理解成“所有数据都相同”会误读论文。</p>
+  <p>论文报告“单张 A100”与不同域的交互预算，代表研究可复现性，不等于所有任务训练时间相同。模型规模从 12M 到 400M、replay ratio 增大会提高计算成本；可预测的数据效率提升与更短 wall-clock 不是同一件事。资源比较应同时报告模型参数、梯度步数、环境帧数、GPU 类型与实际时间。</p>
+  <p>论文优于专用算法的总体结论来自多个基准的聚合，不应从一个 Minecraft 钻石截图推断通用机器人能力。它的意义是：一组鲁棒训练技术让同一世界模型驱动 actor–critic 在许多域可工作；对于全新真实环境，仍要验证可观测性、动作可执行性、模型校准和长期安全。</p>
+</section>
+
+<section class="doc-block" id="failures-tests">
+  <h2>9. 失败定位、复现清单与数学单测</h2>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>症状</th><th>检查</th><th>原因/测试</th></tr></thead><tbody>
+    <tr><td>状态不随观察更新</td><td>encoder tokens 是否进后验；reset 是否清零</td><td>比较 observe 与 imagine；同观察不同 reset 的状态</td></tr>
+    <tr><td>想象漂移/奖励虚高</td><td>先验 vs 后验 KL、真实回报、模型 rollout 对照</td><td>不能用想象 reward 代替真实评价；分 horizon 比较</td></tr>
+    <tr><td>稀疏奖励探索停滞</td><td>return range S、熵、离散分布熵</td><td>百分位范围而非 std；max(1,S)；unimix</td></tr>
+    <tr><td>终止后回报仍累加</td><td>λ-return 的 c、is_last/is_terminal</td><td>构造中间终止，其后回报必须不进入前段</td></tr>
+    <tr><td>NaN/类别塌缩</td><td>类别概率、free nat、BF16、two-hot 边界</td><td>unimix 下限、255 bins、目标在 bin 端点的权重</td></tr>
+  </tbody></table></div>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码 · 纯 NumPy 数学不变量</span><pre><code>import numpy as np
+
+def symlog(x): return np.sign(x)*np.log1p(np.abs(x))
+def symexp(x): return np.sign(x)*np.expm1(np.abs(x))
+def unimix(logits, eps=.01):
+    z=logits-logits.max(-1,keepdims=True);p=np.exp(z);p/=p.sum(-1,keepdims=True)
+    return (1-eps)*p+eps/p.shape[-1]
+def twohot_target(y, bins):
+    i=int(np.searchsorted(bins,y,side='right')-1)
+    i=max(0,min(i,len(bins)-2));w=(y-bins[i])/(bins[i+1]-bins[i])
+    out=np.zeros(len(bins));out[i]=1-w;out[i+1]=w;return out
+def lambda_return(last,term,rew,val,boot,gamma=.997,lam=.95):
+    # 与官方 agent.py 相同：数组内部用下一列的 live/cont，boot 为末值。
+    rets=[boot[:,-1]]
+    live=(1-term)[:,1:]*gamma
+    cont=(1-last)[:,1:]*lam
+    interm=rew[:,1:]+(1-cont)*live*boot[:,1:]
+    for t in reversed(range(live.shape[1])):
+        rets.append(interm[:,t]+live[:,t]*cont[:,t]*rets[-1])
+    return np.stack(list(reversed(rets))[:-1],1)
+
+assert np.allclose(symexp(symlog(np.array([-100.,-1.,0.,2.]))),[-100.,-1.,0.,2.])
+assert np.all(unimix(np.array([[1000.,-1000.,0.]])) &gt; 0)
+assert np.allclose(twohot_target(1.,[-1.,0.,2.]),[0.,.5,.5])
+last=np.array([[0.,0.,1.]]);term=np.array([[0.,1.,0.]])
+rew=np.array([[0.,1.,100.]]);val=np.array([[0.,.5,2.]])
+r=lambda_return(last,term,rew,val,val,gamma=.9,lam=.8)
+assert np.allclose(r,[1.,101.8])  # 官方 last/term 语义：终止前保留 1，后续 100 不向前泄漏</code></pre></div>
+  <p>这组是教学实现，未声称官方 JAX 测试或真实训练通过。进一步应测试 z 的 one-hot/straight-through 形状与梯度、post/prior stop-gradient、H+1 想象状态、所有 loss [B,T] 对齐、连续/离散 action 分布、replay 恢复 RNG/优化器和真实环境 episode 终止。</p>
+</section>
+
+<section class="doc-block" id="sources">
+  <h2>10. 原始来源与总结</h2>
+  <ul class="doc-sources">
+    <li><a href="https://arxiv.org/abs/2301.04104" target="_blank" rel="noopener">DreamerV3 / Mastering Diverse Domains through World Models，v2 原文与附录</a>：RSSM、损失、鲁棒预测、actor/critic、基准、消融与缩放。</li>
+    <li><a href="https://github.com/danijar/dreamerv3" target="_blank" rel="noopener">danijar/dreamerv3 官方实现</a>：本地核读 <code>dreamerv3/rssm.py</code>、<code>agent.py</code>、<code>configs.yaml</code>、<code>embodied/jax/outs.py</code>、<code>nets.py</code> 与 README。文章按本地固定快照记录版本，不将远端新提交悄悄混入。</li>
+  </ul>
+  <p>一句话总结：DreamerV3 的核心不是“用模型生成视频”，而是<strong>用后验观察校正状态、用先验想象动作后果、用分布价值和尺度鲁棒训练让 actor 学到长期策略</strong>。这套组合才能解释它的跨域结果；单独复刻 CNN、RSSM 或 λ-return 都不能自动得到论文效果。</p>
+</section>
+</main>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const nav = document.querySelector('.toc-rail');
+  const targets = [...document.querySelectorAll('section[id]')].filter(
+    section => !section.classList.contains('no-toc') && section.querySelector(':scope > h2')
+  );
+  const title = document.createElement('div');
+  title.className = 'toc-title';
+  title.textContent = document.body.dataset.toc || '本文目录';
+  const links = targets.map(target => {
+    const a = document.createElement('a');
+    a.href = '#' + target.id;
+    a.dataset.target = target.id;
+    a.textContent = target.querySelector(':scope > h2').textContent.trim();
+    a.title = a.textContent;
+    a.setAttribute('aria-label', a.textContent);
+    return a;
+  });
+  if (nav) nav.replaceChildren(title, ...links);
+  const setActive = id => links.forEach(a => a.classList.toggle('active', a.dataset.target === id));
+  if (targets[0]) setActive(targets[0].id);
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries.filter(e => e.isIntersecting).sort(
+        (a,b) => Math.abs(a.boundingClientRect.top)-Math.abs(b.boundingClientRect.top))[0];
+      if (visible) setActive(visible.target.id);
+    }, {rootMargin:'-12% 0px -68% 0px',threshold:.01});
+    targets.forEach(t => observer.observe(t));
+  }
+  const fallback = text => {
+    const area = document.createElement('textarea');
+    area.value = text; area.style.position='fixed'; area.style.opacity='0';
+    document.body.appendChild(area); area.select(); document.execCommand('copy'); area.remove();
+  };
+  document.querySelectorAll('.code-block').forEach(block => {
+    const code = block.querySelector('pre code'); if (!code) return;
+    const button = document.createElement('button');
+    button.type='button'; button.className='copy-code'; button.textContent='复制';
+    block.appendChild(button);
+    button.addEventListener('click', async () => {
+      try {
+        if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(code.innerText);
+        else fallback(code.innerText);
+        button.textContent='已复制';
+      } catch (_) {
+        try { fallback(code.innerText); button.textContent='已复制'; }
+        catch (_) { button.textContent='复制失败'; }
+      }
+      setTimeout(() => button.textContent='复制',1600);
+    });
+  });
+});
+</script>
+</body></html>
