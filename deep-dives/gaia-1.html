@@ -1,0 +1,1119 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="GAIA-1：离散驾驶世界模型与视频扩散解码：原理、详细结构、训练推理与代码精读。">
+<title>GAIA-1：离散驾驶世界模型与视频扩散解码｜深度精读</title><style>
+:root {
+  --page: #ffffff;
+  --ink: #2f302d;
+  --muted: #6b7280;
+  --faint: #9aa1ad;
+  --line: #e6e8ec;
+  --line-strong: #d4d8df;
+  --soft: #f7f8fa;
+  --soft-2: #f1f4f7;
+  --accent: #2563eb;
+  --teal: #0f766e;
+  --rose: #b83f58;
+  --gold: #b7791f;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--page);
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.72;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+.doc-page {
+  width: calc(100% - 284px);
+  max-width: none;
+  margin: 0 0 0 284px;
+  padding: 56px 56px 80px;
+}
+
+.doc-title {
+  margin-bottom: 32px;
+}
+
+.doc-title h1 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 36px;
+  line-height: 1.18;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+
+.doc-subtitle {
+  margin: 18px 0 0;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1.7;
+}
+
+.doc-block {
+  margin: 36px 0;
+  scroll-margin-top: 28px;
+}
+
+.doc-block h2,
+.doc-chart h2,
+.doc-table h2,
+.doc-diagram h2 {
+  margin: 0 0 12px;
+  color: var(--ink);
+  font-size: 23px;
+  line-height: 1.35;
+  font-weight: 620;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+
+.doc-block p,
+.doc-chart p,
+.doc-table p,
+.doc-diagram p {
+  margin: 10px 0 16px;
+  color: #4b5059;
+  text-wrap: pretty;
+}
+
+.doc-block ul,
+.doc-block ol {
+  margin: 10px 0 0;
+  padding-left: 24px;
+}
+
+.doc-block li {
+  margin: 8px 0;
+}
+
+.doc-block strong,
+.doc-callout strong,
+.doc-note strong {
+  color: var(--ink);
+  font-weight: 620;
+}
+
+.doc-callout {
+  margin: 28px 0 34px;
+  padding: 16px 18px;
+  border: 1px solid #dfe5e2;
+  border-radius: 16px;
+  background: #f7faf8;
+}
+
+.doc-callout p {
+  margin: 6px 0 0;
+  color: #46534f;
+}
+
+.doc-note {
+  margin: 22px 0;
+  padding: 13px 15px;
+  border-left: 3px solid var(--line-strong);
+  border-radius: 0 16px 16px 0;
+  background: var(--soft);
+  color: #535a66;
+}
+
+.doc-note p {
+  margin: 0;
+}
+
+.doc-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 30px 0 42px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.doc-metric {
+  min-width: 0;
+  padding: 16px 17px;
+}
+
+.doc-metric + .doc-metric {
+  border-left: 1px solid var(--line);
+}
+
+.doc-metric span {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.doc-metric strong {
+  display: block;
+  margin: 6px 0 3px;
+  color: var(--ink);
+  font-size: 23px;
+  line-height: 1.18;
+  font-weight: 640;
+}
+
+.doc-metric small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.doc-chart,
+.doc-table,
+.doc-diagram {
+  margin: 46px 0;
+  scroll-margin-top: 28px;
+}
+
+.chart-frame,
+.table-frame,
+.diagram-frame {
+  position: relative;
+  margin-top: 18px;
+}
+
+.mermaid-frame {
+  width: fit-content;
+  max-width: 100%;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.mermaid {
+  margin: 0;
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+
+.mermaid svg {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+}
+
+.diagram-zoom-trigger {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 1px 2px rgba(32, 33, 36, 0.04);
+  opacity: 0;
+  transition: opacity 140ms ease, color 140ms ease, background 140ms ease;
+}
+
+.lucide-icon {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  pointer-events: none;
+}
+
+.mermaid-frame:hover .diagram-zoom-trigger,
+.mermaid-frame:focus-within .diagram-zoom-trigger {
+  opacity: 1;
+}
+
+.diagram-zoom-trigger:hover,
+.diagram-zoom-trigger:focus-visible {
+  background: #fff;
+  color: var(--ink);
+  outline: none;
+}
+
+.diagram-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: none;
+  padding: 34px;
+  background: rgba(25, 28, 34, 0.62);
+}
+
+.diagram-lightbox.open {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.diagram-lightbox-panel {
+  position: relative;
+  width: min(1120px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 22px 60px rgba(15, 23, 42, 0.28);
+  padding: 28px;
+}
+
+.diagram-lightbox-content {
+  min-width: 880px;
+  padding-top: 6px;
+}
+
+.diagram-lightbox-content svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.diagram-lightbox-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+}
+
+.diagram-lightbox-close:hover,
+.diagram-lightbox-close:focus-visible {
+  background: var(--soft);
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-menu {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.chart-frame:hover .chart-menu,
+.chart-frame:focus-within .chart-menu {
+  opacity: 1;
+}
+
+.chart-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 1px 2px rgba(32, 33, 36, 0.04);
+}
+
+.chart-menu-trigger span {
+  display: block;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.chart-menu-trigger:hover,
+.chart-menu-trigger:focus-visible {
+  background: #fff;
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-menu-popover {
+  display: none;
+  position: absolute;
+  right: 0;
+  top: 34px;
+  width: 156px;
+  padding: 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 8px 18px rgba(32, 33, 36, 0.12);
+}
+
+.chart-menu:hover .chart-menu-popover,
+.chart-menu:focus-within .chart-menu-popover {
+  display: block;
+}
+
+.chart-menu-popover button {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+
+.chart-menu-popover button.active,
+.chart-menu-popover button:hover,
+.chart-menu-popover button:focus-visible {
+  background: var(--soft-2);
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-canvas {
+  width: 100%;
+  height: 390px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.figure-caption {
+  margin-top: 9px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.48;
+}
+
+.figure-caption strong {
+  display: block;
+  color: #343941;
+  font-weight: 620;
+}
+
+.figure-caption span {
+  display: block;
+  margin-top: 2px;
+}
+
+.table-scroll {
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.doc-data-table {
+  width: auto;
+  min-width: 0;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.doc-data-table th,
+.doc-data-table td {
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.doc-data-table th {
+  background: var(--soft);
+  color: #566173;
+  font-weight: 620;
+}
+
+.doc-data-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.doc-data-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.diagram-flow {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto 1fr;
+  gap: 10px;
+  align-items: stretch;
+  min-width: 640px;
+}
+
+.diagram-node {
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.diagram-node strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--ink);
+  font-weight: 620;
+}
+
+.diagram-node span {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.diagram-arrow {
+  display: flex;
+  align-items: center;
+  color: var(--faint);
+  font-size: 22px;
+}
+
+.doc-sources {
+  margin-top: 48px;
+  padding-top: 4px;
+}
+
+.source-links {
+  margin: 16px 0 0;
+  padding-left: 22px;
+  color: #535a66;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.source-links li {
+  margin: 7px 0;
+}
+
+.toc-rail {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 10;
+  width: 284px;
+  padding: 28px 18px 40px;
+  overflow-y: auto;
+  border-right: 1px solid #e3e4ec;
+  background: #ffffff;
+}
+
+.toc-title {
+  padding: 0 10px 14px;
+  color: #4636c4;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: .5px;
+}
+
+.toc-rail a {
+  display: block;
+  margin: 1px 0;
+  padding: 5px 10px;
+  border-left: 3px solid transparent;
+  border-radius: 7px;
+  color: #5a6070;
+  font-size: 13.5px;
+  line-height: 1.45;
+  text-decoration: none;
+  transition: all .15s ease;
+}
+
+.toc-rail a:hover {
+  background: #eeecfc;
+  color: #5845e6;
+  text-decoration: none;
+}
+
+.toc-rail a.active {
+  border-left-color: #5845e6;
+  background: #eeecfc;
+  color: #4636c4;
+  font-weight: 600;
+}
+
+@media (max-width: 1180px) {
+  .toc-rail {
+    display: none;
+  }
+
+  .doc-page {
+    width: 100%;
+    margin-left: 0;
+    padding: 40px 22px 60px;
+  }
+}
+
+@media (max-width: 820px) {
+  .doc-page {
+    width: 100%;
+    padding-top: 44px;
+  }
+
+  .doc-title h1 {
+    font-size: 30px;
+  }
+
+  .doc-subtitle {
+    font-size: 16px;
+  }
+
+  .doc-metrics {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .doc-metric:nth-child(odd) {
+    border-left: 0;
+  }
+
+  .doc-metric:nth-child(n + 3) {
+    border-top: 1px solid var(--line);
+  }
+
+  .chart-canvas {
+    height: 360px;
+  }
+
+  .diagram-lightbox {
+    padding: 18px;
+  }
+
+  .diagram-lightbox-panel {
+    width: calc(100vw - 24px);
+    max-height: calc(100vh - 24px);
+    padding: 22px;
+  }
+
+  .diagram-lightbox-content {
+    min-width: 760px;
+  }
+}
+
+@media (max-width: 560px) {
+  .doc-page {
+    width: 100%;
+  }
+
+  .doc-title h1 {
+    font-size: 27px;
+  }
+
+  .doc-block h2,
+  .doc-chart h2,
+  .doc-table h2,
+  .doc-diagram h2 {
+    font-size: 21px;
+  }
+
+  .doc-metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .doc-metric,
+  .doc-metric + .doc-metric {
+    border-left: 0;
+  }
+
+  .doc-metric + .doc-metric {
+    border-top: 1px solid var(--line);
+  }
+
+  .chart-canvas {
+    height: 320px;
+  }
+}
+
+
+
+    .doc-page { --code-bg: #151922; }
+    .doc-block h3 { margin: 32px 0 10px; color: var(--ink); font-size: 19px; line-height: 1.45; }
+    .doc-block h4 { margin: 23px 0 8px; color: var(--ink); font-size: 16px; }
+    .doc-block li { color: #4b5059; }
+    .lead { font-size: 17px; line-height: 1.85; }
+    .reading-note { margin-top: 22px; color: var(--muted); font-size: 14px; }
+    .math-scroll { width: fit-content; max-width: 100%; margin: 15px 0 20px; overflow-x: auto; border-left: 3px solid #dce5f3; background: #f8fafc; border-radius: 0 10px 10px 0; }
+    .math { width: max-content; min-width: 0; padding: 13px 16px; color: #27364a; font-family: "Cambria Math", "STIX Two Math", Cambria, serif; font-size: 17px; line-height: 1.75; white-space: nowrap; }
+    .mi { font-family: "Cambria Math", "STIX Two Math", Cambria, serif; white-space: nowrap; }
+    .math small { color: var(--muted); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; white-space: normal; }
+    .code-block { position: relative; width: fit-content; max-width: 100%; margin: 18px 0 24px; overflow: hidden; border: 1px solid #242b38; border-radius: 14px; background: var(--code-bg); }
+    .code-block pre { max-width: 100%; margin: 0; padding: 48px 20px 20px; overflow: auto; color: #e5e7eb; font-size: 13px; line-height: 1.65; tab-size: 4; }
+    .code-block code { font-family: "Cascadia Code", "SFMono-Regular", Consolas, "Liberation Mono", monospace; }
+    .code-label { position: absolute; top: 12px; left: 18px; z-index: 1; max-width: calc(100% - 100px); overflow: hidden; color: #9aa4b2; font-size: 12px; letter-spacing: .025em; text-overflow: ellipsis; white-space: nowrap; }
+    .copy-code { position: absolute; top: 8px; right: 9px; z-index: 2; padding: 4px 9px; border: 1px solid #3a4352; border-radius: 7px; background: #202633; color: #cbd5e1; font: inherit; font-size: 12px; cursor: pointer; }
+    .copy-code:hover, .copy-code:focus-visible { background: #2a3343; color: #fff; outline: none; }
+    .algorithm { width: fit-content; max-width: 100%; margin: 18px 0; padding: 16px 18px; border: 1px solid var(--line); border-radius: 14px; background: #fbfcfd; }
+    .algorithm ol { margin: 8px 0 0; padding-left: 22px; }
+    .algorithm li { margin: 7px 0; color: #4b5059; }
+    .doc-data-table code, .doc-block p code, .doc-block li code, .doc-note code, .doc-callout code, .doc-sources code { padding: 2px 5px; border-radius: 5px; background: #f1f4f7; color: #334155; font-family: "Cascadia Code", Consolas, monospace; font-size: .88em; overflow-wrap: anywhere; }
+    .code-block code { padding: 0; background: transparent; color: inherit; }
+    .file-ref { display: inline-block; margin: -8px 0 20px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+    .file-ref a { color: #526d8c; }
+    .checklist { list-style: none; padding-left: 0 !important; }
+    .checklist li { position: relative; padding-left: 25px; }
+    .checklist li::before { content: "✓"; position: absolute; left: 0; color: var(--teal); font-weight: 700; }
+    .doc-sources li { margin: 10px 0; overflow-wrap: anywhere; }
+    .source-scope { color: var(--muted); font-size: 14px; }
+    .equation-number { float: right; color: var(--faint); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+    .no-toc { scroll-margin-top: 28px; }
+    .tree { white-space: pre; }
+    @media (max-width: 560px) {
+      .doc-block h3 { font-size: 17px; }
+      .math { font-size: 15px; padding: 12px 13px; }
+      .code-block pre { font-size: 12px; padding-left: 15px; padding-right: 15px; }
+      .lead { font-size: 16px; }
+    }
+    @media print {
+      .copy-code, .toc-rail { display: none !important; }
+      .code-block { break-inside: avoid; }
+      .math-scroll { overflow: visible; }
+    }
+
+.doc-page{max-width:1520px}.doc-block h3{margin:30px 0 10px;color:var(--ink);font-size:19px;line-height:1.45}.lead{font-size:17px;line-height:1.85}.reading-note{margin-top:20px;color:var(--muted);font-size:14px;overflow-wrap:anywhere}.paper-nav,.paper-meta{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px;font-size:13px}.paper-nav a,.paper-meta a,.paper-meta span{padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:#526071}.paper-meta a{color:var(--accent)}.math-scroll{width:fit-content;max-width:100%;margin:15px 0 20px;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;border-radius:0 10px 10px 0}.math{width:max-content;padding:13px 16px;color:#27364a;font-family:"Cambria Math","STIX Two Math",Cambria,serif;font-size:17px;line-height:1.75;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0 24px;overflow:hidden;border:1px solid #242b38;border-radius:14px;background:#151922}.code-block pre{max-width:100%;max-height:680px;margin:0;padding:48px 20px 20px;overflow:auto;color:#e5e7eb;font-size:13px;line-height:1.65;tab-size:4}.code-block code{font-family:"Cascadia Code",Consolas,monospace}.code-label{position:absolute;top:12px;left:18px;max-width:calc(100% - 100px);overflow:hidden;color:#9aa4b2;font-size:12px;text-overflow:ellipsis;white-space:nowrap}.copy-code{position:absolute;top:8px;right:9px;padding:4px 9px;border:1px solid #3a4352;border-radius:7px;background:#202633;color:#cbd5e1;font:inherit;font-size:12px;cursor:pointer}.doc-warning{margin:22px 0;padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;color:#5b4b2f}.table-frame,.table-scroll{width:100%;max-width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:#fff}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.45}.doc-data-table th,.doc-data-table td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.doc-data-table th{background:var(--soft);color:#566173}.diagram-frame{padding:18px}.figure-svg{display:block;width:100%;height:auto;min-width:620px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}.svg-title{fill:#2f302d;font-size:16px;font-weight:600}.svg-small{fill:#5c6470;font-size:12px}.figure-caption{margin-top:9px;color:var(--muted);font-size:14px}.figure-caption strong,.figure-caption span{display:block}.file-ref{display:inline-block;margin:-8px 0 20px;color:#526d8c;font-size:13px;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0!important}.checklist li{position:relative;padding-left:25px;margin:8px 0}.checklist li::before{content:"✓";position:absolute;left:0;color:#0f766e}.doc-sources li{margin:10px 0;overflow-wrap:anywhere}.toc-rail{padding:28px 16px 36px;scrollbar-width:thin;scrollbar-color:#d5d9e1 transparent}.toc-title{padding:0 12px 16px;margin-bottom:8px;border-bottom:1px solid var(--line);font-size:14px;line-height:1.45}.toc-rail a{display:block;padding:8px 11px 8px 15px;border-left:2px solid transparent;border-radius:0 7px 7px 0;font-size:12.5px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:1180px){.doc-page{width:100%;margin-left:0;padding:40px 22px 60px}.toc-rail{display:none}}
+@media print{.toc-rail,.copy-code{display:none!important}.doc-page{width:100%;margin:0;padding:24px;max-width:none}.code-block,.table-frame,.diagram-frame{break-inside:avoid}}
+</style></head>
+<body data-toc="本文目录"><nav class="toc-rail" aria-label="文档目录"></nav>
+<main class="doc-page"><header class="doc-title" id="top">
+  <h1>GAIA-1：把驾驶未来写成离散 token，再用视频扩散还原世界</h1>
+  <p class="doc-subtitle">原论文方法精读 arXiv:2309.17080v1：逐式推导 VQ 图像离散化、多模态因果序列与 v 参数化，追踪 26×610=15860 的序列、两级 rollout、条件引导和误差定位。</p>
+  <div class="paper-meta"><span>论文：GAIA-1: A Generative World Model for Autonomous Driving</span><span>arXiv:2309.17080v1 · 2023-09-29</span><span>作者机构：Wayve</span><span>证据：原论文正文、公式、图注与训练配置</span></div>
+  <p class="reading-note"><strong>证据与运行边界：</strong>所读原文明确标为 v1，标题不是后续车型的宣传标题。公开论文没有给出完整官方训练源码、权重、数据或足以逐行复原的网络配置；下文所有 Python、NumPy、PyTorch 风格代码均为<strong>教学实现，不是 Wayve 官方源码</strong>，也不是对未公开层的猜测性“源码复原”。本文未运行 GAIA-1，未训练或推理模型，论文中的规模、耗时与效果均为作者报告。文末 NumPy 检查在独立目录以 <code>python -I</code> 实际执行；PyTorch 风格代码只说明接口和算法，未执行。</p>
+<div class="paper-nav"><a href="../index.html">← 论文精读首页</a><a href="../categories/world-models.html">所属分类：视频世界模型与长时生成</a></div></header>
+
+<div class="doc-callout"><strong>一句话抓住方法</strong><p>GAIA-1 把每帧 288×512 图像压缩成 576 个、词表大小 8192 的离散视觉符号；6.5B 自回归 Transformer 在“文本—图像—动作”的历史上逐 token 想象未来；2.6B 视频扩散解码器再把这些符号渲染成时空连贯的 25Hz 视频。前者学习场景如何演变，后者负责细节与时间超分辨率，二者都不是控制安全性的证明。</p></div>
+
+<section class="doc-block" id="gaia-task-evidence">
+  <h2>1. 任务直觉：预测的不是一个未来，而是受条件约束的未来分布</h2>
+  <p class="lead">驾驶中相同的历史可以对应不同未来：路口车辆可能让行，也可能继续通过；自车可以直行，也可能右转。若用均方误差直接回归下一帧像素，多个未来会被平均成模糊幻影。GAIA-1 改学条件分布 <span class="mi">p(未来视频｜历史视频、文本、速度、曲率)</span>，通过重复采样展示多个可能结果。文本能改变天气、照明或交通灯等场景描述，动作能影响自车轨迹；视频提示则固定已经观察到的历史。</p>
+  <p>可以把它想成两位合作者：第一位是读过大量驾驶记录的“分镜作家”，用有限符号推演车辆、道路和行人的下一段关系；第二位是“摄影与剪辑师”，把分镜变成细腻、平滑的画面。严格地说，第一位不是输出文字，而是对图像码本索引做分类；第二位也不是简单查表，而是在带噪视频上反复去噪。这个分工让高频纹理不主导长时序列建模，却也带来两级误差：符号若已丢失关键信息，解码器无法保证找回；符号若正确，解码器仍可能画错。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>使用方式</th><th>给定</th><th>采样对象</th><th>不能据此声称</th></tr></thead><tbody>
+    <tr><td>视频续写</td><td>开头视频，可选未来文本/动作</td><td>后续图像 token，再解码为视频</td><td>不是唯一确定轨迹，也不是已验证的规划器</td></tr>
+    <tr><td>文本生成</td><td>文本提示</td><td>从先验中生成整段驾驶场景</td><td>不等于逐条满足现实交通法规</td></tr>
+    <tr><td>动作条件生成</td><td>历史与速度/曲率序列</td><td>与该自车行为相容的场景及其他交通参与者反应</td><td>两维动作并非完整车辆控制或安全约束</td></tr>
+    <tr><td>无条件生成</td><td>无视频提示，条件被遮蔽</td><td>模型学到的驾驶场景先验</td><td>不等于无偏覆盖所有真实风险</td></tr>
+  </tbody></table></div>
+  <div class="doc-warning"><strong>论文事实与推断的分界。</strong>论文展示了长视频、多未来、文本控制、动作控制和他人反应的定性例子，并讨论其用于规划、策略学习及神经仿真的潜力；它没有给出真实车辆闭环安全率，也没有用这些例子证明反事实因果已解决。把“视频看起来遵循动作”扩展成“可替代真实安全验证”属于过度推断。</div>
+</section>
+
+<section class="doc-block" id="gaia-architecture-shapes">
+  <h2>2. 总体结构与张量合同：610 个位置为什么重复 26 次</h2>
+  <div class="table-scroll diagram-frame"><svg class="figure-svg" viewBox="0 0 1180 610" role="img" aria-labelledby="gaia-figure-title gaia-figure-desc">
+    <title id="gaia-figure-title">GAIA-1 的离散世界模型与视频扩散解码数据流</title><desc id="gaia-figure-desc">288乘512图像经0.3B离散编码器变成18乘32网格，每帧576个token。32个文本token、576个图像token和2个动作token组成610个位置，26帧组成15860长度，送入6.5B因果世界模型。预测的图像token经2.6B视频扩散解码器，以7帧窗口和两帧重叠解码，再两级时间超分辨率，从26帧变为51帧和101帧。</desc>
+    <defs><style>.gnode{fill:#fff;stroke:#b9c4d2;stroke-width:1.5}.gimage{fill:#edf4ff;stroke:#4b83c3;stroke-width:1.5}.gcond{fill:#fff4e8;stroke:#c77a2d;stroke-width:1.5}.gmodel{fill:#eaf7f2;stroke:#39866d;stroke-width:1.5}.garrow{stroke:#64748b;stroke-width:2;fill:none}.gh{font-size:17px;font-weight:600;fill:#27364a}.gs{font-size:13px;fill:#526071}.gt{font-size:12px;fill:#526071}</style></defs>
+    <text x="24" y="28" class="gh">训练数据：4700 小时、25Hz；世界模型输入先降采样到 6.25Hz</text>
+    <rect x="24" y="55" width="230" height="115" rx="12" class="gimage"/><text x="42" y="84" class="gh">视频帧 xₜ</text><text x="42" y="110" class="gs">[B,26,3,288,512]</text><text x="42" y="137" class="gs">逐帧编码，不在此做时序建模</text><text x="42" y="157" class="gt">0.3B tokenizer，仅编码器进入最终系统</text>
+    <rect x="315" y="55" width="250" height="115" rx="12" class="gimage"/><text x="333" y="84" class="gh">最近邻 VQ 离散化</text><text x="333" y="110" class="gs">zₜ：[B,26,18,32] → 576</text><text x="333" y="137" class="gs">K=8192，每 token 13 bit</text><text x="333" y="157" class="gt">Embedding(z) → [B,26,576,4096]</text>
+    <rect x="24" y="230" width="250" height="130" rx="12" class="gcond"/><text x="42" y="259" class="gh">文本 cₜ</text><text x="42" y="285" class="gs">T5-large → [B,26,32,d_T5]</text><text x="42" y="312" class="gs">可学习线性映射 → 32×4096</text><text x="42" y="339" class="gt">在线叙述或离线元数据；论文未给 T5 维度</text>
+    <rect x="315" y="230" width="250" height="130" rx="12" class="gcond"/><text x="333" y="259" class="gh">动作 aₜ = (速度, 曲率)</text><text x="333" y="285" class="gs">[B,26,2] 两个标量</text><text x="333" y="312" class="gs">分别线性映射 → [B,26,2,4096]</text><text x="333" y="339" class="gt">不是 6DoF 位姿，不是其他车辆的动作</text>
+    <rect x="650" y="105" width="290" height="205" rx="12" class="gmodel"/><text x="670" y="135" class="gh">6.5B 自回归世界模型</text><text x="670" y="164" class="gs">帧内顺序：cₜ → zₜ → aₜ</text><text x="670" y="191" class="gs">每帧 32+576+2=610</text><text x="670" y="218" class="gs">[B,15860,4096]，T=26</text><text x="670" y="245" class="gs">时间位置 26 + 帧内位置 610</text><text x="670" y="272" class="gs">只对 14976 个图像位置算交叉熵</text><text x="670" y="295" class="gt">新帧逐 token 采样 576 次；top-k=50</text>
+    <rect x="650" y="390" width="290" height="145" rx="12" class="gmodel"/><text x="670" y="420" class="gh">2.6B 视频扩散解码器</text><text x="670" y="447" class="gs">3D U-Net + 分解空间/时间注意力</text><text x="670" y="474" class="gs">7 帧窗、2 帧重叠、每段推进 5 帧</text><text x="670" y="501" class="gs">DDIM 50 步；图像/视频去噪预测混合</text><text x="670" y="524" class="gt">偏好从末 7 帧向前反向解码</text>
+    <rect x="990" y="390" width="166" height="145" rx="12" class="gnode"/><text x="1008" y="420" class="gh">像素输出</text><text x="1008" y="449" class="gs">26 @ 6.25Hz</text><text x="1008" y="477" class="gs">51 @ 12.5Hz</text><text x="1008" y="505" class="gs">101 @ 25Hz</text><text x="1008" y="527" class="gt">每帧 288×512</text>
+    <path d="M254 112H315" class="garrow"/><path d="M315 112l-8-5m0 5l-8 5" class="garrow"/><path d="M565 112H610V184H650" class="garrow"/><path d="M650 184l-8-5m0 5l-8 5" class="garrow"/><path d="M274 295H610V207H650" class="garrow"/><path d="M650 207l-8-5m0 5l-8 5" class="garrow"/><path d="M565 295H610" class="garrow"/><path d="M795 310V390" class="garrow"/><path d="M795 390l-5-8m5 8l5-8" class="garrow"/><path d="M940 462H990" class="garrow"/><path d="M990 462l-8-5m0 5l-8 5" class="garrow"/>
+    <text x="24" y="418" class="gh">两层“自回归”不要混淆</text><text x="24" y="451" class="gs">① 世界模型：未来图像 token 逐帧、帧内逐位置生成，历史是离散符号。</text><text x="24" y="481" class="gs">② 视频解码：把已生成 token 分窗渲染，下一窗以已解码的两帧作图像上下文。</text><text x="24" y="511" class="gs">每个窗口内部又进行 50 次扩散去噪；三种循环的计数、条件和误差均不同。</text><text x="24" y="552" class="gt">图中 B 为 batch；线性映射之外的未公开投影与 U-Net 通道配置不作虚构。</text>
+  </svg></div>
+  <p class="figure-caption"><strong>图 1：原创结构与张量图。</strong><span>标签同时写出模态顺序、参数量、窗口和输出频率；颜色不是唯一信息载体。T5 的输出宽度与视频 token 接入 U-Net 的具体方式未在论文中给出。</span></p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>模块</th><th>输入</th><th>中间/输出形状</th><th>可学习路径与边界</th></tr></thead><tbody>
+    <tr><td>0.3B 图像 tokenizer</td><td>x：[B,3,288,512]</td><td>特征网格 [B,18,32,d<sub>e</sub>]；索引 [B,576]∈{0,…,8191}</td><td>2D U-Net 编码器、码本、训练用图像解码器；d<sub>e</sub> 未公开</td></tr>
+    <tr><td>文本接口</td><td>每时刻一段文本</td><td>[B,T,32,d<sub>T5</sub>] → [B,T,32,4096]</td><td>T5-large 预训练；世界模型旁的线性层联合训练，论文未明确 T5 是否微调</td></tr>
+    <tr><td>动作接口</td><td>[B,T,2]，速度、曲率</td><td>[B,T,2,4096]</td><td>每个标量独立线性映射，不能把两维先拼成单一 token</td></tr>
+    <tr><td>6.5B 世界模型</td><td>交织嵌入 [B,15860,4096]</td><td>图像 logits 可视为 [B,26,576,8192]</td><td>因果 self-attention；训练只监督下一图像 token，不回归文本和动作</td></tr>
+    <tr><td>2.6B 视频解码器</td><td>带噪视频 [B,7,3,288,512]、对应 576 token/帧、任务 mask</td><td>v 预测 [B,7,3,288,512]，采样得到同形视频</td><td>空间层处理帧内，时间层跨帧；图像任务关闭时间层</td></tr>
+  </tbody></table></div>
+  <p>这里 15860 不是图像 token 数，而是包括条件的<strong>全部输入位置</strong>：26×(32+576+2)。真正的图像分类目标只有 26×576=14976 个。若误把文本、动作也接入 8192 类输出，既浪费监督，也会破坏“动作作为条件而非待预测真值”的语义。反过来说，论文并未给出专门的未来动作预测头，不能据此宣称模型直接输出了可执行控制命令。</p>
+</section>
+
+<section class="doc-block" id="gaia-tokenizer-derivation">
+  <h2>3. 图像离散化：从 442368 个像素标量到 576 个码本索引</h2>
+  <p>一帧 RGB 原始数据有 288×512×3=442368 个标量。如果逐像素自回归，序列不可承受，而且损失会偏向局部颜色和高频纹理。GAIA-1 用全卷积 2D U-Net 编码器把高、宽各缩小 D=16，得到 18×32 个特征位置；每个位置不再存连续向量，而是在包含 K=8192 个向量的码本中找最近邻。离散索引 <span class="mi">z<sub>t,r</sub></span> 才进入世界模型，量化后的连续向量则供训练用图像解码器重建。</p>
+  <div class="math-scroll"><div class="math">h<sub>t</sub>=Enc<sub>θ</sub>(x<sub>t</sub>)∈R<sup>18×32×dₑ</sup>，　z<sub>t,r</sub>=argmin<sub>k∈{1,…,K}</sub> ‖proj(h<sub>t,r</sub>)−e<sub>k</sub>‖₂²<span class="equation-number">(1)</span></div></div>
+  <div class="math-scroll"><div class="math">q<sub>t,r</sub>=e<sub>z(t,r)</sub>，　x̂<sub>t</sub>=Dec<sub>θ</sub>(q<sub>t</sub>)，　n=H/D×W/D=18×32=576<span class="equation-number">(2)</span></div></div>
+  <p>argmin 不可微，所以概念实现通常在重建支路采用 <span class="mi">q<sub>ST</sub>=h+sg(q−h)</span>：前向值等于 q，反向对 h 近似传恒等梯度。论文采用 VQ-VAE 的 embedding loss 与 commitment loss，并借鉴改进 VQGAN 的线性投影和 L2 归一化来提高词表使用率。归一化后最近邻更关注方向，防止少数大范数码向量支配距离；这是论文所引设计与作者经验，不应改写成“已证明所有码本都必然均匀”。</p>
+  <div class="math-scroll"><div class="math">L<sub>rec</sub>=0.2L<sub>1</sub>+2.0L<sub>2</sub>+0.1L<sub>perceptual</sub>+1.0L<sub>GAN</sub>，　L<sub>tok</sub>=L<sub>rec</sub>+1.0L<sub>codebook</sub>+0.1L<sub>DINO</sub><span class="equation-number">(3)</span></div></div>
+  <p>式（3）把第 4.1 节的权重集中写出；其中 codebook 项概括论文所述嵌入与 commitment 两部分，不擅自编造二者的内部相对系数。感知损失关注深度特征而非只看像素，GAN 项提高纹理真实感。DINO 项让量化特征逼近冻结的预训练 DINO 语义特征，可用 <span class="mi">L<sub>DINO</sub>=mean(1−cos(q,f<sub>DINO</sub>(x)))</span> 理解其方向，但论文没有公开具体 DINO 层、空间对齐和投影细节，因此这不是官方逐层公式。</p>
+  <div class="code-block"><span class="code-label">教学实现 · PyTorch 风格 · 非官方源码 · 对应式(1)–(3)，未执行</span><pre><code># x: [B,3,288,512]; encoder/decoder 是占位 2D U-Net，不代表未公开层数。
+h = encoder(x)                         # [B,18,32,de]
+h = F.normalize(code_projection(h), dim=-1)
+e = F.normalize(codebook.weight, dim=-1)  # [8192,de]
+d2 = (h[...,None,:] - e).square().sum(-1) # 教学展开；真实实现应分块避免巨大临时量
+z = d2.argmin(dim=-1)                  # [B,18,32]，LongTensor
+q = e[z]                               # [B,18,32,de]
+q_st = h + (q - h).detach()             # straight-through 重建支路
+x_hat = decoder(q_st)
+with torch.no_grad():
+    dino_feature = dino_teacher(x)      # 对齐/插值细节论文未公开
+loss_dino = (1 - F.cosine_similarity(q, align(dino_feature), dim=-1)).mean()
+loss = (0.2*l1(x_hat,x) + 2.0*l2(x_hat,x) + 0.1*perceptual(x_hat,x)
+        + gan_loss(x_hat,x) + codebook_and_commitment(h,q) + 0.1*loss_dino)
+# 世界模型只拿 z，不拿 x_hat；单帧 Dec 不作为最终视频解码器。</code></pre></div>
+  <h3>3.1 压缩率不是“576 个字节”，语义也不是无损压缩</h3>
+  <p>log₂8192=13，因此一帧索引需要 576×13=7488 bit；原始 RGB8 需要 288×512×3×8 bit，比值精确算为 <strong>472.615</strong>，论文写约 470。这里采用理想定长编码，不计算索引容器、批次、码本或模型权重。更大的 K 能提高单 token 表达能力，却增加分类和码本学习难度；更小的 D 能保留更多空间信息，却使每帧 token 以面积平方增长。D=16、K=8192 是序列长度、词表与重建质量之间的折中。</p>
+  <p>图 3 是 Base VQ-GAN 与 DINO-distilled token 的定性 PCA 对比：蒸馏后车辆、道路、天空等同类区域的嵌入更相似。这支持“向语义表示倾斜”的设计动机，却不是一张逐项消融表，也不意味着文字、远处信号灯状态和精确三维位置必然保留。最终系统特意舍弃单帧图像解码器，是因为独立解码缺乏时间一致性，而不是因为该解码器没有训练价值。</p>
+</section>
+
+<section class="doc-block" id="gaia-multimodal-interface">
+  <h2>4. 文本与动作如何进入同一序列：共享宽度不等于共享词表</h2>
+  <p>所谓“映射到共同 d 维空间”指所有模态最终都能做 Transformer 向量相加与注意力交互，不指文本、图像和动作被量化到同一个 8192 词表。图像索引通过 <span class="mi">E<sub>img</sub>∈R<sup>8192×4096</sup></span> 查表；T5-large 的每帧 32 个文本特征经线性层到 4096 维；速度和曲率分别经线性层变成两个 4096 维 token。连续条件没有 argmax，也没有图像交叉熵标签。</p>
+  <div class="math-scroll"><div class="math">u<sub>t</sub>=(Linear<sub>txt</sub>(T5(s<sub>t</sub>)), E<sub>img</sub>(z<sub>t,1:576</sub>), W<sub>v</sub>v<sub>t</sub>+b<sub>v</sub>, W<sub>κ</sub>κ<sub>t</sub>+b<sub>κ</sub>)∈R<sup>610×4096</sup><span class="equation-number">(4)</span></div></div>
+  <div class="math-scroll"><div class="math">U<sub>t,j</sub>=u<sub>t,j</sub>+P<sup>time</sup><sub>t</sub>+P<sup>slot</sup><sub>j</sub>，　P<sup>time</sup>∈R<sup>26×4096</sup>，P<sup>slot</sup>∈R<sup>610×4096</sup><span class="equation-number">(5)</span></div></div>
+  <p>时间嵌入在同一帧的 610 个位置上共享，帧内嵌入则区分第几个文本、图像 patch、速度或曲率。若只有空间 patch 编号而没有时间编号，不同帧同一位置会混淆；若只有时间编号，576 个图像位置会失去次序。两种嵌入都是可学习的，不是 RoPE 的别名。图像网格按何种顺序 flatten 论文未明示，教学实现采用 row-major，并要求训练和推理一致。</p>
+  <div class="code-block"><span class="code-label">教学实现 · PyTorch 风格 · 非官方源码 · 对应式(4)(5)，未执行</span><pre><code># B=2 仅用于读形状；论文全局训练 batch=128，不等于这里必须取 2。
+B,T,m,n,l,d = 2,26,32,576,2,4096
+z = torch.randint(0,8192,(B,T,n))       # tokenizer 输出的离散索引
+text_t5 = torch.randn(B,T,m,1024)       # 1024 是此教学占位值，不来自 GAIA-1 配置表
+speed_curvature = torch.randn(B,T,l)
+text = text_proj(text_t5)               # [B,T,32,4096]
+image = image_embedding(z)              # [B,T,576,4096]
+action = torch.stack([speed_proj(speed_curvature[...,0]),
+                      curvature_proj(speed_curvature[...,1])], dim=-2)
+frame = torch.cat([text,image,action], dim=2)  # [B,26,610,4096]
+time_pos = time_embedding.weight[None,:,None,:] # [1,26,1,4096]
+slot_pos = slot_embedding.weight[None,None,:,:] # [1,1,610,4096]
+sequence = (frame + time_pos + slot_pos).reshape(B,15860,d)
+assert sequence.shape == (B,T*(m+n+l),d)
+# 训练条件遮蔽应保留位置与接口；空条件的实际 learned token/零值方案未公开。</code></pre></div>
+  <p>文本训练来源包括在线叙述与离线元数据，二者都可能噪声很大：叙述未必精确描述当前帧，元数据也未必覆盖视觉变化。条件 dropout 让模型不被迫把每个文本细节当成真值，同时为 classifier-free guidance 提供无条件分支。论文报告世界模型样本按无条件、动作条件、文本条件三种模式以 20%/40%/40% 组织；这不是一句“所有 token 都独立以固定概率 dropout”的充分说明，不能自行推出联合文本+动作训练占比。</p>
+</section>
+
+<section class="doc-block" id="gaia-causal-world-model">
+  <h2>5. 世界模型核心公式：从链式法则推导监督位置与动作时序</h2>
+  <p>先把一帧的 576 个离散变量继续按帧内次序分解，再对所有帧做概率链式分解。若不假设未来信息可见，每一维的条件都只能是它之前的图像，以及允许提前知道的条件。论文式（1）因此写为：</p>
+  <div class="math-scroll"><div class="math">L<sub>WM</sub>=−Σ<sub>t=1…T</sub>Σ<sub>i=1…n</sub> log p<sub>φ</sub>(z<sub>t,i</sub>｜z<sub>&lt;t</sub>, z<sub>t,j&lt;i</sub>, c<sub>≤t</sub>, a<sub>&lt;t</sub>)<span class="equation-number">(6)</span></div></div>
+  <p>逐项看：<span class="mi">z<sub>&lt;t</sub></span> 是过去完整帧；<span class="mi">z<sub>t,j&lt;i</sub></span> 是当前帧已经生成的 patch；<span class="mi">c<sub>≤t</sub></span> 包含当前文本，因为文本在图像之前；<span class="mi">a<sub>&lt;t</sub></span> <strong>不包含当前 a<sub>t</sub></strong>，因为当前动作排在当前图像之后。对每个位置，Transformer  logits 经 softmax 得到 8192 类概率，交叉熵只取真值类别的负对数。这既提供精确似然目标，也让每个图像 token 都有一个局部分类监督。</p>
+  <div class="math-scroll"><div class="math">p<sub>t,i,k</sub>=exp(ℓ<sub>t,i,k</sub>)/Σ<sub>r=1…8192</sub>exp(ℓ<sub>t,i,r</sub>)，　ℒ<sub>t,i</sub>=−ℓ<sub>t,i,z(t,i)</sub>+logΣ<sub>r</sub>exp(ℓ<sub>t,i,r</sub>)<span class="equation-number">(7)</span></div></div>
+  <p>因果 mask 是“查询位置 q 可以读取键位置 p≤q”的下三角许可矩阵。训练时把完整交织序列一次输入，用 mask 防止未来泄露；预测目标位置 s 时，应使用 s−1 的 hidden state，避免把真值 embedding 自身读入。文本和动作位置的输出可以存在，但不进入损失。第一帧第一个图像 token 由 c₁ 的最后一个位置预测，当前帧后续图像 token 由前一个图像位置预测。</p>
+  <div class="code-block"><span class="code-label">教学实现 · PyTorch 风格 · 非官方源码 · 精确表达“图像位置作标签、前一位置作预测”，未执行</span><pre><code># tokens: [B,15860] 仅图像区域是码本索引；连续条件应走上一块的嵌入路径。
+# 为演示标签对齐，将 input_ids 的图像位置填 z，文本/动作位置使用合法条件占位符。
+hidden = causal_transformer(input_embeddings, attention_mask="lower_triangular")
+logits = image_lm_head(hidden)                       # [B,15860,8192]
+labels = torch.full((B,15860), -100, dtype=torch.long)
+for t in range(26):
+    image_start = t*610 + 32
+    labels[:,image_start:image_start+576] = z[:,t,:]  # z: [B,26,576]
+# logits[:,s-1] 对应 labels[:,s]；s=0 没有可预测的下一标签。
+loss = F.cross_entropy(logits[:,:-1].reshape(-1,8192),
+                       labels[:,1:].reshape(-1), ignore_index=-100)
+# 图像真实标签位于 s，hidden[s-1] 不可能读取它；文本/动作仍为 -100。
+# 该写法只表达因果合同，不声称官方 LM head 会为全部 15860 位置实际物化 logits。</code></pre></div>
+  <p>动作时序对控制尤其重要。要让已知 a<sub>t</sub> 影响下一帧，应把它放在 c<sub>t+1</sub>、z<sub>t+1</sub> 之前，然后生成 z<sub>t+1</sub>；若在生成 z<sub>t</sub> 时才追加 a<sub>t</sub>，普通因果注意力无法 retroactively 改写已经采样的图像。论文的排列允许“当前帧、当前动作、下一文本、下一图像”的转移建模式，而不是“当前动作直接决定同一位置之前的当前图像”。复现时必须用一个小 mask 单测，而不能只凭“action-conditioned”名称判断。</p>
+</section>
+
+<section class="doc-block" id="gaia-numeric-dataflow">
+  <h2>6. 一个具体数值数据流：第 12 帧的第 173 个 token 看到了什么</h2>
+  <p>以下采用从 0 开始的索引，仅为便于定位，不改变论文数学式从 1 开始的表达。设 t=12、帧内图像索引 r=173，则 row-major 下它是第 5 行第 13 列（5×32+13=173）。该帧文本占据绝对位置 12×610=7320 到 7351；图像从 7352 开始，因此目标 z<sub>12,173</sub> 位于 7352+173=7525。它的预测读位置 7524 的 hidden state，可见当前文本、当前帧前 173 个图像 token，以及所有更早帧；当前动作位于 7928、7929，尚未可见。</p>
+  <p>当前动作之后，下一帧文本从 7930 开始，下一帧第一个图像 token 位于 7930+32=7962。生成它时，历史已经包含 a<sub>12</sub>，动作路径才进入下一帧预测。26 帧覆盖 26/6.25≈4.16 秒的采样计数时长，首末时间戳跨度是 25/6.25=4 秒；论文简称 4 秒视频。写数据加载器时应明确 timestamp，而不是把“26 个样本”和“4 秒”机械相除后改变 6.25Hz。</p>
+  <div class="code-block"><span class="code-label">NumPy 教学检查 · 非官方源码 · 以下同类断言已在独立脚本实际执行</span><pre><code>H,W,D,T,m,n,l = 288,512,16,26,32,576,2
+assert n == (H//D)*(W//D) == 576
+assert T*(m+n+l) == 15860
+t,r = 12,173
+text_start = t*610
+image_start = text_start+32
+target_position = image_start+r
+assert (text_start,image_start,target_position) == (7320,7352,7525)
+assert divmod(r,32) == (5,13)
+assert t*610+610+2 == 7930              # 下一帧文本起点
+assert 7930+32 == 7962                  # 下一帧图像起点
+mask = np.tril(np.ones((3*610,3*610),dtype=bool))
+assert mask[610+32,610]                 # 当前图像可读当前文本
+assert not mask[610+32,610+32+576]      # 当前图像不可读后面的当前动作
+assert mask[2*610+32,610+32+576]        # 下一帧图像可读前一动作</code></pre></div>
+  <p>内存上，仅一个 batch 的输入浮点张量若用 FP16 就约有 15860×4096×2≈130MB，尚未计层激活、注意力和优化器状态。朴素注意力的 L² 项在 15860 下非常昂贵；FlashAttention v2 降低显存物化成本并提升速度，却不把计算复杂度变成线性。论文采用 activation checkpointing 与 ZeRO-2 也是分布式训练安排，不等于任何单卡都可复现。</p>
+</section>
+
+<section class="doc-block" id="gaia-data-training">
+  <h2>7. 数据与三阶段训练：不仅要有视频，还要控制数据分布</h2>
+  <p>训练集为作者自有的伦敦城市驾驶数据，采集于 2019–2023 年，共 4700 小时、25Hz，约 4.2 亿张独立图像。验证集为不与训练 run 重叠的 400 小时，包括预定 geofence 与随机 run；又区分训练路线附近和严格未见过道路的 geofence，以观察记忆与泛化。此划分比随机抽相邻帧更严格，因为相邻帧极易泄露场景，但仍不等于覆盖英国以外天气、道路制度或罕见事故。</p>
+  <p>数据平衡先将每个特征分箱并预计算经验频率，再按频率倒数加权，指数 γ 控制强度：γ=0 保持经验分布，γ=1 趋向平衡，作者统一取 0.5 以兼顾均衡与样本保留效率。tokenizer 平衡纬度、经度、天气；世界模型和视频解码器另外加入转向行为和速度行为。两计数 bin 的教学例中，原始计数 [90,10] 在 γ=0.5 后变为 [75%,25%]，而 γ=1 才为 [50%,50%]。</p>
+  <div class="code-block"><span class="code-label">NumPy 教学检查 · 非官方源码 · 已实际执行，演示加权而非作者采样器源码</span><pre><code>counts = np.array([90.0,10.0])
+for gamma in (0.0,0.5,1.0):
+    weight = counts**(-gamma)
+    posterior = counts*weight/np.sum(counts*weight)
+    print(gamma,posterior)
+# 真实输出：
+# 0.0 [0.9 0.1]
+# 0.5 [0.75 0.25]
+# 1.0 [0.5 0.5]
+# 实际管线是多特征联合概率并随机保留/丢弃，不能只按一个 bin 硬复制样本。</code></pre></div>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>项目</th><th>图像 tokenizer</th><th>世界模型</th><th>视频扩散解码器</th></tr></thead><tbody>
+    <tr><td>参数/输入</td><td>0.3B；288×512 单图</td><td>6.5B；26 帧、6.25Hz、L=15860</td><td>2.6B；7 帧，6.25/12.5/25Hz</td></tr>
+    <tr><td>步数/耗时/硬件</td><td>200k；4 天；32×A100 80GB</td><td>100k；15 天；64×A100 80GB</td><td>300k；15 天；32×A100 80GB</td></tr>
+    <tr><td>全局 batch</td><td>160</td><td>128</td><td>64</td></tr>
+    <tr><td>AdamW</td><td>lr 1e−4，wd .01，β(.5,.9)</td><td>lr 1e−4，wd .1，β(.9,.95)，clip 1</td><td>lr 5e−5，wd .01，β(.9,.99)，clip 1</td></tr>
+    <tr><td>学习率日程</td><td>5k warmup；10k cosine 至 1e−5</td><td>2.5k warmup；97.5k cosine，最终缩小 10 倍</td><td>2.5k warmup；5k cosine 至 1e−6</td></tr>
+    <tr><td>其他</td><td>损失权重见式(3)</td><td>FlashAttention v2、ZeRO-2、activation checkpointing</td><td>cosine β schedule、EMA .999、ZeRO-2、activation checkpointing</td></tr>
+  </tbody></table></div>
+  <div class="algorithm"><ol>
+    <li><strong>训练 tokenizer：</strong>初始化 2D U-Net、码本、训练用解码器和 DINO 教师；按地理/天气平衡采样单图；前向量化并计算式（3）；AdamW 更新学生组件。保存离散编码器与码本。训练用解码器不进入最终 GAIA-1。</li>
+    <li><strong>训练世界模型：</strong>采样 25Hz 驾驶片段并时间子采样为 26 帧@6.25Hz；用预训练 tokenizer 取得离散 z；取得每帧文本 T5 特征和速度/曲率；按 20%/40%/40% 选择条件模式；构造式（4）（5）的交织序列；一次因果前向，在图像目标上最小化式（6）；按表中配置优化。论文未公开三阶段是否端到端联合微调、tokenizer/T5 的所有冻结开关，教学复现宜先分阶段固定离散接口，再另做消融。</li>
+    <li><strong>训练视频解码器：</strong>在三种帧率取 7 帧，等概率选图像生成、视频生成、自回归解码或视频插值；按任务保留/遮蔽真值图像和条件 token；每个条件图像 token 以 p=.15 随机遮蔽；采 t′和高斯噪声构造 x<sup>t′</sup>；预测 v，按 .1L₁+1.0L₂ 优化；维护 EMA。图像任务关闭时间层，其余任务让空间与时间层共同学习。</li>
+  </ol></div>
+  <p>这三个参数量不能直接理解成“一次前向调用 9.4B 的单一网络”：训练目标、输入频率和执行循环不同，T5 与 DINO 也未被计入这组三组件数字。作者报告的训练资源可以指导预算，却不是本文实测速度；没有完整网络宽度、层数、kernel、数据管线和分布式细节，单凭 A100 数与天数也无法保证复现。</p>
+</section>
+
+<section class="doc-block" id="gaia-world-rollout">
+  <h2>8. 世界模型推理：top-k、文本 CFG、负提示与长时滑窗</h2>
+  <p>生成一个新图像帧要顺序执行 n=576 次“读前缀—输出 logits—选 token—追加 embedding”。Argmax 总选概率最大项，论文图 6(a) 显示其 token perplexity 只取很低值，画面容易陷入重复；从完整 softmax 采样又可能抽中不可靠长尾，使后续前缀离开发训练分布。作者采用 top-k=50：保留 logits 最大的 50 类，其余置 −∞，再重新归一化采样。图 6(c) 显示其 token perplexity 分布更接近真实 token，这是采样诊断，不是本文实测或普遍最优 k 的证明。</p>
+  <div class="math-scroll"><div class="math">S<sub>k</sub>=TopK(ℓ,k)，　p̃<sub>j</sub>=1[j∈S<sub>k</sub>]exp(ℓ<sub>j</sub>) / Σ<sub>r∈S(k)</sub>exp(ℓ<sub>r</sub>)<span class="equation-number">(8)</span></div></div>
+  <p>文本对齐使用 classifier-free guidance。为避免与扩散时间混淆，把论文式（3）的 guidance 参数 t 改记为 g：</p>
+  <div class="math-scroll"><div class="math">ℓ<sub>final</sub>=(1+g)ℓ<sub>cond</sub>−gℓ<sub>uncond</sub>=ℓ<sub>uncond</sub>+(1+g)(ℓ<sub>cond</sub>−ℓ<sub>uncond</sub>)<span class="equation-number">(9)</span></div></div>
+  <p>若把无条件 logits 换成负提示条件下的 logits，式（9）就把采样推向正提示、远离负提示。注意等式右边是 <strong>1+g</strong> 倍条件差，不是 g 倍；用 NumPy 向量例 l<sub>cond</sub>=[2,0,−1]、l<sub>uncond</sub>=[1,.5,−1]、g=1.5，实际得到 [3.5,−.75,−1]。强引导提高文本一致性却降低多样性，而且离散采样后错误会进入下一前缀，不能把 CFG 当成可无限增大的“对齐旋钮”。</p>
+  <div class="code-block"><span class="code-label">NumPy 教学检查 · 非官方源码 · top-k 与式(9)已实际执行</span><pre><code>def top_k_probs(logits,k):
+    if not 1 &lt;= k &lt;= len(logits): raise ValueError("invalid k")
+    support = np.argpartition(logits,-k)[-k:]
+    kept = np.full_like(logits,-np.inf,dtype=float)
+    kept[support] = logits[support]
+    p = np.exp(kept-np.max(kept[support])); p /= p.sum()
+    return p
+p = top_k_probs(np.array([1.,3.,2.,-1.]),2)
+assert np.allclose(p,[0.,0.7310585786300049,0.2689414213699951,0.])
+# 生产设置为 k=50,K=8192；上例 k=2 只用于可手算验证。
+g = 1.5
+lc,lu = np.array([2.,0.,-1.]),np.array([1.,.5,-1.])
+lf = (1+g)*lc-g*lu
+assert np.allclose(lf,lu+(1+g)*(lc-lu))
+assert np.allclose(lf,[3.5,-.75,-1.])</code></pre></div>
+  <p>作者还在两个轴上调度 g：一帧内随 token 线性降低，使部分位置强遵循提示、部分位置保留多样性；随未来帧按 cosine 降低，可有初始平台，以缓和早期帧突变和连续多帧引导的累积。论文没有给一套通用数值日程，明确说需按用途调参。推理不能把这些描述擅自固定成“官方 g 从 10 降到 1”。</p>
+  <div class="algorithm"><ol>
+    <li><strong>初始化：</strong>若有视频提示，用同一离散编码器编码过去帧；否则从允许的空历史/起始条件开始。准备逐帧文本和外部给定的速度/曲率，不自行生成缺失真值动作。</li>
+    <li><strong>逐帧生成：</strong>在当前图像之前放当前文本；帧内对 i=0…575 计算条件/无条件 logits，按 token 与帧日程混合，top-k=50 采样并追加。生成下一图像前必须保证前一动作与下一文本已按 c→z→a 的合同进入前缀。</li>
+    <li><strong>延长：</strong>保留已经采样的离散 token 作为下一轮历史。若超过 26 帧上下文，使用论文所述滑动窗口；窗口具体重叠、位置重编号与 cache 策略未公开，应在复现中显式记录，不能假设永久记忆。</li>
+    <li><strong>输出到解码器：</strong>累积 N 个 576 维索引帧，而不是把 softmax 概率或 4096 维 hidden state 当作论文已证实的解码条件。缓存可复用过去 key/value 是合理工程实现，但论文未公开其 cache 代码。</li>
+  </ol></div>
+  <div class="code-block"><span class="code-label">教学伪代码 · 非官方源码 · 世界模型 rollout 与两层循环的接口，不是可运行官方 pipeline</span><pre><code>history = encode_video_prompt(prompt_frames)  # 无提示时按所实现的空历史合同
+# KV cache 为教学优化；首次实现可先完整重算，确保因果语义正确。
+for t in future_steps:
+    append_conditions(history, text=c[t])      # 文本先于图像
+    new_frame = []
+    for i in range(576):
+        lc = logits_with_text(history,c[t])
+        lu = logits_without_text(history)       # 或用 negative_text 替换
+        g = guidance_schedule(frame=t,token=i)  # 具体数值由使用者标定
+        token = sample_top_k((1+g)*lc-g*lu,k=50)
+        append_image_token(history,token); new_frame.append(token)
+    append_action(history,speed=a_speed[t],curvature=a_curvature[t])
+    generated_tokens.append(new_frame)
+    history = slide_if_needed(history,max_frames=26)
+# 此接口的关键是动作在下一图像之前可见；官方 cache、batching 与窗口重叠未公开。</code></pre></div>
+</section>
+
+<section class="doc-block" id="gaia-diffusion-derivation">
+  <h2>9. 视频解码器公式推导：v 参数化怎样同时恢复图像和噪声</h2>
+  <p>视频解码器不是把码本向量直接上采样。它从带噪的 7 帧视频出发，条件是这些帧对应的离散图像 token 和任务 mask；3D U-Net 的空间注意力建模帧内结构，时间注意力让各帧交换信息。对干净视频 x、标准高斯 ε 和扩散时刻 t′，前向过程为 <span class="mi">x<sup>t′</sup>=α<sub>t′</sub>x+σ<sub>t′</sub>ε</span>。若只知 ε 预测，可由 <span class="mi">x̂₀=(x<sup>t′</sup>−σ ε̂)/α</span> 恢复图像，但小 α 时会放大误差。</p>
+  <p>作者采用 Progressive Distillation 的 v 参数化，因为其实践中避免不自然色偏并保持长时一致性。定义并求解二元线性方程：</p>
+  <div class="math-scroll"><div class="math">v=αε−σx，　x<sup>t′</sup>=αx+σε，　且 α²+σ²=1<span class="equation-number">(10)</span></div></div>
+  <div class="math-scroll"><div class="math">x̂₀=αx<sup>t′</sup>−σv̂，　ε̂=σx<sup>t′</sup>+αv̂<span class="equation-number">(11)</span></div></div>
+  <p>推导只需把第一式乘 σ、第二式乘 α 后相加，就利用 α²+σ²=1 得到 ε；把第二式乘 α、第一式乘 σ 后相减得到 x。v 是噪声与干净图像的混合速度，不要求网络只输出“噪声”这一物理含义。论文式（2）沿用 ε<sub>θ</sub>、ε 符号，却明确解释目标是 v；复现时若把真 ε 当标签，就与所声明参数化不一致。</p>
+  <div class="math-scroll"><div class="math">L<sub>video</sub>=E<sub>ε,t′</sub>[0.1‖v̂<sub>θ</sub>(x<sup>t′</sup>,t′,z,m)−v‖₁+1.0‖v̂<sub>θ</sub>(…)−v‖₂²]<span class="equation-number">(12)</span></div></div>
+  <p>L₂ 强约束较大误差，L₁ 提供不同的稳健梯度尺度；式（12）按论文给出的权重合并，具体求均值/求和归一化未公开。mask m 决定哪些图像作为上下文、哪些帧要去噪，z 为离散编码器提供的条件。论文没有公开 token 如何投影、注入 U-Net 哪一级、mask 的通道广播细节，因此不能伪造 cross-attention 层数或条件通道数。</p>
+  <div class="code-block"><span class="code-label">NumPy 教学检查 · 非官方源码 · 式(10)(11)与 DDIM η=0 代数已实际执行</span><pre><code>x = np.array([1.,-.5,.2]); alpha,sigma = .8,.6
+eps = rng.normal(size=x.shape)
+x_t = alpha*x+sigma*eps
+v = alpha*eps-sigma*x
+x0_hat = alpha*x_t-sigma*v
+eps_hat = sigma*x_t+alpha*v
+assert np.allclose(x0_hat,x) and np.allclose(eps_hat,eps)
+# 确定性 DDIM 的等价信号/噪声写法；论文只指定 DDIM 50 步，未给 eta。
+next_alpha,next_sigma = .6,.8
+x_prev = next_alpha*x0_hat+next_sigma*eps_hat
+assert np.allclose(x_prev,next_alpha*x+next_sigma*eps)
+# 实际输出：v roundtrip max error 5.551115123125783e-17；DDIM check True。
+# 这是小向量代数测试，不是视频质量或采样速度测试。</code></pre></div>
+  <p>一次 DDIM 去噪可根据当前 v̂ 同时求 x̂₀、ε̂，再按下一噪声日程重组合。已知上下文帧则要在每一步保留其干净观察，而不是也对它们随意采样；目标帧由噪声逐渐显现。50 步是作者推理设置，并非训练只有 50 个扩散时刻，更不代表 50 次世界模型前向。</p>
+</section>
+
+<section class="doc-block" id="gaia-video-multitask">
+  <h2>10. 解码器多任务与两级 rollout：7 帧窗口如何覆盖长视频</h2>
+  <p>一个扩散解码器等概率学习四种任务。<strong>图像生成</strong>可视为单帧任务，关闭时间层，强化从条件 token 提取单帧细节；<strong>视频生成</strong>联合去噪多帧，学习时间一致性；<strong>自回归解码</strong>给过去或未来的已生成帧作为图像上下文，给目标帧 token，支持 forward 与 backward；<strong>视频插值</strong>给保留的图像上下文，但目标中间帧不靠条件 token，只由图像上下文引导。待预测帧输入噪声，已知帧作为上下文，这套遮蔽让同一模型处理生成、续写与超分辨率。</p>
+  <p>条件图像 token 独立以 p=.15 遮蔽，防止解码器只会逐 token 复制，强迫其利用邻帧上下文补全。它与 mask 帧不同：遮 token 是撤掉内容条件，遮帧/保留帧决定观察与目标；两者不可合并为一个“15% 视频帧 dropout”。每任务 25% 是训练采样等概率，并非四个任务天然难度或梯度贡献相等。</p>
+  <div class="math-scroll"><div class="math">ε̃<sub>θ</sub>=w ε<sub>θ</sub><sup>π</sup>(x<sup>t′</sup>,t′,z,m)+(1−w)ε<sub>θ</sub>(x<sup>t′</sup>,t′,z,m)，　w=.5<span class="equation-number">(13)</span></div></div>
+  <p>ε<sup>π</sup> 表示关闭时间层、逐帧按图像去噪的分支；另一分支开启时间层联合去噪。前者更忠实于每帧 token，后者更强调时序一致性。作者以 w=.5 加权，并在每个扩散 step 以 p=.25 的概率应用这一加权方案。式（13）沿用论文 ε 记号，实际目标仍为 v。它不是两次完整 50 步采样的视频平均，而是指定步骤上的预测混合；若时间层与空间层共享其他权重，开关也必须保持同一次采样状态一致。</p>
+  <div class="code-block"><span class="code-label">教学实现 · Python 调度 · 非官方源码 · 窗口推进和插帧计数已以 NumPy 脚本验证</span><pre><code>frames = list(range(7))                  # 先解 7 帧的通用算法描述
+while len(frames) &lt; 26:
+    context = frames[-2:]                # 两个已解码图像上下文
+    new = list(range(len(frames),min(len(frames)+5,26)))
+    assert len(context)==2 and len(new)&lt;=5
+    frames.extend(new)                   # 7→12→17→22→26
+n12 = 2*len(frames)-1                    # 6.25→12.5Hz，每对相邻帧插 1 帧
+n25 = 2*n12-1                            # 12.5→25Hz，再插 1 帧
+assert (len(frames),n12,n25)==(26,51,101)
+# 论文最终偏好：先解码末 7 帧，再用未来侧的 2 帧重叠上下文向前（backward）解码。
+# 这与先列出的 forward 通用步骤是方向选择差异，不应合并成“始终从首帧向后”。</code></pre></div>
+  <div class="algorithm"><ol>
+    <li><strong>基础分辨率解码：</strong>世界模型先给出 N 帧 token。通用算法可先解首 7 帧，再每次用两帧重叠图像作上下文、读取接下来至多 5 帧 token，执行 50 步 DDIM；窗口推进是 7−2=5，不是每次再生成 7 帧。</li>
+    <li><strong>优先方向：</strong>作者总体方案实际从末 7 帧开始，向前反向解码，因为发现这样物体更稳定、地平线闪烁更少。复现应分别记录 forward/backward，而不能只挑视觉效果好的样例后隐藏方向。</li>
+    <li><strong>每步预测：</strong>按概率使用图像/视频分支混合，恢复 v 对应的 x̂₀ 与 ε̂，更新目标帧；已知上下文保持观察值。整个窗口不是并行独立输出，否则又退回单帧闪烁。</li>
+    <li><strong>时间超分辨率：</strong>把 N 帧从 6.25 升至 12.5Hz，得到 2N−1；再升至 25Hz，得到 4N−3。N=26 时严格是 26→51→101，不是简单复制成 52→104；插值帧仅由图像上下文引导。</li>
+  </ol></div>
+</section>
+
+<section class="doc-block" id="gaia-alternatives">
+  <h2>11. 与替代设计比较：为什么不是连续 latent、整段扩散或单帧解码</h2>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>设计</th><th>核心目标与优点</th><th>相对 GAIA-1 的代价/适用差异</th></tr></thead><tbody>
+    <tr><td>GAIA-1：离散 AR 世界模型 + 视频扩散解码</td><td>逐 token 精确交叉熵，便于复用 LLM 扩展经验；AR 决定场景，扩散负责像素</td><td>每帧 576 次串行选择，长窗遗忘和暴露偏差；解码还需 50 步，作者明确非实时</td></tr>
+    <tr><td>连续 VAE latent + 回归/连续序列模型</td><td>无需码本分类和 argmin，梯度路径直接，token 可更少</td><td>连续回归需另选似然或扩散目标；简单 MSE 易平均多模态未来。VQ 的语义蒸馏与离散组合接口也不同，不能只比压缩率</td></tr>
+    <tr><td>整段未来视频扩散</td><td>所有未来帧共同去噪，窗口内时间交互强，避免 576 步离散串行</td><td>长视频时空维昂贵；动作可控性仍取决于条件设计，采样同样多步。它并不自动获得长时记忆或规划能力</td></tr>
+    <tr><td>纯逐像素 AR</td><td>表示直接、无需另训练视频解码器</td><td>288×512×3 的位置规模远高于 576，高频像素会挤占时序语义学习；GAIA-1 用约 470 倍比特压缩换可训练序列</td></tr>
+    <tr><td>独立 VQ-GAN 解码每帧</td><td>推理直接，没有扩散多步成本</td><td>论文明确指出缺时间一致性；GAIA-1 保留它作 tokenizer 训练监督，却另训视频扩散解码器</td></tr>
+  </tbody></table></div>
+  <p>两种最本质的替代路线分别是<strong>把随机性放到离散 AR 分类中</strong>和<strong>把随机性放到连续扩散噪声中</strong>。GAIA-1 实际两者都有：token top-k 决定场景分支，扩散噪声决定与这些 token 相容的像素细节。这个层级有助于解释多未来与画面细节，但也意味着固定视频 seed 不一定固定所有随机源；实验需分别记录 token RNG、扩散 RNG、文本 CFG 和窗口方向。</p>
+  <p>与 Dreamer 类紧凑状态世界模型相比，GAIA-1 的状态是高维可渲染视觉符号，优势在真实驾驶画面和语言控制，代价是计算量与评价难度；紧凑 RSSM 更适合直接接 actor-critic 想象轨迹，但不天然提供高保真视频。与纯驾驶 BEV 预测相比，GAIA-1 能保留复杂外观与开放词汇描述，却没有显式保证三维占据、碰撞约束或度量轨迹精度。这些是设计对象不同，不应只用单一视频指标宣布谁全面更好。</p>
+</section>
+
+<section class="doc-block" id="gaia-experiments-ablation">
+  <h2>12. 实验与“消融”该读到什么程度：扩展规律、诊断图和定性能力</h2>
+  <p>论文的定量核心不是 FVD 排行榜，而是世界模型 scaling。作者在 held-out geofenced validation 上测交叉熵，用 0.65M 到 650M 参数的小模型（约为 6.5B 的 1/10000 到 1/10）拟合 <span class="mi">f(x)=c+(x/a)<sup>b</sup></span>，其中 x 表示计算量；再利用小于 20 倍的计算外推最终模型。作者报告最终交叉熵可被准确预测，训练曲线也覆盖多个数量级。计算估算采用每 token 前向+反向 C=6N，N 排除 embedding，再乘训练 token 数。</p>
+  <p>这里 x、a、b、c 的拟合数值没有完整列出，不能反推出任意预算下的确定收益；6N 也是常用近似，不是包含数据、通信、激活重算和扩散解码的总账单。扩展交叉熵下降说明 next-token 拟合改善，不自动等价于动作安全、物体永久性和视频像素质量同步改善。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>论文设计</th><th>对照/观察量</th><th>支持的结论</th><th>仍未隔离的变量</th></tr></thead><tbody>
+    <tr><td>图 3 DINO 蒸馏</td><td>Base VQ-GAN 与 DINO-distilled token 的 PCA 可视化</td><td>蒸馏让语义同类区域嵌入更相近</td><td>没有给出码本使用率、重建误差、下游控制的分因素数值表</td></tr>
+    <tr><td>图 6 采样诊断</td><td>真实 token 与 argmax/全分布/top-k=50 的逐位置 perplexity</td><td>argmax 缺多样性，全分布受长尾影响，top-k 更接近真实分布</td><td>perplexity 相似不等于视频真实性或动作遵循已被定量证明</td></tr>
+    <tr><td>单帧与视频解码设计</td><td>作者说明独立解码时序不一致，联合时间建模改善；推理混合两分支</td><td>时间层是视频一致性的关键设计</td><td>没有完整报告 p=.25、w=.5 的网格消融</td></tr>
+    <tr><td>动作与文本定性示例</td><td>同一提示下多未来、OOD 转向、其他车辆避让、天气/照明控制</td><td>展示可控生成的存在性与应用潜力</td><td>没有统一对照种子、自动动作误差、碰撞率或闭环安全统计</td></tr>
+  </tbody></table></div>
+  <p>因此，严谨的复现实验至少应做四组受控对照：同参数 tokenizer 有/无 DINO；同一批历史分别用 argmax、全采样和 k∈{10,50,200}；视频解码分别开启/关闭时间层与混合分支；固定初始提示、未来动作、随机种子做动作开/关的成对比较。后三组是<strong>本文建议的复现设计</strong>，不是作者已经报告的数值结果。评价除交叉熵外，还应分开记录 token 重建、视频质量、文本对齐、动作遵循、长时身份保持与计算延迟。</p>
+</section>
+
+<section class="doc-block" id="gaia-failure-diagnosis">
+  <h2>13. 失败模式与定位：先判断错在符号、时序还是渲染</h2>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>症状</th><th>优先怀疑</th><th>定位步骤</th></tr></thead><tbody>
+    <tr><td>画面静止、片段重复</td><td>argmax 或 CFG 过强；top-k 过小；自回归历史进入吸引子</td><td>画逐位置 perplexity/熵与唯一 token 比例；比较真实前缀 teacher forcing 和生成前缀；同 seed 改采样策略</td></tr>
+    <tr><td>结构突然崩坏、后续越来越离题</td><td>全分布长尾采样、生成历史 OOD、滑窗丢失早期身份</td><td>检查 top-k 支持外概率质量；逐帧记录真实/生成前缀损失；缩短 rollout 与改变窗口重叠，定位首次分叉</td></tr>
+    <tr><td>动作无效或晚一帧</td><td>c/z/a 排列或 shift 错误；当前动作被放在已生成图像之后</td><td>用第 6 节绝对位置单测；检查 a<sub>t</sub> 是否对 z<sub>t+1</sub> 可见；动作置零/取反做成对干预</td></tr>
+    <tr><td>文字有场景词但视频不遵循</td><td>叙述噪声、条件遮蔽实现错误、g 太小或日程衰减过快</td><td>对比 ℓ<sub>cond</sub> 与 ℓ<sub>uncond</sub>；检查是否错误地只对首帧引导；同时记录多样性与文本匹配，避免只加 g</td></tr>
+    <tr><td>token 看似合理但车辆/路牌细节错误</td><td>16 倍空间压缩与语义蒸馏的信息瓶颈</td><td>用训练用单帧解码器检查真实图像→token→重建；若真实 token 已丢信息，扩世界模型也无力恢复</td></tr>
+    <tr><td>单帧清楚、视频闪烁</td><td>时间层关闭、token dropout 不符、上下文帧未固定、窗口方向/重叠错误</td><td>将真实 token 输入视频解码器；比较 image-only/video 分支；检查两帧重叠是否真为已解码像素，逐窗测身份与光流一致性</td></tr>
+    <tr><td>颜色偏移、长窗漂移</td><td>把 v 参数化错当 ε；DDIM 转换不一致；解码器自回归误差累积</td><td>用式(10)(11)做数值往返；固定 token 测不同 NFE；真实 token 短片正常而长片漂移则查窗口，不是先加世界模型数据</td></tr>
+    <tr><td>“危险行为生成”被误作安全证据</td><td>专家数据偏差、动作空间不完备、视觉合理性代替物理约束</td><td>核查速度与曲率范围、其他 agent 是否可控；独立评估碰撞/可执行性，保留真实仿真和封闭场地验证</td></tr>
+  </tbody></table></div>
+  <p>最有效的拆解实验是三次输入替换：真实图像经 tokenizer 的训练用解码器重建，测<strong>符号瓶颈</strong>；真实 token 输入视频扩散解码器，测<strong>渲染能力</strong>；世界模型预测 token 输入同一视频解码器，测<strong>时序预测与渲染的合成误差</strong>。如果第二种已经闪烁，先修视频解码器；如果第一、二种好而第三种崩坏，才优先查世界模型 rollout。否则只看最终视频，会把三个模块的错混成一个“模型不行”。</p>
+  <p>论文明确承认自回归生成尚非实时。即使并行生成多个样本能提高吞吐，也不会自动缩短单样本的 576×帧数串行链；扩散 DDIM、视频窗口 AR 和时间超分辨率又是额外延迟。对驾驶应用还要区分离线数据生成、在线规划和车辆安全控制：逼真样本可以辅助前者，但并未在论文中完成后两者的闭环验证。</p>
+</section>
+
+<section class="doc-block" id="gaia-reproduction-checklist">
+  <h2>14. 复现清单：先锁合同，再扩模型；不要从伪代码跳到“官方复现”</h2>
+  <div class="algorithm"><ol>
+    <li><strong>版本与数据：</strong>引用 arXiv:2309.17080v1；记录帧时间戳、25→6.25Hz 子采样、run 级隔离、严格 geofence；私有 4700 小时数据不可获得时，应明确是替代数据实现而非原结果复现。</li>
+    <li><strong>tokenizer 验收：</strong>检查 288×512→18×32→576、K=8192、码本使用率/困惑度、真实图像重建、DINO 对齐；不要在批内分块距离时改变最近邻语义。核对 L1/L2/perceptual/GAN/codebook/DINO 权重及 AdamW 日程。</li>
+    <li><strong>多模态接口验收：</strong>断言每帧恰好 32+576+2=610，26 帧为 15860；检查图像 flatten 顺序、时间与帧内位置、速度/曲率独立投影、文本和动作遮蔽后仍能构造无条件分支。论文未公开的 T5 微调、空条件表示和动作归一化必须作为显式复现选择。</li>
+    <li><strong>因果与损失验收：</strong>构造未来 token 污染测试，确认改变 z<sub>t,i</sub> 不会影响其自身及更早目标的 logits；当前图像不可读当前动作，下一图像可读前一动作；labels 只在图像位置，交叉熵是 8192 类且 shift 无自泄露。</li>
+    <li><strong>推理验收：</strong>分别记录 top-k、token/帧 CFG 日程、负提示、token RNG；测试 k=1 与 k=K 的边界、k 越界报错、概率只含 support 且和为 1。滑窗重叠与 KV cache 属未公开实现，必须做与完整重算一致的短序列对拍。</li>
+    <li><strong>扩散验收：</strong>用 α²+σ²=1 小向量检查 v↔x₀/ε；图像模式确实关闭时间层，视频模式开启；任务 mask 与 .15 token dropout 分开；上下文帧不被噪声覆盖。记录 cosine β、DDIM 50 步、EMA 权重及混合分支 p=.25、w=.5。</li>
+    <li><strong>端到端验收：</strong>验证 7 帧窗口推进 5、两帧上下文、forward/backward 方向、26→51→101 帧；分离世界模型 AR、视频窗口 AR、扩散去噪三种耗时。先以真实 token 评解码，再以预测 token 评全链路，保存种子和配置。</li>
+    <li><strong>评价与边界：</strong>不把作者训练时长、scaling 曲线或定性视频写成本地实测；不以短视频美感代替长时因果与安全。公开复现应附模型/数据来源、未知超参表、失败样例和未完成的闭环实验。</li>
+  </ol></div>
+  <h3>14.1 已运行的最小代数检查</h3>
+  <p>独立脚本 <code>gaia1_teaching_checks/check_gaia1.py</code> 在 Python 3.12.10 下以隔离模式 <code>python -I</code> 执行，未从 evidence 目录启动解释器，也未安装任何包。通过 6 组检查：网格/序列与动作 mask、压缩率与微型最近邻 VQ、top-k 支撑集与概率、CFG 两种等价写法、v/DDIM 代数往返、7→…→26 与 26→51→101 调度；另验证平衡指数输出。关键真实输出为 <code>compression: 472.615</code>、<code>CFG logits: [3.5, -0.75, -1.0]</code>、<code>v roundtrip max error: 5.551115123125783e-17</code>、<code>PASS: 6 groups of NumPy teaching checks; no GAIA-1 model was run</code>。</p>
+  <div class="doc-note"><p><strong>仍需补做的实现测试：</strong>本片段未执行 PyTorch，因为公开资料不足以构造忠实网络；后续实现应对真实模块做梯度遮蔽、因果不变量、KV cache 对拍、token 解码条件一致性和 NaN/Inf 检查。上述 NumPy 通过只证明所写代数与索引合同，不证明 0.3B/6.5B/2.6B 模型训练可复现。</p></div>
+</section>
+
+<section class="doc-block" id="gaia-sources">
+  <h2>15. 来源与证据索引：哪些是原论文，哪些只是外部入口</h2>
+  <ul>
+    <li><strong>原论文（本文全部模型事实的首要依据）：</strong>Anthony Hu 等，<a href="https://arxiv.org/abs/2309.17080" target="_blank" rel="noopener">GAIA-1: A Generative World Model for Autonomous Driving，arXiv:2309.17080v1</a>，2023-09-29。第 2 节用于模态编码、VQ、式（1）（2）；第 3–4 节用于数据与优化配置；第 5 节用于 top-k、式（3）（4）及解码流程；第 6–7 节用于 scaling 与定性能力；第 9 节用于非实时限制。</li>
+    <li><strong>可逐式核对的 HTML 版本：</strong><a href="https://arxiv.org/html/2309.17080v1" target="_blank" rel="noopener">arXiv HTML v1</a>。本文核对到 0.3B tokenizer、6.5B world model、2.6B decoder；288×512、D=16、n=576、K=8192、文本 32、动作 2、d=4096、T=26、L=15860 均来自原文，不是根据博客转述。</li>
+    <li><strong>官方机构介绍入口：</strong><a href="https://wayve.ai/thinking/introducing-gaia1" target="_blank" rel="noopener">Wayve 的 GAIA-1 介绍页</a>。项目介绍/博客与论文分开列示；本文没有用博客中的营销措辞补足缺失超参，也未把展示视频当作本地运行证据。</li>
+    <li><strong>背景方法：</strong>论文引用 <a href="https://arxiv.org/abs/1711.00937" target="_blank" rel="noopener">VQ-VAE</a>、<a href="https://arxiv.org/abs/2104.14294" target="_blank" rel="noopener">DINO</a>、<a href="https://arxiv.org/abs/1910.10683" target="_blank" rel="noopener">T5</a>、<a href="https://arxiv.org/abs/2203.15556" target="_blank" rel="noopener">Progressive Distillation 与 v 参数化</a>、<a href="https://arxiv.org/abs/2010.02502" target="_blank" rel="noopener">DDIM</a>。这些链接用于理解被采用组件，不表示这些论文公开了 GAIA-1 的实现。</li>
+  </ul>
+  <p>完整官方训练源码、完整模型拓扑、数据、权重和采样配置并未随所读论文给出；本文不引用第三方仓库冒充官方实现。结构图与教学代码为本文原创解释，数值输出仅来自明确记录的 NumPy 小测试。所有能力描述应回到原论文的定性示例和作者讨论，而不是推断为已经在真实车辆上部署或验证。</p>
+</section>
+</main>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const nav = document.querySelector('.toc-rail');
+  const targets = [...document.querySelectorAll('section[id]')].filter(
+    section => !section.classList.contains('no-toc') && section.querySelector(':scope > h2')
+  );
+  const title = document.createElement('div');
+  title.className = 'toc-title';
+  title.textContent = document.body.dataset.toc || '本文目录';
+  const links = targets.map(target => {
+    const a = document.createElement('a');
+    a.href = '#' + target.id;
+    a.dataset.target = target.id;
+    a.textContent = target.querySelector(':scope > h2').textContent.trim();
+    a.title = a.textContent;
+    a.setAttribute('aria-label', a.textContent);
+    return a;
+  });
+  if (nav) nav.replaceChildren(title, ...links);
+  const setActive = id => links.forEach(a => a.classList.toggle('active', a.dataset.target === id));
+  if (targets[0]) setActive(targets[0].id);
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries.filter(e => e.isIntersecting).sort(
+        (a,b) => Math.abs(a.boundingClientRect.top)-Math.abs(b.boundingClientRect.top))[0];
+      if (visible) setActive(visible.target.id);
+    }, {rootMargin:'-12% 0px -68% 0px',threshold:.01});
+    targets.forEach(t => observer.observe(t));
+  }
+  const fallback = text => {
+    const area = document.createElement('textarea');
+    area.value = text; area.style.position='fixed'; area.style.opacity='0';
+    document.body.appendChild(area); area.select(); document.execCommand('copy'); area.remove();
+  };
+  document.querySelectorAll('.code-block').forEach(block => {
+    const code = block.querySelector('pre code'); if (!code) return;
+    const button = document.createElement('button');
+    button.type='button'; button.className='copy-code'; button.textContent='复制'; button.setAttribute('aria-label','复制代码');
+    block.appendChild(button);
+    button.addEventListener('click', async () => {
+      try {
+        if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(code.innerText);
+        else fallback(code.innerText);
+        button.textContent='已复制';
+      } catch (_) {
+        try { fallback(code.innerText); button.textContent='已复制'; }
+        catch (_) { button.textContent='复制失败'; }
+      }
+      setTimeout(() => button.textContent='复制',1600);
+    });
+  });
+});
+</script>
+</body></html>

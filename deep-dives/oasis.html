@@ -1,0 +1,1073 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Oasis：逐帧交互扩散与时空 DiT：原理、详细结构、训练推理与代码精读。">
+<title>Oasis：逐帧交互扩散与时空 DiT｜深度精读</title><style>
+:root {
+  --page: #ffffff;
+  --ink: #2f302d;
+  --muted: #6b7280;
+  --faint: #9aa1ad;
+  --line: #e6e8ec;
+  --line-strong: #d4d8df;
+  --soft: #f7f8fa;
+  --soft-2: #f1f4f7;
+  --accent: #2563eb;
+  --teal: #0f766e;
+  --rose: #b83f58;
+  --gold: #b7791f;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--page);
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.72;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+.doc-page {
+  width: calc(100% - 284px);
+  max-width: none;
+  margin: 0 0 0 284px;
+  padding: 56px 56px 80px;
+}
+
+.doc-title {
+  margin-bottom: 32px;
+}
+
+.doc-title h1 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 36px;
+  line-height: 1.18;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+
+.doc-subtitle {
+  margin: 18px 0 0;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1.7;
+}
+
+.doc-block {
+  margin: 36px 0;
+  scroll-margin-top: 28px;
+}
+
+.doc-block h2,
+.doc-chart h2,
+.doc-table h2,
+.doc-diagram h2 {
+  margin: 0 0 12px;
+  color: var(--ink);
+  font-size: 23px;
+  line-height: 1.35;
+  font-weight: 620;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+
+.doc-block p,
+.doc-chart p,
+.doc-table p,
+.doc-diagram p {
+  margin: 10px 0 16px;
+  color: #4b5059;
+  text-wrap: pretty;
+}
+
+.doc-block ul,
+.doc-block ol {
+  margin: 10px 0 0;
+  padding-left: 24px;
+}
+
+.doc-block li {
+  margin: 8px 0;
+}
+
+.doc-block strong,
+.doc-callout strong,
+.doc-note strong {
+  color: var(--ink);
+  font-weight: 620;
+}
+
+.doc-callout {
+  margin: 28px 0 34px;
+  padding: 16px 18px;
+  border: 1px solid #dfe5e2;
+  border-radius: 16px;
+  background: #f7faf8;
+}
+
+.doc-callout p {
+  margin: 6px 0 0;
+  color: #46534f;
+}
+
+.doc-note {
+  margin: 22px 0;
+  padding: 13px 15px;
+  border-left: 3px solid var(--line-strong);
+  border-radius: 0 16px 16px 0;
+  background: var(--soft);
+  color: #535a66;
+}
+
+.doc-note p {
+  margin: 0;
+}
+
+.doc-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 30px 0 42px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.doc-metric {
+  min-width: 0;
+  padding: 16px 17px;
+}
+
+.doc-metric + .doc-metric {
+  border-left: 1px solid var(--line);
+}
+
+.doc-metric span {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.doc-metric strong {
+  display: block;
+  margin: 6px 0 3px;
+  color: var(--ink);
+  font-size: 23px;
+  line-height: 1.18;
+  font-weight: 640;
+}
+
+.doc-metric small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.doc-chart,
+.doc-table,
+.doc-diagram {
+  margin: 46px 0;
+  scroll-margin-top: 28px;
+}
+
+.chart-frame,
+.table-frame,
+.diagram-frame {
+  position: relative;
+  margin-top: 18px;
+}
+
+.mermaid-frame {
+  width: fit-content;
+  max-width: 100%;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.mermaid {
+  margin: 0;
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+
+.mermaid svg {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+}
+
+.diagram-zoom-trigger {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 1px 2px rgba(32, 33, 36, 0.04);
+  opacity: 0;
+  transition: opacity 140ms ease, color 140ms ease, background 140ms ease;
+}
+
+.lucide-icon {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  pointer-events: none;
+}
+
+.mermaid-frame:hover .diagram-zoom-trigger,
+.mermaid-frame:focus-within .diagram-zoom-trigger {
+  opacity: 1;
+}
+
+.diagram-zoom-trigger:hover,
+.diagram-zoom-trigger:focus-visible {
+  background: #fff;
+  color: var(--ink);
+  outline: none;
+}
+
+.diagram-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: none;
+  padding: 34px;
+  background: rgba(25, 28, 34, 0.62);
+}
+
+.diagram-lightbox.open {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.diagram-lightbox-panel {
+  position: relative;
+  width: min(1120px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 22px 60px rgba(15, 23, 42, 0.28);
+  padding: 28px;
+}
+
+.diagram-lightbox-content {
+  min-width: 880px;
+  padding-top: 6px;
+}
+
+.diagram-lightbox-content svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.diagram-lightbox-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+}
+
+.diagram-lightbox-close:hover,
+.diagram-lightbox-close:focus-visible {
+  background: var(--soft);
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-menu {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.chart-frame:hover .chart-menu,
+.chart-frame:focus-within .chart-menu {
+  opacity: 1;
+}
+
+.chart-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 1px 2px rgba(32, 33, 36, 0.04);
+}
+
+.chart-menu-trigger span {
+  display: block;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.chart-menu-trigger:hover,
+.chart-menu-trigger:focus-visible {
+  background: #fff;
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-menu-popover {
+  display: none;
+  position: absolute;
+  right: 0;
+  top: 34px;
+  width: 156px;
+  padding: 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 8px 18px rgba(32, 33, 36, 0.12);
+}
+
+.chart-menu:hover .chart-menu-popover,
+.chart-menu:focus-within .chart-menu-popover {
+  display: block;
+}
+
+.chart-menu-popover button {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+
+.chart-menu-popover button.active,
+.chart-menu-popover button:hover,
+.chart-menu-popover button:focus-visible {
+  background: var(--soft-2);
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-canvas {
+  width: 100%;
+  height: 390px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.figure-caption {
+  margin-top: 9px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.48;
+}
+
+.figure-caption strong {
+  display: block;
+  color: #343941;
+  font-weight: 620;
+}
+
+.figure-caption span {
+  display: block;
+  margin-top: 2px;
+}
+
+.table-scroll {
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.doc-data-table {
+  width: auto;
+  min-width: 0;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.doc-data-table th,
+.doc-data-table td {
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.doc-data-table th {
+  background: var(--soft);
+  color: #566173;
+  font-weight: 620;
+}
+
+.doc-data-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.doc-data-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.diagram-flow {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto 1fr;
+  gap: 10px;
+  align-items: stretch;
+  min-width: 640px;
+}
+
+.diagram-node {
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.diagram-node strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--ink);
+  font-weight: 620;
+}
+
+.diagram-node span {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.diagram-arrow {
+  display: flex;
+  align-items: center;
+  color: var(--faint);
+  font-size: 22px;
+}
+
+.doc-sources {
+  margin-top: 48px;
+  padding-top: 4px;
+}
+
+.source-links {
+  margin: 16px 0 0;
+  padding-left: 22px;
+  color: #535a66;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.source-links li {
+  margin: 7px 0;
+}
+
+.toc-rail {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 10;
+  width: 284px;
+  padding: 28px 18px 40px;
+  overflow-y: auto;
+  border-right: 1px solid #e3e4ec;
+  background: #ffffff;
+}
+
+.toc-title {
+  padding: 0 10px 14px;
+  color: #4636c4;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: .5px;
+}
+
+.toc-rail a {
+  display: block;
+  margin: 1px 0;
+  padding: 5px 10px;
+  border-left: 3px solid transparent;
+  border-radius: 7px;
+  color: #5a6070;
+  font-size: 13.5px;
+  line-height: 1.45;
+  text-decoration: none;
+  transition: all .15s ease;
+}
+
+.toc-rail a:hover {
+  background: #eeecfc;
+  color: #5845e6;
+  text-decoration: none;
+}
+
+.toc-rail a.active {
+  border-left-color: #5845e6;
+  background: #eeecfc;
+  color: #4636c4;
+  font-weight: 600;
+}
+
+@media (max-width: 1180px) {
+  .toc-rail {
+    display: none;
+  }
+
+  .doc-page {
+    width: 100%;
+    margin-left: 0;
+    padding: 40px 22px 60px;
+  }
+}
+
+@media (max-width: 820px) {
+  .doc-page {
+    width: 100%;
+    padding-top: 44px;
+  }
+
+  .doc-title h1 {
+    font-size: 30px;
+  }
+
+  .doc-subtitle {
+    font-size: 16px;
+  }
+
+  .doc-metrics {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .doc-metric:nth-child(odd) {
+    border-left: 0;
+  }
+
+  .doc-metric:nth-child(n + 3) {
+    border-top: 1px solid var(--line);
+  }
+
+  .chart-canvas {
+    height: 360px;
+  }
+
+  .diagram-lightbox {
+    padding: 18px;
+  }
+
+  .diagram-lightbox-panel {
+    width: calc(100vw - 24px);
+    max-height: calc(100vh - 24px);
+    padding: 22px;
+  }
+
+  .diagram-lightbox-content {
+    min-width: 760px;
+  }
+}
+
+@media (max-width: 560px) {
+  .doc-page {
+    width: 100%;
+  }
+
+  .doc-title h1 {
+    font-size: 27px;
+  }
+
+  .doc-block h2,
+  .doc-chart h2,
+  .doc-table h2,
+  .doc-diagram h2 {
+    font-size: 21px;
+  }
+
+  .doc-metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .doc-metric,
+  .doc-metric + .doc-metric {
+    border-left: 0;
+  }
+
+  .doc-metric + .doc-metric {
+    border-top: 1px solid var(--line);
+  }
+
+  .chart-canvas {
+    height: 320px;
+  }
+}
+
+
+
+    .doc-page { --code-bg: #151922; }
+    .doc-block h3 { margin: 32px 0 10px; color: var(--ink); font-size: 19px; line-height: 1.45; }
+    .doc-block h4 { margin: 23px 0 8px; color: var(--ink); font-size: 16px; }
+    .doc-block li { color: #4b5059; }
+    .lead { font-size: 17px; line-height: 1.85; }
+    .reading-note { margin-top: 22px; color: var(--muted); font-size: 14px; }
+    .math-scroll { width: fit-content; max-width: 100%; margin: 15px 0 20px; overflow-x: auto; border-left: 3px solid #dce5f3; background: #f8fafc; border-radius: 0 10px 10px 0; }
+    .math { width: max-content; min-width: 0; padding: 13px 16px; color: #27364a; font-family: "Cambria Math", "STIX Two Math", Cambria, serif; font-size: 17px; line-height: 1.75; white-space: nowrap; }
+    .mi { font-family: "Cambria Math", "STIX Two Math", Cambria, serif; white-space: nowrap; }
+    .math small { color: var(--muted); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; white-space: normal; }
+    .code-block { position: relative; width: fit-content; max-width: 100%; margin: 18px 0 24px; overflow: hidden; border: 1px solid #242b38; border-radius: 14px; background: var(--code-bg); }
+    .code-block pre { max-width: 100%; margin: 0; padding: 48px 20px 20px; overflow: auto; color: #e5e7eb; font-size: 13px; line-height: 1.65; tab-size: 4; }
+    .code-block code { font-family: "Cascadia Code", "SFMono-Regular", Consolas, "Liberation Mono", monospace; }
+    .code-label { position: absolute; top: 12px; left: 18px; z-index: 1; max-width: calc(100% - 100px); overflow: hidden; color: #9aa4b2; font-size: 12px; letter-spacing: .025em; text-overflow: ellipsis; white-space: nowrap; }
+    .copy-code { position: absolute; top: 8px; right: 9px; z-index: 2; padding: 4px 9px; border: 1px solid #3a4352; border-radius: 7px; background: #202633; color: #cbd5e1; font: inherit; font-size: 12px; cursor: pointer; }
+    .copy-code:hover, .copy-code:focus-visible { background: #2a3343; color: #fff; outline: none; }
+    .algorithm { width: fit-content; max-width: 100%; margin: 18px 0; padding: 16px 18px; border: 1px solid var(--line); border-radius: 14px; background: #fbfcfd; }
+    .algorithm ol { margin: 8px 0 0; padding-left: 22px; }
+    .algorithm li { margin: 7px 0; color: #4b5059; }
+    .doc-data-table code, .doc-block p code, .doc-block li code, .doc-note code, .doc-callout code, .doc-sources code { padding: 2px 5px; border-radius: 5px; background: #f1f4f7; color: #334155; font-family: "Cascadia Code", Consolas, monospace; font-size: .88em; overflow-wrap: anywhere; }
+    .code-block code { padding: 0; background: transparent; color: inherit; }
+    .file-ref { display: inline-block; margin: -8px 0 20px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+    .file-ref a { color: #526d8c; }
+    .checklist { list-style: none; padding-left: 0 !important; }
+    .checklist li { position: relative; padding-left: 25px; }
+    .checklist li::before { content: "✓"; position: absolute; left: 0; color: var(--teal); font-weight: 700; }
+    .doc-sources li { margin: 10px 0; overflow-wrap: anywhere; }
+    .source-scope { color: var(--muted); font-size: 14px; }
+    .equation-number { float: right; color: var(--faint); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+    .no-toc { scroll-margin-top: 28px; }
+    .tree { white-space: pre; }
+    @media (max-width: 560px) {
+      .doc-block h3 { font-size: 17px; }
+      .math { font-size: 15px; padding: 12px 13px; }
+      .code-block pre { font-size: 12px; padding-left: 15px; padding-right: 15px; }
+      .lead { font-size: 16px; }
+    }
+    @media print {
+      .copy-code, .toc-rail { display: none !important; }
+      .code-block { break-inside: avoid; }
+      .math-scroll { overflow: visible; }
+    }
+
+.doc-page{max-width:1520px}.doc-block h3{margin:30px 0 10px;color:var(--ink);font-size:19px;line-height:1.45}.lead{font-size:17px;line-height:1.85}.reading-note{margin-top:20px;color:var(--muted);font-size:14px;overflow-wrap:anywhere}.paper-nav,.paper-meta{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px;font-size:13px}.paper-nav a,.paper-meta a,.paper-meta span{padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:#526071}.paper-meta a{color:var(--accent)}.math-scroll{width:fit-content;max-width:100%;margin:15px 0 20px;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;border-radius:0 10px 10px 0}.math{width:max-content;padding:13px 16px;color:#27364a;font-family:"Cambria Math","STIX Two Math",Cambria,serif;font-size:17px;line-height:1.75;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0 24px;overflow:hidden;border:1px solid #242b38;border-radius:14px;background:#151922}.code-block pre{max-width:100%;max-height:680px;margin:0;padding:48px 20px 20px;overflow:auto;color:#e5e7eb;font-size:13px;line-height:1.65;tab-size:4}.code-block code{font-family:"Cascadia Code",Consolas,monospace}.code-label{position:absolute;top:12px;left:18px;max-width:calc(100% - 100px);overflow:hidden;color:#9aa4b2;font-size:12px;text-overflow:ellipsis;white-space:nowrap}.copy-code{position:absolute;top:8px;right:9px;padding:4px 9px;border:1px solid #3a4352;border-radius:7px;background:#202633;color:#cbd5e1;font:inherit;font-size:12px;cursor:pointer}.doc-warning{margin:22px 0;padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;color:#5b4b2f}.table-frame,.table-scroll{width:100%;max-width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:#fff}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.45}.doc-data-table th,.doc-data-table td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.doc-data-table th{background:var(--soft);color:#566173}.diagram-frame{padding:18px}.figure-svg{display:block;width:100%;height:auto;min-width:620px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}.svg-title{fill:#2f302d;font-size:16px;font-weight:600}.svg-small{fill:#5c6470;font-size:12px}.figure-caption{margin-top:9px;color:var(--muted);font-size:14px}.figure-caption strong,.figure-caption span{display:block}.file-ref{display:inline-block;margin:-8px 0 20px;color:#526d8c;font-size:13px;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0!important}.checklist li{position:relative;padding-left:25px;margin:8px 0}.checklist li::before{content:"✓";position:absolute;left:0;color:#0f766e}.doc-sources li{margin:10px 0;overflow-wrap:anywhere}.toc-rail{padding:28px 16px 36px;scrollbar-width:thin;scrollbar-color:#d5d9e1 transparent}.toc-title{padding:0 12px 16px;margin-bottom:8px;border-bottom:1px solid var(--line);font-size:14px;line-height:1.45}.toc-rail a{display:block;padding:8px 11px 8px 15px;border-left:2px solid transparent;border-radius:0 7px 7px 0;font-size:12.5px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:1180px){.doc-page{width:100%;margin-left:0;padding:40px 22px 60px}.toc-rail{display:none}}
+@media print{.toc-rail,.copy-code{display:none!important}.doc-page{width:100%;margin:0;padding:24px;max-width:none}.code-block,.table-frame,.diagram-frame{break-inside:avoid}}
+</style></head>
+<body data-toc="本文目录"><nav class="toc-rail" aria-label="文档目录"></nav>
+<main class="doc-page"><header class="doc-title" id="top">
+  <h1>Oasis：逐帧交互扩散、时空 DiT 与可运行的 500M 公开实现</h1>
+  <p class="doc-subtitle">从 Diffusion Forcing 的独立帧噪声出发，逐层追踪 ViT-L/20 VAE、16 层时空 DiT、25 维键盘/视角条件、v 参数化 DDIM 与 32 帧滑窗；同时划清实时演示、公开推理代码和未公开训练工程之间的边界。</p>
+  <div class="paper-meta"><span>原始文献：Oasis: A Universe in a Transformer</span><span>Decart × Etched · 2024-10-31</span><span>官方实现：DecartAI/open-oasis-tnr</span><span>固定提交：ab7432975824cdc1aeb3e5f389c09c11b709e692</span></div>
+  <p class="reading-note"><strong>文献与运行边界：</strong>Oasis 的原始依据是作者项目页与技术说明，<strong>不是 arXiv:2411.07520</strong>；后者是无关的车联网安全论文。本文核读原始项目页、官方 README，以及上述提交的 generate.py、dit.py、attention.py、vae.py、utils.py。公开仓库提供 500M DiT 与 ViT VAE 权重入口及动作条件推理，<strong>不包含完整训练脚本、训练数据、优化器配置或实时演示所用的专有推理引擎</strong>。本文未下载权重、未安装模型依赖、未运行 Oasis 训练/推理，也未测量帧率；文末 NumPy 测试只验证独立实现的代数与张量合同。</p>
+<div class="paper-nav"><a href="../index.html">← 论文精读首页</a><a href="../categories/world-models.html">所属分类：视频世界模型与长时生成</a></div></header>
+
+<div class="doc-callout"><strong>一句话理解</strong><p>Oasis 把“玩游戏”改写成一个闭环采样问题：已有画面是上下文，键盘和鼠标是当前条件，新帧先变成纯噪声，再由一个同时做空间注意力和因果时间注意力的 DiT 去噪，解码成像素后放回历史，等待下一次输入。它不是读取游戏内部状态，也没有在公开推理里调用物理引擎；画面中的“规则”是从数据中学到的条件分布，因此看起来像物理并不等于保证满足物理。</p></div>
+
+<section class="doc-block" id="oasis-task-evidence">
+  <h2>1. 任务定义：模型输出视频，不是可查询的游戏状态</h2>
+  <p class="lead">传统游戏引擎保存方块坐标、物品栏、碰撞体等离散状态，用户动作先改变状态，再由渲染器产生图像。Oasis 的公开接口则接收一张或数张 RGB 提示帧与动作序列，输出后续 RGB 帧。设历史为 x<sub>0:i</sub>、动作为 a<sub>0:i</sub>，目标可写成学习条件分布 p(x<sub>i+1</sub>｜x<sub>0:i</sub>,a<sub>0:i+1</sub>)。模型内部没有任何公开的张量被规定为“真正的物品栏计数”，所以视觉相似、动作响应和长期状态一致性必须分别检验。</p>
+  <p>这种表示的优势是统一：建方块、跳跃、光照与动物行为都可落在同一个视频预测目标里，不必为每种规则手写接口。代价是隐状态不可审计，遮挡后的物体、精确计数和回到原地的地图一致性没有显式数据库作保证。若用户松开前进键，正确输出应停止前进；若相机快速转一圈，理想输出应重现原场景，但自回归误差可能让它变成相似却不同的区域。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>比较对象</th><th>状态与控制</th><th>生成方式</th><th>Oasis 的关键差别</th></tr></thead><tbody>
+    <tr><td>双向视频扩散</td><td>整段未来共同去噪，通常等文本条件已知</td><td>同一全局噪声日程或整段采样</td><td>Oasis 逐产生新帧，每帧可接收新的实时动作</td></tr>
+    <tr><td>纯离散自回归视频</td><td>按 token/帧展开离散概率</td><td>一次前向常对应一次分类采样</td><td>每个新帧内部仍需多次扩散前向，换取连续细节生成</td></tr>
+    <tr><td>游戏引擎 / 神经模拟器混合</td><td>显式状态转移，神经模块负责部分感知或渲染</td><td>规则与渲染可分别测试</td><td>Oasis 公开管线直接从历史图像和动作生成下一帧</td></tr>
+  </tbody></table></div>
+  <div class="doc-warning"><strong>“实时”不能从脚本行数推出来。</strong>项目页报告使用 Decart 推理栈达到 20 FPS；公开 generate.py 默认每帧 10 个 DDIM step，且默认设备字符串为 <code>neuron:0</code>。这不是对任意消费级 GPU 的延迟承诺。要复现实时必须报告硬件、编译、精度、上下文长度、分辨率、每帧网络调用数以及是否包含 VAE 和写盘。</div>
+</section>
+
+<section class="doc-block" id="oasis-pipeline">
+  <h2>2. 总体结构：两级空间压缩与逐帧闭环</h2>
+  <p>公开 500M 配置把 360×640 RGB 图像先送入 patch size 20 的 ViT VAE，得到 18×32 个 token、每 token 16 维的连续 latent。DiT 再对 latent 做 2×2 patch embedding，空间网格变成 9×16，隐藏宽度为 1024。于是一帧不再对应 144 个 VAE token，而是对应 144 个 DiT token；二者数目恰好相同，但前者通道为 16，后者经 patch 投影后为 1024，语义和网络位置都不同。</p>
+  <div class="table-scroll diagram-frame"><svg class="figure-svg" viewBox="0 0 1180 570" role="img" aria-labelledby="oasis-fig-title oasis-fig-desc"><title id="oasis-fig-title">Oasis 公开 500M 模型的逐帧生成与反馈结构</title><desc id="oasis-fig-desc">RGB 提示经 ViT VAE 得到每帧 16 通道、18 乘 32 的 latent。历史 latent 使用低噪声级别，新帧初始化为高斯噪声。动作 25 维与时间嵌入相加，16 层 DiT 交替执行空间双向和因果时间注意力。每帧 2 乘 2 patch 后为 9 乘 16 乘 1024，v 参数化输出经 DDIM 更新，新帧回写历史，最多保留 32 帧，最后由 VAE 解码。</desc><defs><style>.n{fill:#fff;stroke:#b9c4d2;stroke-width:1.5}.m{fill:#edf4ff;stroke:#4b83c3;stroke-width:1.5}.a{fill:#fff4e8;stroke:#c77a2d;stroke-width:1.5}.o{fill:#eaf7f2;stroke:#39866d;stroke-width:1.5}.l{stroke:#64748b;stroke-width:2;fill:none}.h{font-size:17px;font-weight:600;fill:#27364a}.s{font-size:13px;fill:#526071}.tiny{font-size:12px;fill:#526071}</style></defs>
+    <rect x="22" y="34" width="246" height="112" rx="12" class="n"/><text x="40" y="63" class="h">提示 RGB / 历史帧</text><text x="40" y="88" class="s">[B,T,3,360,640]</text><text x="40" y="113" class="s">encode((2x−1))·0.07843137</text><text x="40" y="137" class="tiny">公开推理取 posterior.mean</text>
+    <rect x="334" y="34" width="260" height="112" rx="12" class="m"/><text x="352" y="63" class="h">空间 VAE latent</text><text x="352" y="88" class="s">[B,T,16,18,32]</text><text x="352" y="113" class="s">历史 t=14；新帧纯高斯</text><text x="352" y="137" class="tiny">每帧独立噪声级别</text>
+    <rect x="658" y="34" width="246" height="112" rx="12" class="a"/><text x="676" y="63" class="h">动作条件</text><text x="676" y="88" class="s">23 个按钮 + cameraX/Y</text><text x="676" y="113" class="s">[B,T,25] → Linear → 1024</text><text x="676" y="137" class="tiny">与逐帧 timestep embedding 相加</text>
+    <rect x="334" y="224" width="570" height="143" rx="12" class="m"/><text x="354" y="254" class="h">16 层 SpatioTemporalDiTBlock · D=1024，16 heads</text><text x="354" y="282" class="s">2×2 latent patch：[B,T,9,16,1024]，每帧 144 token</text><text x="354" y="308" class="s">空间注意力：帧内双向；时间注意力：同一空间位置因果看历史</text><text x="354" y="334" class="s">每部分都有 adaLN 调制与 MLP；输出 v：[B,T,16,18,32]</text><text x="354" y="357" class="tiny">推理只取最后帧的更新，历史值不被覆盖</text>
+    <rect x="658" y="433" width="246" height="100" rx="12" class="o"/><text x="676" y="462" class="h">VAE decoder</text><text x="676" y="487" class="s">[B,T,18,32,16] → RGB</text><text x="676" y="512" class="s">clamp 到 [0,1]，输出视频</text>
+    <path d="M268 90H334M594 90H658M464 146V224M781 146V188H616V224" class="l"/><path d="M334 90l-9-5m0 5l-9 5M464 224l-5-9m5 9l5-9M616 224l5-9m-5 9l-5-9" class="l"/>
+    <rect x="22" y="224" width="246" height="143" rx="12" class="o"/><text x="40" y="253" class="h">逐帧 DDIM 采样</text><text x="40" y="280" class="s">默认 10 steps；η=0</text><text x="40" y="306" class="s">v → x̂₀ 与 ε̂ → 下一噪声级</text><text x="40" y="333" class="s">窗口：最近 max 32 帧</text><text x="40" y="357" class="tiny">网络重复调用，不是一次生成整段</text>
+    <path d="M334 296H268M904 296H956V90H904M904 296H960V483H904" class="l"/><path d="M268 296l9-5m-9 5l9 5M904 90l9-5m-9 5l9 5M904 483l9-5m-9 5l9 5" class="l"/>
+    <text x="36" y="410" class="h">闭环顺序</text><text x="36" y="440" class="s">观察 → 动作 → 采样下一帧 → 回写历史 → 下一动作</text><text x="36" y="468" class="s">提示帧编码一次；推理结束后才批量解码公开脚本中的全段 latent</text><text x="36" y="496" class="tiny">专有实时服务的流式解码/编译优化不等于这份参考脚本。</text>
+  </svg></div>
+  <p class="figure-caption"><strong>图 1：原创 Oasis 数据流图。</strong><span>形状来自固定提交的默认构造器；历史低噪声标记与新帧高噪声标记并存，是 Diffusion Forcing 接口的核心，而不是把整个窗口设为同一个 t。</span></p>
+</section>
+
+<section class="doc-block" id="oasis-vae">
+  <h2>3. ViT-L/20 空间 VAE：为什么 latent 仍是 token 网格</h2>
+  <p>与常见卷积 VAE 把图像直接压成 C×h×w 不同，这里的 <code>AutoencoderKL</code> 先把每个 20×20 RGB patch 展平为 1200 维，再投影到编码宽度 1024。360/20=18，640/20=32，所以每帧序列长度 576。编码器有 6 层、16 头；解码器有 12 层、16 头；两部分都用空间二维 RoPE 和 LayerNorm。网络没有跨帧轴，故称空间 autoencoder：视频通过折叠 B 与 T 后逐帧编码。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · vae.py:337-354 · ViT-L/20 构造器</span><pre><code>return AutoencoderKL(
+    latent_dim=latent_dim, patch_size=20,
+    enc_dim=1024, enc_depth=6, enc_heads=16,
+    dec_dim=1024, dec_depth=12, dec_heads=16,
+    input_height=360, input_width=640, **kwargs)</code></pre></div>
+  <p>编码末端的线性层把 1024 维投影到 2×16=32 维，再切成 mean 与 logvar。logvar 被截到 [−30,20]，标准差为 exp(logvar/2)。训练式 VAE 通常从 q(z|x)=N(μ,σ²I) 重参数采样 z=μ+σ⊙ε；公开推理却直接使用 <code>vae.encode(...).mean</code>，不采 posterior noise，再乘 scaling factor 0.07843137255。因此复现随机生成时，不应在提示编码处额外加一层高斯噪声。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · generate.py:76-85 · 提示帧的真实编码路径</span><pre><code>x = rearrange(x, "b t c h w -&gt; (b t) c h w")
+with torch.no_grad():
+    x = vae.encode(x * 2 - 1).mean * scaling_factor
+x = rearrange(x, "(b t) (h w) c -&gt; b t c h w",
+              t=n_prompt_frames, h=H // vae.patch_size,
+              w=W // vae.patch_size)</code></pre></div>
+  <p>解码时先把 [B×T,576,16] 经线性层映回 1024，跑 12 层 Transformer，最后输出每个 20×20 patch 的 1200 个数并 unpatchify。若输入为 [1,3,360,640]，主要形状链是 <strong>[1,3,360,640] → [1,576,1024] → moments [1,576,32] → z [1,576,16] → decoder [1,576,1024] → pixels [1,3,360,640]</strong>。空间面积压缩 400 倍，但每位置由 RGB patch 变成 16 维 latent，不等于无损压缩。</p>
+  <p>这个选择让 VAE 与 DiT 都使用 Transformer 算子，符合作者面向专用 Transformer 硬件的设计理由。相对卷积 VAE，它统一了算子并在 patch token 上建模长程空间关系；相对逐像素扩散，它把 DiT 的计算压到小网格。风险也很直观：20×20 大 patch 中细小文字、远处方块边缘与物品图标要先经 VAE 重建，DiT 再强也无法恢复编码时丢失的信息。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · vae.py:16-35 · 对角高斯与确定性 mode</span><pre><code>self.mean, self.logvar = torch.chunk(parameters, 2, dim=dim)
+self.logvar = torch.clamp(self.logvar, -30.0, 20.0)
+self.std = torch.exp(0.5 * self.logvar)
+# sample(): self.mean + self.std * torch.randn(self.mean.shape)
+# mode():   return self.mean</code></pre></div>
+</section>
+
+<section class="doc-block" id="oasis-diffusion-forcing">
+  <h2>4. Diffusion Forcing：历史帧和当前帧为什么有不同 t</h2>
+  <p>对干净 latent z<sub>0</sub> 和标准高斯 ε，离散扩散使用累积保留率 ᾱ<sub>t</sub>=∏<sub>s≤t</sub>(1−β<sub>s</sub>)，定义 z<sub>t</sub>=√ᾱ<sub>t</sub>z<sub>0</sub>+√(1−ᾱ<sub>t</sub>)ε。t 越接近最大扩散步，ᾱ 越小，信号越弱。普通整段视频扩散为所有帧取同一个 t；Diffusion Forcing 允许每帧取 k<sub>i</sub>，所以同一个网络既能处理“几乎干净的历史”，也能处理“刚采样的未来”。</p>
+  <div class="math-scroll"><div class="math">z<sub>i,k</sub> = √ᾱ<sub>k</sub> z<sub>i,0</sub> + √(1−ᾱ<sub>k</sub>) ε<sub>i,k</sub>，　k<sub>i</sub> 可随 i 独立变化<span class="equation-number">(1)</span></div></div>
+  <p>这提供了比两种极端更一般的接口。若历史 k=0、新帧 k=T，它接近标准逐帧预测；若所有 k 相同，它退化为整段联合扩散；若未来也被部分加噪，就可做补全或引导。训练在多种噪声级别上学习条件去噪，使推理可以给上下文较小非零噪声，而不必把上下文永久限定为绝对干净。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · generate.py:100-113 · 同一窗口的两类时间戳</span><pre><code>t_ctx = torch.full((B, i), stabilization_level - 1,
+                   dtype=torch.long, device=device)
+t = torch.full((B, 1), noise_range[noise_idx], ...)
+t_next = torch.full((B, 1), noise_range[noise_idx - 1], ...)
+t_next = torch.where(t_next &lt; 0, t, t_next)
+t = torch.cat([t_ctx, t], dim=1)       # 历史 14，新帧递减的高 t
+# 随后统一按 start_frame 做滑窗切片</code></pre></div>
+  <p>注意公开脚本的 <code>t_ctx</code> 按“已经收集的帧数 i”构造，而非当前窗口长度；滑窗在后面裁掉最旧项，二者才对齐。历史实际数值只是时间戳 14，并没有在每次调用前重新向已保存历史注入 ε。历史在 x 中仍是上一帧 DDIM 的最终估计，只是条件嵌入告诉模型“请按低噪声上下文理解它”。</p>
+  <div class="doc-note"><p><strong>证据边界：</strong>Diffusion Forcing 的训练原则来自其原论文及 Oasis 项目页明确引用；公开 Oasis 仓库没有训练入口。因此不能从这段采样代码反推出作者完整的噪声采样分布、batch 组成或损失权重。本文后面的训练算法是依据公开方法写出的概念复现，不是官方训练脚本。</p></div>
+</section>
+
+<section class="doc-block" id="oasis-v-param">
+  <h2>5. v 参数化与 DDIM：从一行网络输出恢复两种量</h2>
+  <p>公开 DiT 的输出通道仍为 16，与 latent 输入相同；generate.py 把输出命名为 v。定义 v=√ᾱε−√(1−ᾱ)z<sub>0</sub>。这个选择把噪声和干净信号组合成一个回归量，网络不必随 t 切换输出头。由 z<sub>t</sub>=√ᾱz<sub>0</sub>+√(1−ᾱ)ε，直接消元可得：</p>
+  <div class="math-scroll"><div class="math">√ᾱ z<sub>t</sub> − √(1−ᾱ) v = [ᾱ+(1−ᾱ)]z<sub>0</sub> = z<sub>0</sub><span class="equation-number">(2)</span></div></div>
+  <div class="math-scroll"><div class="math">ε̂ = (z<sub>t</sub>/√ᾱ − ẑ<sub>0</sub>) / √(1/ᾱ−1)<span class="equation-number">(3)</span></div></div>
+  <p>式（2）正是官方 <code>x_start</code> 公式。将 ẑ<sub>0</sub> 代回加噪关系即可求 ε̂。若 ᾱ=0.64，干净 latent 某维 z<sub>0</sub>=2、ε=1，则 z<sub>t</sub>=0.8×2+0.6×1=2.2，v=0.8×1−0.6×2=−0.4。网络若预测准确，ẑ<sub>0</sub>=0.8×2.2−0.6×(−0.4)=2。这个例子同时说明：v 既不是 z<sub>0</sub>，也不是 ε，不能把它直接当图像 latent 解码。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · generate.py:115-129 · v 到无随机项 DDIM 更新</span><pre><code>v = model(x_curr, t, actions[:, start_frame:i+1])
+x_start = (alphas_cumprod[t].sqrt() * x_curr
+           - (1-alphas_cumprod[t]).sqrt() * v)
+x_noise = ((1/alphas_cumprod[t]).sqrt()*x_curr - x_start) \
+          / (1/alphas_cumprod[t]-1).sqrt()
+alpha_next = alphas_cumprod[t_next]
+alpha_next[:, :-1] = 1.0
+x_pred = alpha_next.sqrt()*x_start + x_noise*(1-alpha_next).sqrt()
+x[:, -1:] = x_pred[:, -1:]          # 只回写最新帧</code></pre></div>
+  <p>下一状态 z<sub>t′</sub>=√ᾱ<sub>t′</sub>ẑ<sub>0</sub>+√(1−ᾱ<sub>t′</sub>)ε̂ 没有额外随机项，对应 DDIM 的 η=0 形式。最后一步强制新帧 ᾱ<sub>next</sub>=1，使输出变成 ẑ<sub>0</sub>。网络虽然对整个窗口输出 v，代码只把最后一列写回 x；历史分支的输出只参与本次计算，不用于替换历史。这是阅读采样器时最重要的赋值边界。</p>
+  <h3>5.1 Sigmoid β 日程的实际端点</h3>
+  <p>utils.py 按 Nichol 与 Dhariwal 的 sigmoid schedule 构造 β。它先让 ᾱ 与 −sigmoid(线性插值) 成比例，再归一化首项为 1，最后由 β<sub>t</sub>=1−ᾱ<sub>t</sub>/ᾱ<sub>t−1</sub> 反推出相邻比率。与线性 β 相比，它把更多分辨率分配给对图像质量重要的信噪比区域；但公开仓库未提供训练日程消融，不能把“更好”写成 Oasis 自己的定量结论。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · utils.py:15-28 · 1000 级 sigmoid β 日程</span><pre><code>t = torch.linspace(0, timesteps, steps, dtype=torch.float64) / timesteps
+v_start, v_end = torch.tensor(start/tau).sigmoid(), torch.tensor(end/tau).sigmoid()
+alphas_cumprod = (-((t*(end-start)+start)/tau).sigmoid()+v_end)/(v_end-v_start)
+alphas_cumprod = alphas_cumprod / alphas_cumprod[0]
+betas = 1 - alphas_cumprod[1:] / alphas_cumprod[:-1]
+return torch.clip(betas, 0, 0.999)</code></pre></div>
+</section>
+
+<section class="doc-block" id="oasis-action-conditioning">
+  <h2>6. 25 维动作：按键不是 one-hot 多选一</h2>
+  <p>utils.py 按 VPT 格式列出 25 个动作槽：inventory、ESC、9 个 hotbar、forward/back/left/right、cameraX/cameraY、jump、sneak、sprint、swapHands、attack、use、pickItem、drop。虽然函数名叫 <code>one_hot_actions</code>，普通按钮可以在同一时刻同时置 1，例如 forward 与 jump；它不是总和必须为 1 的 categorical one-hot。cameraX/Y 则是连续数值，不是离散按钮。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · utils.py:60-81 · 动作张量化与相机归一化</span><pre><code>actions_one_hot = torch.zeros(len(actions), len(ACTION_KEYS))
+if action_key.startswith("camera"):
+    value = current_actions["camera"][0 if action_key == "cameraX" else 1]
+    max_val, bin_size = 20, 0.5
+    num_buckets = int(max_val / bin_size)   # 40
+    value = (value - num_buckets) / num_buckets
+    assert -1-1e-3 &lt;= value &lt;= 1+1e-3
+else:
+    value = current_actions[action_key]
+    assert 0 &lt;= value &lt;= 1</code></pre></div>
+  <p>原始 camera 标量经 (value−40)/40 映到 [−1,1]。例如原始 cameraX=20 得 −0.5，cameraY=0 得 −1，cameraY=40 得 +1。归一化不是把值变成 40 类分类分布，最终仍只占一维。加载动作时，代码还在序列前补一个全零帧，使动作与提示帧对齐；调用者必须核对动作偏移是否对应视频 offset，而不是默认二者天然同步。</p>
+  <p>DiT 用一层 Linear(25,1024) 得到动作嵌入，并直接加到每帧 timestep embedding c 上。这个 c 随后同时控制空间与时间模块的 adaLN 参数。换言之，动作不是在最后加一个运动向量，也不是只影响某个 attention logit，而是在每层通过缩放、平移与门控改变全部 token 的变换。</p>
+  <div class="math-scroll"><div class="math">c<sub>b,i</sub> = MLP<sub>t</sub>(sinusoid(k<sub>b,i</sub>)) + W<sub>a</sub>a<sub>b,i</sub> + b<sub>a</sub>，　c∈R<sup>B×T×1024</sup><span class="equation-number">(4)</span></div></div>
+  <div class="code-block"><span class="code-label">官方源码节选 · dit.py:318-340 · 条件相加后进入所有 block</span><pre><code>t = rearrange(t, "b t -&gt; (b t)")
+c = self.t_embedder(t)
+c = rearrange(c, "(b t) d -&gt; b t d", t=T)
+if torch.is_tensor(external_cond):
+    c += self.external_cond(external_cond)
+for block in self.blocks:
+    x = block(x, c)
+x = self.final_layer(x, c)</code></pre></div>
+  <p>相较把动作拼成额外 token，逐帧向量加法成本低、时间对齐明确，适合键盘控制；相较把动作直接复制到每个 latent 通道，它经学习投影进入调制路径，容量更高。但“每帧一个 25 维向量”无法自然表达任意时长的高层指令、多个智能体动作或文本目标，也无法证明模型在视觉上响应了某个具体键，后者需要专门探针。</p>
+</section>
+
+<section class="doc-block" id="oasis-dit">
+  <h2>7. 时空 DiT：把 N² 全局注意力拆成两个可解释方向</h2>
+  <p>输入 [B,T,16,18,32] 先折叠成 [B×T,16,18,32]，经过 kernel=stride=2 的卷积得到 [B×T,1024,9,16]，再恢复为 [B,T,9,16,1024]。构造器名称虽为 <code>DiT-S/2</code>，真实配置是 depth=16、hidden=1024、heads=16，因此每头 64 维；不要仅按名字把它误认为论文 DiT-S 的标准 384 维小模型。</p>
+  <h3>7.1 空间注意力：每帧内部双向</h3>
+  <p>空间分支把 Q,K,V 重排成 [(B×T),h,144,64]，每帧 144 个 token 自由互相注意，使用二维 RoPE。这里没有因果 mask，因为同一时刻内的像素不是按从左到右依次生成；遮挡未来由时间分支负责。对 T=32，空间注意力共有 B×32 个独立问题，每个长度 144，而不是一个长度 4608 的全局问题。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · attention.py:77-98 · 空间轴向注意力</span><pre><code>q = rearrange(q, "B T H W (h d) -&gt; (B T) h H W d", h=self.heads)
+# K,V 同样重排；get_axial_freqs(H,W) 提供二维旋转位置编码
+freqs = self.rotary_emb.get_axial_freqs(H, W)
+q, k = apply_rotary_emb(freqs, q), apply_rotary_emb(freqs, k)
+q = rearrange(q, "(B T) h H W d -&gt; (B T) h (H W) d", B=B, T=T, h=self.heads)
+x = F.scaled_dot_product_attention(q, k, v, is_causal=False)</code></pre></div>
+  <h3>7.2 时间注意力：同一空间位置只能看过去</h3>
+  <p>时间分支把同一网格位置沿 T 抽出来，形状为 [(B×9×16),h,T,64]，并设置 <code>is_causal=True</code>。对目标帧 i，其注意力只允许 j≤i。这样即使整批窗口一起前向，第 i 帧也不能从未来帧的 value 获取信息。空间与时间分支都有独立 LayerNorm、attention、MLP 与六路 adaLN 调制；每层顺序为空间 attention → 空间 MLP → 时间 attention → 时间 MLP，均以残差连接。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · dit.py:204-218 · 单个 block 的四条残差子路径</span><pre><code>s_shift_msa, s_scale_msa, s_gate_msa, s_shift_mlp, s_scale_mlp, s_gate_mlp = \
+    self.s_adaLN_modulation(c).chunk(6, dim=-1)
+x = x + gate(self.s_attn(modulate(self.s_norm1(x), s_shift_msa, s_scale_msa)), s_gate_msa)
+x = x + gate(self.s_mlp(modulate(self.s_norm2(x), s_shift_mlp, s_scale_mlp)), s_gate_mlp)
+# 时间分支同样产生 6 个 1024 维调制向量
+x = x + gate(self.t_attn(modulate(self.t_norm1(x), t_shift_msa, t_scale_msa)), t_gate_msa)
+x = x + gate(self.t_mlp(modulate(self.t_norm2(x), t_shift_mlp, t_scale_mlp)), t_gate_mlp)</code></pre></div>
+  <p>对某 token，<code>modulate</code> 计算 LayerNorm(x)⊙(1+scale)+shift，attention/MLP 输出再乘 gate 后加回。时间戳与动作先变成 c，c 在每个空间/时间分支分别展开成六组 1024 维参数。初始化时这些调制层及最后线性层被置零，使训练起点更接近恒等映射；这不意味着训练后条件不起作用。</p>
+  <div class="math-scroll"><div class="math">Attn(Q,K,V)=softmax(QK<sup>T</sup>/√64+M)V，　空间 M=0，时间 M<sub>ij</sub>=−∞ (j&gt;i)<span class="equation-number">(5)</span></div></div>
+  <p>若不做分解，把 T 帧的 144T 个 token 全连接，注意力分数约随 (144T)² 增长。分解后每层的注意力代价量级为 BT·144² + B·144·T²；当 T=32，第一项对应 32 个长度 144 的空间问题，第二项对应每帧 144 个长度 32 的时间序列。分解降低了全时空注意力的组合成本，也把“空间对应”和“时间记忆”放到不同算子里；代价是跨空间的长时间对应必须经过层间传播，不能在一个注意力矩阵里直接完成。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>阶段</th><th>输入</th><th>输出 / 数值例</th><th>信息边界</th></tr></thead><tbody>
+    <tr><td>VAE encode</td><td>[BT,3,360,640]</td><td>[BT,576,16] → [B,T,16,18,32]</td><td>无跨帧注意力；推理取 μ</td></tr>
+    <tr><td>DiT patch embed</td><td>[BT,16,18,32]</td><td>[B,T,9,16,1024]</td><td>每 2×2 latent patch 成一个 token</td></tr>
+    <tr><td>空间 attention</td><td>[B,T,9,16,1024]</td><td>Q/K/V [(BT),16,144,64]</td><td>每帧内部双向</td></tr>
+    <tr><td>时间 attention</td><td>同上</td><td>Q/K/V [(B·144),16,T,64]</td><td>每个空间位置沿时间因果</td></tr>
+    <tr><td>输出 unpatchify</td><td>[B,T,9,16,64]</td><td>v=[B,T,16,18,32]</td><td>只将最后帧的采样结果回写</td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="doc-block" id="oasis-training">
+  <h2>8. 训练该怎么理解：可推导目标与未公开细节的清单</h2>
+  <p>项目页明确说模型使用 Diffusion Forcing 训练，即对序列 token 使用独立噪声级别。结合公开采样的 v 参数化，可以把一条合理的概念训练样本写为：先编码真实视频得到 z<sub>0:T</sub>，为每帧采 k<sub>i</sub> 与 ε<sub>i</sub>，构造 z<sub>i,kᵢ</sub>，取对应真实动作 a<sub>i</sub>，再回归 v<sub>i</sub>=√ᾱ<sub>kᵢ</sub>ε<sub>i</sub>−√(1−ᾱ<sub>kᵢ</sub>)z<sub>i,0</sub>。目标是加权平方误差：</p>
+  <div class="math-scroll"><div class="math">L = E Σ<sub>i</sub> w(k<sub>i</sub>) ‖v<sub>i</sub> − v<sub>θ</sub>(z<sub>k</sub>,k,a)<sub>i</sub>‖²<span class="equation-number">(6)</span></div></div>
+  <p>这个公式解释了采样器为什么能消费 v，但<strong>不是从公开 Oasis 训练 loss 逐字复制</strong>。训练时真实历史提供稳定条件，模型学习在给定过去与动作时恢复当前帧；独立 k 又让它看到带噪历史，支持项目页所说的动态加噪推理。时间分支的因果 mask 阻止未来标签泄漏，空间分支仍能在帧内联合去噪。</p>
+  <div class="code-block"><span class="code-label">教学伪代码 · 非官方源码 · 依据公开 Diffusion Forcing 与 v 采样器整理</span><pre><code># 这是概念复现，不是公开 Oasis 训练脚本；w(k)、batch/optimizer 等未公开。
+with torch.no_grad():
+    z0 = encode_each_real_frame(video) * 0.07843137255
+k = sample_independent_noise_level_per_frame(z0.shape[:2])
+eps = torch.randn_like(z0)
+abar = cumulative_alpha(k)
+zt = sqrt(abar)*z0 + sqrt(1-abar)*eps
+v_target = sqrt(abar)*eps - sqrt(1-abar)*z0
+v_pred = dit(zt, k, external_cond=aligned_actions)
+loss = (weight(k) * (v_pred-v_target).square()).mean()
+# causal temporal mask must be enabled; no future action/video misalignment.</code></pre></div>
+  <p>如果做实际复现，至少要把下列未知项当作实验变量而不是偷偷补成“官方值”：视频长度与采样频率、逐帧 k 的分布、动作 dropout、v loss 权重、VAE 是否冻结及其训练损失、优化器和学习率、数据过滤、训练分辨率课程、长上下文微调、混合精度与并行策略。项目页提到长时稳定和动态加噪，但没有在这份仓库中给出可核验的完整训练实现。</p>
+  <p>训练与推理的分布差仍然存在：训练历史来自真实编码或其加噪版本，推理历史来自模型自己。给历史一个低噪声标记可以缓解“训练只见过完美上下文”的问题，却不等于真正执行 self-rollout 训练。不能把 Oasis 与 Self Forcing 的自我生成历史蒸馏混为一谈，也不能把 Diffusion Forcing 的独立噪声等同于在线强化学习。</p>
+</section>
+
+<section class="doc-block" id="oasis-inference">
+  <h2>9. 公开推理全过程：从一张图到第 33 帧</h2>
+  <div class="algorithm"><ol>
+    <li><strong>加载：</strong>构造 DiT-S/2 实际配置与 ViT-L/20 VAE，加载 safetensors，转 bfloat16 并设 eval。默认 <code>device_type="neuron"</code>；换硬件需要相应修改并验证 autocast。</li>
+    <li><strong>对齐：</strong>提示图或视频缩放到 360×640、归一到 [0,1]；动作前补全零帧，并截到 total_frames。提示帧按 posterior mean 编码并缩放。</li>
+    <li><strong>初始化新帧：</strong>当已有 i 帧时，采 [B,1,16,18,32] 高斯，截断到 [−20,20]，拼到历史尾部。此时 x 含 i+1 帧。</li>
+    <li><strong>取窗口：</strong><code>start=max(0,i+1−32)</code>，把 x、t、t_next 和动作按同一时间起点切片；最大窗口为 32 帧。</li>
+    <li><strong>反向扩散：</strong>默认 10 步，noise_range 从接近 999 到 −1。历史 k=14，新帧 k 随 noise_idx 递减；每步网络输出整窗 v，但最终只更新最后帧。</li>
+    <li><strong>结束与反馈：</strong>最后一步 ᾱ<sub>next</sub>=1，新帧变为 ẑ<sub>0</sub>。外层 i 加一，再为该新未来帧采噪声，已有生成帧留在历史中。</li>
+    <li><strong>解码：</strong>整段 latent 除以 scaling factor，折叠 B,T 后交给 VAE decoder，映回 [0,1]、转 uint8 并写视频，默认 fps=20。</li>
+  </ol></div>
+  <div class="code-block"><span class="code-label">官方源码节选 · generate.py:93-100 · 每次只追加一个噪声帧</span><pre><code>for i in range(n_prompt_frames, total_frames):
+    chunk = torch.randn((B, 1, *x.shape[-3:]), device=device)
+    chunk = torch.clamp(chunk, -noise_abs_max, +noise_abs_max)
+    x = torch.cat([x, chunk], dim=1)
+    start_frame = max(0, i + 1 - model.max_frames)
+    for noise_idx in reversed(range(1, ddim_noise_steps + 1)):
+        # ...</code></pre></div>
+  <p>以 total_frames=33、n_prompt_frames=1 为例，要产生 32 个新帧，默认每帧 10 次 DiT，共 320 次模型前向，不是“33 帧只用 10 步”。生成第 33 帧时 i=32、窗口含 33 项，因此 start=1，最早提示帧被裁掉，保留原索引 1…32。输出总长度仍由完整 x 决定，滑窗只裁网络输入，不删除已保存的最终输出。</p>
+  <p>另一个容易漏掉的工程事实是公开脚本的随机 chunk 在 device 上以默认浮点类型创建，随后与 bfloat16 历史拼接；网络输入精度与 autocast 行为需在目标环境核对。代码还有大量调试 print，VAE/DiT 每层都会打印状态，真正测速时应区分这些 I/O 与计算耗时，却不能为了测速悄悄改变采样公式。</p>
+</section>
+
+<section class="doc-block" id="oasis-dynamic-noise">
+  <h2>10. 动态加噪与长上下文：项目页概念如何落到公开代码</h2>
+  <p>项目页把 dynamic noising 描述为：前几个 diffusion forward 注入噪声以缓解误差积累，后续步骤逐渐去掉噪声，让模型保留历史高频细节。公开代码可见的机制是：新帧从高噪声开始，随后按 noise_range 递减；已有历史在条件时间戳上固定为 14，而最终只更新新帧。这与“每帧同一 t 的整段 DDIM”不同，也给网络提供了处理不完美历史的训练接口。</p>
+  <p>但必须把宣传性描述与可核验实现一一对应：公开代码没有在每个 DDIM step 重新采样历史 ε，也没有根据画面内容动态调整 stabilization_level；<code>stabilization_level=15</code> 是固定默认值。所谓 dynamic 至少包括随去噪步变化的当前帧噪声与不同帧的不同噪声状态，不宜进一步演绎为仓库中存在一个未展示的控制器。</p>
+  <div class="code-block"><span class="code-label">官方配置节选 · generate.py:50-57,101-107 · 可核验的默认调度参数</span><pre><code>max_noise_level = 1000
+ddim_noise_steps = args.ddim_steps       # 默认 10
+noise_range = torch.linspace(-1, max_noise_level-1, ddim_noise_steps+1)
+noise_abs_max = 20
+stabilization_level = 15
+# t_ctx=14；新帧 t 来自 noise_range，最后一步新帧 alpha_next=1</code></pre></div>
+  <p>32 帧窗口限制了显存和注意力的上下文规模，却也设置了记忆上限。默认 20 FPS 下 32 帧只有 1.6 秒；离开某个区域更久后，原始画面已经不在窗口内，除非模型把地图写进可泛化的参数记忆，否则没有显式机制保证重访一致。这与带 3D cache 或检索记忆的世界模型不同：后者可把旧观察存储为外部状态，Oasis 公开脚本只保留 latent 窗口。</p>
+  <p>定位长时漂移时，应分别测试三个变量：把窗口从历史真实帧开始、比较不同 stabilization_level、比较不同窗口长度（需要相应模型支持）。若第一步就错，优先检查 VAE scale、动作对齐和权重；若最初正确而逐渐模糊，检查自生成历史反馈和噪声标记；若回到旧位置时结构改变，则更接近记忆缺失，而不是单纯 DDIM 步数不足。</p>
+</section>
+
+<section class="doc-block" id="oasis-numerical-tests">
+  <h2>11. 数值与单元测试：不运行大模型也能排除的实现错误</h2>
+  <p>为避免把“看起来能跑”当作正确，本文在独立脚本中用 NumPy 验证了五组合同。测试没有导入不可信仓库代码，也没有下载模型；所有结论只针对所写的教学代数。patch 测试专门检查维度排列是否可逆，因为仅检查最终 shape 无法发现 2×2 patch 内部顺序错位。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码 · 本文实际执行的 patch 可逆性测试</span><pre><code>latent = np.arange(2*16*18*32).reshape(2,16,18,32)
+tokens = latent.reshape(2,16,9,2,16,2).transpose(0,2,4,3,5,1)
+assert tokens.shape == (2,9,16,2,2,16)
+restored = tokens.transpose(0,5,1,3,2,4).reshape(2,16,18,32)
+assert np.array_equal(restored, latent)
+# 144 个空间 token；每 token 最终线性输出 2*2*16=64 个数</code></pre></div>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码 · v 参数化往返与确定性 DDIM 检查</span><pre><code>for a in (0.93, 0.55, 0.08):
+    x = np.sqrt(a)*x0 + np.sqrt(1-a)*eps
+    v = np.sqrt(a)*eps - np.sqrt(1-a)*x0
+    x0_hat = np.sqrt(a)*x - np.sqrt(1-a)*v
+    eps_hat = (x/np.sqrt(a)-x0_hat)/np.sqrt(1/a-1)
+    np.testing.assert_allclose(x0_hat, x0, atol=1e-12)
+    np.testing.assert_allclose(eps_hat, eps, atol=1e-12)</code></pre></div>
+  <p>实际输出为：每帧 144 token；v 转换与 DDIM 更新通过；sigmoid 日程 ᾱ[0]=0.999699721、ᾱ[14]=0.995320587、ᾱ[999]≈3.002792×10⁻⁷；动作张量为 [T,25]，forward 在索引 11，cameraX/Y 在 15/16，attack 在 21；因果 mask 第 t 行恰好可见 0…t；第 33 和第 64 帧的网络窗口都保持 32。这些数值验证索引和公式，不是模型画质或速度指标。</p>
+  <p>还应补充模型级测试：固定随机种子，单帧输入时未来扰动不得改变过去输出；把未来动作改为极端值，过去帧输出也必须不变；VAE 编码 batch 拆成逐帧调用应一致；VAE decode 前必须除 scaling factor；最后一个 DDIM step 应满足 ᾱ=1；动作文件长度不足时应明确报错而非静默循环；窗口裁切后 t、actions、x 的第一帧索引必须相同。若用 KV cache 优化，还要与无缓存参考实现逐位或容误差比较，因为公开参考脚本本身没有 KV cache。</p>
+</section>
+
+<section class="doc-block" id="oasis-source-chain">
+  <h2>12. 官方调用链与可复现范围</h2>
+  <p>固定提交的入口是 <code>generate.py:main(args)</code>。它调用 <code>DiT_models["DiT-S/2"]()</code> 构造 dit.py 中的 16 层网络，调用 <code>VAE_models["vit-l-20-shallow-encoder"]()</code> 构造空间 VAE；<code>load_prompt/load_actions</code> 位于 utils.py；扩散 β 来自同文件的 <code>sigmoid_beta_schedule</code>。每个 DiT block 再调用 attention.py 的 <code>SpatialAxialAttention</code> 与 <code>TemporalAxialAttention</code>，最终由 generate.py 完成 v→x̂₀/ε̂ 和 DDIM 更新。</p>
+  <div class="code-block"><span class="code-label">调用链地图 · 固定提交的路径，不是额外训练代码</span><pre><code>python generate.py
+└─ main(args)                                      generate.py
+   ├─ load_prompt / load_actions                   utils.py
+   ├─ DiT_S_2 → DiT.forward                        dit.py
+   │  └─ SpatioTemporalDiTBlock.forward ×16
+   │     ├─ SpatialAxialAttention.forward          attention.py
+   │     └─ TemporalAxialAttention.forward         attention.py
+   ├─ ViT_L_20_Shallow_Encoder                     vae.py
+   │  ├─ encode → PatchEmbed → 6 blocks → moments
+   │  └─ decode → 12 blocks → predictor → unpatchify
+   └─ v prediction → x_start / x_noise → DDIM → video.mp4</code></pre></div>
+  <p>官方 README 提供两个 Hugging Face 权重文件名 oasis500m.safetensors 与 vit-l-20.safetensors，并允许自定义图片提示。默认示例还依赖 sample_data 中的动作文件。复现文章若只写“clone 后 python generate.py”会漏掉权重、设备、动作格式和依赖版本；若声称复现训练，则超出了公开仓库能支持的范围。</p>
+  <p>本文静态审阅还发现公开代码保留 <code># assert torch.neuronx.is_available()</code> 注释和 <code>device_type="neuron"</code>，说明它面向特定加速环境整理；普通 GPU 用户不能假定只改一个字符串就得到项目页的性能。必须固定硬件、依赖与 dtype，并在正确性测试通过后再做编译和缓存优化。</p>
+</section>
+
+<section class="doc-block" id="oasis-failures">
+  <h2>13. 失败模式：症状、原因与定位不能混成一句“不一致”</h2>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>症状</th><th>可能原因</th><th>优先定位实验</th></tr></thead><tbody>
+    <tr><td>首帧就色偏、纹理崩坏</td><td>VAE 权重/scale 错、输入未从 [0,1] 映到 [−1,1]、latent 维度重排错</td><td>跳过 DiT，仅做真实图 encode→decode；检查 μ、scaling factor 与 patch 往返</td></tr>
+    <tr><td>按键与动作相反或晚一帧</td><td>camera 归一化、动作前补零、video_offset 与 action_offset 没对齐</td><td>用单键短序列逐帧标注，核对 [T,25] 的索引和切片</td></tr>
+    <tr><td>未来信息泄漏</td><td>时间 attention 忘了 causal，或 cache 写入未来 KV</td><td>只扰动未来帧/动作，断言过去输出不变</td></tr>
+    <tr><td>开头正常，越长越模糊或 glitch</td><td>自生成历史误差积累、上下文噪声合同不匹配、VAE 小误差反馈</td><td>真实历史 teacher-forced 与 self-rollout 对照；跟踪每帧 VAE 重建误差和噪声级别</td></tr>
+    <tr><td>物品栏数量、远处物体或地图重访错误</td><td>隐式视觉状态没有精确记忆，32 帧滑窗丢失旧观察</td><td>设计离开—返回和精确计数探针；不能只报 FVD 或平均美学分</td></tr>
+    <tr><td>速度达不到 20 FPS</td><td>把专有推理栈指标当成公开脚本指标；每帧仍需多次前向</td><td>分解 DiT/VAE/调度/写盘延迟，固定硬件与 batch 后再比较</td></tr>
+  </tbody></table></div>
+  <p>项目页自己列出远距离画面模糊、不确定物体的时间一致性、域泛化、精确物品栏控制和长上下文困难。这些不是“尚未调好的 UI”，而对应表示与目标的根本边界：MSE/v 回归倾向学习数据中的条件规律，却不提供离散资源守恒或持久三维地图的硬约束。模型可以在多数演示里表现合理，仍在长时间、罕见动作组合和分布外场景中失败。</p>
+  <p>因此 Oasis 最适合被理解为<strong>动作条件的生成式交互视觉模型</strong>，而不是已经能替代任意游戏逻辑的确定性模拟器。若下游需要可验证任务成功、机器人安全或物理状态查询，应增加显式状态、外部记忆或可执行环境反馈，并设计相应评价。</p>
+</section>
+
+<section class="doc-block" id="oasis-checklist-sources">
+  <h2>14. 复现检查清单与原始来源</h2>
+  <ul class="checklist">
+    <li>文献标识使用 Oasis 项目页与作者名单，不再链接无关 arXiv:2411.07520；说明公开的是 500M 版本，而不是把演示大模型配置套到它上面。</li>
+    <li>固定源码提交 <code>ab7432975824cdc1<wbr>aeb3e5f389c09c11b709e692</code>，保存权重哈希、依赖、硬件、dtype、prompt、actions、seed 和完整命令。</li>
+    <li>核对 RGB [0,1] → [−1,1]、posterior mean、scale=0.07843137255；VAE latent 为 [B,T,16,18,32]，不是 [B,T,3,18,32]。</li>
+    <li>DiT 为 16 层、D=1024、16 头、每头 64；latent patch=2 后为 [B,T,9,16,1024]。空间双向、时间因果不能互换。</li>
+    <li>动作恰为 25 维，允许多按钮同时发生；camera 用 (value−40)/40；检查补零、offset 和动作—帧同步。</li>
+    <li>历史 t=14，新帧按 1000 级 schedule 的 10 步子序列去噪；v 先转 x̂₀ 和 ε̂，最后只回写 x 的最后一帧。</li>
+    <li>第 33 帧开始裁最旧上下文，窗口上限 32；完整输出 x 不因窗口裁切而缩短。评测长期记忆时明确窗口与帧率。</li>
+    <li>把训练未知项标出来，不杜撰 optimizer、数据规模、loss 权重或自我 rollout；把本文 NumPy 单测与模型训练/推理严格区分。</li>
+    <li>速度报告分别列每帧 DiT 调用数、采样步、VAE、编译/缓存、硬件和端到端延迟；没有实测就不宣称本地 20 FPS。</li>
+  </ul>
+  <ol class="doc-sources">
+    <li><a href="https://oasis-model.github.io/" target="_blank" rel="noopener">Oasis 原始项目页：Oasis: A Universe in a Transformer（2024-10-31）↗</a>——任务、系统组成、Diffusion Forcing、dynamic noising、实时演示声明、局限与引用格式。</li>
+    <li><a href="https://github.com/DecartAI/open-oasis-tnr/tree/ab7432975824cdc1aeb3e5f389c09c11b709e692" target="_blank" rel="noopener">官方 open-oasis-tnr 固定提交 ↗</a>——500M 权重入口和动作条件推理范围。</li>
+    <li><a href="https://github.com/DecartAI/open-oasis-tnr/blob/ab7432975824cdc1aeb3e5f389c09c11b709e692/generate.py" target="_blank" rel="noopener">generate.py：提示编码、逐帧滑窗与 DDIM 主循环 ↗</a>。</li>
+    <li><a href="https://github.com/DecartAI/open-oasis-tnr/blob/ab7432975824cdc1aeb3e5f389c09c11b709e692/dit.py" target="_blank" rel="noopener">dit.py：DiT 配置、条件调制与时空 block ↗</a>；<a href="https://github.com/DecartAI/open-oasis-tnr/blob/ab7432975824cdc1aeb3e5f389c09c11b709e692/attention.py" target="_blank" rel="noopener">attention.py：空间/时间注意力 ↗</a>。</li>
+    <li><a href="https://github.com/DecartAI/open-oasis-tnr/blob/ab7432975824cdc1aeb3e5f389c09c11b709e692/vae.py" target="_blank" rel="noopener">vae.py：ViT-L/20 AutoencoderKL ↗</a>；<a href="https://github.com/DecartAI/open-oasis-tnr/blob/ab7432975824cdc1aeb3e5f389c09c11b709e692/utils.py" target="_blank" rel="noopener">utils.py：25 维动作、加载与 sigmoid schedule ↗</a>。</li>
+    <li><a href="https://arxiv.org/abs/2407.01392" target="_blank" rel="noopener">Diffusion Forcing 原论文 ↗</a>——独立 token 噪声与因果序列扩散的方法基础；本站另有 <a href="diffusion-forcing.html">Diffusion Forcing 源码级详解</a>。</li>
+    <li><a href="https://arxiv.org/abs/2202.00512" target="_blank" rel="noopener">Salimans &amp; Ho：Progressive Distillation for Fast Sampling（v 参数化）↗</a>；<a href="https://arxiv.org/abs/2010.02502" target="_blank" rel="noopener">Denoising Diffusion Implicit Models ↗</a>；<a href="https://arxiv.org/abs/2102.09672" target="_blank" rel="noopener">Improved DDPM：sigmoid β schedule 来源 ↗</a>。</li>
+  </ol>
+  <div class="doc-note"><p><strong>最终边界：</strong>本文完成的是原始项目说明与固定官方推理源码的深入解读，并实际通过独立 NumPy 代数测试。没有声称运行 Oasis、没有本地帧率/画质结果，也没有把概念训练伪代码包装成官方训练实现。</p></div>
+</section>
+</main>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const nav = document.querySelector('.toc-rail');
+  const targets = [...document.querySelectorAll('section[id]')].filter(
+    section => !section.classList.contains('no-toc') && section.querySelector(':scope > h2')
+  );
+  const title = document.createElement('div');
+  title.className = 'toc-title';
+  title.textContent = document.body.dataset.toc || '本文目录';
+  const links = targets.map(target => {
+    const a = document.createElement('a');
+    a.href = '#' + target.id;
+    a.dataset.target = target.id;
+    a.textContent = target.querySelector(':scope > h2').textContent.trim();
+    a.title = a.textContent;
+    a.setAttribute('aria-label', a.textContent);
+    return a;
+  });
+  if (nav) nav.replaceChildren(title, ...links);
+  const setActive = id => links.forEach(a => a.classList.toggle('active', a.dataset.target === id));
+  if (targets[0]) setActive(targets[0].id);
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries.filter(e => e.isIntersecting).sort(
+        (a,b) => Math.abs(a.boundingClientRect.top)-Math.abs(b.boundingClientRect.top))[0];
+      if (visible) setActive(visible.target.id);
+    }, {rootMargin:'-12% 0px -68% 0px',threshold:.01});
+    targets.forEach(t => observer.observe(t));
+  }
+  const fallback = text => {
+    const area = document.createElement('textarea');
+    area.value = text; area.style.position='fixed'; area.style.opacity='0';
+    document.body.appendChild(area); area.select(); document.execCommand('copy'); area.remove();
+  };
+  document.querySelectorAll('.code-block').forEach(block => {
+    const code = block.querySelector('pre code'); if (!code) return;
+    const button = document.createElement('button');
+    button.type='button'; button.className='copy-code'; button.textContent='复制'; button.setAttribute('aria-label','复制代码');
+    block.appendChild(button);
+    button.addEventListener('click', async () => {
+      try {
+        if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(code.innerText);
+        else fallback(code.innerText);
+        button.textContent='已复制';
+      } catch (_) {
+        try { fallback(code.innerText); button.textContent='已复制'; }
+        catch (_) { button.textContent='复制失败'; }
+      }
+      setTimeout(() => button.textContent='复制',1600);
+    });
+  });
+});
+</script>
+</body></html>

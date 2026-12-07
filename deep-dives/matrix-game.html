@@ -1,0 +1,1223 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Matrix-Game：17B 交互游戏世界模型：原理、详细结构、训练推理与代码精读。">
+<title>Matrix-Game：17B 交互游戏世界模型｜深度精读</title><style>
+:root {
+  --page: #ffffff;
+  --ink: #2f302d;
+  --muted: #6b7280;
+  --faint: #9aa1ad;
+  --line: #e6e8ec;
+  --line-strong: #d4d8df;
+  --soft: #f7f8fa;
+  --soft-2: #f1f4f7;
+  --accent: #2563eb;
+  --teal: #0f766e;
+  --rose: #b83f58;
+  --gold: #b7791f;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--page);
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.72;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+.doc-page {
+  width: calc(100% - 284px);
+  max-width: none;
+  margin: 0 0 0 284px;
+  padding: 56px 56px 80px;
+}
+
+.doc-title {
+  margin-bottom: 32px;
+}
+
+.doc-title h1 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 36px;
+  line-height: 1.18;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+
+.doc-subtitle {
+  margin: 18px 0 0;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1.7;
+}
+
+.doc-block {
+  margin: 36px 0;
+  scroll-margin-top: 28px;
+}
+
+.doc-block h2,
+.doc-chart h2,
+.doc-table h2,
+.doc-diagram h2 {
+  margin: 0 0 12px;
+  color: var(--ink);
+  font-size: 23px;
+  line-height: 1.35;
+  font-weight: 620;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+
+.doc-block p,
+.doc-chart p,
+.doc-table p,
+.doc-diagram p {
+  margin: 10px 0 16px;
+  color: #4b5059;
+  text-wrap: pretty;
+}
+
+.doc-block ul,
+.doc-block ol {
+  margin: 10px 0 0;
+  padding-left: 24px;
+}
+
+.doc-block li {
+  margin: 8px 0;
+}
+
+.doc-block strong,
+.doc-callout strong,
+.doc-note strong {
+  color: var(--ink);
+  font-weight: 620;
+}
+
+.doc-callout {
+  margin: 28px 0 34px;
+  padding: 16px 18px;
+  border: 1px solid #dfe5e2;
+  border-radius: 16px;
+  background: #f7faf8;
+}
+
+.doc-callout p {
+  margin: 6px 0 0;
+  color: #46534f;
+}
+
+.doc-note {
+  margin: 22px 0;
+  padding: 13px 15px;
+  border-left: 3px solid var(--line-strong);
+  border-radius: 0 16px 16px 0;
+  background: var(--soft);
+  color: #535a66;
+}
+
+.doc-note p {
+  margin: 0;
+}
+
+.doc-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 30px 0 42px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.doc-metric {
+  min-width: 0;
+  padding: 16px 17px;
+}
+
+.doc-metric + .doc-metric {
+  border-left: 1px solid var(--line);
+}
+
+.doc-metric span {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.doc-metric strong {
+  display: block;
+  margin: 6px 0 3px;
+  color: var(--ink);
+  font-size: 23px;
+  line-height: 1.18;
+  font-weight: 640;
+}
+
+.doc-metric small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.doc-chart,
+.doc-table,
+.doc-diagram {
+  margin: 46px 0;
+  scroll-margin-top: 28px;
+}
+
+.chart-frame,
+.table-frame,
+.diagram-frame {
+  position: relative;
+  margin-top: 18px;
+}
+
+.mermaid-frame {
+  width: fit-content;
+  max-width: 100%;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.mermaid {
+  margin: 0;
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+
+.mermaid svg {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+}
+
+.diagram-zoom-trigger {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 1px 2px rgba(32, 33, 36, 0.04);
+  opacity: 0;
+  transition: opacity 140ms ease, color 140ms ease, background 140ms ease;
+}
+
+.lucide-icon {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  pointer-events: none;
+}
+
+.mermaid-frame:hover .diagram-zoom-trigger,
+.mermaid-frame:focus-within .diagram-zoom-trigger {
+  opacity: 1;
+}
+
+.diagram-zoom-trigger:hover,
+.diagram-zoom-trigger:focus-visible {
+  background: #fff;
+  color: var(--ink);
+  outline: none;
+}
+
+.diagram-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: none;
+  padding: 34px;
+  background: rgba(25, 28, 34, 0.62);
+}
+
+.diagram-lightbox.open {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.diagram-lightbox-panel {
+  position: relative;
+  width: min(1120px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 22px 60px rgba(15, 23, 42, 0.28);
+  padding: 28px;
+}
+
+.diagram-lightbox-content {
+  min-width: 880px;
+  padding-top: 6px;
+}
+
+.diagram-lightbox-content svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.diagram-lightbox-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+}
+
+.diagram-lightbox-close:hover,
+.diagram-lightbox-close:focus-visible {
+  background: var(--soft);
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-menu {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.chart-frame:hover .chart-menu,
+.chart-frame:focus-within .chart-menu {
+  opacity: 1;
+}
+
+.chart-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 1px 2px rgba(32, 33, 36, 0.04);
+}
+
+.chart-menu-trigger span {
+  display: block;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.chart-menu-trigger:hover,
+.chart-menu-trigger:focus-visible {
+  background: #fff;
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-menu-popover {
+  display: none;
+  position: absolute;
+  right: 0;
+  top: 34px;
+  width: 156px;
+  padding: 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 8px 18px rgba(32, 33, 36, 0.12);
+}
+
+.chart-menu:hover .chart-menu-popover,
+.chart-menu:focus-within .chart-menu-popover {
+  display: block;
+}
+
+.chart-menu-popover button {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+
+.chart-menu-popover button.active,
+.chart-menu-popover button:hover,
+.chart-menu-popover button:focus-visible {
+  background: var(--soft-2);
+  color: var(--ink);
+  outline: none;
+}
+
+.chart-canvas {
+  width: 100%;
+  height: 390px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.figure-caption {
+  margin-top: 9px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.48;
+}
+
+.figure-caption strong {
+  display: block;
+  color: #343941;
+  font-weight: 620;
+}
+
+.figure-caption span {
+  display: block;
+  margin-top: 2px;
+}
+
+.table-scroll {
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.doc-data-table {
+  width: auto;
+  min-width: 0;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.doc-data-table th,
+.doc-data-table td {
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.doc-data-table th {
+  background: var(--soft);
+  color: #566173;
+  font-weight: 620;
+}
+
+.doc-data-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.doc-data-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.diagram-flow {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto 1fr;
+  gap: 10px;
+  align-items: stretch;
+  min-width: 640px;
+}
+
+.diagram-node {
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.diagram-node strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--ink);
+  font-weight: 620;
+}
+
+.diagram-node span {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.diagram-arrow {
+  display: flex;
+  align-items: center;
+  color: var(--faint);
+  font-size: 22px;
+}
+
+.doc-sources {
+  margin-top: 48px;
+  padding-top: 4px;
+}
+
+.source-links {
+  margin: 16px 0 0;
+  padding-left: 22px;
+  color: #535a66;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.source-links li {
+  margin: 7px 0;
+}
+
+.toc-rail {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 10;
+  width: 284px;
+  padding: 28px 18px 40px;
+  overflow-y: auto;
+  border-right: 1px solid #e3e4ec;
+  background: #ffffff;
+}
+
+.toc-title {
+  padding: 0 10px 14px;
+  color: #4636c4;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: .5px;
+}
+
+.toc-rail a {
+  display: block;
+  margin: 1px 0;
+  padding: 5px 10px;
+  border-left: 3px solid transparent;
+  border-radius: 7px;
+  color: #5a6070;
+  font-size: 13.5px;
+  line-height: 1.45;
+  text-decoration: none;
+  transition: all .15s ease;
+}
+
+.toc-rail a:hover {
+  background: #eeecfc;
+  color: #5845e6;
+  text-decoration: none;
+}
+
+.toc-rail a.active {
+  border-left-color: #5845e6;
+  background: #eeecfc;
+  color: #4636c4;
+  font-weight: 600;
+}
+
+@media (max-width: 1180px) {
+  .toc-rail {
+    display: none;
+  }
+
+  .doc-page {
+    width: 100%;
+    margin-left: 0;
+    padding: 40px 22px 60px;
+  }
+}
+
+@media (max-width: 820px) {
+  .doc-page {
+    width: 100%;
+    padding-top: 44px;
+  }
+
+  .doc-title h1 {
+    font-size: 30px;
+  }
+
+  .doc-subtitle {
+    font-size: 16px;
+  }
+
+  .doc-metrics {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .doc-metric:nth-child(odd) {
+    border-left: 0;
+  }
+
+  .doc-metric:nth-child(n + 3) {
+    border-top: 1px solid var(--line);
+  }
+
+  .chart-canvas {
+    height: 360px;
+  }
+
+  .diagram-lightbox {
+    padding: 18px;
+  }
+
+  .diagram-lightbox-panel {
+    width: calc(100vw - 24px);
+    max-height: calc(100vh - 24px);
+    padding: 22px;
+  }
+
+  .diagram-lightbox-content {
+    min-width: 760px;
+  }
+}
+
+@media (max-width: 560px) {
+  .doc-page {
+    width: 100%;
+  }
+
+  .doc-title h1 {
+    font-size: 27px;
+  }
+
+  .doc-block h2,
+  .doc-chart h2,
+  .doc-table h2,
+  .doc-diagram h2 {
+    font-size: 21px;
+  }
+
+  .doc-metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .doc-metric,
+  .doc-metric + .doc-metric {
+    border-left: 0;
+  }
+
+  .doc-metric + .doc-metric {
+    border-top: 1px solid var(--line);
+  }
+
+  .chart-canvas {
+    height: 320px;
+  }
+}
+
+
+
+    .doc-page { --code-bg: #151922; }
+    .doc-block h3 { margin: 32px 0 10px; color: var(--ink); font-size: 19px; line-height: 1.45; }
+    .doc-block h4 { margin: 23px 0 8px; color: var(--ink); font-size: 16px; }
+    .doc-block li { color: #4b5059; }
+    .lead { font-size: 17px; line-height: 1.85; }
+    .reading-note { margin-top: 22px; color: var(--muted); font-size: 14px; }
+    .math-scroll { width: fit-content; max-width: 100%; margin: 15px 0 20px; overflow-x: auto; border-left: 3px solid #dce5f3; background: #f8fafc; border-radius: 0 10px 10px 0; }
+    .math { width: max-content; min-width: 0; padding: 13px 16px; color: #27364a; font-family: "Cambria Math", "STIX Two Math", Cambria, serif; font-size: 17px; line-height: 1.75; white-space: nowrap; }
+    .mi { font-family: "Cambria Math", "STIX Two Math", Cambria, serif; white-space: nowrap; }
+    .math small { color: var(--muted); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; white-space: normal; }
+    .code-block { position: relative; width: fit-content; max-width: 100%; margin: 18px 0 24px; overflow: hidden; border: 1px solid #242b38; border-radius: 14px; background: var(--code-bg); }
+    .code-block pre { max-width: 100%; margin: 0; padding: 48px 20px 20px; overflow: auto; color: #e5e7eb; font-size: 13px; line-height: 1.65; tab-size: 4; }
+    .code-block code { font-family: "Cascadia Code", "SFMono-Regular", Consolas, "Liberation Mono", monospace; }
+    .code-label { position: absolute; top: 12px; left: 18px; z-index: 1; max-width: calc(100% - 100px); overflow: hidden; color: #9aa4b2; font-size: 12px; letter-spacing: .025em; text-overflow: ellipsis; white-space: nowrap; }
+    .copy-code { position: absolute; top: 8px; right: 9px; z-index: 2; padding: 4px 9px; border: 1px solid #3a4352; border-radius: 7px; background: #202633; color: #cbd5e1; font: inherit; font-size: 12px; cursor: pointer; }
+    .copy-code:hover, .copy-code:focus-visible { background: #2a3343; color: #fff; outline: none; }
+    .algorithm { width: fit-content; max-width: 100%; margin: 18px 0; padding: 16px 18px; border: 1px solid var(--line); border-radius: 14px; background: #fbfcfd; }
+    .algorithm ol { margin: 8px 0 0; padding-left: 22px; }
+    .algorithm li { margin: 7px 0; color: #4b5059; }
+    .doc-data-table code, .doc-block p code, .doc-block li code, .doc-note code, .doc-callout code, .doc-sources code { padding: 2px 5px; border-radius: 5px; background: #f1f4f7; color: #334155; font-family: "Cascadia Code", Consolas, monospace; font-size: .88em; overflow-wrap: anywhere; }
+    .code-block code { padding: 0; background: transparent; color: inherit; }
+    .file-ref { display: inline-block; margin: -8px 0 20px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+    .file-ref a { color: #526d8c; }
+    .checklist { list-style: none; padding-left: 0 !important; }
+    .checklist li { position: relative; padding-left: 25px; }
+    .checklist li::before { content: "✓"; position: absolute; left: 0; color: var(--teal); font-weight: 700; }
+    .doc-sources li { margin: 10px 0; overflow-wrap: anywhere; }
+    .source-scope { color: var(--muted); font-size: 14px; }
+    .equation-number { float: right; color: var(--faint); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+    .no-toc { scroll-margin-top: 28px; }
+    .tree { white-space: pre; }
+    @media (max-width: 560px) {
+      .doc-block h3 { font-size: 17px; }
+      .math { font-size: 15px; padding: 12px 13px; }
+      .code-block pre { font-size: 12px; padding-left: 15px; padding-right: 15px; }
+      .lead { font-size: 16px; }
+    }
+    @media print {
+      .copy-code, .toc-rail { display: none !important; }
+      .code-block { break-inside: avoid; }
+      .math-scroll { overflow: visible; }
+    }
+
+.doc-page{max-width:1520px}.doc-block h3{margin:30px 0 10px;color:var(--ink);font-size:19px;line-height:1.45}.lead{font-size:17px;line-height:1.85}.reading-note{margin-top:20px;color:var(--muted);font-size:14px;overflow-wrap:anywhere}.paper-nav,.paper-meta{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px;font-size:13px}.paper-nav a,.paper-meta a,.paper-meta span{padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:#526071}.paper-meta a{color:var(--accent)}.math-scroll{width:fit-content;max-width:100%;margin:15px 0 20px;overflow-x:auto;border-left:3px solid #dce5f3;background:#f8fafc;border-radius:0 10px 10px 0}.math{width:max-content;padding:13px 16px;color:#27364a;font-family:"Cambria Math","STIX Two Math",Cambria,serif;font-size:17px;line-height:1.75;white-space:nowrap}.code-block{position:relative;width:fit-content;max-width:100%;margin:18px 0 24px;overflow:hidden;border:1px solid #242b38;border-radius:14px;background:#151922}.code-block pre{max-width:100%;max-height:680px;margin:0;padding:48px 20px 20px;overflow:auto;color:#e5e7eb;font-size:13px;line-height:1.65;tab-size:4}.code-block code{font-family:"Cascadia Code",Consolas,monospace}.code-label{position:absolute;top:12px;left:18px;max-width:calc(100% - 100px);overflow:hidden;color:#9aa4b2;font-size:12px;text-overflow:ellipsis;white-space:nowrap}.copy-code{position:absolute;top:8px;right:9px;padding:4px 9px;border:1px solid #3a4352;border-radius:7px;background:#202633;color:#cbd5e1;font:inherit;font-size:12px;cursor:pointer}.doc-warning{margin:22px 0;padding:14px 17px;border:1px solid #efdcae;border-radius:14px;background:#fffaf0;color:#5b4b2f}.table-frame,.table-scroll{width:100%;max-width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:#fff}.doc-data-table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.45}.doc-data-table th,.doc-data-table td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.doc-data-table th{background:var(--soft);color:#566173}.diagram-frame{padding:18px}.figure-svg{display:block;width:100%;height:auto;min-width:620px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}.svg-title{fill:#2f302d;font-size:16px;font-weight:600}.svg-small{fill:#5c6470;font-size:12px}.figure-caption{margin-top:9px;color:var(--muted);font-size:14px}.figure-caption strong,.figure-caption span{display:block}.file-ref{display:inline-block;margin:-8px 0 20px;color:#526d8c;font-size:13px;overflow-wrap:anywhere}.checklist{list-style:none;padding-left:0!important}.checklist li{position:relative;padding-left:25px;margin:8px 0}.checklist li::before{content:"✓";position:absolute;left:0;color:#0f766e}.doc-sources li{margin:10px 0;overflow-wrap:anywhere}.toc-rail{padding:28px 16px 36px;scrollbar-width:thin;scrollbar-color:#d5d9e1 transparent}.toc-title{padding:0 12px 16px;margin-bottom:8px;border-bottom:1px solid var(--line);font-size:14px;line-height:1.45}.toc-rail a{display:block;padding:8px 11px 8px 15px;border-left:2px solid transparent;border-radius:0 7px 7px 0;font-size:12.5px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:1180px){.doc-page{width:100%;margin-left:0;padding:40px 22px 60px}.toc-rail{display:none}}
+@media print{.toc-rail,.copy-code{display:none!important}.doc-page{width:100%;margin:0;padding:24px;max-width:none}.code-block,.table-frame,.diagram-frame{break-inside:avoid}}
+</style></head>
+<body data-toc="本文目录"><nav class="toc-rail" aria-label="文档目录"></nav>
+<main class="doc-page"><header class="doc-title" id="top">
+  <h1>Matrix-Game：把键鼠动作注入 17B 视频世界模型</h1>
+  <p class="doc-subtitle">源码级精读 arXiv:2506.18701v1：从图像条件和 rectified flow，推导到 3D Causal VAE、MMDiT、12 帧动作窗口、5 帧 motion context 与 GameWorld Score；并核对公开推理代码和指标实现的真实差异。</p>
+  <div class="paper-meta"><span>论文：Matrix-Game: Interactive World Foundation Model</span><span>arXiv:2506.18701v1 · 2025-06-23</span><span>官方仓库：SkyworkAI/Matrix-Game · Matrix-Game-1</span><span>静态审阅提交：51913b2bfa78a6d54de912b8348b1d318f4d36e2</span></div>
+  <p class="reading-note"><strong>证据与运行边界：</strong>本文先读 v1 全文，再只读审阅上述提交的 <code>pipeline_matrixgame.py</code>、<code>motion_module.py</code>、<code>models_i2v.py</code>、scheduler、条件构造与 GameWorld Score 文件。公开范围包括模型结构、推理入口、配置和评测；所读 v1 目录<strong>没有完整训练脚本、数据自动标注流水线或交互环境引擎</strong>，所以训练部分只能按论文写算法，不虚构官方训练实现。本文<strong>未下载或加载权重，未运行模型、训练或官方端到端评测</strong>；论文数字均为作者报告，只有文末明确列出的独立 NumPy 教学检查被实际执行。后续 Matrix-Game 2/3/4 不混入本文。</p>
+<div class="paper-nav"><a href="../index.html">← 论文精读首页</a><a href="../categories/world-models.html">所属分类：视频世界模型与长时生成</a></div></header>
+
+<div class="doc-callout"><strong>先抓住真正的工作对象</strong><p>Matrix-Game 不是按一下键就调用游戏引擎更新状态的程序，而是一个<strong>从参考图像和动作序列生成未来像素视频</strong>的扩散模型。它的“世界”存在于视觉 latent 的统计规律中：方向键和鼠标可以引导外观变化，但论文没有给出可查询的物体状态、碰撞求解器或环境奖励。因此“动作可控视频”成立，不等于“可验证的通用游戏模拟器”已经成立。</p></div>
+
+<section class="doc-block" id="matrix-task">
+  <h2>1. 任务直觉：不是文字写剧本，而是看着一帧继续玩</h2>
+  <p class="lead">输入一张游戏参考图、此前生成片段的末尾画面，以及逐帧键盘/鼠标条件，输出下一段游戏视频。键盘包含 forward、back、left、right、jump、attack 六维离散信号；鼠标是两维连续角度变化。这里的动作标签描述“用户想怎样移动或转镜头”，而非目标像素本身。</p>
+  <p>可以把它想成一名只看录像、同时听玩家口头报键位的“想象力玩家”：看到沙滩与树木后，他需要在脑中续演向前走、跳跃或镜头右转。画面参考解决“世界长什么样”，动作解决“接下来做什么”，motion frames 解决“上一段末尾正在怎样运动”。但严格定义仍是条件分布 <span class="mi">p(x<sub>1:T</sub>|I,m,a)</span>：同一参考图和动作可以对应多个合理未来，模型采到的是一个样本，不是读取唯一确定的游戏存档。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>信号</th><th>论文/源码中的表示</th><th>能回答什么</th><th>不能保证什么</th></tr></thead><tbody>
+    <tr><td>参考图像 I</td><td>像素 [B,3,H,W]；视觉 token 与 VAE 首帧两路使用</td><td>场景、材质、初始视角</td><td>被遮挡区域的唯一真实结构</td></tr>
+    <tr><td>motion context m</td><td>推理参数 num_pre_frames=5；真实前段尾部才表达运动</td><td>跨片段局部位姿、速度与外观</td><td>无限长记忆或稳定全局地图</td></tr>
+    <tr><td>键盘 K</td><td>[B,T,6]，0/1 多热向量；CFG 无条件端填 −1</td><td>移动、跳跃、攻击及组合输入</td><td>碰撞结果一定正确、奖励一定最大化</td></tr>
+    <tr><td>鼠标 M</td><td>[B,T,2]，连续 pitch/yaw 变化；CFG 端填 1</td><td>镜头方向变化的方向和幅度</td><td>与真实引擎逐度、逐像素相同</td></tr>
+    <tr><td>输出视频 X</td><td>经 3D VAE 解码为 [B,3,T,H,W]</td><td>可控视觉未来</td><td>环境 API、分数、内部物体状态</td></tr>
+  </tbody></table></div>
+  <p>论文刻意撤掉文本主导的世界先验，改用纯视觉/图像条件，理由是语言会带来语义偏差、限制空间解释。这不意味着公开代码里完全没有“text encoder”变量：它仍沿用 HunyuanVideo 的工程接口，只是 semantic image 分支和多模态 token 替代了文本主导。读源码要看实际喂入的张量，不能由类名推断存在文字控制。</p>
+  <div class="doc-warning"><strong>“交互”的时延边界。</strong>论文实验使用 50 次 flow-matching 采样、CFG scale=6；v1 README 声明单段 65 帧推理需至少 80GB A100/H100 显存。论文没有把这一配置证明为实时控制器。下文使用“交互式世界生成”沿用其任务名，不把它改写为已验证的低延迟在线游戏。</div>
+</section>
+
+<section class="doc-block" id="matrix-data">
+  <h2>2. Matrix-Game-MC：先学会世界外观，再对齐动作</h2>
+  <p>数据的困难不只是“录像小时数不够”，而是无标签视频缺少动作监督，自动游戏轨迹又常缺视觉多样性。论文把两者分开：无标签阶段从 MineDojo 官方视频库取得约 6000 小时原始素材，经 TransNet V2 切镜检测与 FFmpeg 分段，统一 libx264 编码，并去掉每段首尾各四帧，最后得到 2700 小时训练数据。这个 6000→2700 的差值说明筛选本身就是方法的一部分。</p>
+  <div class="algorithm"><ol>
+    <li><strong>基础画质与审美：</strong>DOVER 评价清晰度、压缩和时间质量；LAION aesthetic predictor 对采样帧求均值，按游戏类型使用自适应阈值。此类代理指标会改变数据风格，不是中立过滤器。</li>
+    <li><strong>剔除不纯画面：</strong>IDM 检测无输入帧以排除菜单/静止/加载；CRAFT 检测字幕、横幅和水印；DeepFace 检查常见摄像头区域的重复人脸。</li>
+    <li><strong>运动时序筛选：</strong>GMFlow 平均光流同时排除过小与过大运动；IDM 估计 yaw/pitch，过滤剧烈镜头转动。过滤器并非论文中公开的数据生成代码。</li>
+    <li><strong>精筛再训练：</strong>在 2700 小时上完成初始无标签训练后，另选 870 小时稳定镜头、干净界面、清晰视频继续 refine。870 是子集，不应再加到 2700 上报成 3570 小时。</li>
+  </ol></div>
+  <h3>2.1 有标注数据不是只有 MineRL</h3>
+  <p>第一条来源是扩展 MineRL 上的 curriculum-guided VPT agent，以 16Hz 抽取逐帧键鼠。作者限制每帧 yaw/pitch 在 15° 内，关闭 frustum-based chunk loading 以减少新地形突然跳入，并在濒死、卡住、暂停/菜单时停止录制。第二条来源是 Unreal Engine 程序化环境，提供离散动作、连续 gaze、位置/速度/朝向，以及方块交互成功与否；这些真值有助于监督，但公开训练代码没有展示它们怎样逐项进入 loss。</p>
+  <p>论文分别报告超过 1026 小时的 33 帧标注集，以及扩展后超过 1200 小时的 65 帧平衡集；第二阶段正文又称早期 33 帧训练使用 1200 小时。可确认的是<strong>33 帧早期阶段与 65 帧平衡阶段都被正文写为 1200 小时</strong>，另有数据章节明确给出的 1026 小时版本；它们之间是否为完全独立语料、如何扩展，论文没有细表。因此不能把总标注量只写成 1026 小时，也不能把两个阶段简单相加为 2400 小时。表 1 的 14 类场景分布含 14% random，数值总和约 100.9%，属于作者表格的舍入结果；它展示的是平衡 65 帧数据，不是 2700 小时无标签视频的自然分布。</p>
+  <div class="doc-note"><p><strong>两阶段为何比直接混合合理：</strong>2700 小时无标签数据提供广泛的布局、纹理、动态先验，动作标签再把这些先验绑定到具体输入。如果只训练 agent 轨迹，场景与策略覆盖会窄；如果永远不训练动作，视频生成器即使能预测自然运动，也不知道“right”应该改变哪个像素轨迹。这是设计动机；论文没有给出“无预训练/无标注”的系统消融，不能据此声称每 1 小时数据的边际收益已量化。</p></div>
+</section>
+
+<section class="doc-block" id="matrix-flow">
+  <h2>3. Rectified flow 推导：网络为何预测“数据减噪声”</h2>
+  <p>论文明确采用 flow matching 与 rectified flow，却没有展开公式；本节是结合其公开 Euler scheduler 的<strong>教学推导</strong>，不是声称论文逐行给出了这些式子。令 z<sub>0</sub> 为数据 VAE latent，z<sub>1</sub>∼N(0,I) 为独立高斯噪声，σ∈[0,1] 从数据端走向噪声端。先选一条最简单的直线路径：</p>
+  <div class="math-scroll"><div class="math">z<sub>σ</sub> = (1−σ)z<sub>0</sub> + σz<sub>1</sub><span class="equation-number">(1)</span></div></div>
+  <p>固定 z<sub>0</sub>,z<sub>1</sub> 对 σ 求导，直线的瞬时速度是 <span class="mi">dz<sub>σ</sub>/dσ=z<sub>1</sub>−z<sub>0</sub></span>。采样时无法预先知道 z<sub>1</sub>，所以让 MMDiT 根据当前 z<sub>σ</sub>、σ 和条件 c 估计条件期望速度：</p>
+  <div class="math-scroll"><div class="math">v*(z,σ,c) = E[z<sub>1</sub>−z<sub>0</sub> | z<sub>σ</sub>=z,c]<span class="equation-number">(2)</span></div></div>
+  <div class="math-scroll"><div class="math">L<sub>RF</sub>(θ)=E<sub>z0,z1,σ,c</sub> ‖v<sub>θ</sub>(z<sub>σ</sub>,σ,c)−(z<sub>1</sub>−z<sub>0</sub>)‖²<span class="equation-number">(3)</span></div></div>
+  <p>平方损失的总体最优解正是条件均值，这可由对任意预测 a 的分解看出：<span class="mi">E‖a−Y‖²=‖a−E[Y|z]‖²+E‖Y−E[Y|z]‖²</span>，第二项与 a 无关。因此网络不必记住唯一的噪声样本，而学所有可能“数据—噪声”配对的平均流。训练时先生成条件遮蔽，再采 σ、噪声并构造 z<sub>σ</sub>，梯度从 v<sub>θ</sub> 回到 DiT 和第二阶段动作模块；公开推理将 VAE、DiT 都设为 eval/requires_grad=False，训练时哪些模块冻结则未被完整源码证实。</p>
+  <h3>3.1 为什么 shift 不是把时间轴缩放 15 倍</h3>
+  <p>公开 scheduler 用 <span class="mi">σ′=sσ/[1+(s−1)σ]</span> 做 SD3 time shift，s=15 是论文实验设置。它在端点仍满足 0→0、1→1；σ=0.5 时 σ′=15/(1+14)=0.9375。也就是说原本中点被推到更靠近噪声的一端，在相同数量的模型求值下改变高噪声/低噪声区的采样密度。它不是“把 50 步变成 750 步”，也不是训练 loss 的权重。</p>
+  <p>推理从 σ=1 向 0 走，欧拉更新为：</p>
+  <div class="math-scroll"><div class="math">z<sub>σnext</sub>=z<sub>σ</sub>+(σ<sub>next</sub>−σ)v<sub>θ</sub>(z<sub>σ</sub>,σ,c)<span class="equation-number">(4)</span></div></div>
+  <div class="code-block"><span class="code-label">官方源码节选 · Matrix-Game-1/matrixgame/sample/flow_matching_scheduler_matrixgame.py:111-140,194-219 · 固定提交 51913b2</span><pre><code>sigmas = torch.linspace(1, 0, num_inference_steps + 1)
+sigmas = self.sd3_time_shift(sigmas)
+self.timesteps = (sigmas[:-1] * self.config.num_train_timesteps)
+
+def sd3_time_shift(self, t):
+    return (self.config.shift * t) / (1 + (self.config.shift - 1) * t)
+
+sample = sample.to(torch.float32)
+dt = self.sigmas[self.step_index + 1] - self.sigmas[self.step_index]
+if self.config.solver == "euler":
+    prev_sample = sample + model_output.to(torch.float32) * dt
+self._step_index += 1</code></pre></div>
+  <p><strong>两个标量数值例：</strong>令 z=[2,−1]、σ=0.5、下一 σ=0.25、预测 v=[−0.25,−0.25]，则 z<sub>next</sub>=[2,−1]+(−0.25)[−0.25,−0.25]=[2.0625,−0.9375]。若从同一状态一步到 σ=0，则得到 [2.125,−0.875]。这解释“model_output”是速度而不是 DDPM 的 ε：直接把它当噪声预测再套 α/β 公式会走错采样器。</p>
+  <p>与传统 DDPM 的 ε-MSE 相比，rectified flow 将学习对象写成沿路径的速度，公开实现用 Euler 直接积分；与无条件视频扩散相比，这里的 c 额外包含图像、历史和键鼠。但“收敛和采样更快”是论文引用该范式的设计陈述，v1 未报告同规模 DDPM 对照或独立 steps 消融，不能把 50 步视为理论最优。</p>
+</section>
+
+<section class="doc-block" id="matrix-vae-tensors">
+  <h2>4. 3D Causal VAE 与 65 帧数据流：从 90×160 到 6120 个视频 token</h2>
+  <p>像素视频太大，直接在 T×720×1280 的像素上做全局注意力不可承受。3D Causal VAE 在空间压缩 8、时间压缩 4，公开配置又给出 16 个 latent 通道。论文中的 “884-16c-hy” 对应 8/8/4 与 16 通道的工程命名。时间 latent 数为 <span class="mi">F=(T−1)/4+1</span>：首个位置独立保留，其后每四像素帧形成一个时间位置，因此 T 必须满足 4n+1。</p>
+  <div class="table-scroll diagram-frame"><svg class="figure-svg" viewBox="0 0 1220 640" role="img" aria-labelledby="matrix-fig-title matrix-fig-desc"><title id="matrix-fig-title">Matrix-Game 图像、历史与键鼠条件数据流</title><desc id="matrix-fig-desc">65帧720p视频经3D因果VAE得到17乘90乘160乘16的latent。17通道motion加1通道mask与16通道noisy latent组成33通道，patch后得到6120个3072维视频token，与144个视觉条件token进入20个双流和40个单流MMDiT块。每个块分别注入鼠标与键盘，最后输出16通道速度并由VAE解码。</desc><defs><style>.n{fill:#fff;stroke:#b9c4d2;stroke-width:1.5}.blue{fill:#edf4ff;stroke:#4b83c3;stroke-width:1.5}.orange{fill:#fff4e8;stroke:#c77a2d;stroke-width:1.5}.green{fill:#eaf7f2;stroke:#39866d;stroke-width:1.5}.a{stroke:#64748b;stroke-width:2;fill:none}.h{font-size:17px;font-weight:600;fill:#27364a}.s{font-size:13px;fill:#526071}.tiny{font-size:12px;fill:#526071}</style></defs>
+    <text x="22" y="27" class="h">数值例：B=1，T=65，H×W=720×1280 → F=17</text>
+    <rect x="22" y="48" width="280" height="122" rx="12" class="blue"/><text x="40" y="77" class="h">3D Causal VAE encoder</text><text x="40" y="103" class="s">[B,3,65,720,1280]</text><text x="40" y="128" class="s">空间 /8，时间 (65−1)/4+1</text><text x="40" y="151" class="s">z₀：[B,16,17,90,160]</text>
+    <rect x="22" y="234" width="280" height="144" rx="12" class="orange"/><text x="40" y="263" class="h">motion 与有效性 mask</text><text x="40" y="289" class="s">历史 latent：16 通道</text><text x="40" y="314" class="s">m：[B,1,17,90,160]</text><text x="40" y="339" class="s">有效位置 1，其余 0</text><text x="40" y="362" class="s">CFG 无条件支：整组置零</text>
+    <rect x="372" y="130" width="316" height="166" rx="12" class="green"/><text x="392" y="159" class="h">通道拼接 → PatchEmbed</text><text x="392" y="185" class="s">[noisy 16, motion 16, mask 1]</text><text x="392" y="210" class="s">输入 [B,33,17,90,160]</text><text x="392" y="235" class="s">patch=1×2×2；每 patch 132 维</text><text x="392" y="260" class="s">17×45×80=6120 tokens</text><text x="392" y="283" class="s">每个 token D=3072</text>
+    <rect x="762" y="47" width="424" height="138" rx="12" class="blue"/><text x="782" y="76" class="h">MMDiT：20 double + 40 single blocks</text><text x="782" y="102" class="s">144 个视觉 token（4096→3072）</text><text x="782" y="127" class="s">double：图像/视觉各自调制，联合注意力</text><text x="782" y="152" class="s">single：6120+144=6264 tokens</text><text x="782" y="174" class="tiny">24 heads，head_dim=128；3D RoPE=16+56+56</text>
+    <rect x="762" y="240" width="424" height="156" rx="12" class="orange"/><text x="782" y="269" class="h">每个 block 内的 ActionModule</text><text x="782" y="295" class="s">鼠标 [B,65,2] → 17×12 帧历史窗</text><text x="782" y="320" class="s">与每个空间位置的 T-token 拼接，再时序注意力</text><text x="782" y="345" class="s">键盘 [B,65,6] → 17×(12×128)</text><text x="782" y="370" class="s">视频 query 对键盘 latent K/V 交叉注意力</text>
+    <rect x="372" y="438" width="316" height="134" rx="12" class="blue"/><text x="392" y="467" class="h">输出与 flow Euler</text><text x="392" y="493" class="s">6120×3072 → 每 patch 64 维</text><text x="392" y="518" class="s">vθ：[B,16,17,90,160]</text><text x="392" y="543" class="s">50 步，CFG 合并两支，首 latent 固定</text>
+    <rect x="762" y="438" width="424" height="134" rx="12" class="green"/><text x="782" y="467" class="h">反缩放 + 3D VAE decoder</text><text x="782" y="493" class="s">[B,16,17,90,160]</text><text x="782" y="518" class="s">→ [B,3,65,720,1280]</text><text x="782" y="543" class="s">视频是生成观测；没有引擎状态/奖励输出</text>
+    <path d="M302 109H336V183H372M302 306H336V245H372M688 180H762M688 260H736V306H762M688 505H762M1035 185V240M1035 396V438" class="a"/><path d="M372 183l-8-5m0 5l-8 5M372 245l-8-5m0 5l-8 5M762 180l-8-5m0 5l-8 5M762 306l-8-5m0 5l-8 5M762 505l-8-5m0 5l-8 5M1035 240l-5-8m5 8l5-8M1035 438l-5-8m5 8l5-8" class="a"/>
+    <text x="22" y="468" class="h">注意三个不同的时间单位</text><text x="22" y="500" class="s">像素帧 T=65；latent 时间 F=17；动作历史窗口=12 像素帧</text><text x="22" y="527" class="s">motion frames=5 是条件构造参数，不等于 VAE 的 F</text><text x="22" y="554" class="tiny">图中所有形状由官方配置和实际代码推导，不是模型运行实测。</text>
+  </svg></div>
+  <p class="figure-caption"><strong>图 1：原创源码级数据流。</strong><span>65×720×1280 的数字贯穿 VAE、33 通道输入、patch、MMDiT 与动作模块；144 是 pipeline 对视觉 token 的明确截断。</span></p>
+  <div class="code-block"><span class="code-label">官方配置节选 · Matrix-Game-1/configs/MatrixGameVideo.json:2-50 · 固定提交 51913b2</span><pre><code>{
+  "_class_name": "MGVideoDiffusionTransformerI2V",
+  "heads_num": 24,
+  "hidden_size": 3072,
+  "in_channels": 33,
+  "mlp_width_ratio": 4,
+  "mm_double_blocks_depth": 20,
+  "mm_single_blocks_depth": 40,
+  "out_channels": 16,
+  "patch_size": [1, 2, 2],
+  "rope_dim_list": [16, 56, 56],
+  "action_config": {
+    "mouse_dim_in": 2,
+    "keyboard_dim_in": 6,
+    "hidden_size": 128,
+    "img_hidden_size": 3072,
+    "vae_time_compression_ratio": 4,
+    "windows_size": 3
+  },
+  "i2v_condition_type": "token_replace"
+}</code></pre></div>
+  <p>图中 6120 个视频 token 的算法是 <span class="mi">17×(90/2)×(160/2)=17×45×80=6120</span>。输入 patch 为 1×2×2，所以每个 patch 展平 33×4=132 个数，经 <code>img_in</code> 投到 3072；输出每 patch 16×4=64 个数，再 unpatchify 回 16 通道。若错误地把 33 当 latent 通道再除一次 2，就会得到不存在的 8.25 通道。官方 pipeline 两处分支都写 <code>in_channels//2=16</code>，说明 16 是 noisy/条件分支的共同基数，剩下的 1 是 mask。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>模块/张量</th><th>输入与中间形状（B=1 时）</th><th>输出与信息流</th></tr></thead><tbody>
+    <tr><td>3D Causal VAE</td><td>视频 [B,3,65,720,1280]；首帧/历史在 pipeline 中可分别编码</td><td>[B,16,17,90,160]；解码走反 scaling 和 tiling</td></tr>
+    <tr><td>noisy + motion + mask</td><td>各 16、16、1 通道</td><td>[B,33,17,90,160]；mask 是通道，不是 attention mask</td></tr>
+    <tr><td>PatchEmbed</td><td>1×2×2 patch，共 6120 个；33×4=132</td><td>[B,6120,3072]；保留 3D RoPE</td></tr>
+    <tr><td>视觉条件分支</td><td>MLLM/视觉编码结果截 144 个 token，主维 4096</td><td>SingleTokenRefiner → [B,144,3072]；第二路 768 在 transformer 中解包但不直接使用</td></tr>
+    <tr><td>double-stream attention</td><td>视频 6120、视觉 144；分别 QKV 后按 token 拼接</td><td>联合注意力 [B,6264,24,128]，再拆回两支</td></tr>
+    <tr><td>single-stream blocks</td><td>[B,6264,3072]，线性层含 QKV 与 4× MLP</td><td>动作只修改图像部分，最终切出前 6120 个 token</td></tr>
+    <tr><td>最终输出</td><td>[B,6120,3072]</td><td>FinalLayer/unpatchify → [B,16,17,90,160] 的 flow velocity</td></tr>
+  </tbody></table></div>
+  <p>65 帧在 16Hz 下名义时长约 4.0625 秒；长视频不是一个 attention 一次算完，而是分片采样后回接。这个计算例子也说明分辨率代价：视觉 token 与空间面积成正比，联合注意力的朴素复杂度随总 token 数平方增长；官方并行实现才引入 Ulysses/Ring，而不是把 17B 模型缩成小网络。</p>
+</section>
+
+<section class="doc-block" id="matrix-mmdit">
+  <h2>5. MMDiT：替换文本支路，不等于把参考图只塞一次</h2>
+  <p>Matrix-Game 以 HunyuanVideo image-to-video 初始化。MMDiT 的双流阶段分别对视频和条件 token 做 LayerNorm、时间调制、QKV 与 MLP，但在注意力中把两类 query/key/value 拼起来，使视频位置能读视觉内容，视觉 token 也能被当前视频更新。接着单流阶段把两支直接拼为 6264 个 token，共享更大范围的 self-attention/MLP。17B 是论文报告的总参数规模；配置中的 20+40 层和维度是可核对的结构事实。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · models_i2v.py:1087-1148,1165-1284 · 文件 → MGVideoDiffusionTransformerI2V.forward → block → FinalLayer</span><pre><code>text_states, text_states_2 = encoder_hidden_states
+_, _, ot, oh, ow = x.shape
+tt, th, tw = ot // 1, oh // 2, ow // 2
+vec = self.time_in(t)
+token_replace_t = torch.zeros_like(t)
+token_replace_vec = self.time_in(token_replace_t)
+frist_frame_token_num = th * tw
+
+img = self.img_in(img)                       # PatchEmbed: 33 -> 3072
+txt = self.txt_in(txt, t, text_mask)         # 144 个条件 token
+img_seq_len, txt_seq_len = img.shape[1], txt.shape[1]
+for block in self.double_blocks:              # 20 层，动作参数逐层下传
+    img, txt = block(..., mouse_condition, keyboard_condition,
+                     token_replace_vec, frist_frame_token_num)
+x = torch.cat((img, txt), 1)
+for block in self.single_blocks:              # 40 层，同一动作接口
+    x = block(..., mouse_condition, keyboard_condition)
+img = x[:, :img_seq_len, ...]
+img = self.final_layer(img, vec)
+return {"x": self.unpatchify(img, tt, th, tw)}</code></pre></div>
+  <p>为了突出调用链，上面把配置索引 <code>self.patch_size[...]</code> 写成对应的 1/2/2，并省略并行和 checkpoint 参数；它不是可直接替代官方文件的新版模型。真实调用入口是 <code>inference_bench.py:VideoGenerator._process_condition → MatrixGameVideoPipeline.__call__ → transformer.forward → MMDoubleStreamBlock/MMSingleStreamBlock → ActionModule</code>，最终回 pipeline 的 scheduler 与 VAE。</p>
+  <h3>5.1 token replacement 与 mask 分工不同</h3>
+  <p>token replacement 将第一个 latent 时间位置的 noisy token 换成参考图的干净 latent，并用 timestep=0 的调制向量处理该位置。其后 scheduler 每步只更新 <code>noise_pred[:,:,1:]</code>，再把 <code>image_latents</code> 拼回前面。因而参考首帧不是“提示一下就继续漂移”：它在整个采样链中被反复固定。</p>
+  <p>motion mask 则随 16 通道条件一起输入，逐位置标 0/1，让网络区分真实历史与零填充。把 mask 误当注意力遮罩会得出相反结论：mask=0 的 token 没有从序列删除，仍然参与注意力，只是模型能看到“这里没有可信 motion latent”。视觉 token 的 <code>text_mask</code> 又是另一套长度控制，三种 mask 不应混称。</p>
+  <div class="doc-note"><p><strong>首帧数与 motion 长度的源码细节：</strong>公开 <code>inference_bench.py</code> 将参考图重复五次后与参考图本身拼成 6 张，VAE 首图单独编码、5 张历史一起编码，因此首段 image_latents 有 2 个 latent 时间位置，待采样部分有 F−2=15 个。论文只说后续片段取前段最后 5 帧作 motion，并未给完整重复策略；不能把这套首段实现直接说成所有长视频窗口都恰有 2 个固定 latent。</p></div>
+</section>
+
+<section class="doc-block" id="matrix-action">
+  <h2>6. 动作注入源码：12 帧历史、空间内时序注意力与键盘交叉注意力</h2>
+  <p>动作条件最大的工程问题是时间轴不一致：键鼠以 16Hz 的像素帧给出，视频 DiT 却只看 F=17 个 latent 时间位置。Matrix-Game 没有简单每四帧取一个动作，而是采用 GameFactory 的 group trick：令压缩率 r=4、窗口 w=3，在动作序列前补 rw=12 帧，第 j 个 latent 读取原始动作区间 [rj−rw,rj)，共 12 帧。窗口有重叠，所以一个 latent 不只看到当前四帧，也能看到之前的按键和转镜。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · motion_module.py:45-77 · Condition_in.forward；同类 grouping 在 ActionModule 内再次出现</span><pre><code>x = self.embd(x)                         # [B,T,C] -> [B,T,128]
+pos_embed = get_1d_sincos_pos_embed_from_grid(
+    x.shape[-1], torch.arange(x.shape[1]).to(x.device)).unsqueeze(0)
+x = x + pos_embed.repeat(x.shape[0], 1, 1).to(x.dtype)
+feature_time_dim = int((num_frames - 1) / 4) + 1
+pad_t = 4 * self.windows_size              # 4*3=12
+x = F.pad(x, (0, 0, pad_t, 0), value=0)
+x = [x[:, 4*(i-3)+pad_t : i*4+pad_t, :]
+     for i in range(feature_time_dim)]
+x = torch.stack(x, dim=1)                 # [B,F,12,C]
+x = x.reshape(x.shape[0], x.shape[1], -1) # [B,F,12*C]
+x = self.out(x)
+return x, mask</code></pre></div>
+  <p>上述片段为便于阅读将官方 <code>self.vae_time_compression_ratio</code> 与 <code>self.windows_size</code> 的配置值直接写在切片中，并只保留核心路径；实际定义使用参数，不要把它误认成只支持 65 帧。T=65 时，F=17，窗口张量是 [B,17,12,C]。j=0 的 [−12,0) 全为补零；j=1 的 [−8,4) 含原始 0–3 帧；j=16 的 [52,64) 恰好结束于像素索引 63，64 号最后一像素帧不进入这 17 个窗口。这并非索引错误，而是与“首帧+16 组四帧”的 VAE 合同一致。</p>
+  <h3>6.1 鼠标与键盘不是同一条注意力路径</h3>
+  <div class="code-block"><span class="code-label">官方源码节选 · motion_module.py:242-363 · ActionModule.forward（核心路径）</span><pre><code># mouse：每个空间位置独立做时间 self-attention
+hidden_states = rearrange(x, "B (T S) C -> (B S) T C", T=tt, S=th*tw)
+group_mouse = ...                         # [B,F,12,2]
+group_mouse = torch.stack([group_mouse] * th * tw, dim=-1)
+group_mouse = rearrange(group_mouse, "b t window d s -> (b s) t (window d)")
+group_mouse = torch.cat([hidden_states, group_mouse], dim=-1)
+group_mouse = self.mouse_mlp(group_mouse) # 3072+12*2 -> 3072
+q, k, v = rearrange(self.t_qkv(group_mouse), "B L (K H D) -> K B L H D", K=3, H=24)
+attn = flash_attn_func(q, k, v, causal=False)
+attn = rearrange(attn, "(b S) T h d -> b (T S) (h d)", b=b)
+hidden_states = rearrange(x, "(B S) T C -> B (T S) C", B=b)
+hidden_states = hidden_states + self.proj(attn)
+
+# keyboard：视频 token 作 Q，分组键盘作 K/V
+keyboard_condition = self.keyboard_embed(keyboard_condition) # 6 -> 128
+# 加 sincos 位置、补 12 帧、同样 group 成 [B,F,12*128]
+mouse_q = self.mouse_attn_q(hidden_states)
+keyboard_kv = self.keyboard_attn_kv(group_keyboard)           # -> 2*3072
+q = rearrange(mouse_q, "B L (H D) -> B L H D", H=24)
+k, v = rearrange(keyboard_kv, "B L (K H D) -> K B L H D", K=2, H=24)
+attn = flash_attn_func(q, k, v, causal=False)
+hidden_states = hidden_states + self.proj(attn)</code></pre></div>
+  <p>鼠标分支先把 [B,F·S,3072] 变成 [B·S,F,3072]，S=45×80=3600。每个空间位置把 12×2 个鼠标值接到自己 17 个时间 token 上，再做 causal=False 的时序 self-attention；这意味着尽管 VAE 是 causal，动作模块的这一注意力本身能看到组内未来 latent 时间。输出再拼回所有空间 token。键盘分支先得到 [B,17,1536]（12×128），映射成 2×3072 的 K/V，而 Q 来自全部视频 token，故每个时空位置都可读每个 latent 时间的键盘信息。两条都是残差注入，且 60 个 block 每层各有一个 ActionModule。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>动作路径</th><th>输入/中间形状</th><th>输出与作用</th></tr></thead><tbody>
+    <tr><td>鼠标历史分组</td><td>[B,65,2]→[B,17,12,2]→复制 S 份并展平</td><td>[B·S,17,24]；记录镜头变化历史</td></tr>
+    <tr><td>鼠标 MLP + temporal attention</td><td>cat([B·S,17,3072], [B·S,17,24])</td><td>3096→3072；24×128 attention；返回 [B,6120,3072]</td></tr>
+    <tr><td>键盘 embedding/group</td><td>[B,65,6]→[B,65,128]→[B,17,12,128]</td><td>[B,17,1536]；加 sincos 位置区分按键时刻</td></tr>
+    <tr><td>键盘 cross-attention</td><td>Q=[B,6120,3072]，K/V 源=[B,17,1536]</td><td>残差更新视频 token；条件 token 不经 ActionModule</td></tr>
+  </tbody></table></div>
+  <p>设计上，鼠标的二维连续量直接接到每个空间 token 的时序特征，有利于细粒度视角运动；键盘是离散多热状态，通过交叉注意力作为“可查询的指令记忆”。相比把所有键鼠拼成一个全局向量，这里保留时间和空间对齐；相比每帧动作只控制一个 latent token，12 帧窗口允许跨压缩边界观察动作。代价是额外 MLP、每层 QKV 和 B·S 个小时间注意力，并且任意把 dropout 清零不一定取消控制，因为推理明确使用特殊哨兵值。</p>
+</section>
+
+<section class="doc-block" id="matrix-cfg-motion">
+  <h2>7. CFG 与 motion context：无条件不是同一个零向量</h2>
+  <p>论文给三种条件不同 dropout：参考图/motion frames 以 0.2 概率加 Gaussian noise，motion latent 以 0.25 概率换为无条件零 latent，动作信号以 0.1 概率换为无条件信号。推理统一 CFG scale=6。公开 pipeline 将这些想法落实成三个不同操作：图像语义支路用黑图，motion+mask 支路全零，键盘/鼠标分别填 −1/1。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · pipeline_matrixgame.py:902-997 · CFG 条件构造、注入和合并</span><pre><code>concat_latents = torch.cat([torch.zeros_like(concat_latents), concat_latents])
+latent_model_input = torch.cat([latents] * 2)
+latent_image_input = torch.cat([image_latents] * 2)
+latent_model_input = torch.cat(
+    [latent_image_input, latent_model_input[:, :, num_pre:, ...]], dim=2)
+latent_model_input = torch.cat([latent_model_input, concat_latents], dim=1)
+
+mouse_condition_input = torch.cat([
+    torch.full_like(mouse_condition, 1.0), mouse_condition])
+keyboard_condition_input = torch.cat([
+    torch.full_like(keyboard_condition, -1.0), keyboard_condition])
+noise_pred = self.transformer(hidden_states=latent_model_input,
+    mouse_condition=mouse_condition_input,
+    keyboard_condition=keyboard_condition_input, ...)["x"]
+noise_pred_uncond, noise_pred_text = noise_pred.chunk(2)
+noise_pred = noise_pred_uncond + self.guidance_scale * (
+    noise_pred_text - noise_pred_uncond)</code></pre></div>
+  <p>标准组合可写为 <span class="mi">v̂=v<sub>u</sub>+g(v<sub>c</sub>−v<sub>u</sub>)</span>，g=6。若某个 latent 标量 v<sub>u</sub>=0.2、v<sub>c</sub>=0.1，则引导后为 −0.4，甚至越过条件预测本身；提高 CFG 不是无限增加“真实物理”，而是在外推条件差异，可能增加饱和、漂移或动作僵硬。两支在 batch 维同时算，所以 50 个 scheduler step 包含 50 次双支 Transformer 求值，而非只有 50 次单支计算。</p>
+  <div class="doc-warning"><strong>哨兵值不是语义动作。</strong>鼠标的 [1,1] 与键盘的 [−1,…] 是训练时约定的“无动作条件”标记，不应读成持续大角度转镜或六个键同时反向按下。正常无键盘输入是全 0，而无条件端是全 −1。把 CFG 端误写为 zeros_like 会与训练约定不一致；也无法从这段公开推理反推所有训练 dropout 的实现细节。</div>
+  <h3>7.1 长时生成只回接五帧，误差也会回接</h3>
+  <p>论文的自回归策略取已生成片段最后 k=5 帧，编码为 motion context，再与新 noisy latent、mask 和动作共同生成下一片段。它比只拿最后一帧更能表达速度和跳跃阶段，又不会把全历史注意力成本带进来。然而五帧约覆盖 0.3125 秒（16Hz），不能保存一分钟前打开过的门或背后的物体。前段的纹理错误、碰撞错误和视角偏差都可能被下一段当成事实。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · inference_bench.py:145-193 · 首段条件构造；真实续段应把重复帧换成前段尾帧</span><pre><code>keyboard_condition = torch.tensor(condition['keyboard_condition']).unsqueeze(0)
+mouse_condition = torch.tensor(condition['mouse_condition']).unsqueeze(0)
+initial_image = video_processor.preprocess(
+    initial_image, height=new_height, width=new_width)
+if self.args.num_pre_frames > 0:
+    past_frames = initial_image.repeat(self.args.num_pre_frames, 1, 1, 1)
+    initial_image = torch.cat([initial_image, past_frames], dim=0)
+
+video = self.pipeline(height=new_height, width=new_width,
+    video_length=self.video_length, mouse_condition=mouse_condition,
+    keyboard_condition=keyboard_condition, initial_image=initial_image,
+    num_inference_steps=50, guidance_scale=self.guidance_scale,
+    generator=torch.Generator(device="cuda").manual_seed(42),
+    i2v_type='refiner', args=self.args, semantic_images=semantic_image).videos[0]</code></pre></div>
+  <p>这里展示的公开 benchmark 生成器只对每张图独立生成 65 帧，并把首图重复为五张“过去帧”，所以它本身<strong>不是完整的长视频 autoregressive 驱动器</strong>。论文的长时算法与公开单段样例必须分开。若要续段，应保存前段解码后的末五帧，明确参考图、motion 图、动作切片的帧区间，避免重复输出交界帧或错误沿用旧动作。所读公开目录未给一条经过验证的完整长时调用链，本文不虚构其代码。</p>
+</section>
+
+<section class="doc-block" id="matrix-training">
+  <h2>8. 完整训练算法：论文能确定到哪一步，哪里必须补实现</h2>
+  <p>以下是把论文阶段、条件扰动和 flow 目标串起来的<strong>论文级算法重建</strong>，不是官方训练脚本。初始化来自 HunyuanVideo I2V；Stage 1 将原文本支路替换为图像支路并排除 ActionModule，Stage 2 再加入动作控制。最终模型为 17B；论文报告每 GPU batch=1、bf16、FSDP、学习率 5×10⁻⁵、训练 16FPS。论文未给完整 epoch、 warmup、weight decay、梯度裁剪、EMA、各层冻结清单，不能编造。</p>
+  <div class="algorithm"><ol>
+    <li><strong>Stage 1A 世界理解：</strong>加载 HunyuanVideo I2V；建立无文本主导的图像 token 支路，不建动作控制。从 2700 小时、720p 无标签 MineDojo 筛选视频抽取 T∈{17,33,65} 和 16:9/4:3/21:9 片段；经 3D Causal VAE 编码，加入 flow 噪声，回归 z<sub>1</sub>−z<sub>0</sub>，更新世界模型。</li>
+    <li><strong>Stage 1B 精筛：</strong>从同源数据选 870 小时稳定、干净、清晰片段继续训练，以提升时空与视觉质量。不能把这一步当动作标注阶段。</li>
+    <li><strong>Stage 2A 动作绑定：</strong>加入 ActionModule；在约 1200 小时 720p、33 帧的 Minecraft+Unreal 标注视频上训练。动作逐像素帧组织为六维键盘与二维鼠标，按 r=4,w=3 分组到 latent 时间。</li>
+    <li><strong>条件鲁棒性：</strong>按论文概率 0.2 给 motion frames/参考图加 Gaussian noise，0.25 将 motion latent 替换为零无条件，0.1 将动作替换为无条件。实际同时/独立采样、参考图 CFG 的具体 dropout 形式在所读训练材料中未展开，复现需明确记录假设。</li>
+    <li><strong>flow 更新：</strong>采样 z<sub>1</sub>∼N(0,I) 和 σ，构造 z<sub>σ</sub>；将 noisy latent、motion latent、mask 拼成 33 通道，与图像 token、t、K、M 一起输入 MMDiT；最小化式（3），反传 DiT 与动作模块。VAE 通常作为 latent 编码器使用，但公开证据不足以断言其训练冻结细节。</li>
+    <li><strong>Stage 2B 平衡长片段：</strong>按 beach / desert / forest / hills / icy / mushroom / plains / river 八场景组织更平衡数据，加 Unreal 视频，约 1200 小时、720p、65 帧继续训练。最后用相同权重做单段和五帧回接推理。</li>
+  </ol></div>
+  <div class="code-block"><span class="code-label">教学伪代码 · 非官方源码 · 仅把论文训练步骤写成可检查接口；不是已运行训练</span><pre><code># B=1, T=65: video=[1,3,65,720,1280]; key=[1,65,6]; mouse=[1,65,2]
+with torch.no_grad():  # 教学假设：只缓存视觉 latent；论文未公开完整冻结配置
+    clean = vae.encode(video)                         # [1,16,17,90,160]
+    motion = encode_reference_and_motion(reference, past_frames) # [1,16,Fm,90,160]
+image_tokens = visual_encoder(reference)[:, :144]
+# 教学接口：首图 latent 供 token replacement，motion 在右侧补零至 F=17
+reference_latent = motion[:, :, :1]
+motion = pad_time_to(motion, clean.shape[2])
+motion, motion_mask = maybe_drop_motion(motion, p=0.25)
+motion = maybe_add_condition_noise(motion, p=0.2)
+reference = maybe_add_reference_noise(reference, p=0.2)  # 施加层级需复现者核实
+key_u, mouse_u = maybe_null_actions(key, mouse, p=0.10, key_null=-1, mouse_null=1)
+
+noise = torch.randn_like(clean)
+sigma = sample_training_sigma()                        # 具体训练分布未公开
+noisy = (1-sigma)*clean + sigma*noise
+noisy = torch.cat([reference_latent, noisy[:, :, 1:]], dim=2)
+mask = make_validity_mask_like(motion)
+model_input = torch.cat([noisy, motion, mask], dim=1)  # [1,33,17,90,160]
+velocity = mmDiT(model_input, sigma, image_tokens, key_u, mouse_u)
+loss = ((velocity[:, :, 1:] - (noise-clean)[:, :, 1:])**2).mean()
+loss.backward()                                        # 更新配置指定的 DiT/ActionModule</code></pre></div>
+  <p>这段刻意没有伪造优化器默认超参、分布式 save 或 loss 权重。<code>sample_training_sigma</code> 留作待核实接口，因为公开推理 shift 不能自动证明训练 σ 分布。训练复现者需要把 VAE 是否训练、条件噪声施加在像素还是 latent、参考图无条件方式、采样权重和动作归一化写成配置，再做小规模过拟合与无动作/有动作对照，而不是运行上述教学片段就宣称复现 17B。</p>
+</section>
+
+<section class="doc-block" id="matrix-inference">
+  <h2>9. 完整推理算法：50 步 Euler、首帧回写与真实调用链</h2>
+  <p>官方单段 benchmark 的入口为 <code>inference_bench.py:main → VideoGenerator.__init__/_init_models → generate_videos → Bench_actions_76/_process_condition → MatrixGameVideoPipeline.__call__ → prepare_latents/encode_prompt → 50-step denoise → VAE.decode → process_video</code>。模型包括 3D VAE、视觉/多模态编码器和 DiT，scheduler 是 shift=15 的 FlowMatchDiscreteScheduler，默认 seed=42、65 帧、1280×720、16FPS、CFG=6。README 的 A100/H100 80GB 是官方硬件要求，不是本文实测。</p>
+  <div class="algorithm"><ol>
+    <li>参考图做中心方向 crop 和预处理，保持规定的 720×1280；构造 [B,T,6]、[B,T,2] 动作，并转 bf16/fp16。首段公开脚本以参考图重复五次形成运动条件，另保留 semantic image。</li>
+    <li>对图像支路编码并截成 144 token；CFG 支路使用黑图。准备 scheduler 的 51 个 σ（50 次更新），shift=15，时间乘 1000 给 DiT。</li>
+    <li>生成 [B,16,F,90,160] 高斯噪声。公开 prepare_latents 还以 t=0.999 混入 1−t 倍首图 latent，即初值约 99.9% 噪声+0.1% 首图，并非绝对纯高斯；首图 latent 与历史分别编码、缩放。</li>
+    <li>组成 motion latent 和 mask，CFG 无条件端置零。每个采样步复制 latent 成两支，用参考 latent 替换首位置，拼成 33 通道；传入两组动作哨兵/真实动作。</li>
+    <li>20 个 double 与 40 个 single block 逐层注入动作，输出 [2B,16,F,90,160] 速度，合并 CFG。只取第一时间位置之后做 Euler，float32 更新后与固定 image_latents 回拼。</li>
+    <li>50 步后解除 VAE scaling/shift，tiling decode 回 65 帧 RGB，clamp 到 [0,1]。长片段另取末五帧重复上述流程；当前公开 benchmark 入口不会自动替你完成这一步。</li>
+  </ol></div>
+  <div class="code-block"><span class="code-label">官方源码节选 · pipeline_matrixgame.py:1007-1018,1055-1085 · 首帧保护、更新与解码</span><pre><code>latents = self.scheduler.step(
+    noise_pred[:, :, 1:, ...], t, latents[:, :, 1:, ...],
+    **extra_step_kwargs, return_dict=False)[0]
+latents = torch.concat([image_latents, latents], dim=2)
+# loop end
+if self.vae.config.shift_factor:
+    latents = latents / self.vae.config.scaling_factor + self.vae.config.shift_factor
+else:
+    latents = latents / self.vae.config.scaling_factor
+self.vae.enable_tiling()
+image = self.vae.decode(latents, return_dict=False, generator=generator)[0]
+image = (image / 2 + 0.5).clamp(0, 1).cpu().float()</code></pre></div>
+  <p>源码注释中仍有 <code>[2,16,33,24,42]</code> 之类继承/调试形状，但由 <code>torch.cat</code> 与官方 in_channels=33 可确定真实输入的通道结构是 16+16+1。写精读不能照抄注释而把 33 当 latent 时间。另需注意 TeaCache：benchmark 默认 <code>rel_l1_thresh=0.075</code> 并替换 transformer forward，会复用部分残差；这使实际加速路径与“每步完整重算”的算法概念不同。复现论文结果时应分别记录 TeaCache 开关，而不是只写 50 steps。</p>
+  <p>论文推理 shift=15 与 benchmark 一致；<code>config.py</code> 的通用 parallel_infer 默认却有 flow-shift=17、video-length=129、cfg-scale=1 等另一组默认值。入口选择会改变输出，不能只抄仓库某个默认参数就声称采用论文协议。</p>
+</section>
+
+<section class="doc-block" id="matrix-evaluation">
+  <h2>10. GameWorld Score：八个维度测的是代理性质，不是游戏通关</h2>
+  <p>GameWorld Score 把评价拆成视觉、时间、动作可控性、物理规则理解四柱八维：MUSIQ 图像质量、LAION 美学、相邻 CLIP 特征一致性、AMT 插帧误差对应的运动平滑、IDM 键盘/鼠标可控性、DROID-SLAM 重投影对象一致性、对称往返的场景一致性。它的贡献是让 Minecraft 世界模型不只看画质，但每个指标都有特定盲区和归一化约定。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>维度</th><th>实际测量对象</th><th>可能误判</th></tr></thead><tbody>
+    <tr><td>Image Quality / Aesthetic</td><td>MUSIQ 无参考画质与 LAION 审美偏好</td><td>漂亮静帧不必符合动作或场景物理</td></tr>
+    <tr><td>Temporal Consistency</td><td>相邻帧 CLIP 特征平均 cosine</td><td>静止不动也可能很高；动态细节丢失未必被充分惩罚</td></tr>
+    <tr><td>Motion Smoothness</td><td>由前后邻帧插值重建当前帧的难易</td><td>平滑错误运动与正确碰撞不总能区分</td></tr>
+    <tr><td>Keyboard / Mouse Accuracy</td><td>外部 IDM 从生成视频反推动作，与输入比较</td><td>IDM 的系统偏差/域外失败进入最终分数</td></tr>
+    <tr><td>Object Consistency</td><td>DROID-SLAM 估计深度/位姿后的共视重投影误差</td><td>SLAM 跟踪失败与生成几何错误混在一起</td></tr>
+    <tr><td>Scenario Consistency</td><td>对称镜头去程/返程帧配对，允许 ±4 像素平移</td><td>外观差、曝光、遮挡与地图记忆混在一个分数中</td></tr>
+  </tbody></table></div>
+  <h3>10.1 动作控制依赖外部 IDM，不是真实环境奖励</h3>
+  <p>论文的 IDM 在 1962 小时 Minecraft gameplay 上训练，作者报告键盘预测 accuracy=90.6%、鼠标回归 R²=0.97。生成视频本身没有任何 reward 输出：<code>action_control.py</code> 加载 <code>~/.cache/GameWorld_bench/IDM/4x_idm.weights</code>、<code>4x_idm.model</code> 和 Bench76，将第一个视频帧数减一作为 n_frames，调用 <code>evaluate_IDM_quality</code>。所以分数衡量“IDM 能否从视频看出规定动作”，不是 MineRL 环境返回的成功/生存/奖励。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · GameWorldScore/GameWorld/action_control.py:35-76 · 评测调用链</span><pre><code>weights = os.path.expanduser("~/.cache/GameWorld_bench/IDM/4x_idm.weights")
+model = os.path.expanduser("~/.cache/GameWorld_bench/IDM/4x_idm.model")
+n_frames = video_frames_count(video_list[0]) - 1
+args = Namespace(weights=weights, model=model,
+    jsonl_path=".../third_party/IDM/Bench76", n_frames=n_frames)
+(keyboard_precision, camera_precision), video_results = evaluate_IDM_quality(
+    args.model, args.weights, args.jsonl_path, video_list,
+    args.infer_demo_num, args.n_frames, args)
+# 上层 compute_action_control 读取 json_dir 的 action_control 视频列表并做分布式聚合</code></pre></div>
+  <p>论文把键盘分成 (forward,back,empty)、(left,right,empty)、(attack,empty)、(jump,empty) 四个互斥多分类组，称最后为四组平均 “precision”。评价时应读外部 IDM 函数确认究竟是 precision 还是 accuracy，不能由变量名改写定义。鼠标每轴超过阈值后形成八方向加 empty，最终以正预测上的 precision 报告。IDM 的准确率不是无误差校准器：最好额外用真实引擎状态、光流/相机轨迹或人工动作核对。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · condtions.py:51-100 · Bench76 动作标签构造与需要警惕的子串匹配</span><pre><code>KEYBOARD_IDX = {"forward":0, "back":1, "left":2, "right":3,
+                "jump":4, "attack":5}
+CAM_VALUE = 0.05
+CAMERA_VALUE_MAP = {"camera_up":[CAM_VALUE,0],
+    "camera_down":[-CAM_VALUE,0], "camera_l":[0,-CAM_VALUE],
+    "camera_r":[0,CAM_VALUE]}  # 另有四个对角
+for sub_act in base_action:
+    if sub_act not in action_name:
+        continue
+    if sub_act in CAMERA_VALUE_MAP:
+        mouse_condition = [CAMERA_VALUE_MAP[sub_act]] * 65
+    elif sub_act == "attack":
+        for idx in range(65):
+            if idx % 8 == 0:
+                keyboard_condition[idx][KEYBOARD_IDX["attack"]] = 1
+    elif sub_act in KEYBOARD_IDX:
+        for row in keyboard_condition:
+            row[col] = 1</code></pre></div>
+  <p>这个生成器共有 14 个双动作与 6×8=48 个键盘/镜头组合，共 62 种 action_name；Bench76 名称不必直接等同这一列表长度。静态读码可见它用 <code>sub_act in action_name</code> 而非结构化字段匹配动作。当前给定镜头名并不含完整的 “right” 或 “left” 子串，所以不能泛称每个镜头动作都会误触方向键；但自定义名称若包含连续的动作词就可能误配。复现清单应使用结构化标签而非依赖命名巧合，并对 62 种逐项断言生成向量。</p>
+</section>
+
+<section class="doc-block" id="matrix-scenario-code">
+  <h2>11. 场景一致性源码纠偏：实际是最小逐元素开方差再除以 255</h2>
+  <p>论文描述对应返程帧的 MSE，并允许最多 4 像素平移；官方 <code>scenario_consistency.py</code> 的 docstring 也写 <code>score=1−mean_mse/255²</code>。但可执行表达式先对逐像素平方差开平方，再取均值，归一化只除以 255。对 N 个重叠标量（含 BGR 通道）而言，实际每对误差是：</p>
+  <div class="math-scroll"><div class="math">e<sub>i</sub>(d)= (1/N)Σ<sub>j</sub>√[(I<sub>i</sub>(j)−I<sub>−i</sub>(j+d))²] = (1/N)Σ<sub>j</sub>|Δ<sub>j</sub>(d)|<span class="equation-number">(5)</span></div></div>
+  <div class="math-scroll"><div class="math">S=clip(1−(1/n)Σ<sub>i=1…n</sub> min<sub>|dx|,|dy|≤4</sub> e<sub>i</sub>(dx,dy)/255, 0, 1)<span class="equation-number">(6)</span></div></div>
+  <p>因此虽然变量叫 <code>mse</code>，它实际是“平方后逐元素开方再平均”，即平均绝对差，而不是 <span class="mi">√[(1/N)ΣΔ²]</span> 的整体 RMSE。这一点比“RMS/255”这个简称更严格：若把 sqrt 放在 mean 外也会得到另一种指标。图像先统一 resize 到 256×256，OpenCV 读入为 BGR，差分三通道平均；对称视频 2n+1 帧忽略中心帧，第 i 帧配倒数第 i+1 帧。</p>
+  <div class="code-block"><span class="code-label">官方源码节选 · GameWorldScore/GameWorld/scenario_consistency.py:39-90 · 注释与可执行代码不一致</span><pre><code>for dy in range(-max_shift, max_shift + 1):
+    y0a, y0b = max(0, dy), max(0, -dy)
+    y1 = min(h, h + dy)
+    for dx in range(-max_shift, max_shift + 1):
+        x0a, x0b = max(0, dx), max(0, -dx)
+        x1 = min(w, w + dx)
+        crop1 = img1[y0a:y1, x0a:x1]
+        crop2 = img2[y0b:y1-dy, x0b:x1-dx]
+        mse = np.mean(np.sqrt(
+            (crop1.astype(np.float32)-crop2.astype(np.float32))**2))
+        best = mse if mse &lt; best else best
+
+n = len(frames) // 2
+mses = [mse_min_shift(frames[i], frames[-(i+1)], 4) for i in range(n)]
+mean_mse = float(np.mean(mses))
+score = 1.0 - mean_mse / 255.0  # 不是 docstring 所写的 / 255²
+return max(0.0, min(1.0, score))</code></pre></div>
+  <p><strong>非饱和数值例：</strong>五帧中两对返回帧的误差分别为 0 和 16 灰度级，且最佳平移不改变它们。实际 S=1−(0+16)/2/255=0.968627451；若按注释的 MSE/255²，则 S=1−(0+256)/2/65025≈0.998031526。后者几乎掩盖了第二对的差异。全黑配全白时实际每对 e=255，最终 S=0；这个例子适合验证边界，却不能区分两种在非饱和处的算法。</p>
+  <div class="code-block"><span class="code-label">教学实现 · 非官方源码 · 独立 matrix_teaching_checks.py 的真实运行逻辑，不导入 evidence</span><pre><code>def actual_pair_error(a, b):
+    delta = a.astype(np.float32) - b.astype(np.float32)
+    return np.mean(np.sqrt(delta ** 2))  # 等于逐元素 |delta| 的均值
+
+def actual_score(frames):
+    pairs = [actual_pair_error(frames[i], frames[-i-1])
+             for i in range(len(frames)//2)]  # 测试设最佳平移为 0
+    return np.clip(1.0 - np.mean(pairs)/255.0, 0.0, 1.0)
+
+# 实际 python -I 输出：official=0.968627451
+# 注释公式：0.998031526；全 255 返回对：0.000000</code></pre></div>
+  <p>这个差异不是排版洁癖：选择 min over 81 个位移本来就会偏乐观，归一化再改变所有非零差异的尺度。若要比较论文表 2 的 0.93 等数字，必须保留实际实现与图像预处理，同时另行报告真正的 MSE/PSNR 或整体 RMSE，不能把不同版本混排。另一个源码风险是对象一致性在 <code>valid_errors</code> 为空时引用未初始化的 <code>mean_error</code>，其 <code>1−error/2.5</code> 也未 clip；评价失败应记录为无效，不应偷偷赋予 0 或 1。</p>
+</section>
+
+<section class="doc-block" id="matrix-alternatives-ablation">
+  <h2>12. 替代设计与消融：论文没有消融表，也应知道怎样验</h2>
+  <p>v1 没有提供“去掉 ActionModule”“motion k=0/1/5/10”“dropout=0”或“flow vs DDPM”的定量消融表。因此下面分为<strong>有据替代设计</strong>与<strong>本文建议的验证实验</strong>，不能把建议写成作者已完成的结论。真正的结果表只支持 Matrix-Game 与 Oasis、MineWorld 的整体比较，不足以把增益单独归到某个模块。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>设计轴</th><th>Matrix-Game v1</th><th>至少两种替代与代价</th><th>最关键的对照观测量</th></tr></thead><tbody>
+    <tr><td>动作注入位置</td><td>鼠标时序 self-attn + 键盘 cross-attn，60 个 MMDiT block 都注入</td><td>ControlNet 式旁路/adapter，易复用底座但增加控制分支；动作 token 与视频 token 直接拼接，结构统一但时空对齐更弱</td><td>同 seed 的键鼠正/反向响应、IDM 分方向分数、画面退化</td></tr>
+    <tr><td>压缩时间对齐</td><td>r=4,w=3，读取过去 12 帧窗口</td><td>每 4 帧平均/抽样，便宜但丢组合与转折；可学习 temporal tokenizer，灵活却需额外训练</td><td>第 4k 帧边界按键、短 jump/attack、动作提前/滞后</td></tr>
+    <tr><td>长时记忆</td><td>末 5 帧 motion context，逐段扩散</td><td>仅首帧 I2V，接口简单但段间接缝明显；KV cache/检索地图/长上下文可保更远历史，但缓存漂移、显存和检索错误需处理</td><td>接缝亮度/速度、 revisit 同一地点、多段误差曲线</td></tr>
+    <tr><td>生成目标</td><td>rectified flow 速度 + shift Euler</td><td>DDPM ε 预测成熟但目标/调度不同；自回归逐帧离散 token 易流式化却可能有量化/误差累积</td><td>固定算力 NFE、画质、控制、长时稳定性，而非只比步数</td></tr>
+    <tr><td>世界状态</td><td>纯视觉生成，无显式引擎状态</td><td>真实 MineRL/Unity 引擎物理准确但外观受资产限制；引擎状态+神经渲染可保逻辑却不再是同一任务</td><td>碰撞真值、物品状态、回访一致性、可控性分别评分</td></tr>
+  </tbody></table></div>
+  <h3>12.1 一组能证伪设计的最小消融</h3>
+  <ol class="doc-list">
+    <li><strong>动作窗口：</strong>固定预训练权重和总训练算力，只比较 w=1 与 w=3。构造第 3、4、5 帧跳变以及 1 帧 attack；若 w=3 有提升，应说明来自额外历史，而非仅仅参数更多，可用同维 bottleneck 控参。</li>
+    <li><strong>motion 鲁棒：</strong>k=1/5 及 p∈{0,0.2,0.25} 分开消融。污染末帧后看后续 3–5 段是否快速恢复；只测首段无法验证自回归噪声设计。</li>
+    <li><strong>两阶段贡献：</strong>同参数量下比较仅标注训练、仅无标签训练、两阶段；固定测试图和动作，分别报告 IDM、画质与场景 revisit。否则“2700 小时导致控制提高”仍是合理推断而非因果结论。</li>
+    <li><strong>CFG 解耦：</strong>分别撤图像、motion、动作，而非一次性全零；扫描 g=1/3/6，记录控制增益是否以视觉/时间质量为代价。公开实现的哨兵必须保持 −1/1 约定。</li>
+    <li><strong>评价有效性：</strong>加入静止视频、反向动作、真实引擎回放和人工制造碰撞错误作负对照。如果静止视频仍取得高综合分，说明时间/画质项不能代表可玩性。</li>
+  </ol>
+</section>
+
+<section class="doc-block" id="matrix-results-failures">
+  <h2>13. 结果、失败模式与定位：0.95 控制分不等于物理已解决</h2>
+  <p>论文表 2 报告 Matrix-Game 的 Image/MUSIQ=0.72、Aesthetic=0.49、Temporal=0.97、Motion=0.98、Keyboard=0.95、Mouse=0.95、Object=0.76、Scenario=0.93；Oasis 和 MineWorld 对应键盘为 0.77/0.86、鼠标为 0.56/0.64。作者报告双盲人工 win rate：Overall=96.30%、Controllability=93.76%、Visual=98.23%、Temporal=89.56%。这些是<strong>论文报告，不是本文实测</strong>；表中没有参数量/算力完全匹配的控制，也没有完整显著性区间，不应扩大成“所有游戏和任意动作都优于基线”。</p>
+  <div class="table-frame table-scroll"><table class="doc-data-table"><thead><tr><th>症状</th><th>可能原因</th><th>定位顺序与可证伪检查</th></tr></thead><tbody>
+    <tr><td>稀有 biome 失控、空间布局崩坏</td><td>论文明确承认边缘场景覆盖不足</td><td>先按场景/光照分层抽样；比较同动作在常见与稀有图上的分数；查训练分布，不把一切归因于 DiT</td></tr>
+    <tr><td>穿过树叶等碰撞错误</td><td>论文指出高保真物理监督不足；生成模型没有显式碰撞状态</td><td>用引擎轨迹与碰撞标签做负例；检查 RGB/光流/深度，而非依赖 IDM 或美学分</td></tr>
+    <tr><td>长视频越走越发散</td><td>五帧历史太短；自生成噪声被当真实条件；CFG 过强</td><td>逐段记录末帧差、光流、动作响应与 revisit 误差；隔离首段后逐段回接，比较真实/生成 motion</td></tr>
+    <tr><td>按键无效或响应相反</td><td>六维列顺序错误、T 未对齐、−1 哨兵误当真实键、动作被错误 crop</td><td>打印 key[0,t,:] 与窗口 [rj−12,rj)；用单动作+固定 seed；再查 ActionModule 每层残差范数</td></tr>
+    <tr><td>鼠标连续转动黑屏/抖动</td><td>训练 15° 限制与大幅测试分布不一致；0.05 单位与标定错；二维顺序错</td><td>核对 pitch/yaw 约定与阈值；固定键盘为零；逐层禁用 mouse path，查无条件/条件预测差</td></tr>
+    <tr><td>形状错误或显存爆炸</td><td>T 非 4n+1、33 通道误解、patch 网格没除 2、双支重复算两次</td><td>先断言 F=(T−1)/4+1、[B,33,F,H/8,W/8]、6120 tokens；再区分 CFG、TeaCache、VAE tiling 和并行配置</td></tr>
+    <tr><td>Scenario/Object 分异常高或崩溃</td><td>“平方后逐元素开方再平均”的指标与 MSE 注释混淆；min-shift 偏乐观；DROID 无有效误差</td><td>跑合成全同/全反/差16案例；保存每对位移与原始误差；valid_errors 为空标 invalid，不补默认分</td></tr>
+  </tbody></table></div>
+  <p>定位时要从接口向模型逐层排除：视频解码 BGR/RGB 与 resize → 键鼠列和时间分组 → 首帧/motion mask → CFG 支路 → 每个 block 动作残差 → scheduler 方向 → 评价器。特别是“视频看起来不动但 temporal 高”不是矛盾，而是相邻 CLIP 一致性奖励静止的自然结果；“IDM 控制高但穿过树叶”也不矛盾，因为动作反推和碰撞物理测的是不同性质。</p>
+</section>
+
+<section class="doc-block" id="matrix-reproduction">
+  <h2>14. 复现清单、实际单测与来源</h2>
+  <h3>14.1 从静态读码到可信复现</h3>
+  <ol class="doc-list">
+    <li><strong>版本：</strong>论文固定 arXiv:2506.18701v1，不使用错误旧号 2505.23746；代码记录提交 <code>51913b2bfa78a6<wbr>d54de912b8348b1d318f4d36e2</code> 与 Matrix-Game-1 子目录，避免混入后续版本。</li>
+    <li><strong>权重与环境：</strong>记录 Skywork/Matrix-Game 的具体 revision、VAE/DiT/视觉编码器配置；按官方依赖核对 PyTorch/diffusers/FlashAttention/xFuser。A100/H100 ≥80GB 是 README 声明，实际显存与速度必须另行测量。</li>
+    <li><strong>推理合同：</strong>T=65、720×1280、16FPS、50 steps、shift=15、CFG=6、seed=42、num_pre_frames=5；记录 TeaCache 阈值和 tiling。不要把 parallel_infer 的 129/17/1 默认混入。</li>
+    <li><strong>张量断言：</strong>VAE=[B,16,17,90,160]，DiT 输入=[B,33,17,90,160]，token=6120，视觉 token=144，head=24×128；动作=[B,65,6]/[B,65,2]，窗口=[B,17,12,C]。输出是 16 通道速度而非 33 通道。</li>
+    <li><strong>条件单测：</strong>六键逐一 one-hot、组合动作、鼠标八方向、空动作；检查 CFG 无条件 motion=0、key=−1、mouse=1。验证首 latent 每步完全等于编码参考，而不是只在第一步替换。</li>
+    <li><strong>flow 单测：</strong>固定 z、σ、v 验证 Euler 和 shift 端点；从 σ=1 向 0 积分；用零速度确认状态不变，用 v=z<sub>1</sub>−z<sub>0</sub> 验证路径求导。不要用 DDPM add_noise 公式代替。</li>
+    <li><strong>长时单测：</strong>首段与续段用不同的真实尾帧，记录每段消费/输出的帧区间；重复首图的 benchmark 路径不能作为长时正确性的证据。用颜色突变、末帧扰动和 revisit 检查历史泄漏与漂移。</li>
+    <li><strong>评价单测：</strong>全同帧 S=1，全 255 返回差 S=0，差 0/16 混合 S=0.968627451；检查 ±4 平移、偶数/奇数帧与空列表。IDM 保存逐视频逐动作原始结果，DROID 无有效轨迹标 invalid。</li>
+    <li><strong>训练缺口：</strong>补齐并公开训练 σ 采样、冻结模块、条件噪声位置、动作 null 训练约定、优化器调度、数据去重与权重。小规模先过拟合单场景/单动作，再扩展两阶段；这些在 v1 公开目录中不是现成官方训练代码。</li>
+  </ol>
+  <h3>14.2 本文真正执行了什么</h3>
+  <p>独立脚本位于 <code>matrix-game-checks/matrix_teaching_checks.py</code>，只含自写 NumPy 逻辑；使用 <code>python -I</code> 从非 evidence 目录执行，没有导入或运行下载的官方 Python。环境 NumPy=2.5.4。真实输出包括：<code>action_group_shape=(1,17,12,2)</code>、j=16 区间 <code>[52,64)</code>、shift 15 的 <code>[1.0,0.9375,0.0]</code>、Euler next=<code>[2.0625,-0.9375]</code>、endpoint=<code>[2.125,-0.875]</code>、场景混合分数 <code>official=0.968627451, doc_formula=0.998031526</code>，最终 <code>ALL_TEACHING_CHECKS_PASSED</code>。这验证了代数与按源码重写的指标路径，<strong>不验证模型生成质量，也不等同于运行官方 pipeline</strong>。</p>
+  <h3>14.3 原始来源 URL</h3>
+  <ul class="source-list">
+    <li>论文 v1：<a class="file-ref" href="https://arxiv.org/abs/2506.18701" target="_blank" rel="noopener">https://arxiv.org/abs/2506.18701</a>；<a class="file-ref" href="https://arxiv.org/html/2506.18701v1" target="_blank" rel="noopener">HTML 全文</a>。</li>
+    <li>官方项目页：<a class="file-ref" href="https://matrix-game-homepage.github.io/" target="_blank" rel="noopener">https://matrix-game-homepage.github.io/</a>。</li>
+    <li>官方 v1 仓库固定提交：<a class="file-ref" href="https://github.com/SkyworkAI/Matrix-Game/tree/51913b2bfa78a6d54de912b8348b1d318f4d36e2/Matrix-Game-1" target="_blank" rel="noopener">Matrix-Game-1 · 51913b2</a>；<a class="file-ref" href="https://huggingface.co/Skywork/Matrix-Game" target="_blank" rel="noopener">模型页（本文未下载权重）</a>。</li>
+    <li>官方网络与动作源码：<a class="file-ref" href="https://github.com/SkyworkAI/Matrix-Game/blob/51913b2bfa78a6d54de912b8348b1d318f4d36e2/Matrix-Game-1/matrixgame/model_variants/matrixgame_dit_src/models_i2v.py" target="_blank" rel="noopener">models_i2v.py</a>；<a class="file-ref" href="https://github.com/SkyworkAI/Matrix-Game/blob/51913b2bfa78a6d54de912b8348b1d318f4d36e2/Matrix-Game-1/matrixgame/model_variants/matrixgame_dit_src/motion_module.py" target="_blank" rel="noopener">motion_module.py</a>；<a class="file-ref" href="https://github.com/SkyworkAI/Matrix-Game/blob/51913b2bfa78a6d54de912b8348b1d318f4d36e2/Matrix-Game-1/configs/MatrixGameVideo.json" target="_blank" rel="noopener">MatrixGameVideo.json</a>。</li>
+    <li>官方推理与 scheduler：<a class="file-ref" href="https://github.com/SkyworkAI/Matrix-Game/blob/51913b2bfa78a6d54de912b8348b1d318f4d36e2/Matrix-Game-1/matrixgame/sample/pipeline_matrixgame.py" target="_blank" rel="noopener">pipeline_matrixgame.py</a>；<a class="file-ref" href="https://github.com/SkyworkAI/Matrix-Game/blob/51913b2bfa78a6d54de912b8348b1d318f4d36e2/Matrix-Game-1/matrixgame/sample/flow_matching_scheduler_matrixgame.py" target="_blank" rel="noopener">flow_matching_scheduler_matrixgame.py</a>；<a class="file-ref" href="https://github.com/SkyworkAI/Matrix-Game/blob/51913b2bfa78a6d54de912b8348b1d318f4d36e2/Matrix-Game-1/inference_bench.py" target="_blank" rel="noopener">inference_bench.py</a>。</li>
+    <li>官方评测源码：<a class="file-ref" href="https://github.com/SkyworkAI/Matrix-Game/blob/51913b2bfa78a6d54de912b8348b1d318f4d36e2/Matrix-Game-1/GameWorldScore/GameWorld/action_control.py" target="_blank" rel="noopener">action_control.py</a>；<a class="file-ref" href="https://github.com/SkyworkAI/Matrix-Game/blob/51913b2bfa78a6d54de912b8348b1d318f4d36e2/Matrix-Game-1/GameWorldScore/GameWorld/scenario_consistency.py" target="_blank" rel="noopener">scenario_consistency.py</a>；<a class="file-ref" href="https://github.com/SkyworkAI/Matrix-Game/blob/51913b2bfa78a6d54de912b8348b1d318f4d36e2/Matrix-Game-1/GameWorldScore/GameWorld/object_consistency.py" target="_blank" rel="noopener">object_consistency.py</a>。</li>
+  </ul>
+  <div class="doc-callout"><strong>最后应记住的边界</strong><p>Matrix-Game 的价值在于把大规模无标签世界外观、两阶段动作对齐、逐层键鼠控制与多维评价放进同一个可检验系统；它最薄弱的地方也同样清楚：五帧记忆不是长期世界状态，IDM 分数不是环境奖励，物体/场景一致性不是完整物理证明，公开推理代码也不是完整训练复现。把这些边界写清，才能正确理解 17B 与高分真正说明了什么。</p></div>
+</section>
+</main>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const nav = document.querySelector('.toc-rail');
+  const targets = [...document.querySelectorAll('section[id]')].filter(
+    section => !section.classList.contains('no-toc') && section.querySelector(':scope > h2')
+  );
+  const title = document.createElement('div');
+  title.className = 'toc-title';
+  title.textContent = document.body.dataset.toc || '本文目录';
+  const links = targets.map(target => {
+    const a = document.createElement('a');
+    a.href = '#' + target.id;
+    a.dataset.target = target.id;
+    a.textContent = target.querySelector(':scope > h2').textContent.trim();
+    a.title = a.textContent;
+    a.setAttribute('aria-label', a.textContent);
+    return a;
+  });
+  if (nav) nav.replaceChildren(title, ...links);
+  const setActive = id => links.forEach(a => a.classList.toggle('active', a.dataset.target === id));
+  if (targets[0]) setActive(targets[0].id);
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries.filter(e => e.isIntersecting).sort(
+        (a,b) => Math.abs(a.boundingClientRect.top)-Math.abs(b.boundingClientRect.top))[0];
+      if (visible) setActive(visible.target.id);
+    }, {rootMargin:'-12% 0px -68% 0px',threshold:.01});
+    targets.forEach(t => observer.observe(t));
+  }
+  const fallback = text => {
+    const area = document.createElement('textarea');
+    area.value = text; area.style.position='fixed'; area.style.opacity='0';
+    document.body.appendChild(area); area.select(); document.execCommand('copy'); area.remove();
+  };
+  document.querySelectorAll('.code-block').forEach(block => {
+    const code = block.querySelector('pre code'); if (!code) return;
+    const button = document.createElement('button');
+    button.type='button'; button.className='copy-code'; button.textContent='复制'; button.setAttribute('aria-label','复制代码');
+    block.appendChild(button);
+    button.addEventListener('click', async () => {
+      try {
+        if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(code.innerText);
+        else fallback(code.innerText);
+        button.textContent='已复制';
+      } catch (_) {
+        try { fallback(code.innerText); button.textContent='已复制'; }
+        catch (_) { button.textContent='复制失败'; }
+      }
+      setTimeout(() => button.textContent='复制',1600);
+    });
+  });
+});
+</script>
+</body></html>
